@@ -23,6 +23,7 @@ import {
   WAHA_AI_FEATURE,
   WAHA_CADENCE_FEATURE,
 } from "./contract";
+import { efeitoDoAckNoEnvio } from "./ack-envio";
 import { brazilNinthDigitVariant, contactNumberShape, phoneSubscriberSuffix, samePhoneSubscriber } from "./phone-matching";
 import { storeWahaMessageMedia, wahaFilePath } from "./message-media";
 import { isContentlessMessage } from "@/features/conversations/media-kinds";
@@ -279,6 +280,19 @@ export async function ingestWahaWebhook(event: WahaWebhookEvent, rawPayload: str
         updatedAt: new Date(),
       })
       .where(eq(schema.wahaDeliveryOutbox.idempotencyKey, event.delivery.idempotencyKey));
+    // Avisos e conversas enviados pelo CRM ficam em whatsapp_outbound_messages (providerMessageId): o ack
+    // grava entregue/lido ali, para a tela mostrar que a pessoa recebeu. Não muda o status do envio.
+    const efeito = efeitoDoAckNoEnvio(event.delivery.status);
+    if (efeito && event.delivery.providerMessageId) {
+      const agora = new Date();
+      await db
+        .update(schema.whatsappOutboundMessages)
+        .set({
+          deliveredAt: sql`coalesce(${schema.whatsappOutboundMessages.deliveredAt}, ${agora})`,
+          ...(efeito.lido ? { readAt: sql`coalesce(${schema.whatsappOutboundMessages.readAt}, ${agora})` } : {}),
+        })
+        .where(eq(schema.whatsappOutboundMessages.providerMessageId, event.delivery.providerMessageId));
+    }
     await markProcessed(db, registered.id);
     metrics.totalMs = Date.now() - metrics.startTime;
     return { processed: 1 };
