@@ -8,8 +8,13 @@ import type { DutyEscalaPdfInput, DutyEscalaPdfOccurrence, DutyEscalaPdfType } f
 type Db = ReturnType<typeof getDatabase>;
 type Plan = { id: string; monthKey: string; status: string; settings: unknown; occurrences: unknown; assignments: unknown };
 type Assignment = { occurrenceId: string; brokerId: string };
-type Broker = { id: string; name: string; code: string | null; branchId: string | null; branchName: string | null };
+/** `pending`: convite ainda sem conta (existe só o broker_profile). `deactivated`: vínculo do corretor inativo. */
+export type Broker = { id: string; name: string; code: string | null; branchId: string | null; branchName: string | null; pending?: boolean; deactivated?: boolean };
 type Schedule = { id: string; typeId: string | null; attendanceMode: string };
+/** Estados do broker_profile que ainda não têm conta ativa (convite em curso). */
+const PENDING_LIFECYCLES = new Set(["DRAFT", "INVITED", "INVITATION_EXPIRED", "ONBOARDING"]);
+/** Estados em que o corretor não deve mais ocupar cadeira: aparece como desativado. */
+const DEACTIVATED_LIFECYCLES = new Set(["SUSPENDED", "INACTIVE", "ARCHIVED"]);
 type ReportType = DutyEscalaPdfType;
 export type DutyEscalaScope =
   | { kind: "geral" }
@@ -86,7 +91,7 @@ export async function getDutyEscalaReportData(
         .from(schema.unitDutySchedules).where(and(eq(schema.unitDutySchedules.tenantId, tenantId), inArray(schema.unitDutySchedules.id, scheduleIds)))
       : Promise.resolve([]),
     brokerIds.length
-      ? db.select({ id: schema.user.id, name: schema.user.name, code: schema.brokerProfiles.internalCode, branchId: schema.tenantMemberships.branchId, branchName: schema.branches.name })
+      ? db.select({ id: schema.user.id, name: schema.user.name, code: schema.brokerProfiles.internalCode, branchId: schema.tenantMemberships.branchId, branchName: schema.branches.name, membershipStatus: schema.tenantMemberships.status })
         .from(schema.user)
         .innerJoin(schema.tenantMemberships, and(eq(schema.tenantMemberships.userId, schema.user.id), eq(schema.tenantMemberships.tenantId, tenantId)))
         .leftJoin(schema.branches, and(eq(schema.branches.id, schema.tenantMemberships.branchId), eq(schema.branches.tenantId, tenantId)))
@@ -94,6 +99,21 @@ export async function getDutyEscalaReportData(
         .where(inArray(schema.user.id, brokerIds))
       : Promise.resolve([]),
   ]);
+  const resolvedIds = new Set(people.map((person) => person.id));
+  const missingIds = brokerIds.filter((id) => !resolvedIds.has(id));
+  const pendingProfiles = missingIds.length
+    ? await db.select({
+      id: schema.brokerProfiles.id,
+      userId: schema.brokerProfiles.userId,
+      name: schema.brokerProfiles.professionalName,
+      code: schema.brokerProfiles.internalCode,
+      lifecycle: schema.brokerProfiles.lifecycleStatus,
+      branchId: schema.brokerProfiles.branchId,
+      branchName: schema.branches.name,
+    }).from(schema.brokerProfiles)
+      .leftJoin(schema.branches, and(eq(schema.branches.id, schema.brokerProfiles.branchId), eq(schema.branches.tenantId, tenantId)))
+      .where(and(eq(schema.brokerProfiles.tenantId, tenantId), inArray(schema.brokerProfiles.id, missingIds)))
+    : [];
   // Plantão apagado (05/11): as datas dele de hoje em diante não vão para o PDF.
   const existingSchedules = new Set(schedules.map((row) => row.id));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -102,7 +122,22 @@ export async function getDutyEscalaReportData(
     tenant: { name: tenantRow[0]?.name ?? "AncoraHub", logoUrl: tenantRow[0]?.logoUrl ?? null },
     occurrences: planOccurrences.filter((item) => existingSchedules.has(item.scheduleId) || item.dutyDate < today),
     assignments,
-    brokers: people.map((person) => ({ id: person.id, name: person.name ?? "Corretor", code: person.code, branchId: person.branchId, branchName: person.branchName })),
+    brokers: [
+      ...people.map((person) => ({
+        id: person.id, name: person.name ?? "Corretor", code: person.code, branchId: person.branchId, branchName: person.branchName,
+        deactivated: person.membershipStatus !== "active",
+      })),
+      // Convite pendente: a cadeira é do broker_profile (sem conta ainda). Some do PDF se só o user for lido.
+      ...pendingProfiles.map((profile) => ({
+        id: profile.id,
+        name: profile.name,
+        code: profile.code,
+        branchId: profile.branchId,
+        branchName: profile.branchName,
+        pending: profile.userId === null && PENDING_LIFECYCLES.has(profile.lifecycle),
+        deactivated: DEACTIVATED_LIFECYCLES.has(profile.lifecycle),
+      })),
+    ],
     schedules,
     types: types.map((type) => ({ id: type.id, name: type.name, hue: type.hue, modality: type.modality === "presencial" ? "presencial" : "online" })),
     scope,
@@ -131,6 +166,13 @@ export function resolveDutyEscalaPeriod(data: DutyEscalaReportData, range?: Duty
   const from = range?.from && range.from > plan.from ? range.from : plan.from;
   const until = range?.until && range.until < plan.until ? range.until : plan.until;
   return { from, until };
+}
+
+/** Nome no PDF com a marca discreta de estado: "· convite pendente" ou "· desativado". Corretor ativo sai limpo. */
+export function pdfBrokerName(broker: Pick<Broker, "name" | "pending" | "deactivated">): string {
+  if (broker.pending) return `${broker.name} · convite pendente`;
+  if (broker.deactivated) return `${broker.name} · desativado`;
+  return broker.name;
 }
 
 /** Pure projection and scope filter; terminated occurrences remain part of the plan snapshot. */
@@ -170,7 +212,7 @@ export function buildDutyEscalaPdfInput(data: DutyEscalaReportData, range?: Duty
       modality,
       // One unit only shows part of the plantão: its minimum is the whole company's, so no "faltam" there.
       minimumBrokers: unitScope ? 0 : occurrence.minimumBrokers,
-      brokers: visibleBrokers.map((broker) => ({ name: broker.name, code: broker.code, branchName: broker.branchName })),
+      brokers: visibleBrokers.map((broker) => ({ name: pdfBrokerName(broker), code: broker.code, branchName: broker.branchName })),
     });
   }
   const scopeLabel = data.scope.kind === "geral" ? "Geral"
