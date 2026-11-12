@@ -114,7 +114,7 @@ export function LiteSelect({ label, value, options, onChange, placeholder = "Sel
         <ChevronDown aria-hidden="true" size={16} className={styles.chevron} />
       </button>
       {mode === "sheet" ? (
-        <BottomSheet open={open} onOpenChange={(next) => (next ? setOpen(true) : close(true))} title={label} closeLabel="Fechar" detents={[0.6, 0.92]}>
+        <BottomSheet open={open} onOpenChange={(next) => (next ? setOpen(true) : close(true))} title={label} closeLabel="Fechar" detents={[0.6, 0.92]} className="arc-venancor">
           {open ? panel : null}
         </BottomSheet>
       ) : open ? (

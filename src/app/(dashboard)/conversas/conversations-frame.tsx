@@ -5,6 +5,7 @@ import { DashboardHeader } from "@/components/dashboard-header";
 import { ConversationsBulkQualificationAction, ConversasHeaderNav } from "./_components/conversas-header-nav";
 import { ConversationsWorkspace, type ConversationItem } from "./conversations-workspace";
 import { OfficialBrokerConversations, type OfficialBrokerConversation } from "./official-broker-conversations";
+import { CorretorFiltroBar } from "./_components/corretor-filtro-bar";
 import type { LeadTag } from "@/features/lead-tags/rules";
 import styles from "./conversas-lite.module.css";
 
@@ -26,6 +27,7 @@ export function ConversationsFrame({
   distributedCount,
   coexLabel,
   officialBrokerTab,
+  filtroCorretor,
 }: {
   role: string;
   branches: { id: string; name: string }[];
@@ -44,6 +46,7 @@ export function ConversationsFrame({
   distributedCount?: number;
   coexLabel?: string | null;
   officialBrokerTab: boolean;
+  filtroCorretor?: { opcoes: { value: string; label: string; count?: number }[]; selecionado: string; mensagemVazia: string | null };
 }) {
   const directorSkinEnabled = useDirectorLitePage();
   const pageActions = canSeeBrokerTab ? (
@@ -101,6 +104,13 @@ export function ConversationsFrame({
           data-conversations-part={directorSkinEnabled ? "frame" : undefined}
           className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-card"
         >
+          {filtroCorretor && !officialBrokerTab ? (
+            <CorretorFiltroBar
+              opcoes={filtroCorretor.opcoes}
+              selecionado={filtroCorretor.selecionado}
+              mensagemVazia={filtroCorretor.mensagemVazia}
+            />
+          ) : null}
           {page}
         </div>
       </main>

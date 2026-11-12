@@ -32,6 +32,8 @@ import { brokerWhatsAppMessageSourceCondition, isRecentWhatsAppReplyFilter } fro
 import { loadedLeadMessageScope } from "@/features/conversations/loaded-lead-message-scope";
 import { OPEN_THREAD_MESSAGE_LIMIT, pickMessageIdsToLoad, summarizeIndexRows, type MessageIndexRow } from "@/features/conversations/message-window";
 import { resolveConversationTab } from "@/features/conversations/conversation-tab";
+import { corretorEscolhidoValido, filtroCorretorDisponivel, lerParamCorretor, mensagemSemConversasDoCorretor, opcoesCorretor } from "@/features/conversations/corretor-filtro-regras";
+import { listarCorretoresFiltro } from "@/features/conversations/corretor-filtro";
 
 // Não gerar estaticamente — a página depende de sessão e executa queries pesadas de AI
 export const dynamic = "force-dynamic";
@@ -42,13 +44,15 @@ const RECENT_CONVERSATION_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 export default async function ConversationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ leadId?: string; lead?: string; tab?: string; brokerId?: string; respondeu?: string }>;
+  searchParams: Promise<{ leadId?: string; lead?: string; tab?: string; corretor?: string; brokerId?: string; respondeu?: string }>;
 }) {
-  const { leadId: leadIdParam, lead: leadAlias, tab, brokerId: brokerIdParam, respondeu: respondeuParam } = await searchParams;
+  const { leadId: leadIdParam, lead: leadAlias, tab, corretor: corretorParam, brokerId: brokerIdParam, respondeu: respondeuParam } = await searchParams;
   // WhatsApp offer/assignment messages link here with `?lead=`.
   const leadId = leadIdParam ?? leadAlias;
-  const brokerId = typeof brokerIdParam === "string" && brokerIdParam.length <= 128 && brokerIdParam.trim() ? brokerIdParam : null;
-  const invalidBrokerId = brokerIdParam !== undefined && !brokerId;
+  // `?corretor=` é o filtro da central; `?brokerId=` continua aceito (links antigos).
+  const filtroBruto = corretorParam ?? brokerIdParam;
+  const brokerId = lerParamCorretor(filtroBruto);
+  const invalidBrokerId = filtroBruto !== undefined && !brokerId;
   const repliedLast7Days = isRecentWhatsAppReplyFilter(respondeuParam);
   const invalidReplyFilter = respondeuParam !== undefined && !repliedLast7Days;
   const context = await getRequiredTenantContext();
@@ -103,6 +107,7 @@ export default async function ConversationsPage({
   const scope = buildConversationLeadScope(context);
 
   let finalConversations: ConversationItem[] = [];
+  let corretoresFiltro: Awaited<ReturnType<typeof listarCorretoresFiltro>> = [];
   let branches: { id: string; name: string }[] = [];
 
   if (!officialBrokerTab) {
@@ -121,6 +126,10 @@ export default async function ConversationsPage({
       .limit(isDirector ? 600 : 200))
       .map((row) => row.leadId!)
       .filter(Boolean);
+    // Corretores que o viewer pode filtrar (escopo de cargo). Corretor não tem o filtro.
+    corretoresFiltro = filtroCorretorDisponivel(context.role) ? await listarCorretoresFiltro(context) : [];
+    // Corretor escolhido fora do escopo do viewer não restringe nada: vira lista vazia, nunca amplia.
+    const corretorForaDoEscopo = filtroCorretorDisponivel(context.role) && !corretorEscolhidoValido(brokerId, corretoresFiltro);
     const [leads, branchRows, brokerPhoneRows] = await Promise.all([
       db
         .select({
@@ -163,7 +172,7 @@ export default async function ConversationsPage({
             isNull(schema.leads.archivedAt),
             ...(scope ? [scope] : []),
             ...(distributedLeadsTab ? [isNotNull(schema.leads.corretorId)] : []),
-            ...(invalidBrokerId || invalidReplyFilter ? [sql`false`] : brokerId ? [eq(schema.leads.corretorId, brokerId)] : []),
+            ...(invalidBrokerId || corretorForaDoEscopo || invalidReplyFilter ? [sql`false`] : brokerId ? [eq(schema.leads.corretorId, brokerId)] : []),
             ...(repliedLast7Days ? [exists(db.select({ value: sql`1` }).from(schema.whatsappMessages).where(and(
               eq(schema.whatsappMessages.tenantId, context.tenantId),
               eq(schema.whatsappMessages.leadId, schema.leads.id),
@@ -1194,6 +1203,15 @@ export default async function ConversationsPage({
       distributedCount={distributedLeadsTab ? finalConversations.length : undefined}
       coexLabel={coexLabel}
       officialBrokerTab={officialBrokerTab}
+      filtroCorretor={
+        filtroCorretorDisponivel(context.role) && !officialBrokerTab && !distributedLeadsTab && !coexTab
+          ? {
+              opcoes: opcoesCorretor(corretoresFiltro),
+              selecionado: brokerId ?? "",
+              mensagemVazia: mensagemSemConversasDoCorretor(finalConversations.length, Boolean(brokerId)),
+            }
+          : undefined
+      }
     />
   );
 }
