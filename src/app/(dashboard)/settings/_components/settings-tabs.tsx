@@ -42,7 +42,7 @@ function SettingsRow({ tab, active, onSelect }: { tab: Tab; active: boolean; onS
           active && "lg:bg-muted/60",
         )}
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-control)] bg-muted text-foreground">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-control)] bg-primary/10 text-primary">
           <HugeiconsIcon icon={tab.icon} size={18} />
         </span>
         <span className="min-w-0 flex-1">
