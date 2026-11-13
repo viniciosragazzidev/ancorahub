@@ -1920,3 +1920,14 @@ Efeito colateral aceito: um valor gravado em turno anterior, mesmo se a regra ti
 ## DEC-168 - Corretores pendentes podem ser planejados na escala mensal
 
 **Pedido do Vinicios em 2026-11-04.** A flag global existente `feature_duty_inactive_brokers_enabled`, controlada e auditada pelo Super-admin, também habilita selecionar perfis pendentes de cadastro/convite na escala mensal. Enquanto o convite não for aceito, o corretor fica somente como reserva no plano publicado: não é criado vínculo ativo de escala, distribuição de leads ou notificação operacional. No aceite, as ocorrências futuras ainda válidas são promovidas para linhas datadas ativas na mesma transação do onboarding; ocorrências passadas, de plantão inativo ou de outra unidade são descartadas e auditadas. Desativar a flag impede novas inclusões/publicações com reservas pendentes, sem apagar as escalas já publicadas ou impedir a promoção de um convite já aceito. Este complemento revoga a exclusão de pendentes descrita na DEC-130 somente para a escala mensal.
+
+
+## DEC-169 - Produto com condição comercial pendente no cotador
+
+**Estado:** Aceita pelo Vinicios em 2026-11-11, durante o planejamento do cotador real do modo Corretor.
+
+Produto com preço vigente e alguma condição comercial pendente de confirmação pode aparecer ao corretor com aviso claro e motivo. A proposta final permanece bloqueada até a revisão autorizada dessa condição. Um aviso lido ou um botão confirmado pelo corretor não constitui revisão da regra comercial.
+
+O bloqueio deve ser aplicado no servidor e alcançar as entradas de formalização e publicação da proposta, inclusive PDF comercial, link e compartilhamento formal. A revisão registra autoria, evidência e resultado; condição confirmadamente incompatível continua impedindo a proposta. A decisão não homologa automaticamente o catálogo extraído, não libera produtos sem preço aplicável e não aprova as demais opções de domínio propostas no plano.
+
+Referências: BR-091; `docs/implementations/active/2026-11-11-cotador-corretor-catalogo-real.md`. Implementação ainda não iniciada.

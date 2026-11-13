@@ -211,3 +211,10 @@ Um corretor pode estar escalado em dois ou mais plantões no mesmo horário, na 
 Na Gestao Lite, os destaques automaticos usam as metricas canonicas dos ultimos sete dias e a movimentacao da jornada. Corretores com `ranking_opt_out` nao aparecem em nenhuma categoria automatica. A evolucao usa somente subida de posicao no ranking da jornada; categorias sem amostra nao elegem vencedor. O reconhecimento manual do supervisor reutiliza `recognizeBrokerAction`, com os limites, motivo, escopo e auditoria ja definidos pela jornada.
 
 O resumo in-app roda segunda-feira as 08h de Sao Paulo pelo cron de engajamento existente, com lock transacional e chave idempotente semanal. A tabela `broker_metric_daily` recebe snapshots noturnos e preenchimento de 90 dias por eventos em janela canonica de sete dias. Conversao segue `commercial.conversion_rate` (coorte DEC-090). A timeline mensal usa o ultimo snapshot do mes; metricas de estado atual nao reconstruidas por eventos ficam nulas no backfill historico. A migration 0202 e entregue em SQL e nao e aplicada por esta tarefa.
+
+
+## Prontidão comercial da cotação
+
+| ID | Regra | Verificação | Referência |
+|---|---|---|---|
+| BR-091 | Produto com preço vigente e condição comercial pendente pode ser exibido com aviso, mas não gera proposta final até revisão autorizada. | A regra pendente aparece com motivo; formalização, PDF comercial, link e compartilhamento formal verificam o bloqueio no servidor. Revisão registra autoria, evidência e resultado; confirmar leitura do aviso não libera a proposta. | DEC-169, decisão do Vinicios em 2026-11-11 |
