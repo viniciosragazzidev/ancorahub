@@ -13,6 +13,8 @@ import type { ChatAction, ChatBlock, ChatChoice, ChatLeadRow, ChatProgress, Chat
 import { fetchMentionBlocks, isDataMention } from "./mention-client";
 import { appendSending, newClientMessageId, settleSend, startRetry } from "./user-send-core";
 import { openWhatsApp } from "@/lib/whatsapp-open";
+import { useFeedback } from "@/lib/feedback/use-feedback";
+import { chatActionFeedback } from "./action-feedback";
 
 /** Result of a server action run from a reply. A message is shown as the assistant's answer. */
 export type ChatActionResult = { ok: boolean; message?: string; followUp?: ChatBlock[]; warning?: boolean };
@@ -126,6 +128,7 @@ export function ChatScreen({
   const [queue, setQueue] = useState<ChatBlock[]>(() => (reduce || instant || embedded ? [] : initial.slice(1)));
   const firstScroll = useRef(true);
   const [typing, setTyping] = useState(false);
+  const fire = useFeedback();
   const [working, setWorking] = useState(false);
   const [workingLabel, setWorkingLabel] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -209,7 +212,9 @@ export function ChatScreen({
   const choose = useCallback(async (question: Extract<ChatBlock, { type: "question" }>, choice: ChatChoice) => {
     if (answers[question.id]) return;
     setAnswers((current) => ({ ...current, [question.id]: choice.id }));
-    const reply: ChatBlock = { type: "user", id: `reply-${question.id}`, text: choice.reply ?? choice.label, at: nowLabel() };
+    // Ids únicos por tentativa: depois de uma falha a mesma pergunta pode ser respondida de novo.
+    const attempt = Date.now();
+    const reply: ChatBlock = { type: "user", id: `reply-${question.id}-${attempt}`, text: choice.reply ?? choice.label, at: nowLabel() };
     setShown((current) => [...current, reply]);
     const action = choice.action;
     if (action.kind === "href") {
@@ -247,25 +252,32 @@ export function ChatScreen({
     setStatus({ label: "Trabalhando...", tone: "working" });
     try {
       const result = await runAction(action, choice);
+      // Camadas de feedback no ritmo do padrão: som e vibração pelo nível da ação (action-feedback.ts).
+      const feedback = chatActionFeedback(action.name, result);
+      if (feedback) fire(feedback.kind, feedback.options);
       enqueue([
-        ...(result.message ? [{ type: "assistant" as const, id: `result-${question.id}`, text: result.message, at: nowLabel() }] : []),
+        ...(result.message ? [{ type: "assistant" as const, id: `result-${question.id}-${attempt}`, text: result.message, at: nowLabel() }] : []),
         ...(result.followUp ?? []),
       ]);
       setStatus(result.ok && !result.warning ? { label: "Pronto", tone: "idle" } : { label: result.ok ? "Precisa de atenção" : "Esperando você", tone: "waiting" });
       if (result.ok) {
         if (script.replayAfterAction) replayPending.current = true;
         router.refresh();
+      } else {
+        // Falhou: a pergunta volta a aceitar resposta (o "Tentar de novo" é tocar a opção de novo).
+        setAnswers((current) => { const next = { ...current }; delete next[question.id]; return next; });
       }
       return result.ok;
     } catch {
-      enqueue([{ type: "assistant", id: `error-${question.id}`, text: "Sua ação não foi concluída. Toque de novo em alguns segundos. Se continuar, fale com o suporte." }]);
+      fire("error");
+      enqueue([{ type: "assistant", id: `error-${question.id}-${attempt}`, text: "Sua ação não foi concluída. Toque de novo em alguns segundos. Se continuar, fale com o suporte." }]);
       setStatus({ label: "Esperando você", tone: "waiting" });
       setAnswers((current) => { const next = { ...current }; delete next[question.id]; return next; });
       return false;
     } finally {
       setWorking(false);
     }
-  }, [answers, copyQuestion, enqueue, localWorkingLabel, onLocalChoice, router, runAction, script.blocks, script.replayAfterAction]);
+  }, [answers, copyQuestion, enqueue, fire, localWorkingLabel, onLocalChoice, router, runAction, script.blocks, script.replayAfterAction]);
 
   // A list row swiped away (Agenda: cancel a return): it leaves at once, the action runs as a reply.
   const swipeItem = useCallback((item: ChatListItem) => {
@@ -340,12 +352,14 @@ export function ChatScreen({
       setShown((current) => settleSend(current, id, true));
       enqueue(blocks);
     } catch {
+      // Nota livre é nível 0 (centenas por dia): só a falha vibra e soa.
+      fire("error");
       setShown((current) => settleSend(current, id, false));
     } finally {
       setWorking(false);
       setWorkingLabel(null);
     }
-  }, [enqueue, localWorkingLabel, onFreeText]);
+  }, [enqueue, fire, localWorkingLabel, onFreeText]);
 
   const retrySend = useCallback((id: string) => {
     const retry = startRetry(shownRef.current, id);
