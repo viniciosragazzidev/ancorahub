@@ -338,9 +338,18 @@ export async function reserveDistributionBranch<T>(input: {
   });
 }
 
+/**
+ * The per-tenant pick lock was held by another job at this instant. The lead is handed back to the
+ * queue with a short retry (PICK_LOCK_BUSY_RETRY_MS). It is deferred, not failed: it must not use up
+ * an attempt, or eight busy instants in a row would fail the job.
+ */
+export const PICK_LOCK_BUSY_REASON = "Aguardando a vez: outro lead está sendo distribuído neste instante.";
+export const PICK_LOCK_BUSY_RETRY_MS = 3_000;
+
 export function isDeferredDistributionReason(reason: string) {
   const normalized = reason.toLocaleLowerCase("pt-BR");
   return (
+    normalized.includes("outro lead está sendo distribuído") ||
     normalized.includes("nenhum corretor") ||
     normalized.includes("atingiram a capacity") ||
     normalized.includes("limite de capacidade da fila") ||

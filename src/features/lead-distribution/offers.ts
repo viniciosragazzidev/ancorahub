@@ -27,7 +27,7 @@ import { loadReceivedInDayByBroker, pickNextByReceivedInDay, type ReceiptGap } f
 import { chooseManualQueuePick, manualQueueSettingKey, manualQueueSettingKeyForBroker, parseManualQueueValue } from "./duty-queue-order";
 import { buildPlantaoPriorityOfferMetadata, type PlantaoPriorityOfferInput } from "./plantao-priority-core";
 import { parseTurnCredit, turnCreditSettingKey } from "./duty-approval-catchup";
-import { tryDistributionPickLock, tryDistributionPickLockOnce } from "./distribution-pick-lock";
+import { tryDistributionPickLockOnce } from "./distribution-pick-lock";
 
 /**
  * Tenants without an official (Meta) WhatsApp channel cannot deliver offers by
@@ -261,7 +261,8 @@ export async function createLeadOffersForBrokers(input: {
   // Rotation (30/10): the turn is only decided under the pick lock. Busy lock: the lead waits a few
   // seconds instead of going to the automatic first broker (Stephanie, PREMIUM 30/10, got 6 leads
   // out of turn that way while two leads were picked at the same time).
-  let rotationBusy = false;
+  // 26/11: the same busy outcome covers the fair pick. One attempt, no wait; the caller defers the lead.
+  let pickBusy = false;
   let permanentDeliveryFailure = false;
   const whatsappEnabled = await tenantHasActiveMetaChannel(input.tenantId);
 
@@ -293,12 +294,16 @@ export async function createLeadOffersForBrokers(input: {
         // DEC-154: read the counts, choose and record the offer under one
         // per-tenant lock, so the next pick sees this one. Held only for this
         // DB-only transaction; WhatsApp is sent after the commit.
-        // Never wait long for it: a claim queued behind other jobs pushed whole runs
-        // past the 45 s per-lead cap (27/10). Try for up to ~2 s, once per lead.
-        // Busy lock: still recount fresh (only the tiny window between this read and
-        // the commit stays unserialized), never fall back to the stale pre-read order.
-        pickLockAcquired = !pickLockBusy && await tryDistributionPickLock(tx, input.tenantId);
-        if (!pickLockAcquired) pickLockBusy = true;
+        // Never wait for it inside the transaction (26/11): a sleeping claim held a pooled socket for
+        // seconds (3,2 mi sleeps de 200 ms). One attempt. Busy: no offer in this round, the caller
+        // hands the lead back to the queue (PICK_LOCK_BUSY_REASON). Nothing is recorded without the
+        // lock, so two brokers never get the same lead.
+        pickLockAcquired = !pickLockBusy && await tryDistributionPickLockOnce(tx, input.tenantId);
+        if (!pickLockAcquired) {
+          pickLockBusy = true;
+          pickBusy = true;
+          return null;
+        }
         const pendingIds = pending.map((candidate) => candidate.id);
         const received = await loadReceivedInDayByBroker(tx, input.tenantId, pendingIds, input.fairPick.since, input.fairPick.scheduleIdByBroker, input.fairPick.gap);
         const baselinePick = pickNextByReceivedInDay(pendingIds, received, input.fairPick.tierByBroker);
@@ -317,12 +322,13 @@ export async function createLeadOffersForBrokers(input: {
         broker = pending.find((candidate) => candidate.id === automaticBrokerId) ?? broker;
         destinationPhone = broker.phone;
       } else if (input.manualPick && manualQueueMayBeActive && !pickLockBusy) {
-        // The rotation is the only order of the plantão: worth the short wait for the lock.
-        pickLockAcquired = input.manualPick.rotation ? await tryDistributionPickLock(tx, input.tenantId) : await tryDistributionPickLockOnce(tx, input.tenantId);
+        // Rotation: the turn is only decided under the lock, so a busy lock defers the lead (no wait).
+        // Non-rotation manual queues keep the old fallback to the automatic pick.
+        pickLockAcquired = await tryDistributionPickLockOnce(tx, input.tenantId);
         if (!pickLockAcquired) pickLockBusy = true;
       }
       if (input.manualPick?.rotation && manualQueueMayBeActive && !pickLockAcquired) {
-        rotationBusy = true;
+        pickBusy = true;
         return null;
       }
 
@@ -597,7 +603,7 @@ export async function createLeadOffersForBrokers(input: {
     });
     pending.splice(pending.indexOf(broker), 1);
 
-    if (rotationBusy) break;
+    if (pickBusy) break;
     if (!claimStatus) continue;
     claimedBrokerIds.push(broker.id);
     if (claimStatus === "unavailable" || !destinationPhone) {
@@ -768,7 +774,7 @@ export async function createLeadOffersForBrokers(input: {
     });
   }
 
-  return { created: createdOffers.length, expiresAt, createdOffers, capacityReached, pacingBlocked, permanentDeliveryFailure, rotationBusy };
+  return { created: createdOffers.length, expiresAt, createdOffers, capacityReached, pacingBlocked, permanentDeliveryFailure, pickBusy };
 }
 
 export async function handleLeadOfferWebhookResponse(input: {

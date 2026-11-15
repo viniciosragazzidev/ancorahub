@@ -6,7 +6,7 @@ import { operationDayStart } from "./broker-day-history";
 import { getDatabase, schema } from "@/shared/db";
 import { AuthorizationError } from "@/shared/auth/errors";
 import type { TenantContext } from "@/shared/auth/types";
-import { automaticDistributionHoldReason, calculateBrokerRankingScore, canRotateProvisionalLeadOwner, COLD_HELD_BY_QUEUE_REASON, defaultIntelligentDistributionPolicy, isAutomaticDistributionBranch, isHeldByRunningQualification, isPlantaoOnlyBranch, resolveDistributionCandidate, resolveWeightedDistributionCandidate, resolveDistributionPolicyScope, resolveDutyFallbackDecision, resolveLeadOfferCycle, resolveQueueCandidateBranchIds, reserveDistributionBranch, shouldHoldColdLead, type IntelligentDistributionPolicy } from "./domain";
+import { automaticDistributionHoldReason, calculateBrokerRankingScore, canRotateProvisionalLeadOwner, COLD_HELD_BY_QUEUE_REASON, defaultIntelligentDistributionPolicy, isAutomaticDistributionBranch, PICK_LOCK_BUSY_REASON, PICK_LOCK_BUSY_RETRY_MS, isHeldByRunningQualification, isPlantaoOnlyBranch, resolveDistributionCandidate, resolveWeightedDistributionCandidate, resolveDistributionPolicyScope, resolveDutyFallbackDecision, resolveLeadOfferCycle, resolveQueueCandidateBranchIds, reserveDistributionBranch, shouldHoldColdLead, type IntelligentDistributionPolicy } from "./domain";
 import { isHotLeadEarlyDistributionEnabled } from "./qualification-hold";
 import { resolvePlantaoPriority } from "./plantao-priority";
 import type { PlantaoPriorityOfferInput } from "./plantao-priority-core";
@@ -1648,8 +1648,9 @@ export async function processQueuedLead(context: TenantContext, leadId: string, 
     } : undefined,
   });
   if (!offer.createdOffers.length) {
-    if (offer.rotationBusy) {
-      return { status: "queued", leadId, reason: "Aguardando a vez do rodízio do plantão: outro lead estava sendo distribuído no mesmo instante.", retryAt: new Date(Date.now() + 10_000) };
+    if (offer.pickBusy) {
+      // Deferred (not failed): the lock is per tenant and held for milliseconds. Retry shortly.
+      return { status: "queued", leadId, reason: PICK_LOCK_BUSY_REASON, retryAt: new Date(Date.now() + PICK_LOCK_BUSY_RETRY_MS) };
     }
     if (offer.pacingBlocked && !offer.capacityReached) {
       return { status: "queued", leadId, reason: "Aguardando intervalo entre ofertas: outro processo acabou de ofertar um lead ao corretor.", retryAt: new Date(Date.now() + 30_000) };
