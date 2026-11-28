@@ -583,7 +583,7 @@
   }
 
   .root[data-skin="diretor"] [data-conversations-part="panes"][data-profile-open="true"] {
-    grid-template-columns: minmax(340px, 0.95fr) minmax(0, 1.65fr) minmax(280px, 20rem);
+    grid-template-columns: minmax(340px, 0.95fr) minmax(0, 1.65fr) minmax(430px, 470px); /* +150px nos dados do lead (28/11/2026) */
   }
 
   .root[data-skin="diretor"] [data-conversations-part="chat-header-layout"] {
@@ -1138,7 +1138,7 @@
 /* Lista com largura de leitura (27/11/2026): 360px no computador largo, a conversa fica com o resto. */
 @media (min-width: 1280px) {
   .root[data-skin="diretor"] [data-conversations-part="panes"] { grid-template-columns: 360px minmax(0, 1fr); }
-  .root[data-skin="diretor"] [data-conversations-part="panes"][data-profile-open="true"] { grid-template-columns: 360px minmax(0, 1fr) 20rem; }
+  .root[data-skin="diretor"] [data-conversations-part="panes"][data-profile-open="true"] { grid-template-columns: 360px minmax(0, 1fr) 470px; } /* +150px nos dados do lead (28/11/2026) */
 }
 .root[data-skin="diretor"] [data-conversations-part="page-actions"] [data-conversations-nav] > a [data-slot="badge"],
 .views [data-conversations-nav] > a :global([data-slot="badge"]) { display: none; }
@@ -1198,3 +1198,11 @@
 .root[data-skin="diretor"] [data-conversations-part="chat-header"] [role="img"] { display: grid !important; place-items: center; width: 44px; height: 44px; }
 .root[data-skin="diretor"] [data-conversations-part="chat-header-details"] { display: flex !important; flex-direction: column; align-items: flex-start; gap: 2px; }
 .root[data-skin="diretor"] [data-conversations-part="chat-header-details"] > p { margin: 0; }
+
+/* Entrada da Conversas (28/11/2026): as três colunas surgem em sequência curta. Movimento reduzido: aparece pronto. */
+@keyframes conversasPaneIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.root[data-skin="diretor"] [data-conversations-part="panes"] > * { animation: conversasPaneIn 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.root[data-skin="diretor"] [data-conversations-part="panes"] > *:nth-child(2) { animation-delay: 70ms; }
+.root[data-skin="diretor"] [data-conversations-part="panes"] > *:nth-child(3) { animation-delay: 140ms; }
+@media (prefers-reduced-motion: reduce) { .root[data-skin="diretor"] [data-conversations-part="panes"] > * { animation: none; } }
+:global(html[data-interface-motion="off"]) .root[data-skin="diretor"] [data-conversations-part="panes"] > * { animation: none; }

@@ -11,19 +11,21 @@
 .scrim {
   position: absolute;
   inset: 0;
-  background: var(--veil);
+  background: rgb(16 16 40 / 0.24);
 }
 
 .panel {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  bottom: 8px;
+  /* Igual à gaveta do lead da /leads (28/11/2026): 12px das bordas, cantos de 28px, fundo cinza claro e blocos em cartões brancos. */
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  width: min(440px, calc(100% - 16px));
-  border-radius: var(--radius-surface);
-  background: var(--surface-raised);
+  width: min(440px, calc(100% - 24px));
+  overflow: hidden;
+  border-radius: 1.75rem;
+  background: var(--background, #f7f7f9);
   box-shadow: var(--shadow-floating);
   outline: none;
 }
@@ -32,8 +34,7 @@
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  padding: 24px 16px 16px 24px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 20px 16px 8px 20px;
 }
 
 .headText {
@@ -72,7 +73,7 @@
 
 .body {
   min-height: 0;
-  padding: 24px;
+  padding: 8px 20px 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -93,3 +94,13 @@
 @keyframes sectionIn { from { opacity: 0; transform: translateY(var(--distance-micro, 4px)); } }
 :global(html[data-interface-motion="off"]) :is(.scrim, .panel, .body > *) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :is(.scrim, .panel, .body > *) { animation: none; } }
+
+/* Blocos do corpo como cartões brancos, como as seções da gaveta do lead (28/11/2026). */
+.body > :where(section, form, fieldset, ul, ol, dl) {
+  margin: 0; padding: 16px 18px; border: 1px solid rgb(16 16 40 / 0.08); border-radius: 1.5rem; background: var(--surface);
+}
+.body > :where(section, form, fieldset, ul, ol, dl) + :where(section, form, fieldset, ul, ol, dl) { margin-top: 12px; }
+@keyframes panelSlide { from { opacity: 0; transform: translateX(48px); } }
+.panel { animation-name: panelSlide; animation-duration: 420ms; }
+:global(html[data-interface-motion="off"]) .panel { animation: none; }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }

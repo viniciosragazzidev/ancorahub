@@ -207,3 +207,19 @@
 /* Com a quarta visão (Coex), os rótulos encolhem sem cortar. */
 .segbtn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .seg:has(> :nth-child(4)) .segbtn { font-size: 13px; padding: 0 4px; }
+
+/* Entrada da lista (28/11/2026): as primeiras conversas sobem uma a uma, 35ms entre elas (até a 10ª). */
+@keyframes wwRowIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.row { animation: wwRowIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 360ms; }
+:nth-child(1) > .row, .row:nth-child(1) { animation-delay: 120ms; }
+:nth-child(2) > .row, .row:nth-child(2) { animation-delay: 155ms; }
+:nth-child(3) > .row, .row:nth-child(3) { animation-delay: 190ms; }
+:nth-child(4) > .row, .row:nth-child(4) { animation-delay: 225ms; }
+:nth-child(5) > .row, .row:nth-child(5) { animation-delay: 260ms; }
+:nth-child(6) > .row, .row:nth-child(6) { animation-delay: 295ms; }
+:nth-child(7) > .row, .row:nth-child(7) { animation-delay: 330ms; }
+:nth-child(8) > .row, .row:nth-child(8) { animation-delay: 365ms; }
+:nth-child(9) > .row, .row:nth-child(9) { animation-delay: 400ms; }
+:nth-child(10) > .row, .row:nth-child(10) { animation-delay: 435ms; }
+@media (prefers-reduced-motion: reduce) { .row { animation: none; } }
+:global(html[data-interface-motion="off"]) .row { animation: none; }
