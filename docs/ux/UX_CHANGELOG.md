@@ -815,3 +815,7 @@ O Kanban Full e Lite mostra no rodapé de cada coluna o total mensal e a soma de
 ## 2026-11-06 — Faixa de conexão do WhatsApp abaixo de diálogos
 
 Papel: corretor Lite; objetivo: confirmar presença no plantão ou obter o código de pareamento. A faixa de WhatsApp desconectado permanece visível no shell, mas fica abaixo do overlay/dialog compartilhado para não cobrir controles nem conteúdo modal. Sem novo token, componente ou movimento.
+
+## 2026-11-06 — Autoatendimento de unidade do corretor
+
+Papel: corretor em Configurações; ação principal: escolher outra unidade ativa da própria empresa e confirmar a mudança. Estados: unidade atual, sem alternativas, seleção, confirmação, envio, sucesso e erro. O texto explica o novo escopo, a preservação de cargo/leads e a remoção da supervisão anterior. Reutiliza Select, Button e Dialog compartilhados; sem novos tokens ou primitives. Não avança UX-M1.10.

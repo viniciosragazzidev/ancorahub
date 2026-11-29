@@ -17,6 +17,7 @@ import { IntegrationsTab } from "./_components/integrations-tab";
 import { SecurityTab } from "./_components/security-tab";
 import { SettingsTabs, type TabId } from "./_components/settings-tabs";
 import { UnitTab } from "./_components/unit-tab";
+import { BrokerUnitChange } from "./_components/broker-unit-change";
 import { FeedbackTab } from "./_components/feedback-tab";
 import { AiStageModeCard } from "@/features/conversation-intelligence/components/ai-stage-mode-card";
 import { getAiStageMode } from "@/features/conversation-intelligence/stage-mode";
@@ -67,6 +68,16 @@ export default async function SettingsPage() {
   const membership = context.branchId
     ? await db.select({ id: schema.branches.id, name: schema.branches.name, status: schema.branches.status, acceptingLeads: schema.branches.acceptingLeads, autoDistribute: schema.branches.autoDistribute, createdAt: schema.branches.createdAt }).from(schema.branches).where(and(eq(schema.branches.id, context.branchId), eq(schema.branches.tenantId, context.tenantId))).limit(1)
     : [];
+  const brokerSelfUnitChangeEnabled = context.role === "broker"
+    && (await getFeatureFlag(FEATURE_FLAGS.BROKER_SELF_UNIT_CHANGE)) === "true";
+  const brokerUnitOptions = brokerSelfUnitChangeEnabled
+    ? await db.select({ id: schema.branches.id, name: schema.branches.name }).from(schema.branches)
+      .where(and(eq(schema.branches.tenantId, context.tenantId), eq(schema.branches.status, "active")))
+      .orderBy(schema.branches.name)
+    : [];
+  const brokerUnitControl = brokerSelfUnitChangeEnabled
+    ? <BrokerUnitChange currentBranchId={membership[0]?.id ?? null} currentBranchName={membership[0]?.name ?? null} branches={brokerUnitOptions} />
+    : null;
   const [tenantData] = await db.select({
     feedbackReminderIntervalMinutes: schema.tenants.feedbackReminderIntervalMinutes,
     feedbackReminderMaxAttempts: schema.tenants.feedbackReminderMaxAttempts,
@@ -78,7 +89,7 @@ export default async function SettingsPage() {
 
   const integrations = canViewIntegrations ? await getIntegrationsData() : null;
   const brokerAvailability = context.role === "broker" ? await getBrokerAvailabilityProfile(context) : null;
-  const baseTabIds: TabId[] = context.role === "director" ? ["conta", "empresa", "unidade", "atendimento", "whatsapp", "integracoes", "seguranca"] : canViewIntegrations ? ["conta", "integracoes", "whatsapp", "seguranca"] : context.role === "manager" ? ["conta", "unidade", "atendimento", "whatsapp", "seguranca"] : ["conta", "disponibilidade", "whatsapp", "seguranca"];
+  const baseTabIds: TabId[] = context.role === "director" ? ["conta", "empresa", "unidade", "atendimento", "whatsapp", "integracoes", "seguranca"] : context.role === "broker" ? ["conta", ...(brokerSelfUnitChangeEnabled ? ["unidade" as const] : []), "disponibilidade", "whatsapp", "seguranca", ...(canViewIntegrations ? ["integracoes" as const] : [])] : canViewIntegrations ? ["conta", "integracoes", "whatsapp", "seguranca"] : context.role === "manager" ? ["conta", "unidade", "atendimento", "whatsapp", "seguranca"] : ["conta", "disponibilidade", "whatsapp", "seguranca"];
   const tabIds: TabId[] = extensionPilot ? [...baseTabIds, "extensao"] : baseTabIds;
 
   const canEditFeedback = context.role === "director" || context.role === "manager";
@@ -160,6 +171,7 @@ export default async function SettingsPage() {
         sections={[
           ...rankingSections,
           { id: "conta", title: "Minha conta", description: "Seus dados de acesso e perfil", node: account },
+          ...(brokerUnitControl ? [{ id: "unidade" as const, title: "Minha unidade", description: membership[0]?.name ?? "Troque sua unidade", node: brokerUnitControl }] : []),
           {
             id: "disponibilidade",
             title: "Disponibilidade",
@@ -181,7 +193,9 @@ export default async function SettingsPage() {
     const nodes: Partial<Record<TabId, SettingsLiteSection>> = {
       conta: { id: "conta", title: "Minha conta", description: "Seus dados de acesso e perfil", node: <AccountLite name={user[0]?.name ?? "Usuário"} email={user[0]?.email ?? ""} role={context.role} /> },
       empresa: context.role === "director" ? { id: "empresa", title: "Empresa", description: "Dados da corretora e identidade visual", node: <EmpresaLite canEdit tenant={{ name: tenant[0]?.name ?? "", legalName: tenant[0]?.legalName ?? null, cnpj: tenant[0]?.cnpj ?? null, logoUrl: tenant[0]?.logoUrl ?? null, brandColor: tenant[0]?.brandColor ?? null }} /> } : undefined,
-      unidade: { id: "unidade", title: "Unidade", description: branch ? branch.name : "Unidades e distribuição", node: <UnitLite branch={branch} /> },
+      unidade: context.role === "broker" && brokerUnitControl
+        ? { id: "unidade", title: "Minha unidade", description: membership[0]?.name ?? "Troque sua unidade", node: brokerUnitControl }
+        : { id: "unidade", title: "Unidade", description: branch ? branch.name : "Unidades e distribuição", node: <UnitLite branch={branch} /> },
       disponibilidade: brokerAvailability ? { id: "disponibilidade", title: "Disponibilidade", description: "Pausa manual e horários para receber leads", node: <div className={compat.compat}><BrokerAvailabilitySettings windows={brokerAvailability.windows} schemaReady={brokerAvailability.availabilitySchemaReady} /></div> } : undefined,
       atendimento: canEditFeedback ? {
         id: "atendimento",
@@ -237,7 +251,7 @@ export default async function SettingsPage() {
         <SettingsTabs
           account={account}
           company={context.role === "director" ? company : undefined}
-          unit={<UnitTab branch={membership[0] ? { id: membership[0].id, name: membership[0].name, status: membership[0].status, acceptingLeads: membership[0].acceptingLeads, autoDistribute: membership[0].autoDistribute, createdAt: membership[0].createdAt } : null} currentRole={context.role} />}
+          unit={context.role === "broker" && brokerUnitControl ? brokerUnitControl : <UnitTab branch={membership[0] ? { id: membership[0].id, name: membership[0].name, status: membership[0].status, acceptingLeads: membership[0].acceptingLeads, autoDistribute: membership[0].autoDistribute, createdAt: membership[0].createdAt } : null} currentRole={context.role} />}
           availability={brokerAvailability ? <BrokerAvailabilitySettings windows={brokerAvailability.windows} schemaReady={brokerAvailability.availabilitySchemaReady} /> : undefined}
           atendimento={atendimento}
           whatsapp={whatsapp}

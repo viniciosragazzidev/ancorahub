@@ -695,3 +695,7 @@ Um interpretador estruturado lê o contexto recente antes da resposta e auxilia 
 # 06/11/2026 - Camada da faixa de WhatsApp desconectado
 
 A faixa fixa de conexão fica abaixo dos diálogos, preservando a confirmação de presença no plantão e o fluxo de obtenção do código de pareamento. Implementação em src/components/whatsapp/whatsapp-missing-banner.module.css.
+
+# 06/11/2026 - Autoatendimento para mudança de unidade do corretor (parcial)
+
+Corretor ativo pode mudar para outra unidade ativa da mesma empresa nas Configurações. Ação autenticada atualiza membership e broker profile em transação, limpa a relação de supervisão anterior e registra auditoria de origem/destino. Leads e cargo permanecem. O Super-admin pode desligar a capacidade globalmente. TypeScript passou; build de produção ficou pendente por compilação travada no worktree. DEC-170; implementação: docs/implementations/active/2026-11-06-broker-self-unit-change.md.
