@@ -889,13 +889,14 @@ export async function processQueuedLead(
   }
   // Pós-venda (24/11): o lead tirado de um corretor por falta de contato nunca volta para ele.
   // O evento "returned_to_queue" de origem "post_sale" guarda o corretor antigo; vale por 30 dias.
+  // Mesma regra para o vigia "Ninguém fica sem resposta" (origem "customer_waiting", 27/11).
   if (!excludeBrokerId && !lead.corretorId && lead.assignmentSource === "redistribution") {
     const [handoff] = await db.select({ previousOwnerId: schema.leadDistributionEvents.previousOwnerId })
       .from(schema.leadDistributionEvents)
       .where(and(
         eq(schema.leadDistributionEvents.tenantId, context.tenantId),
         eq(schema.leadDistributionEvents.leadId, leadId),
-        eq(schema.leadDistributionEvents.source, "post_sale"),
+        inArray(schema.leadDistributionEvents.source, ["post_sale", "customer_waiting"]),
         eq(schema.leadDistributionEvents.action, "returned_to_queue"),
         gte(schema.leadDistributionEvents.createdAt, new Date(Date.now() - 30 * 86_400_000)),
       ))

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { enqueueMetaTemplateMessage } from "@/features/communication-channels/outbound-service";
+import { isResponseGuardEnabled } from "@/features/customer-waiting/sweep";
 import { isNotificationCapabilityEnabled } from "@/features/notifications/queries";
 import { getUserNotificationPreferences } from "@/features/notifications/preferences";
 import { shouldDeliverNotification } from "@/features/notifications/preferences-core";
@@ -80,8 +81,12 @@ export async function runClientReturnedAlerts(now = new Date()): Promise<ClientR
       .where(and(eq(schema.auditLogs.entidade, "lead"), inArray(schema.auditLogs.entidadeId, leads.map((row) => row.leadId)), eq(schema.auditLogs.acao, CLIENT_RETURNED_AUDIT_ACTION))))
       .map((row) => row.leadId));
 
+    // "Ninguém fica sem resposta" (27/11): com o vigia novo ligado na empresa, o aviso de 15 min dele substitui este.
+    const guardByTenant = new Map<string, boolean>();
     for (const row of leads) {
       if (notified.has(row.leadId) || !row.brokerId || !row.assignedAt) continue;
+      if (!guardByTenant.has(row.tenantId)) guardByTenant.set(row.tenantId, await isResponseGuardEnabled(row.tenantId).catch(() => true));
+      if (guardByTenant.get(row.tenantId)) continue;
       try {
         // Marked first: a failure later never makes the same lead notify twice.
         await db.insert(schema.auditLogs).values({ id: randomUUID(), userId: row.brokerId, entidade: "lead", entidadeId: row.leadId, acao: CLIENT_RETURNED_AUDIT_ACTION, createdAt: now });

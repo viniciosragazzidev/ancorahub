@@ -46,6 +46,7 @@ export async function loadCustomerWaitingLeads(input: {
   lookbackDays: number;
   leadIds?: readonly string[];
   policy?: CustomerWaitingPolicy;
+  clockFloor?: Date | null;
 }): Promise<CustomerWaitingLead[]> {
   if (input.leadIds && !input.leadIds.length) return [];
   const since = new Date(input.now.getTime() - input.lookbackDays * 24 * 60 * 60 * 1000).toISOString();
@@ -99,7 +100,7 @@ export async function loadCustomerWaitingLeads(input: {
 
   const leads: CustomerWaitingLead[] = [];
   for (const [leadId, { head, messages }] of byLead) {
-    const assessment = assessCustomerWaiting({ messages, assignedAt: head.assigned_at, now: input.now, policy: input.policy });
+    const assessment = assessCustomerWaiting({ messages, assignedAt: head.assigned_at, now: input.now, policy: input.policy, clockFloor: input.clockFloor });
     if (!assessment) continue;
     leads.push({
       leadId,
