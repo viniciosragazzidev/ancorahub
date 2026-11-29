@@ -1,0 +1,115 @@
+/*
+ * Menu lateral da gestão no formato da Salte (28/11/2026): cópia 1:1 do artifact "Menu lateral"
+ * (https://claude.ai/artifact/XkE1Q8EkVPxpMvhasnt66S). Rail de 64px com as áreas e painel de 224px com as seções do
+ * grupo aberto. Tokens do Lite (.arc-venancor); o azul de ação marca só o grupo ativo.
+ */
+
+/* Largura do menu: rail (64) + painel (224). Recolhido, só o rail. */
+:global([data-slot="sidebar-wrapper"]):has(.root) {
+  --sidebar-width: 19rem !important; /* rail 80 + painel 224 */
+  --sidebar-width-icon: 5rem !important;
+}
+
+.root { font-family: var(--font-inter), Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
+.root :global([data-slot="sidebar-inner"]) { background: #fbfbfc; }
+
+.wrap { display: flex; width: 100%; height: 100%; min-height: 0; color: var(--foreground); }
+
+/* ------------------------------------------------------------------ rail */
+.rail {
+  width: 80px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 16px 0; background: var(--surface-muted, #f8f8f9); overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+}
+.rail::-webkit-scrollbar { display: none; }
+.logo {
+  width: 36px; height: 36px; flex: none; border-radius: 12px; overflow: hidden; margin-bottom: 4px;
+  display: grid; place-items: center; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border);
+}
+.logo img { width: 100%; height: 100%; object-fit: cover; }
+.logo img[data-fit="contain"] { width: 24px; height: 24px; object-fit: contain; }
+.plusWrap { position: relative; margin: 8px 0 16px; }
+.plus {
+  width: 36px; height: 36px; border-radius: 9999px; border: 0; background: var(--chat-action, oklch(62% 0.2 255)); color: #fff;
+  display: grid; place-items: center; cursor: pointer;
+}
+.plus:hover { background: var(--chat-action-strong, oklch(55% 0.21 258)); }
+.plus svg { width: 18px; height: 18px; }
+
+.ri {
+  position: relative; width: 80px; min-height: 64px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 4px 0; border: 0; background: transparent; font: inherit; color: var(--text-muted); text-decoration: none; cursor: pointer;
+}
+.ri .ic { position: relative; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--text-secondary); transition: background-color 160ms, color 160ms; }
+.ri .ic svg { width: 20px; height: 20px; }
+.ri:hover .ic { background: color-mix(in oklab, var(--surface) 70%, transparent); }
+.ri .lb { white-space: nowrap; font-size: 11px; font-weight: 500; line-height: 14px; }
+.ri[aria-current="page"] .ic { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); color: var(--chat-action-text, oklch(48% 0.2 258)); }
+.ri[aria-current="page"] .lb { color: var(--chat-action-text, oklch(48% 0.2 258)); font-weight: 500; }
+.ri[aria-current="page"]::before {
+  content: ""; position: absolute; left: 0; top: 16px; width: 3px; height: 24px; border-radius: 0 3px 3px 0;
+  background: var(--chat-action, oklch(62% 0.2 255));
+}
+.dot {
+  position: absolute; top: -7px; right: -11px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--surface-muted, #f8f8f9);
+  background: var(--chat-action, oklch(62% 0.2 255)); color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.railFoot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; }
+.ib {
+  width: 36px; height: 36px; flex: none; border-radius: 9999px; border: 0; background: transparent; color: var(--text-secondary);
+  display: grid; place-items: center; cursor: pointer;
+}
+.ib:hover { background: color-mix(in oklab, var(--surface) 70%, transparent); color: var(--foreground); }
+.ib svg { width: 18px; height: 18px; }
+.ibDuty { color: var(--success); }
+.ibDuty i { width: 10px; height: 10px; border-radius: 9999px; background: var(--success); }
+.avBtn { width: 36px; height: 36px; border: 0; padding: 2px; border-radius: 9999px; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.avBtn:hover { background: color-mix(in oklab, var(--surface) 70%, transparent); }
+
+/* ------------------------------------------------------------------ painel */
+.panel { width: 224px; flex: none; min-width: 0; display: flex; flex-direction: column; background: #ffffff; border-left: 1px solid rgb(16 16 40 / 0.07); border-right: 1px solid rgb(16 16 40 / 0.07); }
+.ph { display: flex; align-items: center; gap: 8px; height: 56px; flex: none; padding: 0 8px 0 12px; }
+.tenant { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.tenant > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tav { width: 24px; height: 24px; flex: none; border-radius: 9999px; background: var(--surface-muted); display: grid; place-items: center; font-size: 12px; color: var(--text-secondary); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; scrollbar-width: thin; }
+.sec { margin: 16px 12px 4px; font-size: 12px; color: var(--text-muted); font-weight: 400; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sec:first-child { margin-top: 4px; }
+.it {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 8px; padding: 0 10px; border-radius: 10px;
+  font-size: 14px; color: var(--text-secondary); text-decoration: none; transition: background-color 160ms, color 160ms;
+}
+.it svg { width: 16px; height: 16px; flex: none; }
+.it > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it:hover { background: var(--surface-muted, #f8f8f9); color: var(--foreground); }
+.it[aria-current="page"] { background: var(--surface-muted, #f8f8f9); color: var(--foreground); font-weight: 500; }
+.ct { margin-left: auto; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pf { flex: none; padding: 8px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+.duty { color: var(--success); }
+.duty i { width: 8px; height: 8px; flex: none; border-radius: 9999px; background: var(--success); }
+.pf .it { width: calc(100% - 16px); border: 0; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pf .it.duty { color: var(--success); }
+.pfSuper { padding: 0 8px; display: flex; flex-direction: column; gap: 6px; }
+
+/* Menu do "+" e do perfil */
+.menu {
+  position: absolute; z-index: 60; left: 44px; top: 0; min-width: 220px; padding: 6px; border-radius: 1.5rem; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: var(--shadow-floating, 0 16px 40px rgb(16 16 40 / 0.14)); display: flex; flex-direction: column;
+}
+.menuItem {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 9999px;
+  background: transparent; font: inherit; font-size: 14px; color: var(--foreground); text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.menuItem:hover { background: var(--surface-muted); color: var(--foreground); }
+.menuItem svg { width: 16px; height: 16px; flex: none; color: var(--text-secondary); }
+
+/* Recolhido: só o rail (o painel some). */
+:global([data-collapsible="icon"]) .panel { display: none; }
+
+/* Celular: gaveta com as duas colunas e alvos de 44px. */
+@media (max-width: 767px) {
+  .rail { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .it { min-height: 44px; }
+  .panel { flex: 1; width: auto; border-right: 0; }
+}

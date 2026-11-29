@@ -24,7 +24,7 @@
   --border-strong: #d4d4d4; /* Smoke */
   --accent: #f5f5f5;
   --hover: #f5f5f5;
-  --sidebar: #fafafa; /* Muted Alt Card */
+  --sidebar: #fbfbfc; /* mais claro (28/11/2026, menu no formato da Salte) */
   --sidebar-foreground: #171717; /* Charcoal */
   --ac-sidebar-active: #f5f5f5;
   --ac-shadow-frame: rgba(0, 0, 0, 0.05) 0px 1px 2px 0px; /* --shadow-subtle */
@@ -78,7 +78,7 @@
 }
 
 /* ------------------------------------------------------------------ moldura: fundo da sidebar + painel principal */
-[data-slot="sidebar-wrapper"]:has(> .arc-venancor[data-skin="diretor"]) { background: #fafafa; }
+[data-slot="sidebar-wrapper"]:has(> .arc-venancor[data-skin="diretor"]) { background: #fbfbfc; }
 :root.dark [data-slot="sidebar-wrapper"]:has(> .arc-venancor[data-skin="diretor"]) { background: #111111; }
 
 @media (min-width: 768px) {

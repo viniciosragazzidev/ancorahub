@@ -59,6 +59,7 @@ import { groupNavItems, resolveNavLocation, visibleNavAreas, type NavAreaId } fr
 import { useNavUser } from "@/components/navigation/nav-access";
 import { useNavCounts } from "@/components/navigation/use-nav-counts";
 import { describeNavCount, formatNavCount, sumNavCounts } from "@/shared/navigation/nav-counters";
+import { SalteSidebarBody, salteSidebarRootClass } from "@/components/navigation/salte-sidebar";
 
 type NavItemConfig = {
   id: NavAreaId;
@@ -88,7 +89,7 @@ const areaPresentation: Record<NavAreaId, Pick<NavItemConfig, "icon" | "iconTone
   erp: { icon: AreaIconErp, iconTone: "text-primary" },
 };
 
-export function CorreTopSidebar({ logoUrl, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, callAncoraEnabled = false, erpPaths = [] }: { logoUrl?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
+export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, callAncoraEnabled = false, erpPaths = [] }: { logoUrl?: string | null; tenantName?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
   const currentPathname = usePathname();
   const pathname = initialPathname ?? currentPathname;
   const { isMobile, setOpenMobile, state: sidebarState, toggleSidebar } = useSidebar();
@@ -239,6 +240,57 @@ export function CorreTopSidebar({ logoUrl, initialUser, initialPathname, initial
     } finally {
       window.location.href = "/login";
     }
+  }
+
+  // Gestão no Lite (28/11/2026): menu no formato da Salte, rail de áreas e painel com as seções do grupo.
+  if (directorLite) {
+    const accessUser = user ? { ...user, negotiationsEnabled, postSaleAuditEnabled, erpPaths } : null;
+    const visible = visibleNavAreas(accessUser);
+    const canSee = (areaId: NavAreaId, tabId: string) => visible.some((entry) => entry.area.id === areaId && entry.tabs.some((tab) => tab.id === tabId));
+    const quickActions = [
+      ...(canSee("leads", "leads") ? [{ id: "novo-lead", label: "Novo lead", href: "/leads?new=1" }] : []),
+      ...(canSee("financeiro", "lancamentos") ? [{ id: "novo-lancamento", label: "Novo lançamento", href: "/financeiro?novo=1" }] : []),
+    ];
+    const canOpenSettings = Boolean(roleKey && (user?.permissions?.includes("acessar_configuracoes") || user?.permissions?.includes("acessar_configuracoes_pessoais") || roleKey === "broker"));
+    return (
+      <Sidebar
+        data-slot="navigation-rail"
+        variant="sidebar"
+        collapsible="icon"
+        className={cn("sticky top-0 h-app max-h-app overflow-hidden select-none", salteSidebarRootClass)}
+      >
+        <SalteSidebarBody
+          areas={visible.map(({ area, href }) => ({ area, href }))}
+          accessUser={accessUser}
+          location={activeLocation}
+          counts={navCounts}
+          logoUrl={logoUrl}
+          tenantName={tenantName || "Âncora CRM"}
+          userName={userName}
+          userRole={userRole}
+          homeHref={user?.jobTitle === "marketing" ? "/marketing/campanhas" : "/dashboard"}
+          collapsed={sidebarState === "collapsed"}
+          isMobile={isMobile}
+          onNavigate={() => { if (isMobile) setOpenMobile(false); }}
+          onToggleCollapse={toggleSidebar}
+          onLogout={() => { void handleLogout(); }}
+          profileHref={user?.userProfileEnabled ? "/settings?tab=conta" : null}
+          settingsHref={canOpenSettings ? "/settings" : null}
+          showDutyArea={showDutyArea}
+          dutyActive={isPlantaoActive}
+          showAgent={!isOutsideManagerScope(roleKey ?? "", user?.jobTitle) && Boolean(user?.permissions?.includes("usar_agente_ia"))}
+          callAncoraEnabled={callAncoraEnabled}
+          callAncoraActive={pathname === "/call-ancora"}
+          quickActions={quickActions}
+          superAdmin={user?.isPlatformAdmin ? (
+            <>
+              <SuperAdminRoleSwitcher activeOverride={user.activeRoleOverride} compact />
+              <ViewAsButton state={{ canViewAs: true, viewingAs: null }} variant="sidebar" directorLite />
+            </>
+          ) : undefined}
+        />
+      </Sidebar>
+    );
   }
 
   return (
