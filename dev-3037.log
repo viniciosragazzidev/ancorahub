@@ -1,0 +1,264 @@
+▲ Next.js 16.2.10 (webpack)
+- Local:         http://localhost:3037
+- Network:       http://169.254.83.107:3037
+- Environments: .env.local
+✓ Ready in 1258ms
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\kyper\Desktop\Kyper\Projects\ancorahub\package-lock.json as the root directory.
+ To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.
+ Detected additional lockfiles: 
+   * C:\Users\kyper\Desktop\Kyper\Projects\ancorahub\.claude\worktrees\agent-a86448ffb905a2b00\package-lock.json
+
+
+{"type":"perf_span","requestId":"4531793d-1c23-438a-bc66-aa5e6a1b038a","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":1,"status":200}
+○ Compiling /dev/diretor-shell-real ...
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+ GET /dev/diretor-shell-real?tela=plantao 200 in 97s (next.js: 93s, proxy.ts: 334ms, application-code: 3.3s)
+{"type":"perf_span","requestId":"7dd3e324-0b37-4000-aca3-2e04465483c9","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":2,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao 200 in 1118ms (next.js: 15ms, proxy.ts: 688ms, application-code: 416ms)
+{"type":"perf_span","requestId":"9e6e048c-2524-4562-98b2-53bf327895ad","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"3843cdf2-7ef2-421b-b42b-8a5197b16782","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"7244a434-c39a-438f-8144-818619a87757","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"ec939ae3-34c2-42da-9f82-2abdef069e70","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+○ Compiling /api/internal/performance ...
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+{"type":"perf_span","requestId":"ec939ae3-34c2-42da-9f82-2abdef069e70","route":"internal/performance","span":"request.total","durationMs":78,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 17.3s (next.js: 17.0s, proxy.ts: 13ms, application-code: 283ms)
+{"type":"perf_span","requestId":"971f831c-140a-4b76-9dc7-98cb152fc4b1","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"6edd41e6-5dc3-4a31-86ce-b95eca191a0d","route":"/icon-192.png","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"88d7c628-0085-419c-9572-d1156e644dd9","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"b35008d6-2679-4081-ad26-564ca5529ff2","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e3628dc0-051f-4961-8a09-da467d1c9306","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"0d5f364c-a79e-457e-8133-4f77bd3239e3","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"8c6408bd-b55a-4ef4-af45-55e9be8fbc0b","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"24dfb157-ab1d-44e3-aa78-64e84234bfc8","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"0c1bbb96-3933-45e0-83d2-a5218dc5ab6e","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"971f831c-140a-4b76-9dc7-98cb152fc4b1","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 727ms (next.js: 6ms, proxy.ts: 548ms, application-code: 173ms)
+○ Compiling /api/nav-counts ...
+{"type":"perf_span","requestId":"b3ad0b5a-ce08-48fb-8cdd-c2c52e65a186","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"db_config","hostname":"aws-0-sa-east-1.pooler.supabase.com","isPooled":true,"poolMax":10,"driver":"postgres.js","prepare":false,"connectTimeoutSeconds":10,"idleTimeoutSeconds":30,"maxLifetimeSeconds":60,"transactionPooler":false,"statementTimeoutMs":30000,"env":"development"}
+ GET /api/nav-counts 200 in 14.1s (next.js: 13.2s, proxy.ts: 547ms, application-code: 304ms)
+ GET /dev/diretor-shell-real?tela=plantao 200 in 14.5s (next.js: 1003ms, proxy.ts: 13.2s, application-code: 301ms)
+{"type":"perf_span","requestId":"2c888263-7a68-4fca-a69a-1149c811e709","route":"/icon-192.png","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"0d94d282-7b56-4135-bc93-bf52e1e57fcc","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"cd522bad-68b9-49ac-b772-61e0ecd1a9c9","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d3ee0076-ed32-42b7-bcc7-4c4ada112e8f","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 1875ms (next.js: 605ms, proxy.ts: 74ms, application-code: 1196ms)
+{"type":"perf_span","requestId":"7647d627-ba5e-4e2d-8a76-f7a8ec654d6a","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao 200 in 3.8s (next.js: 9ms, proxy.ts: 1816ms, application-code: 2.0s)
+{"type":"perf_span","requestId":"31ddc09e-79f9-4fab-b6b6-ed8f486e3e5b","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"31ddc09e-79f9-4fab-b6b6-ed8f486e3e5b","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 336ms (next.js: 20ms, proxy.ts: 8ms, application-code: 308ms)
+{"type":"perf_span","requestId":"9b752be5-2a1c-4316-b870-61bb2dbf8d88","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao 200 in 4.3s (next.js: 1335ms, proxy.ts: 74ms, application-code: 2.9s)
+{"type":"perf_span","requestId":"351a8c26-4902-4b33-9045-1b92cc737f09","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"f4003bb3-2efd-4a28-81e5-469f443f9a48","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"c1efa8a3-cbcd-451d-b701-562075b1f730","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"c1efa8a3-cbcd-451d-b701-562075b1f730","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 249ms (next.js: 5ms, proxy.ts: 9ms, application-code: 235ms)
+{"type":"perf_span","requestId":"fe34af48-e29d-4198-bd29-1b820ce73573","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"fe34af48-e29d-4198-bd29-1b820ce73573","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 214ms (next.js: 19ms, proxy.ts: 10ms, application-code: 184ms)
+{"type":"perf_span","requestId":"b9f1fd13-5344-46dd-8147-f9c707472ef6","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 311ms (next.js: 9ms, proxy.ts: 5ms, application-code: 297ms)
+{"type":"perf_span","requestId":"2a2e7d2d-04a3-410f-8a1f-dd3b5db9277a","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 269ms (next.js: 3ms, proxy.ts: 7ms, application-code: 259ms)
+{"type":"perf_span","requestId":"857a205a-11fb-4786-a8f7-3d06d290fda3","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 167ms (next.js: 3ms, proxy.ts: 5ms, application-code: 158ms)
+{"type":"perf_span","requestId":"e2dc2213-e79e-4102-a7b3-785b5bdcb4e7","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 205ms (next.js: 3ms, proxy.ts: 9ms, application-code: 194ms)
+{"type":"perf_span","requestId":"17f772be-cae8-4510-9465-3e6a38e5c624","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 169ms (next.js: 3ms, proxy.ts: 4ms, application-code: 162ms)
+{"type":"perf_span","requestId":"957f758b-a3b7-4020-8597-b557fa0bbfb5","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 310ms (next.js: 3ms, proxy.ts: 4ms, application-code: 303ms)
+{"type":"perf_span","requestId":"b9c758f4-4489-43b9-a8ad-4418a3a8e928","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+ GET /api/nav-counts 200 in 221ms (next.js: 2ms, proxy.ts: 6ms, application-code: 213ms)
+{"type":"perf_span","requestId":"51c894ad-3b99-472a-960c-373bed26a247","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 201ms (next.js: 3ms, proxy.ts: 8ms, application-code: 191ms)
+{"type":"perf_span","requestId":"8ec37675-87cb-4721-a562-d268c6c6a74c","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 243ms (next.js: 3ms, proxy.ts: 9ms, application-code: 231ms)
+{"type":"perf_span","requestId":"e008611d-2cb0-4e2b-99a3-bff71bd140bc","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 252ms (next.js: 3ms, proxy.ts: 7ms, application-code: 243ms)
+{"type":"perf_span","requestId":"437e145c-7a62-4a94-a32d-e3d5bfb10b70","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 235ms (next.js: 4ms, proxy.ts: 5ms, application-code: 227ms)
+{"type":"perf_span","requestId":"fcde8585-bc28-4f17-8605-204b48422b65","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 184ms (next.js: 4ms, proxy.ts: 8ms, application-code: 172ms)
+{"type":"perf_span","requestId":"c59002ad-31e6-4b2c-896b-424f31ba9795","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 262ms (next.js: 5ms, proxy.ts: 10ms, application-code: 246ms)
+{"type":"perf_span","requestId":"287944ef-208f-4a23-999e-8d469a5c319e","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 249ms (next.js: 3ms, proxy.ts: 7ms, application-code: 239ms)
+{"type":"perf_span","requestId":"13f5d3b1-84c6-4893-8fcd-1b6d53daf251","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 262ms (next.js: 5ms, proxy.ts: 8ms, application-code: 248ms)
+{"type":"perf_span","requestId":"f351e15b-2544-421c-b3cd-9382f120a44b","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 209ms (next.js: 4ms, proxy.ts: 7ms, application-code: 198ms)
+{"type":"perf_span","requestId":"57a580b8-b265-4b82-9e02-67ffba449149","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ POST /dev/diretor-shell-real?tela=plantao 200 in 1899ms (next.js: 4ms, proxy.ts: 5ms, application-code: 1890ms)
+  └─ ƒ getBrokerOccurrenceLeadsAction("00000000-0000-4000-8000-0000000000aa", "br-3") in 20ms ..//src/features/lead-distribution/duty-actions.ts
+{"type":"perf_span","requestId":"7639ed32-cda3-466e-87ef-f83f9b165113","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"3a5bb7f7-f07b-418c-8860-f15312f4be53","route":"/api/duty/presence/photo","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"08e8021f-c1e6-433c-9eed-31b3d8e7da99","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 253ms (next.js: 10ms, proxy.ts: 18ms, application-code: 224ms)
+○ Compiling /api/duty/presence/photo ...
+{"type":"perf_span","requestId":"ae0fcef1-79ff-46fb-ba92-b5d48cd455da","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":1,"status":200}
+ GET /api/duty/presence/photo?id=photo-1 401 in 18.5s (next.js: 18.2s, proxy.ts: 18ms, application-code: 267ms)
+{"type":"perf_span","requestId":"4e75e520-f7ae-430c-a4b2-c4e63ba97983","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ POST /dev/diretor-shell-real?tela=plantao 200 in 21.0s (next.js: 659ms, proxy.ts: 18.5s, application-code: 1912ms)
+  └─ ƒ getBrokerDayHistoryAction("00000000-0000-4000-8000-0000000000aa", "br-3") in 18ms ..//src/features/lead-distribution/duty-actions.ts
+{"type":"perf_span","requestId":"325d1a57-cfc7-4df1-b8e9-ff3a1ffb7785","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ POST /dev/diretor-shell-real?tela=plantao 200 in 1858ms (next.js: 11ms, proxy.ts: 1589ms, application-code: 258ms)
+  └─ ƒ getDutyAvailableLeadsAction("00000000-0000-4000-8000-0000000000aa", "plantao") in 7ms ..//src/features/lead-distribution/duty-actions.ts
+{"type":"perf_span","requestId":"2a5c544f-f002-4ef9-80ab-75b0cac0eb23","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d5dab8bc-d7fa-4e4d-ab07-c1025ba314a9","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2a5c544f-f002-4ef9-80ab-75b0cac0eb23","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 217ms (next.js: 16ms, proxy.ts: 12ms, application-code: 188ms)
+{"type":"perf_span","requestId":"d5dab8bc-d7fa-4e4d-ab07-c1025ba314a9","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 464ms (next.js: 207ms, proxy.ts: 12ms, application-code: 244ms)
+{"type":"perf_span","requestId":"3bea55eb-4f8f-4e32-b8f5-98cbebecefc1","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao&desde=custom&desdeEm=2026-11-26T18:00 200 in 6.3s (next.js: 6ms, proxy.ts: 3.5s, application-code: 2.8s)
+{"type":"perf_span","requestId":"623429ef-f0d2-4b1b-a12b-408d9df52c40","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"fb2cd8ed-e39b-4c7d-a8a8-31da89396dba","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"617759b8-9c02-469f-a165-197da5668107","route":"/api/internal/performance","span":"middleware.total","durationMs":5,"status":200}
+{"type":"perf_span","requestId":"617759b8-9c02-469f-a165-197da5668107","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 873ms (next.js: 61ms, proxy.ts: 166ms, application-code: 647ms)
+{"type":"perf_span","requestId":"c92f019c-6ad8-4450-a45a-e11fbe7bad7f","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"c92f019c-6ad8-4450-a45a-e11fbe7bad7f","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 266ms (next.js: 2ms, proxy.ts: 5ms, application-code: 259ms)
+{"type":"perf_span","requestId":"081d8a28-6cf8-4b2d-af19-ec51a8f82341","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 295ms (next.js: 38ms, proxy.ts: 7ms, application-code: 250ms)
+{"type":"perf_span","requestId":"6b3a2d63-4b32-44b7-98ff-e693afd33128","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 277ms (next.js: 3ms, proxy.ts: 6ms, application-code: 268ms)
+{"type":"perf_span","requestId":"d41697b7-1be9-49e6-a360-411fa429e1ba","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 246ms (next.js: 4ms, proxy.ts: 11ms, application-code: 231ms)
+{"type":"perf_span","requestId":"efeddcbb-90f0-4066-86ad-f969b2e6fc08","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 238ms (next.js: 3ms, proxy.ts: 5ms, application-code: 230ms)
+{"type":"perf_span","requestId":"32a04016-2734-4b7a-9db6-31d4950d2803","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 298ms (next.js: 6ms, proxy.ts: 5ms, application-code: 287ms)
+{"type":"perf_span","requestId":"0de9abb1-ac82-4923-aa69-5b321dc24f0c","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+ GET /api/nav-counts 200 in 449ms (next.js: 3ms, proxy.ts: 5ms, application-code: 441ms)
+{"type":"perf_span","requestId":"2cc2586e-eead-4c68-b68e-c442d726d6b8","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":1,"status":200}
+{"type":"perf_span","requestId":"376bb7ce-fbea-45b0-a07f-e2ec20c48c47","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao&desde=custom&desdeEm=2026-11-26T18%3A00 200 in 4.1s (next.js: 1687ms, proxy.ts: 2.0s, application-code: 366ms)
+{"type":"perf_span","requestId":"2b0eb06e-1816-4c93-aa67-e0adbca4f6e1","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2b0eb06e-1816-4c93-aa67-e0adbca4f6e1","route":"internal/performance","span":"request.total","durationMs":4,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 446ms (next.js: 29ms, proxy.ts: 25ms, application-code: 392ms)
+{"type":"perf_span","requestId":"a9e0a0f4-ce63-44c2-b1c1-a0d09ce088d7","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao&desde=custom&desdeEm=2026-11-26T18:00 200 in 5.5s (next.js: 830ms, proxy.ts: 1024ms, application-code: 3.7s)
+{"type":"perf_span","requestId":"8eaccae5-d7e8-4b6f-bc33-121e2cb5cba5","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"7452f546-4bc0-434d-9529-0d3768c4b39e","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2ac3478b-023b-42cd-af58-e6a0b353cb1c","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2ac3478b-023b-42cd-af58-e6a0b353cb1c","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 522ms (next.js: 9ms, proxy.ts: 17ms, application-code: 495ms)
+{"type":"perf_span","requestId":"8cc02f7e-4e18-4807-bf26-7e0948ed7f81","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"8cc02f7e-4e18-4807-bf26-7e0948ed7f81","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 559ms (next.js: 27ms, proxy.ts: 26ms, application-code: 505ms)
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+{"type":"perf_span","requestId":"6d6f2193-b72b-41c9-b63f-c0ac169dc9ee","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"3015389f-8c6b-4dd6-9f4f-906c3e3a66e7","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 528ms (next.js: 52ms, proxy.ts: 14ms, application-code: 463ms)
+{"type":"perf_span","requestId":"e7a9cc20-ac86-4d70-8980-d34a83c20b53","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 314ms (next.js: 4ms, proxy.ts: 12ms, application-code: 298ms)
+{"type":"perf_span","requestId":"160f7088-e9c7-4a46-adb5-5d1c72cab936","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 284ms (next.js: 4ms, proxy.ts: 5ms, application-code: 276ms)
+{"type":"perf_span","requestId":"9bcfbc15-69f0-46b7-9c89-13085e4a6018","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 321ms (next.js: 8ms, proxy.ts: 5ms, application-code: 308ms)
+{"type":"perf_span","requestId":"8d543721-a21f-4af9-ac2e-8cf82c7c65ac","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 310ms (next.js: 6ms, proxy.ts: 10ms, application-code: 294ms)
+{"type":"perf_span","requestId":"776dce86-fff5-4f45-93fe-938ca94b8963","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 1257ms (next.js: 4ms, proxy.ts: 13ms, application-code: 1240ms)
+{"type":"perf_span","requestId":"0f7d7215-388b-41c6-a9d7-5f4ecc6e8d54","route":"/api/nav-counts","span":"middleware.total","durationMs":1,"status":200}
+ GET /api/nav-counts 200 in 345ms (next.js: 9ms, proxy.ts: 8ms, application-code: 328ms)
+{"type":"perf_span","requestId":"98c59a41-45e7-4157-a16a-9830fb6529bd","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 284ms (next.js: 4ms, proxy.ts: 11ms, application-code: 269ms)
+{"type":"perf_span","requestId":"72120862-4a3c-4bec-9318-7a8624b6639e","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 300ms (next.js: 5ms, proxy.ts: 12ms, application-code: 283ms)
+{"type":"perf_span","requestId":"28f73da8-7906-4f6d-a789-827cbd870fb2","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"23781115-eb5f-4b7f-93a4-f7ac08dcff9a","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 674ms (next.js: 405ms, proxy.ts: 20ms, application-code: 249ms)
+ GET /dev/diretor-shell-real?tela=plantao&desde=custom&desdeEm=2026-11-26T17%3A30 200 in 689ms (next.js: 11ms, proxy.ts: 19ms, application-code: 659ms)
+{"type":"perf_span","requestId":"08f4fec4-a2c8-41d4-9b3c-bfa0849ac51f","route":"/icon-192.png","span":"middleware.total","durationMs":1,"status":200}
+{"type":"perf_span","requestId":"30959607-d680-428e-9a91-a28d92d8c578","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 394ms (next.js: 7ms, proxy.ts: 12ms, application-code: 376ms)
+{"type":"perf_span","requestId":"94a74850-3053-408d-bb9a-032f9debfcc0","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao&historico=1 200 in 393ms (next.js: 4ms, proxy.ts: 8ms, application-code: 381ms)
+{"type":"perf_span","requestId":"cf913416-59d8-42d3-b062-3c3f482226bc","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"cf913416-59d8-42d3-b062-3c3f482226bc","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 279ms (next.js: 6ms, proxy.ts: 9ms, application-code: 264ms)
+{"type":"perf_span","requestId":"cae0b918-0934-49af-8fe9-2e36499f0da9","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"245079c4-95e2-4287-ac98-32a51ce95358","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"37f81c3a-9042-47b9-ba5c-29f54fdba3d9","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"c0ca11f4-d2a2-4ca3-8a75-36e5458932f3","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"c0ca11f4-d2a2-4ca3-8a75-36e5458932f3","route":"internal/performance","span":"request.total","durationMs":3,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 322ms (next.js: 6ms, proxy.ts: 12ms, application-code: 305ms)
+{"type":"perf_span","requestId":"52f1b1d5-852b-4418-b483-6a784fa02918","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"52f1b1d5-852b-4418-b483-6a784fa02918","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 344ms (next.js: 8ms, proxy.ts: 13ms, application-code: 323ms)
+{"type":"perf_span","requestId":"f36274be-de08-4b9f-9900-fa1181bf220c","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+ GET /api/nav-counts 200 in 306ms (next.js: 3ms, proxy.ts: 8ms, application-code: 295ms)
+{"type":"perf_span","requestId":"21f097f0-d1e7-41de-ac34-64fc150e8bbd","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 353ms (next.js: 7ms, proxy.ts: 9ms, application-code: 336ms)
+{"type":"perf_span","requestId":"ae3be06c-6175-42ae-a3ef-9d670d0ddd15","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 297ms (next.js: 8ms, proxy.ts: 6ms, application-code: 284ms)
+{"type":"perf_span","requestId":"acaffc12-a0cb-4080-b3a4-de3aab6fe3b1","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 292ms (next.js: 5ms, proxy.ts: 10ms, application-code: 277ms)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+{"type":"perf_span","requestId":"ec71956f-f14d-4be3-9e91-08ef08c320e0","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"78674dac-7e2d-453a-9129-a982fe317d9a","route":"/api/nav-counts","span":"middleware.total","durationMs":6,"status":200}
+{"type":"perf_span","requestId":"25fab50e-f656-4cfd-a554-6718f0828075","route":"/api/nav-counts","span":"middleware.total","durationMs":5,"status":200}
+{"type":"perf_span","requestId":"b4486128-663a-4930-9098-a9bffa89749a","route":"/api/nav-counts","span":"middleware.total","durationMs":5,"status":200}
+{"type":"perf_span","requestId":"0cd11353-0ca4-4f3e-a093-3ce5d9036a9c","route":"/api/nav-counts","span":"middleware.total","durationMs":5,"status":200}
+ GET /api/nav-counts 200 in 1098ms (next.js: 146ms, proxy.ts: 223ms, application-code: 728ms)
+{"type":"perf_span","requestId":"049e2562-d5cd-4047-8682-a931f0b0bb83","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"b60491cb-3059-4402-a4f2-213013e4850b","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ POST /dev/diretor-shell-real?tela=plantao&historico=1 200 in 1704ms (next.js: 8ms, proxy.ts: 6ms, application-code: 1690ms)
+  └─ ƒ getBrokerDayHistoryAction("00000000-0000-4000-8000-0000000000aa", "br-0", "2026-11-20") in 25ms ..//src/features/lead-distribution/duty-actions.ts
+{"type":"perf_span","requestId":"ff7b7d64-a852-4620-b607-3248c9d35719","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"4692177b-0135-404f-8ffd-723e2bff566a","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 280ms (next.js: 8ms, proxy.ts: 13ms, application-code: 258ms)
+ GET /dev/diretor-shell-real?tela=plantao&historico=1 200 in 662ms (next.js: 9ms, proxy.ts: 11ms, application-code: 642ms)
+{"type":"perf_span","requestId":"a3ae0695-9f8d-4909-ae31-e69902524ade","route":"/icon-192.png","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"18973c28-20fd-4e99-98e3-5c8b973f2b09","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 309ms (next.js: 7ms, proxy.ts: 7ms, application-code: 294ms)
+{"type":"perf_span","requestId":"76fbea3a-ea2d-4613-ae7f-7474afef970d","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"70a1577b-44a0-4d6c-b5e5-e14914488afe","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"74b14bd4-dea4-405e-8236-6acfdca9a0bb","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"a40a2e29-e63b-4bad-878d-ceed54a6a721","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d570fbbb-aeb9-4393-a796-2861619fee5c","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"16125285-5dfb-4a9a-857c-f2ab6c979787","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 2.3s (next.js: 346ms, proxy.ts: 232ms, application-code: 1718ms)
+ POST /dev/diretor-shell-real?tela=plantao&historico=1 200 in 2.3s (next.js: 935ms, proxy.ts: 233ms, application-code: 1160ms)
+  └─ ƒ getBrokerDayHistoryAction("00000000-0000-4000-8000-0000000000aa", "br-9", "2026-11-20") in 46ms ..//src/features/lead-distribution/duty-actions.ts
+{"type":"perf_span","requestId":"8dbf9df1-a171-4e82-97a1-4a61898f884a","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao&historico=1 200 in 258ms (next.js: 3ms, proxy.ts: 5ms, application-code: 251ms)
+{"type":"perf_span","requestId":"ba9c2f4c-4d23-406b-98f8-9b5ecd5506d4","route":"/icon-192.png","span":"middleware.total","durationMs":0,"status":200}
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (165kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+[?25h
