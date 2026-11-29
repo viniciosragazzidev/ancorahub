@@ -1,0 +1,247 @@
+▲ Next.js 16.2.10 (webpack)
+- Local:         http://localhost:3041
+- Network:       http://169.254.83.107:3041
+- Environments: .env.local
+✓ Ready in 1456ms
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\kyper\Desktop\Kyper\Projects\ancorahub\package-lock.json as the root directory.
+ To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.
+ Detected additional lockfiles: 
+   * C:\Users\kyper\Desktop\Kyper\Projects\ancorahub\.claude\worktrees\agent-a23b73c96adbef64a\package-lock.json
+
+
+○ Compiling proxy ...
+{"type":"perf_span","requestId":"4fd12289-3433-42b1-a49f-c875fb4ad9ea","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":2,"status":200}
+○ Compiling /dev/diretor-shell-real ...
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+ GET /dev/diretor-shell-real?tela=distribuicao 200 in 65s (next.js: 55s, proxy.ts: 454ms, application-code: 9.1s)
+{"type":"perf_span","requestId":"dfb840ca-0a83-4723-aa21-af9b4d705e87","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":1,"status":200}
+ GET /dev/diretor-shell-real?tela=distribuicao 200 in 657ms (next.js: 10ms, proxy.ts: 378ms, application-code: 270ms)
+{"type":"perf_span","requestId":"00725843-e7dd-4192-a5ba-611dd409bb80","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"4a402673-5e30-43b8-b405-4fb923687612","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d6b571b6-168e-4a6e-a0ef-b9ce3ea909c1","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"3e9e3453-4599-4a87-93df-63f1f45b5fcd","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"50df52f0-7dd4-41eb-9c9e-2d31dcab04f4","route":"/icon-192.png","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=distribuicao 200 in 338ms (next.js: 7ms, proxy.ts: 13ms, application-code: 319ms)
+{"type":"perf_span","requestId":"22958245-c140-43d2-a8d3-96b3e0476c31","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"1b6aec31-a494-43f1-a236-b5abf650ec65","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e02d2cac-9746-47b4-b160-acf3c3d01f02","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"8eb2e5cb-ef8e-4de5-9623-8fb01e5e2bb5","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+○ Compiling /api/internal/performance ...
+{"type":"perf_span","requestId":"8eb2e5cb-ef8e-4de5-9623-8fb01e5e2bb5","route":"internal/performance","span":"request.total","durationMs":83,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 8.9s (next.js: 8.6s, proxy.ts: 10ms, application-code: 308ms)
+{"type":"perf_span","requestId":"2f6a8c97-a8ee-4aef-a940-03421cda575d","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=distribuicao 200 in 2.3s (next.js: 839ms, proxy.ts: 15ms, application-code: 1409ms)
+{"type":"perf_span","requestId":"5617e841-e4e7-4118-8248-a970fcab896a","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"5617e841-e4e7-4118-8248-a970fcab896a","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 341ms (next.js: 12ms, proxy.ts: 29ms, application-code: 301ms)
+{"type":"perf_span","requestId":"74c1b7f0-920a-4ec2-add5-7dd5550eefe3","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"42dca4a0-d0af-4036-8edd-97a1ee8a012a","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"40701ac8-3bea-4d86-8c18-e230ef868d7b","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+○ Compiling /api/nav-counts ...
+{"type":"db_config","hostname":"aws-0-sa-east-1.pooler.supabase.com","isPooled":true,"poolMax":10,"driver":"postgres.js","prepare":false,"connectTimeoutSeconds":10,"idleTimeoutSeconds":30,"maxLifetimeSeconds":60,"transactionPooler":false,"statementTimeoutMs":30000,"env":"development"}
+ GET /api/nav-counts 200 in 11.0s (next.js: 10.4s, proxy.ts: 16ms, application-code: 538ms)
+{"type":"perf_span","requestId":"92f9b6f5-230b-4f88-859b-66af56c894bf","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantoes 200 in 4.2s (next.js: 792ms, proxy.ts: 10ms, application-code: 3.4s)
+{"type":"perf_span","requestId":"8923dea6-d282-46e1-bb9e-35a0958d811a","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"3b141a0e-3f25-42bd-b447-8fd6e7a12284","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"8923dea6-d282-46e1-bb9e-35a0958d811a","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 789ms (next.js: 28ms, proxy.ts: 20ms, application-code: 741ms)
+{"type":"perf_span","requestId":"3b141a0e-3f25-42bd-b447-8fd6e7a12284","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 1058ms (next.js: 775ms, proxy.ts: 20ms, application-code: 263ms)
+{"type":"perf_span","requestId":"7d5f0917-5861-4edf-9ead-4e7d351f1612","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2305db9c-6fcd-4376-9fa2-73ff6eeed315","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"acc0505c-b753-4e4c-92ad-b55474a35d18","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"b6f2da4a-c63b-4d8f-85da-e44bc5b34548","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"b6f2da4a-c63b-4d8f-85da-e44bc5b34548","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 426ms (next.js: 9ms, proxy.ts: 25ms, application-code: 392ms)
+{"type":"perf_span","requestId":"669b7b1c-68e9-4c95-839a-9bbbbc3c4b6e","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"669b7b1c-68e9-4c95-839a-9bbbbc3c4b6e","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 827ms (next.js: 21ms, proxy.ts: 39ms, application-code: 768ms)
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+{"type":"perf_span","requestId":"7b22ec37-d73e-46d3-b881-a911e8bc3a55","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"b88b754a-ce88-4332-bfe3-66d2aaefa9dc","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"27dd39ef-e6a6-4b9e-9dff-bd22eab31f4a","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 498ms (next.js: 8ms, proxy.ts: 21ms, application-code: 469ms)
+{"type":"perf_span","requestId":"3b37bb12-33dc-4363-a32d-b994fcfa07a7","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"f3c7b744-3928-4e7a-b3a9-91208d2a0e65","route":"/api/internal/performance","span":"middleware.total","durationMs":5,"status":200}
+{"type":"perf_span","requestId":"75a860e0-a9c9-4cda-b4ff-ba31cbdee852","route":"/api/internal/performance","span":"middleware.total","durationMs":5,"status":200}
+{"type":"perf_span","requestId":"f3c7b744-3928-4e7a-b3a9-91208d2a0e65","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 697ms (next.js: 101ms, proxy.ts: 55ms, application-code: 541ms)
+{"type":"perf_span","requestId":"75a860e0-a9c9-4cda-b4ff-ba31cbdee852","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 935ms (next.js: 589ms, proxy.ts: 118ms, application-code: 228ms)
+{"type":"perf_span","requestId":"049537d7-806b-4183-8be4-499ca8f5b643","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantao 200 in 2.0s (next.js: 11ms, proxy.ts: 12ms, application-code: 1994ms)
+{"type":"perf_span","requestId":"309bb908-8af2-4356-ae99-e2af73f56563","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e09cf3ef-5bc3-42e8-a640-ebbca128d416","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2fa68d12-b964-429e-a30a-ab1f069014fd","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2fa68d12-b964-429e-a30a-ab1f069014fd","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 223ms (next.js: 5ms, proxy.ts: 9ms, application-code: 209ms)
+{"type":"perf_span","requestId":"d50ba818-4890-4bd3-a61d-4ec0ee656efb","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d50ba818-4890-4bd3-a61d-4ec0ee656efb","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 208ms (next.js: 4ms, proxy.ts: 11ms, application-code: 193ms)
+{"type":"perf_span","requestId":"7f1085cf-3324-4f50-9083-e7a6cdf6e490","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"33bc517b-6392-479a-8892-14007bb6d419","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+ GET /api/nav-counts 200 in 408ms (next.js: 5ms, proxy.ts: 10ms, application-code: 393ms)
+ GET /api/nav-counts 200 in 411ms (next.js: 201ms, proxy.ts: 10ms, application-code: 199ms)
+{"type":"perf_span","requestId":"4a9ccee1-a7d8-4383-baf6-4ae2b094ee9f","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=filas 200 in 898ms (next.js: 5ms, proxy.ts: 8ms, application-code: 885ms)
+{"type":"perf_span","requestId":"982d7576-2dfb-438d-8451-4b037a21e729","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"184578b5-bf44-4677-a18e-ba7b693459ba","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"982d7576-2dfb-438d-8451-4b037a21e729","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 310ms (next.js: 16ms, proxy.ts: 19ms, application-code: 275ms)
+{"type":"perf_span","requestId":"184578b5-bf44-4677-a18e-ba7b693459ba","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 528ms (next.js: 296ms, proxy.ts: 19ms, application-code: 213ms)
+{"type":"perf_span","requestId":"6bceef36-c355-4cbf-8cd6-a6f55b17e0f0","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"26f118bd-2b39-4a81-a9f8-515c8625b4dc","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"dcb7f743-33fd-4388-8790-ca07687c83a5","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"dec43d38-f6f6-43e8-9546-b44988b6b520","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"f60b80c9-e2ba-472d-b126-7971e661402d","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"dec43d38-f6f6-43e8-9546-b44988b6b520","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 201ms (next.js: 3ms, proxy.ts: 13ms, application-code: 184ms)
+{"type":"perf_span","requestId":"f60b80c9-e2ba-472d-b126-7971e661402d","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 367ms (next.js: 191ms, proxy.ts: 14ms, application-code: 162ms)
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+{"type":"perf_span","requestId":"e8ce5c0b-979e-485c-a1ab-98b0b90fa618","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 169ms (next.js: 3ms, proxy.ts: 6ms, application-code: 160ms)
+{"type":"perf_span","requestId":"717b1f09-e592-4ea6-b2e4-da7c76409357","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=distribuicao 200 in 1419ms (next.js: 10ms, proxy.ts: 17ms, application-code: 1392ms)
+{"type":"perf_span","requestId":"896c3c74-7e7b-4325-bd30-79dff20b540f","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"2a49e567-694d-4e88-9264-01ccb84efa76","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+{"type":"perf_span","requestId":"2a49e567-694d-4e88-9264-01ccb84efa76","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 994ms (next.js: 402ms, proxy.ts: 24ms, application-code: 568ms)
+{"type":"perf_span","requestId":"896c3c74-7e7b-4325-bd30-79dff20b540f","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 1245ms (next.js: 978ms, proxy.ts: 24ms, application-code: 243ms)
+{"type":"perf_span","requestId":"9f145681-7cd2-4019-a7ad-22aa14a53899","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"de67f331-5c79-4f77-8873-9883b993b5e5","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d35d1add-1c78-4a9b-a22e-52c3e1167bb5","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (170kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+{"type":"perf_span","requestId":"3e8fc432-3d9b-486d-afb4-a85e978a6616","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"3e8fc432-3d9b-486d-afb4-a85e978a6616","route":"internal/performance","span":"request.total","durationMs":3,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 1357ms (next.js: 67ms, proxy.ts: 826ms, application-code: 464ms)
+{"type":"perf_span","requestId":"196d7ee7-3279-4bbe-828f-02ea07643cda","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"196d7ee7-3279-4bbe-828f-02ea07643cda","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 202ms (next.js: 12ms, proxy.ts: 14ms, application-code: 176ms)
+{"type":"perf_span","requestId":"d48e6648-85a7-4a62-9d70-287dec71b757","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"627543e2-fe5b-41e9-a75f-e63af96f4c9d","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"047c7db9-1504-45f9-b33f-c26ea10b4f73","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 368ms (next.js: 4ms, proxy.ts: 8ms, application-code: 356ms)
+ GET /dev/diretor-shell-real?tela=plantoes 200 in 474ms (next.js: 164ms, proxy.ts: 8ms, application-code: 303ms)
+{"type":"perf_span","requestId":"4802d955-d841-40e3-83f0-477d20e24e2c","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"4802d955-d841-40e3-83f0-477d20e24e2c","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 181ms (next.js: 9ms, proxy.ts: 9ms, application-code: 163ms)
+{"type":"perf_span","requestId":"bfcc0769-eae6-4414-9b7f-3c557878493a","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"532ba6a2-9f43-4c95-8f56-dd816d1432b4","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"453734fb-13f5-416d-a61f-9bbb900abf04","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"8c447050-90f8-4f86-a727-908a0ea74086","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"97e014c2-39a6-46b3-ac23-0b1eaab224fd","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"8c447050-90f8-4f86-a727-908a0ea74086","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 208ms (next.js: 4ms, proxy.ts: 10ms, application-code: 195ms)
+{"type":"perf_span","requestId":"97e014c2-39a6-46b3-ac23-0b1eaab224fd","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 405ms (next.js: 203ms, proxy.ts: 10ms, application-code: 193ms)
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+[browser] Uncaught Error: Hydration failed because the server rendered text didn't match the client. As a result this tree will be regenerated on the client. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <DutyQueueOrderBoard previews={[...]} canReorder={true}>
+      <section className="plantoes-1..." aria-labelledby="duty-queue...">
+        <h3>
+        <div className="plantoes-1...">
+          <article className="plantoes-1...">
+            <div>
+            <TurnStrip1a1 preview={{...}} nextName="Vitória Au..." reduceMotion={false}>
+              <div className="plantoes-1..." role="group" aria-label="Vez no Ade...">
+                <div className="plantoes-1..." data-turn="previous">
+                  <span>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <PresenceChild isPresent={true} initial={false} custom={undefined} presenceAffectsLayout={true} ...>
+                      <PopChild pop={true} isPresent={true} anchorX="left" anchorY="top" root={undefined}>
+                        <PopChildMeasure isPresent={true} childRef={{current:null}} sizeRef={{...}} pop={true}>
+                          <motion.span initial={{opacity:0,x:16}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-16}} ...>
+                            <span style={{opacity:1, ...}} ref={function useMotionRef.useCallback}>
+                              <span>
+                              <span className="plantoes-1a1_turnDetail___kMMi">
++                               Aceitou · 02:11
+-                               Aceitou · 02:09
+                ...
+            ...
+          ...
+        ...
+
+    at <unknown> (https://react.dev/link/hydration-mismatch)
+    at <unknown> (+                               Aceitou · 02:11)
+    at <unknown> (-                               Aceitou · 02:9)
+    at span (<anonymous>)
+    at eval (src\app\(dashboard)\leads\distribuicao\plantao\_components\duty-queue-order-board.tsx:227:15)
+    at Array.map (<anonymous>)
+    at TurnStrip1a1 (src\app\(dashboard)\leads\distribuicao\plantao\_components\duty-queue-order-board.tsx:221:14)
+    at eval (src\app\(dashboard)\leads\distribuicao\plantao\_components\duty-queue-order-board.tsx:373:39)
+    at Array.map (<anonymous>)
+    at DutyQueueOrderBoard (src\app\(dashboard)\leads\distribuicao\plantao\_components\duty-queue-order-board.tsx:351:118)
+    at DutyOperationsWorkspace (src\app\(dashboard)\leads\distribuicao\plantao\_components\duty-operations-workspace.tsx:2231:11)
+    at PlantoesShellScreen (src\app\dev\diretor-shell-real\plantoes-screen.tsx:121:9)
+    at DirectorShellRealPage (src\app\dev\diretor-shell-real\page.tsx:350:9)
+  225 |             <motion.span key={slot.id ?? "empty"} initial={reduceMotion ? false : { opaci...
+  226 |               <span className={pl.turnName}>{slot.name ?? "Sem corretor"}</span>
+> 227 |               <span className={pl.turnDetail}>{slot.detail}</span>
+      |               ^
+  228 |             </motion.span>
+  229 |           </AnimatePresence>
+  230 |         </div>
+{"type":"perf_span","requestId":"aa78d463-c223-4ed0-9d9b-5fd81b734fea","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 188ms (next.js: 3ms, proxy.ts: 7ms, application-code: 177ms)
+⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+{"type":"perf_span","requestId":"9948b273-d8c7-4620-a8c8-5ca872e3e8d9","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"c024303e-65ea-4023-b877-578c186eea7f","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantoes 200 in 3.3s (next.js: 1311ms, proxy.ts: 1767ms, application-code: 217ms)
+{"type":"perf_span","requestId":"a81dcc77-21f4-4a8a-9e86-5aa96691f9d5","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"a81dcc77-21f4-4a8a-9e86-5aa96691f9d5","route":"internal/performance","span":"request.total","durationMs":2,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 204ms (next.js: 16ms, proxy.ts: 9ms, application-code: 179ms)
+ GET /dev/diretor-shell-real?tela=plantoes 200 in 3.6s (next.js: 783ms, proxy.ts: 78ms, application-code: 2.7s)
+{"type":"perf_span","requestId":"eef56c6d-a120-4cef-9b5f-7c1d637c104b","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e071f852-139c-4591-8b24-c308a462a7a7","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e06cc6fa-d2ae-48e3-9680-f153086f6a50","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d4b847b1-175d-4f35-8ccb-112e9bcf69f1","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"d4b847b1-175d-4f35-8ccb-112e9bcf69f1","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 248ms (next.js: 5ms, proxy.ts: 11ms, application-code: 232ms)
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+{"type":"perf_span","requestId":"6e30c59a-5829-4c95-88b3-ccabe993b3b6","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"6e30c59a-5829-4c95-88b3-ccabe993b3b6","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 226ms (next.js: 4ms, proxy.ts: 19ms, application-code: 203ms)
+{"type":"perf_span","requestId":"ae7e81c5-0a96-4205-bd33-5c1b59f5fc5d","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"5bcdfda1-dbd6-4ec7-b1bc-34e30238e963","route":"/api/nav-counts","span":"middleware.total","durationMs":0,"status":200}
+ GET /api/nav-counts 200 in 351ms (next.js: 39ms, proxy.ts: 12ms, application-code: 300ms)
+{"type":"perf_span","requestId":"b261e8bf-b942-4ff1-9d4b-6e5f6d079510","route":"/dev/diretor-shell-real","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e632af24-2910-485a-9779-ac1a780cd42e","route":"/api/internal/performance","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"e632af24-2910-485a-9779-ac1a780cd42e","route":"internal/performance","span":"request.total","durationMs":1,"outcome":"success","dbQueryCount":0,"dbQueryShapes":0}
+ POST /api/internal/performance 200 in 187ms (next.js: 8ms, proxy.ts: 11ms, application-code: 168ms)
+{"type":"perf_span","requestId":"c2e06412-12c4-4079-9500-108129a25391","route":"/mascote/2026-11-18/splash-capitao.webp","span":"middleware.total","durationMs":0,"status":200}
+ GET /dev/diretor-shell-real?tela=plantoes 200 in 1602ms (next.js: 963ms, proxy.ts: 98ms, application-code: 540ms)
+{"type":"perf_span","requestId":"483721c3-37c1-49a5-97eb-e90db8275a79","route":"/mascote/splash-ancora.webp","span":"middleware.total","durationMs":0,"status":200}
+{"type":"perf_span","requestId":"ec80c801-8d71-4770-97f2-a396ba4a7897","route":"/mascote/2026-11-18/sasa-logo-azul.webp","span":"middleware.total","durationMs":0,"status":200}
+[?25h
