@@ -1,0 +1,33 @@
+/*
+ * Hub do Atendimento IA vivo (Crescimento vivo, 29/11/2026): o cartão "A IA nas últimas 24 h" com o degradê suave
+ * (um dos dois lugares onde o degradê foi liberado: tons --cat-*-soft, nunca arco-íris), o anel e os atalhos.
+ */
+.pulse {
+  display: grid; gap: 16px; padding: 20px 24px; min-width: 0;
+  border: 1px solid var(--border); border-radius: 24px;
+  background:
+    radial-gradient(55% 140% at 100% 0%, var(--cat-pink-soft), transparent 70%),
+    linear-gradient(115deg, var(--cat-violet-soft) 0%, var(--cat-blue-soft) 58%, var(--cat-teal-soft) 100%),
+    var(--surface, #fff);
+}
+.pulseHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pulseTitle { margin: 0; flex: 1; min-width: 0; font-size: 16px; font-weight: 500; }
+.pulseBody { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.pulseText { margin: 0; flex: 1; min-width: 0; font-size: 14px; line-height: 1.55; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pulseText strong { font-weight: 500; color: var(--foreground); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 6px; border-radius: 9999px;
+  background: var(--surface, #fff); border: 1px solid var(--border); color: var(--foreground); font-size: 14px; text-decoration: none; white-space: nowrap;
+  transition: background-color 160ms ease;
+}
+.chip:hover { background: var(--surface-muted); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip > span:first-child { width: 28px; height: 28px; border-radius: 9px; }
+.chip > span:first-child svg { width: 14px; height: 14px; }
+@media (max-width: 767px) {
+  .pulse { padding: 16px; }
+  .pulseBody { align-items: flex-start; }
+  .chip { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } }

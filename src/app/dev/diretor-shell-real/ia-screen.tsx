@@ -30,10 +30,18 @@ export function IaShellScreen() {
       summary="IA ligada · 8 leads em qualificação agora"
       actions={<Link href="/qualificacao?tab=simulator" className={cn(cm.pill, cm.quiet)}><FlaskConical aria-hidden="true" />Testar no simulador</Link>}
     >
-      <AiHubView summary={summary} sections={sections} />
+      <AiHubView summary={summary} sections={sections} pulse={{ enabled: true, runs24h: 412, failures24h: 26, activeQualifications: 8, activeAlerts: 1, openQuestions: 3 }} />
     </ComercialPage>
   );
 }
+
+// Chamadas por hora (exemplo): 24 colunas, a hora atual por último.
+const RUNS_BY_HOUR = Array.from({ length: 24 }, (_, index) => {
+  const hour = (index + 14) % 24;
+  const total = hour < 6 ? 2 + (hour % 3) : 8 + ((hour * 7) % 19);
+  const failed = hour % 5 === 0 ? 3 : hour % 4 === 0 ? 1 : 0;
+  return { key: `h${index}`, label: `${hour}h`, primary: total - failed, secondary: failed };
+});
 
 const ALERTS: AlertRow[] = [
   { id: "a1", alertType: "queue_no_broker", level: "critical", status: "active", message: "3 leads quentes da Fila Tatiana estão há mais de 15 minutos sem corretor.", suggestedAction: "Abra a distribuição e veja se há corretor em plantão nessa fila. Se não houver, atribua os leads à mão.", createdAt: "2026-11-29T17:32:00.000Z", resolvedAt: null, live: true, href: "/distribuicao" },
@@ -67,7 +75,7 @@ const RUNS: AiRunRow[] = [
 export function IaExecucoesShellScreen() {
   return (
     <ComercialPage title="Execuções" summary="26 de 412 falharam nas últimas 24 h">
-      <RunsWorkspace rows={RUNS} onlyFailures={false} page={1} totalPages={17} totalItems={412} pageSize={25} total24h={412} failed24h={26} />
+      <RunsWorkspace rows={RUNS} onlyFailures={false} page={1} totalPages={17} totalItems={412} pageSize={25} total24h={412} failed24h={26} byHour={RUNS_BY_HOUR} />
     </ComercialPage>
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, inArray, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 
@@ -108,4 +108,34 @@ export async function countActiveQualifications(tenantId: string) {
     .from(schema.aiConversations)
     .where(and(eq(schema.aiConversations.tenantId, tenantId), inArray(schema.aiConversations.status, ["NEW", "IN_PROGRESS"])));
   return Number(row?.value ?? 0);
+}
+
+/** Uma hora cheia das últimas 24 h: quando começa (ISO), quantas chamadas e quantas falharam. */
+export type AiRunsHour = { hourStart: string; total: number; failed: number };
+
+/**
+ * Chamadas da IA por hora nas últimas 24 h (Crescimento vivo, 29/11/2026): 24 colunas, da mais antiga à hora atual,
+ * as horas sem chamada com zero. Só da empresa de quem pede.
+ */
+export async function getAiRunsByHour(tenantId: string, now = new Date()): Promise<AiRunsHour[]> {
+  const db = getDatabase();
+  const HOUR = 3_600_000;
+  const currentHour = Math.floor(now.getTime() / HOUR) * HOUR;
+  const first = currentHour - (AI_RUNS_SUMMARY_HOURS - 1) * HOUR;
+  const bucket = sql<string>`date_trunc('hour', ${schema.aiAttendanceLogs.createdAt})`;
+  const rows = await db
+    .select({
+      hour: bucket,
+      total: count(),
+      failed: sql<number>`count(*) filter (where ${inArray(schema.aiAttendanceLogs.status, [...AI_RUN_FAILURE_STATUSES])})`,
+    })
+    .from(schema.aiAttendanceLogs)
+    .where(aiRunsWhere(tenantId, { since: new Date(first) }))
+    .groupBy(bucket);
+  const byHour = new Map(rows.map((row) => [new Date(row.hour).getTime(), row]));
+  return Array.from({ length: AI_RUNS_SUMMARY_HOURS }, (_, index) => {
+    const start = first + index * HOUR;
+    const row = byHour.get(start);
+    return { hourStart: new Date(start).toISOString(), total: Number(row?.total ?? 0), failed: Number(row?.failed ?? 0) };
+  });
 }

@@ -221,6 +221,7 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
         description={removing ? `"${removing.name}" para de operar na sua corretora.` : undefined}
         confirmLabel="Excluir fluxo"
         tone="danger"
+        hold
         onCancel={cancelRemove}
         onConfirm={() => {
           const target = removing;

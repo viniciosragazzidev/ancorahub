@@ -176,6 +176,7 @@ export function FollowUpTabLite({ rules, draft, onDraft, onSubmit, onDelete, rul
         description={removing ? `"${removing.name}" deixa de existir.` : ""}
         confirmLabel="Remover regra"
         danger
+        hold
         onConfirm={() => {
           const target = removing;
           setRemoving(null);

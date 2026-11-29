@@ -4,6 +4,7 @@
  * porque é o que o dia a dia abre; Configurar e Ensinar empilhados à direita. Cada linha abre a tela que já existe.
  */
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   Activity,
   BellRing,
@@ -17,6 +18,7 @@ import {
   Repeat,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Users,
   Wifi,
   Workflow,
@@ -24,13 +26,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { IconTile, LivePill, ProgressRing, type VivoTone } from "@/components/lite/vivo";
 import { LiteHint } from "@/components/lite/page/lite-hint";
 import cm from "@/features/comercial-lite/comercial-1a1.module.css";
 import type { AiHubSection, AiHubSummaryItem } from "@/features/ai-qualification/ai-area-hub";
 import { cn } from "@/lib/utils";
 
 import ia from "./ia-1a1.module.css";
-import { IaBadge, IaChevron, IaStrip } from "./ia-kit";
+import vivo from "./ia-vivo.module.css";
+import { IaChevron, IaStrip } from "./ia-kit";
 
 const ICONS: Record<string, LucideIcon> = {
   comportamento: MessageSquareText,
@@ -51,8 +55,56 @@ const ICONS: Record<string, LucideIcon> = {
   conectividade: Wifi,
 };
 
-/** Rótulos mais curtos dos números no celular (meia largura). */
-const SHORT_LABEL: Partial<Record<AiHubSummaryItem["id"], string>> = { qualifying: "Em qualificação" };
+const SECTION_TONE: Record<string, VivoTone> = { acompanhar: "blue", configurar: "violet", ensinar: "teal" };
+const ROW_TONE: Record<string, VivoTone> = { alertas: "amber", execucoes: "orange", "perguntas-direcao": "pink" };
+
+export type AiPulse = {
+  enabled: boolean | null;
+  runs24h: number | null;
+  failures24h: number | null;
+  activeQualifications: number | null;
+  activeAlerts: number | null;
+  openQuestions: number | null;
+};
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
+
+/** O que a IA fez nas últimas 24 h, em frase e em anel, só com o que o sistema mede; nenhum número é inventado. */
+function PulseCard({ pulse }: { pulse: AiPulse }) {
+  const { enabled, runs24h, failures24h, activeQualifications, activeAlerts, openQuestions } = pulse;
+  const known = runs24h !== null && failures24h !== null;
+  const ok = known ? Math.max(0, runs24h - failures24h) : 0;
+  const sentences: ReactNode[] = [];
+  if (known) {
+    sentences.push(runs24h === 0
+      ? "A IA ainda não foi chamada nas últimas 24 h."
+      : <>A IA fez <strong>{plural(runs24h, "chamada", "chamadas")}</strong> nas últimas 24 h{failures24h ? <> e <strong>{plural(failures24h, "falhou", "falharam")}</strong></> : <>, todas sem falha</>}.</>);
+  }
+  if (activeQualifications !== null) sentences.push(<>{plural(activeQualifications, "lead está", "leads estão")} em qualificação agora.</>);
+  if (activeAlerts) sentences.push(<>{plural(activeAlerts, "alerta pede", "alertas pedem")} você.</>);
+  if (openQuestions) sentences.push(<>{plural(openQuestions, "pergunta espera", "perguntas esperam")} a sua resposta.</>);
+  return (
+    <section className={vivo.pulse} aria-labelledby="ia-pulse">
+      <div className={vivo.pulseHead}>
+        <IconTile tone="violet"><Sparkles aria-hidden="true" /></IconTile>
+        <h2 id="ia-pulse" className={vivo.pulseTitle}>A IA nas últimas 24 h</h2>
+        {enabled ? <LivePill /> : null}
+      </div>
+      <div className={vivo.pulseBody}>
+        {known && runs24h > 0 ? (
+          <ProgressRing done={ok} total={runs24h} danger={failures24h > 0 && failures24h / runs24h >= 0.1} size="lg" label={`${ok} de ${runs24h} chamadas sem falha`} />
+        ) : null}
+        <p className={vivo.pulseText}>{sentences.length ? sentences.map((sentence, index) => <span key={index}>{index ? " " : ""}{sentence}</span>) : "Os números da IA estão indisponíveis agora."}</p>
+      </div>
+      <div className={vivo.chips}>
+        <Link href="/qualificacao?tab=simulator" className={vivo.chip}><IconTile tone="violet"><FlaskConical aria-hidden="true" /></IconTile>Testar no simulador</Link>
+        {activeAlerts ? <Link href="/ia/alertas" className={vivo.chip}><IconTile tone="amber"><BellRing aria-hidden="true" /></IconTile>Ver alertas</Link> : null}
+        {openQuestions ? <Link href="/ia/perguntas" className={vivo.chip}><IconTile tone="pink"><MessageCircleQuestion aria-hidden="true" /></IconTile>Responder perguntas</Link> : null}
+        <Link href={failures24h ? "/ia/execucoes?falhas=1" : "/ia/execucoes"} className={vivo.chip}><IconTile tone="orange"><Activity aria-hidden="true" /></IconTile>{failures24h ? "Ver as falhas" : "Ver execuções"}</Link>
+      </div>
+    </section>
+  );
+}
 
 function HubSection({ section }: { section: AiHubSection }) {
   return (
@@ -65,7 +117,7 @@ function HubSection({ section }: { section: AiHubSection }) {
         const Icon = ICONS[row.id] ?? MessageSquareText;
         return (
           <Link key={row.id} href={row.href} className={ia.tool}>
-            <span className={ia.ti}><Icon aria-hidden="true" /></span>
+            <IconTile tone={ROW_TONE[row.id] ?? SECTION_TONE[section.id] ?? "blue"}><Icon aria-hidden="true" /></IconTile>
             <span style={{ minWidth: 0 }}>
               <span className={ia.tn}>{row.label}</span>
               <span className={ia.td}>{row.description}</span>
@@ -81,7 +133,7 @@ function HubSection({ section }: { section: AiHubSection }) {
   );
 }
 
-export function AiHubView({ summary, sections: list }: { summary: AiHubSummaryItem[]; sections: AiHubSection[] }) {
+export function AiHubView({ summary, sections: list, pulse }: { summary: AiHubSummaryItem[]; sections: AiHubSection[]; pulse?: AiPulse }) {
   const follow = list.find((section) => section.id === "acompanhar") ?? null;
   const others = list.filter((section) => section.id !== "acompanhar");
   return (
@@ -90,12 +142,14 @@ export function AiHubView({ summary, sections: list }: { summary: AiHubSummaryIt
         label="Resumo agora"
         items={summary.map((item) => ({
           label: item.label,
-          shortLabel: SHORT_LABEL[item.id],
           href: item.href,
-          value: item.id === "status" ? <IaBadge tone={item.tone === "danger" ? "danger" : item.tone} big>{item.value}</IaBadge> : item.value,
+          value: item.value,
+          valueTone: item.tone,
+          text: item.id === "status" || item.value === "Indisponível",
           detail: item.detail ?? undefined,
         }))}
       />
+      {pulse ? <PulseCard pulse={pulse} /> : null}
       <div className={cn(follow && others.length ? ia.cols : ia.stack)}>
         {follow ? <HubSection section={follow} /> : null}
         {others.length ? (

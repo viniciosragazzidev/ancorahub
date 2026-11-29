@@ -8,9 +8,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Activity } from "lucide-react";
 
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { formatLiteDate } from "@/components/lite/format/date";
+import { DotMatrixChart, IconTile, vivoLegendClass, type DotMatrixColumn } from "@/components/lite/vivo";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FilterTabs, ListFoot } from "@/features/comercial-lite/comercial-kit";
 import cm from "@/features/comercial-lite/comercial-1a1.module.css";
@@ -37,7 +39,7 @@ function StatusBadge({ status }: { status: string }) {
   return <IaBadge tone={view.tone}>{view.label}</IaBadge>;
 }
 
-export function RunsWorkspace({ rows, onlyFailures, page: current, totalPages, totalItems, pageSize, total24h = 0, failed24h }: {
+export function RunsWorkspace({ rows, onlyFailures, page: current, totalPages, totalItems, pageSize, total24h = 0, failed24h, byHour = [] }: {
   rows: AiRunRow[];
   onlyFailures: boolean;
   page: number;
@@ -48,6 +50,8 @@ export function RunsWorkspace({ rows, onlyFailures, page: current, totalPages, t
   /** Execuções e falhas das últimas 24 h (a faixa do topo). */
   total24h?: number;
   failed24h: number;
+  /** Chamadas por hora nas últimas 24 h (matriz de pontos); vazio quando a consulta não respondeu. */
+  byHour?: DotMatrixColumn[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -84,6 +88,27 @@ export function RunsWorkspace({ rows, onlyFailures, page: current, totalPages, t
         { label: "Falhas em 24 h", shortLabel: "Falhas", value: failed24h.toLocaleString("pt-BR"), detail: `${percent(failed24h, total24h)} das execuções` },
         { label: "Deram certo", value: ok24h.toLocaleString("pt-BR"), detail: `${percent(ok24h, total24h)} das execuções` },
       ]} />
+
+      {byHour.length && total24h > 0 ? (
+        <section className={cn(cm.card, cm.daysCard)} aria-label="Execuções por hora">
+          <header className={cm.daysHead}>
+            <IconTile tone="violet"><Activity aria-hidden="true" /></IconTile>
+            <h2 className={cm.daysTitle}>Execuções por hora</h2>
+            <span className={vivoLegendClass}>
+              <span><i style={{ borderRadius: 2, background: "var(--cat-violet-ink)" }} />Deram certo</span>
+              <span><i style={{ borderRadius: 2, background: "var(--cat-violet)", opacity: 0.55 }} />Falharam</span>
+              <span>Últimas 24 h</span>
+            </span>
+          </header>
+          <DotMatrixChart
+            tone="violet"
+            columns={byHour}
+            nowIndex={byHour.length - 1}
+            peakLabel={(total) => `${total} ${total === 1 ? "execução" : "execuções"}`}
+            label={`Execuções da IA por hora nas últimas 24 h: ${total24h} no total, ${failed24h} com falha.`}
+          />
+        </section>
+      ) : null}
 
       <section className={cm.card} aria-label="Últimas execuções" aria-busy={pending || undefined}>
         <div className={ia.tabsTop}>

@@ -2,55 +2,60 @@
  * Peças das telas do Atendimento IA no Lite (29/11/2026, artifact "Crescimento: IA acompanhar"). Sem estado e sem
  * "use client": servem à página de servidor (/ia) e às telas de cliente (alertas, execuções, perguntas, qualificação).
  */
-import Link from "next/link";
+import { Activity, AlertTriangle, BellRing, BookOpen, CheckCircle2, Flame, Hourglass, MessageCircleQuestion, Sparkles, UserX, Users } from "lucide-react";
 import type { ReactNode } from "react";
 
-import cm from "@/features/comercial-lite/comercial-1a1.module.css";
+import { StatusDot, VivoStrip, type VivoStatItem, type VivoTone } from "@/components/lite/vivo";
 import { cn } from "@/lib/utils";
 
 import ia from "./ia-1a1.module.css";
 
 export type IaStripItem = {
   label: string;
-  /** Rótulo mais curto no celular (cabe em meia largura). */
+  /** Mantido por compatibilidade: a faixa viva quebra o rótulo em duas linhas no celular. */
   shortLabel?: string;
   value: ReactNode;
   detail?: ReactNode;
   href?: string;
+  tone?: VivoTone;
+  /** Cor de status no valor (sempre com texto): falhas em vermelho, alertas em âmbar. */
+  valueTone?: "success" | "warning" | "danger";
+  /** Valor em palavra ("Ligada"), num corpo menor que o de número. */
+  text?: boolean;
 };
 
-/** Os números da tela numa faixa só (um cartão, divisórias finas); com `href` a célula abre a tela do número. */
+/** Ícone de cada número da IA (a faixa viva mostra um tile colorido por número). */
+function iaIcon(label: string): ReactNode {
+  const text = label.toLocaleLowerCase("pt-BR");
+  const Icon = (() => {
+    if (/^ia$/.test(text)) return Sparkles;
+    if (/crític|critic|falh/.test(text)) return AlertTriangle;
+    if (/alerta|aberto/.test(text)) return BellRing;
+    if (/resolvid|deram certo|respondidas/.test(text)) return CheckCircle2;
+    if (/execu/.test(text)) return Activity;
+    if (/abertas/.test(text)) return MessageCircleQuestion;
+    if (/ensinad/.test(text)) return BookOpen;
+    if (/quente/.test(text)) return Flame;
+    if (/pararam/.test(text)) return Hourglass;
+    if (/nunca/.test(text)) return UserX;
+    return Users;
+  })();
+  return <Icon aria-hidden="true" />;
+}
+
+/** Os números da tela numa faixa viva (Crescimento vivo, 29/11/2026): tile colorido, número e nota; com `href` a célula abre a tela do número. */
 export function IaStrip({ items, label = "Resumo" }: { items: IaStripItem[]; label?: string }) {
-  return (
-    <section
-      className={cn(cm.card, ia.strip)}
-      aria-label={label}
-      data-count={items.length}
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
-    >
-      {items.map((item) => {
-        const body = (
-          <>
-            <p className={ia.sl}>
-              {item.shortLabel ? (
-                <>
-                  <span className={cm.desktopOnly}>{item.label}</span>
-                  <span className={cm.mobileOnly}>{item.shortLabel}</span>
-                </>
-              ) : item.label}
-            </p>
-            {typeof item.value === "string" || typeof item.value === "number" ? <p className={ia.sv}>{item.value}</p> : item.value}
-            {item.detail ? <p className={ia.sd}>{item.detail}</p> : null}
-          </>
-        );
-        return item.href ? (
-          <Link key={item.label} href={item.href} className={ia.stat}>{body}</Link>
-        ) : (
-          <div key={item.label} className={ia.stat}>{body}</div>
-        );
-      })}
-    </section>
-  );
+  const mapped: VivoStatItem[] = items.map((item) => ({
+    label: item.label,
+    value: item.value,
+    detail: item.detail,
+    href: item.href,
+    tone: item.tone,
+    valueTone: item.valueTone,
+    text: item.text,
+    icon: iaIcon(item.label),
+  }));
+  return <VivoStrip label={label} items={mapped} />;
 }
 
 /** Régua da etapa do lead: um traço por passo, os já feitos em preto. */
@@ -83,13 +88,9 @@ export function IaCaretDown() {
   );
 }
 
-/** Selo de situação no tom do kit: neutro, bom, atenção ou perigo (sempre com texto). */
-export function IaBadge({ tone, children, big = false }: { tone?: "success" | "warning" | "danger"; children: ReactNode; big?: boolean }) {
-  return (
-    <span className={cn(cm.badge, tone === "success" && cm.bGood, tone === "warning" && cm.bWarn, tone === "danger" && ia.bBad, big && ia.badgeBig)}>
-      {children}
-    </span>
-  );
+/** Situação em pílula com ponto (neutro, bom, atenção ou perigo; sempre com texto). */
+export function IaBadge({ tone, children }: { tone?: "success" | "warning" | "danger"; children: ReactNode; /** Mantido por compatibilidade. */ big?: boolean }) {
+  return <StatusDot tone={tone ?? "neutral"}>{children}</StatusDot>;
 }
 
 /** Lista curta de leads no celular: anterior, "1 a 20 de N" e próxima (alvos de 44px). */

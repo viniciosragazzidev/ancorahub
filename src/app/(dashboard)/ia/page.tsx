@@ -70,7 +70,11 @@ export default async function AiAreaPage() {
         </Link>
       )}
     >
-      <AiHubView summary={summary} sections={hubSections} />
+      <AiHubView
+        summary={summary}
+        sections={hubSections}
+        pulse={{ enabled, runs24h: runs ? runs.total : null, failures24h, activeQualifications, activeAlerts, openQuestions }}
+      />
       <LiveRefresh />
     </ComercialPage>
   );

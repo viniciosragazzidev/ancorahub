@@ -152,7 +152,7 @@ export function Campaigns1a1({ campaigns, totals, connected, sync, captureModeLa
         </>
       )}
     >
-      <StatStrip label="Resumo das campanhas" items={[
+      <StatStrip vivo label="Resumo das campanhas" items={[
         { label: "Leads capturados", value: count.format(totals.leads), detail: `${count.format(totals.conversations)} em atendimento` },
         { label: "Vendas", value: count.format(totals.sales), detail: `${money(totals.revenue)} em receita` },
         { label: "Conversão", value: `${String(totals.conversionRate).replace(".", ",")}%`, detail: "de lead para venda" },

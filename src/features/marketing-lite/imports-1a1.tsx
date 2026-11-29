@@ -127,7 +127,7 @@ export function Imports1a1({ branches, history, lastImport, canChooseBranch, use
     >
       {templateError ? <p className={mk.err} role="alert">Não deu para gerar a planilha modelo agora. Tente de novo pelo menu “Planilha modelo”.</p> : null}
 
-      <StatStrip label="Última importação" items={lastImport ? [
+      <StatStrip vivo label="Última importação" items={lastImport ? [
         { label: "Última importação", value: formatLiteDate(lastImport.createdAt, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", ""), detail: [lastImport.fileName, lastImport.userName].filter(Boolean).join(" · ") },
         { label: "Entraram", value: count.format(lastImport.importedCount), detail: `de ${count.format(lastImport.totalRows)} ${lastImport.totalRows === 1 ? "linha" : "linhas"}` },
         { label: "Duplicados", value: count.format(lastImport.duplicateCount), detail: "já estavam no CRM" },

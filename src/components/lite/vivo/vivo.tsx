@@ -374,10 +374,12 @@ export type VivoStatItem = {
   text?: boolean;
   /** O número abre a gaveta com a configuração dele ("Ajustar" com o chevron). */
   action?: { label: string; onClick: () => void };
+  /** A célula toda é um link para a tela do número (hub do Atendimento IA, Crescimento vivo 29/11/2026). */
+  href?: string;
 };
 
 /** Um número da faixa viva: tile colorido e nome, número com prefixo e unidade menores, nota curta. */
-export function VivoStat({ label, value, unit, detail, tone, icon, valueTone, text, action }: VivoStatItem) {
+export function VivoStat({ label, value, unit, detail, tone, icon, valueTone, text, action, href }: VivoStatItem) {
   const { prefix, main, suffix } = splitMoney(value);
   const after = unit ?? suffix;
   const body = (
@@ -395,6 +397,9 @@ export function VivoStat({ label, value, unit, detail, tone, icon, valueTone, te
       {action ? <span className={cx(s.chev, s.vstatAction)}>{action.label}<ChevronMorph /></span> : null}
     </>
   );
+  if (href && !action) {
+    return <Link href={href} className={cx(s.tone, s.vstat, s.vstatBtn, s.vstatLink)} data-tone={tone} data-auto={tone ? undefined : ""}>{body}</Link>;
+  }
   return action ? (
     <button type="button" className={cx(s.tone, s.vstat, s.vstatBtn)} data-tone={tone} data-auto={tone ? undefined : ""} onClick={action.onClick} aria-haspopup="dialog">{body}</button>
   ) : (

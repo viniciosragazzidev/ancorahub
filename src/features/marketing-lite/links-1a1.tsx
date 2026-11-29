@@ -11,6 +11,7 @@
  * Feedback (FEEDBACK.md): criar, pausar e excluir confirmam só depois do servidor (nível 1); a falha diz a causa, o que
  * continua valendo e "Tentar de novo". Copiar é nível 0 (o botão diz "Copiado").
  */
+import { DotMatrixChart } from "@/components/lite/vivo";
 import { useEffect, useMemo, useState } from "react";
 
 import { LiteActionButton } from "@/components/lite/controls";
@@ -167,7 +168,7 @@ export function TrackingLinks1a1({ initialLinks, numbers, baseUrl }: { initialLi
         </p>
       ) : null}
 
-      <StatStrip label="Resumo dos links" items={[
+      <StatStrip vivo label="Resumo dos links" items={[
         { label: "Links ativos", value: count(totals.active), detail: `${count(links.length)} no total` },
         { label: "Cliques", value: count(totals.clicks), detail: "desde a criação" },
         { label: "Leads", value: count(totals.leads), detail: totals.clicks ? `${((totals.leads / totals.clicks) * 100).toFixed(1).replace(".", ",")}% dos cliques` : "nenhum clique ainda" },
@@ -364,9 +365,13 @@ function LinkDetail({ link, baseUrl }: { link: TrackingLinkRow; baseUrl: string 
         ) : null}
         {daily.state === "ready" ? (
           <>
-            <div className={mk.bars} role="img" aria-label={`Cliques por dia nos últimos 30 dias: ${days.reduce((sum, day) => sum + day.clicks, 0)} no total`}>
-              {days.map((day) => <i key={day.day} style={{ height: `${Math.max(2, (day.clicks / peak) * 100)}%` }} title={`${formatLiteDate(`${day.day}T12:00:00-03:00`, { day: "2-digit", month: "short" })}: ${day.clicks} ${day.clicks === 1 ? "clique" : "cliques"}`} />)}
-            </div>
+            <DotMatrixChart
+              tone="blue"
+              columns={days.map((day) => ({ key: day.day, label: String(Number.parseInt(day.day.slice(8, 10), 10)), primary: day.clicks, secondary: 0 }))}
+              nowIndex={days.length - 1}
+              peakLabel={(total) => `${total} ${total === 1 ? "clique" : "cliques"}`}
+              label={`Cliques por dia nos últimos 30 dias: ${days.reduce((sum, day) => sum + day.clicks, 0)} no total`}
+            />
             <div className={mk.axis}><span>{formatLiteDate(`${days[0]!.day}T12:00:00-03:00`, { day: "2-digit", month: "short" })}</span><span>Hoje: {count(today)} {today === 1 ? "clique" : "cliques"}</span></div>
           </>
         ) : null}

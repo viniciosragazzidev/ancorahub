@@ -82,7 +82,9 @@ describe("hub de qualificação Lite", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     expect(actions.deleteFollowUpRuleAction).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remover regra" }));
+      // Remover pede segurar o botão (Crescimento vivo, 29/11/2026): Enter pressionado por 1 s.
+      fireEvent.keyDown(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remover regra" }), { key: "Enter" });
+      await new Promise((resolve) => setTimeout(resolve, 1100));
     });
     expect(actions.deleteFollowUpRuleAction).toHaveBeenCalledWith("rule-1");
   });

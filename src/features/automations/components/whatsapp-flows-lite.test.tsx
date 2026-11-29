@@ -51,7 +51,9 @@ describe("fluxos de WhatsApp Lite", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
     expect(actions.deleteWhatsappFlowAction).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Excluir fluxo" }));
+      // Excluir pede segurar o botão (Crescimento vivo, 29/11/2026): Enter pressionado por 1 s.
+      fireEvent.keyDown(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Excluir fluxo" }), { key: "Enter" });
+      await new Promise((resolve) => setTimeout(resolve, 1100));
     });
     expect(actions.deleteWhatsappFlowAction).toHaveBeenCalledWith("f1");
   });
