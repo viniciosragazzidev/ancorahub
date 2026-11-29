@@ -10,14 +10,14 @@ import { motion } from "motion/react";
 import { toast } from "@/components/ui/sonner";
 
 import {
-  Sparkle,
   CaretDown,
   SignOut,
   SlidersHorizontal,
   UserCircle,
   ShieldCheck,
-  PhoneCall,
 } from "@phosphor-icons/react";
+// Ícones de marcador (25/11/2026): só o celular segue daqui; as áreas usam os ícones do artifact (27/11/2026).
+import { SmartphoneIcon, SparkleIcon } from "@/components/icons/marker-icons";
 import { AreaIconInicio, AreaIconConversas, AreaIconLeads, AreaIconDistribuicao, AreaIconComercial, AreaIconEquipe, AreaIconIa, AreaIconMarketing, AreaIconConfig, AreaIconFinanceiro, AreaIconErp } from "@/components/nav-area-icons";
 import {
   DropdownMenu,
@@ -172,10 +172,9 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
                       )}
                     >
                       <Icon
-                        weight={isActive ? "fill" : "regular"}
                         className={cn(
-                          // PROTOTYPE: Director Lite glyph at 80%; keep the icon circle and menu hit target unchanged.
-                          directorLite ? "size-[0.92rem] text-(--text-secondary)" : "size-[1.15rem]",
+                          // Ícones de marcador só nos tamanhos desenhados (16 e 20 px); o círculo e o alvo do menu não mudam.
+                          directorLite ? "size-4 text-(--text-secondary)" : "size-5",
                           "shrink-0 transition-[color,transform] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none",
                           directorLite ? undefined : isActive ? "text-sidebar-primary" : item.isWhatsApp ? "text-emerald-600 dark:text-emerald-300" : item.iconTone,
                         )}
@@ -459,7 +458,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
                   }>
                     <NavPending className="text-primary" />
                     <div data-slot="sidebar-nav-icon" className={cn("relative flex size-8 shrink-0 items-center justify-center rounded-full", directorLite ? "director-nav-icon" : "bg-sidebar-accent/55 text-sky-600 dark:text-sky-300", pathname === "/call-ancora" && "bg-primary/8 text-primary")}>
-                      <PhoneCall weight={pathname === "/call-ancora" ? "fill" : "regular"} className="size-[1.15rem] shrink-0" />
+                      <SmartphoneIcon className={cn(directorLite ? "size-4" : "size-5", "shrink-0")} />
                     </div>
                     <span data-slot="sidebar-nav-label" className={cn("min-w-0 flex-1 truncate text-sm leading-tight tracking-tight", pathname === "/call-ancora" ? "font-semibold text-primary" : "font-medium text-sidebar-foreground/72", !isMobile && "group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:-translate-x-2 group-data-[collapsible=icon]:opacity-0")}>Call Âncora</span>
                   </TooltipTrigger>
@@ -507,7 +506,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
                 />
               }
             >
-              <Sparkle weight="fill" className="size-[1.15rem] shrink-0" />
+              <SparkleIcon className={cn(directorLite ? "size-4" : "size-5", "shrink-0")} />
               <span className="truncate text-sm font-medium transition-[max-width,opacity,transform] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:-translate-x-2 group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none">Agente IA</span>
             </TooltipTrigger>
             <TooltipContent side="right" className="border-sidebar-border bg-popover text-xs font-semibold text-popover-foreground shadow-none">
