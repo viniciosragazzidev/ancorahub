@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 
-import { DashboardHeader } from "@/components/dashboard-header";
-import page from "@/components/lite/page/lite-page.module.css";
 import { summarizeAiRuns } from "@/features/ai-qualification/ai-runs-copy";
 import { getAiRunsSummary, listAiRuns } from "@/features/ai-qualification/ai-runs-service";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
 import { RunsWorkspace } from "./_components/runs-workspace";
@@ -15,8 +14,9 @@ function single(value: string | string[] | undefined) {
 }
 
 /**
- * Últimas execuções da IA (25/11/2026, "Execuções" do DeskComm): responde "por que a IA não respondeu?" com cada
- * chamada gravada, a falha explicada e o texto técnico recolhido. Só da empresa do usuário.
+ * Últimas execuções da IA (25/11/2026, "Execuções" do DeskComm; 1:1 com o artifact "Crescimento: IA acompanhar" desde
+ * 29/11/2026): responde "por que a IA não respondeu?" com cada chamada gravada, a falha explicada e o texto técnico
+ * recolhido. Só da empresa do usuário.
  */
 export default async function AiRunsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const context = await getRequiredTenantContext();
@@ -29,23 +29,19 @@ export default async function AiRunsPage({ searchParams }: { searchParams: Promi
     listAiRuns(context.tenantId, { onlyFailures, page: Number.isFinite(requestedPage) ? requestedPage : 1 }),
     getAiRunsSummary(context.tenantId),
   ]);
-  const summaryText = summarizeAiRuns(summary.total, summary.failed);
 
   return (
-    <>
-      <DashboardHeader breadcrumb="Atendimento IA" title="Execuções" summary={summaryText} />
-      <main className={page.stack}>
-        <RunsWorkspace
-          rows={list.rows}
-          onlyFailures={onlyFailures}
-          page={list.page}
-          totalPages={list.totalPages}
-          totalItems={list.totalItems}
-          pageSize={list.pageSize}
-          summaryText={summaryText}
-          failed24h={summary.failed}
-        />
-      </main>
-    </>
+    <ComercialPage title="Execuções" summary={summarizeAiRuns(summary.total, summary.failed)}>
+      <RunsWorkspace
+        rows={list.rows}
+        onlyFailures={onlyFailures}
+        page={list.page}
+        totalPages={list.totalPages}
+        totalItems={list.totalItems}
+        pageSize={list.pageSize}
+        total24h={summary.total}
+        failed24h={summary.failed}
+      />
+    </ComercialPage>
   );
 }

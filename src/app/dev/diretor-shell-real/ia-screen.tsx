@@ -1,35 +1,95 @@
-/** Início da área Atendimento IA na moldura real (?tela=ia), com dados de exemplo. Só desenvolvimento, montado no servidor. */
-import { DashboardHeader } from "@/components/dashboard-header";
-import page from "@/components/lite/page/lite-page.module.css";
-import { buildAiHubSummary, type AiHubSection } from "@/features/ai-qualification/ai-area-hub";
+/**
+ * Telas do Atendimento IA na moldura real (?tela=ia, ia-alertas, ia-execucoes, ia-perguntas, ia-qualificacao), com
+ * dados de exemplo do artifact "Crescimento: IA acompanhar" (29/11/2026). Só desenvolvimento, montado no servidor.
+ */
 import { AiHubView } from "@/app/(dashboard)/ia/_components/ai-hub-view";
+import { AlertsWorkspace } from "@/app/(dashboard)/ia/alertas/_components/alerts-workspace";
+import { RunsWorkspace } from "@/app/(dashboard)/ia/execucoes/_components/runs-workspace";
+import { DirectionQuestionsWorkspace } from "@/app/(dashboard)/ia/perguntas/_components/direction-questions-workspace";
+import { buildAiHubSections, buildAiHubSummary } from "@/features/ai-qualification/ai-area-hub";
+import type { AiRunRow } from "@/features/ai-qualification/ai-runs-service";
+import type { AlertRow } from "@/features/ai-qualification/alerts-view";
+import type { DirectionQuestionRow } from "@/features/ai-qualification/direction-questions-core";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 
-const SECTIONS: AiHubSection[] = [
-  { id: "acompanhar", title: "Acompanhar", description: "O que a IA está fazendo agora e o que precisa de você.", rows: [
-    { id: "leads-qualificacao", label: "Leads na qualificação", description: "Leads que a IA está qualificando agora", href: "/qualificacao/leads", count: "32 agora" },
-    { id: "alertas", label: "Alertas", description: "O que a IA não conseguiu resolver sozinha", href: "/ia/alertas", count: "3 ativos" },
-    { id: "execucoes", label: "Execuções", description: "Cada resposta da IA e por que ela agiu assim", href: "/ia/execucoes", count: null },
-  ] },
-  { id: "configurar", title: "Configurar", description: "Como a IA conversa e o que ela pode fazer sem perguntar.", rows: [
-    { id: "comportamento", label: "Prompt e comportamento", description: "O prompt e o jeito de a IA conversar", href: "/qualificacao", count: null },
-    { id: "permissoes", label: "Permissões", description: "O que a IA pode fazer sem perguntar", href: "/qualificacao?tab=agent_triggers", count: null },
-    { id: "follow-up", label: "Follow-up", description: "Quando a IA volta a chamar quem parou de responder", href: "/qualificacao?tab=followup_rules", count: null },
-  ] },
-  { id: "ensinar", title: "Ensinar", description: "Respostas, mensagens e as perguntas da qualificação.", rows: [
-    { id: "situacoes", label: "Situações", description: "Situações de atendimento e o que fazer em cada uma", href: "/atendimento/situacoes", count: null },
-    { id: "mensagens", label: "Mensagens", description: "Mensagens prontas que a IA e a equipe usam", href: "/atendimento/mensagens", count: null },
-    { id: "perguntas", label: "Fluxo de atendimento", description: "As perguntas da qualificação e a ordem delas", href: "/atendimento/fluxo", count: null },
-  ] },
-];
+import { IaQualificacaoPreview } from "./ia-qualificacao-screen";
+
+const DIRECTOR = { roleKey: "director" as const, jobTitle: "director", permissions: ["acessar_qualificacao_ia", "acessar_ferramentas", "acessar_leads"] };
 
 export function IaShellScreen() {
-  const summary = buildAiHubSummary({ enabled: true, activeQualifications: 32, activeAlerts: 3, failures24h: 0 });
+  const summary = buildAiHubSummary({ enabled: true, activeQualifications: 8, activeAlerts: 1, failures24h: 26, criticalAlerts: 1, runs24h: 412 });
+  const sections = buildAiHubSections(DIRECTOR, { activeQualifications: 8, activeAlerts: 1, failures24h: 26, openQuestions: 3 });
   return (
-    <>
-      <DashboardHeader breadcrumb="Atendimento IA" title="Atendimento IA" />
-      <main className={page.stack}>
-        <AiHubView summary={summary} sections={SECTIONS} />
-      </main>
-    </>
+    <ComercialPage title="Atendimento IA" summary="IA ligada · 8 leads em qualificação agora">
+      <AiHubView summary={summary} sections={sections} />
+    </ComercialPage>
+  );
+}
+
+const ALERTS: AlertRow[] = [
+  { id: "a1", alertType: "lead_sem_corretor", level: "critical", status: "active", message: "3 leads quentes da Fila Tatiana estão há mais de 15 minutos sem corretor.", suggestedAction: "Abra a distribuição e veja se há corretor em plantão nessa fila. Se não houver, atribua os leads à mão.", createdAt: "2026-11-29T17:32:00.000Z", resolvedAt: null, live: true, href: "/distribuicao" },
+  { id: "a2", alertType: "ai_failures", level: "warning", status: "active", message: "A IA falhou 5 vezes seguidas na última hora ao responder leads do WhatsApp oficial.", suggestedAction: null, createdAt: "2026-11-29T16:05:00.000Z", resolvedAt: null, live: false, href: "/ia/execucoes?falhas=1" },
+  { id: "a3", alertType: "template", level: "info", status: "active", message: "O segundo lembrete usa um modelo que a Meta ainda não aprovou. Ele sai como texto livre só dentro da janela de 24 h.", suggestedAction: null, createdAt: "2026-11-28T21:40:00.000Z", resolvedAt: null, live: false, href: null },
+  { id: "a4", alertType: "ai_failures", level: "warning", status: "resolved", message: "A IA falhou 3 vezes seguidas.", suggestedAction: null, createdAt: "2026-11-27T12:00:00.000Z", resolvedAt: "2026-11-27T13:00:00.000Z", live: false, href: null },
+];
+
+export function IaAlertasShellScreen() {
+  return (
+    <ComercialPage title="Alertas" summary="3 alertas abertos">
+      <AlertsWorkspace initialRows={ALERTS} />
+    </ComercialPage>
+  );
+}
+
+const RUN = (id: string, minutes: number, leadName: string | null, purpose: string, model: string, status: string, latencyMs: number, errorMessage: string | null = null): AiRunRow => ({
+  id, createdAt: new Date(Date.UTC(2026, 10, 29, 17, 58 - minutes)).toISOString(), leadId: leadName ? `lead-${id}` : null, leadName, purpose, model, status, latencyMs, totalTokens: 1284, estimatedCost: "0.002", errorMessage,
+});
+
+const RUNS: AiRunRow[] = [
+  RUN("r1", 0, "Mariana Costa", "openrouter", "claude-haiku-5-5", "success", 1800),
+  RUN("r2", 7, "Rafael Albuquerque", "deterministic_qualification", "regra fixa", "success", 100),
+  RUN("r3", 11, "Juliana Prado", "openrouter", "claude-haiku-5-5", "failed", 30000, "Request timed out after 30000 ms"),
+  RUN("r4", 18, "Eduardo Lins", "openrouter", "claude-sonnet-5-5", "success", 4200),
+  RUN("r5", 25, "Patrícia Moura", "openrouter", "claude-haiku-5-5", "delivery_failed", 400),
+  RUN("r6", 38, "Bruno Teixeira", "openrouter", "claude-haiku-5-5", "success", 2100),
+  RUN("r7", 46, null, "openrouter", "claude-haiku-5-5", "success", 1600),
+];
+
+export function IaExecucoesShellScreen() {
+  return (
+    <ComercialPage title="Execuções" summary="26 de 412 falharam nas últimas 24 h">
+      <RunsWorkspace rows={RUNS} onlyFailures={false} page={1} totalPages={17} totalItems={412} pageSize={25} total24h={412} failed24h={26} />
+    </ComercialPage>
+  );
+}
+
+const QUESTIONS: DirectionQuestionRow[] = [
+  {
+    id: "p1", createdAt: "2026-11-29T17:21:00.000Z", leadId: "lead-p1", leadName: "Carla Mendes", question: "A Amil cobre parto no Hospital São Luiz no plano S450 para quem já está grávida?", status: "open", answer: null, answeredAt: null, answeredByName: null, sentToLeadAt: null, taught: false, transport: "meta",
+    excerpt: [
+      { from: "lead", text: "Estou grávida de 3 meses e queria entrar num plano agora.", at: "2026-11-29T17:19:00.000Z" },
+      { from: "ia", text: "Parabéns! Posso te ajudar. Qual hospital você prefere para o parto?", at: "2026-11-29T17:20:00.000Z" },
+      { from: "lead", text: "A Amil cobre parto no São Luiz no S450 para quem já está grávida?", at: "2026-11-29T17:21:00.000Z" },
+      { from: "ia", text: "Vou confirmar com a equipe e já te respondo.", at: "2026-11-29T17:21:00.000Z" },
+    ],
+  },
+  { id: "p2", createdAt: "2026-11-29T14:08:00.000Z", leadId: "lead-p2", leadName: "Rodrigo Nunes", question: "Consigo incluir meu pai de 72 anos no mesmo plano PME da minha empresa?", status: "open", answer: null, answeredAt: null, answeredByName: null, sentToLeadAt: null, taught: false, transport: "waha", excerpt: [] },
+  { id: "p3", createdAt: "2026-11-28T20:45:00.000Z", leadId: "lead-p3", leadName: "Luana Ferreira", question: "Vocês aceitam portabilidade de carência vindo da Unimed Rio?", status: "open", answer: null, answeredAt: null, answeredByName: null, sentToLeadAt: null, taught: false, transport: "meta", excerpt: [] },
+  { id: "p4", createdAt: "2026-11-27T20:45:00.000Z", leadId: "lead-p4", leadName: "Mário Dias", question: "O plano cobre fisioterapia?", status: "answered", answer: "Sim, com 20 sessões por ano.", answeredAt: "2026-11-27T21:00:00.000Z", answeredByName: "Vinicios", sentToLeadAt: "2026-11-27T21:00:00.000Z", taught: true, transport: "meta", excerpt: [] },
+];
+
+export function IaPerguntasShellScreen() {
+  return (
+    <ComercialPage title="Perguntas para a direção" summary="3 perguntas abertas">
+      <DirectionQuestionsWorkspace initialRows={QUESTIONS} />
+    </ComercialPage>
+  );
+}
+
+export function IaQualificacaoShellScreen() {
+  return (
+    <ComercialPage title="Leads na qualificação" summary="15 leads · últimos 7 dias · todas as filas">
+      <IaQualificacaoPreview />
+    </ComercialPage>
   );
 }

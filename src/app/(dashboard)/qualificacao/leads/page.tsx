@@ -1,7 +1,5 @@
-import { DashboardHeader } from "@/components/dashboard-header";
 import { LiteUrlSelect } from "@/components/lite/controls/url-select";
-import litePage from "@/components/lite/page/lite-page.module.css";
-import { EntriesView } from "@/features/dashboard/components/director-lite/entries-view";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import { businessDaysBack, businessTurnStart } from "@/features/dashboard/essential/business-window";
 import { getEntriesByTurn } from "@/features/dashboard/entries/entries-by-turn";
 import { parseOverviewPeriod } from "@/features/dashboard/overview-filter";
@@ -22,8 +20,9 @@ function single(value: string | string[] | undefined) {
 }
 
 /**
- * Leads na qualificação (plano de recuperação, fase 1): onde cada lead está, o que falta e o que acontece depois.
- * Filtros: só intervalo e fila; entradas por turno, WhatsApp x formulário, no topo.
+ * Leads na qualificação (plano de recuperação, fase 1; 1:1 com o artifact "Crescimento: IA acompanhar" desde
+ * 29/11/2026): onde cada lead está, o que falta e o que acontece depois. Filtros: só intervalo e fila, no topo;
+ * entradas por turno, WhatsApp x formulário, logo abaixo dos números.
  */
 export default async function QualificacaoLeadsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const context = await getRequiredTenantContext();
@@ -43,24 +42,27 @@ export default async function QualificacaoLeadsPage({ searchParams }: { searchPa
   ]);
   const queueName = queues.find((queue) => queue.id === queueId)?.name ?? null;
   const periodValue = period === "today" ? "hoje" : period === "7d" ? "7" : "30";
+  const truncated = rows.length >= QUALIFICATION_LEADS_LIMIT;
 
   return (
-    <>
-      <DashboardHeader breadcrumb="Qualificação" title="Leads na qualificação" summary={`${rows.length.toLocaleString("pt-BR")} leads · ${PERIOD_TEXT[period].toLowerCase()} · ${queueName ?? "todas as filas"}`} />
-      <main className={litePage.stack}>
-        <QualificationLeadsWorkspace
-          rows={rows}
-          truncated={rows.length >= QUALIFICATION_LEADS_LIMIT}
-          nowIso={now.toISOString()}
-          filters={(
-            <>
-              <LiteUrlSelect label="Intervalo" param="periodo" value={periodValue} defaultValue="7" options={[{ value: "hoje", label: "Hoje" }, { value: "7", label: "7 dias" }, { value: "30", label: "30 dias" }]} />
-              <LiteUrlSelect label="Fila" param="fila" value={queueId ?? ""} defaultValue="" options={[{ value: "", label: "Todas as filas" }, ...queues.map((queue) => ({ value: queue.id, label: queue.name }))]} />
-            </>
-          )}
-          summary={entries ? <EntriesView data={entries} queueName={queueName} periodText={PERIOD_TEXT[period]} /> : null}
-        />
-      </main>
-    </>
+    <ComercialPage
+      title="Leads na qualificação"
+      summary={`${rows.length.toLocaleString("pt-BR")}${truncated ? "+" : ""} leads · ${PERIOD_TEXT[period].toLowerCase()} · ${queueName ?? "todas as filas"}`}
+      actions={(
+        <>
+          <LiteUrlSelect label="Intervalo" param="periodo" value={periodValue} defaultValue="7" options={[{ value: "hoje", label: "Hoje" }, { value: "7", label: "7 dias" }, { value: "30", label: "30 dias" }]} />
+          <LiteUrlSelect label="Fila" param="fila" value={queueId ?? ""} defaultValue="" options={[{ value: "", label: "Todas as filas" }, ...queues.map((queue) => ({ value: queue.id, label: queue.name }))]} />
+        </>
+      )}
+    >
+      <QualificationLeadsWorkspace
+        rows={rows}
+        entries={entries}
+        periodText={PERIOD_TEXT[period]}
+        queueName={queueName}
+        truncated={truncated}
+        nowIso={now.toISOString()}
+      />
+    </ComercialPage>
   );
 }
