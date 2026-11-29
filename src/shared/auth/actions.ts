@@ -5,6 +5,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { getAuth } from "@/shared/auth";
 import { headers } from "next/headers";
 import { getCachedSession } from "./cached-session";
+import { isActivePlatformAdmin, readViewAsTargetId } from "@/features/super-admin/view-as";
 import { TtlCache } from "@/shared/cache/ttl-cache";
 import type { TenantRole } from "@/shared/db/schema";
 import { listEffectiveCapabilities, listEffectiveRoutes } from "@/features/custom-roles/service";
@@ -105,21 +106,33 @@ export async function getUserDisplayInfo(): Promise<UserDisplayInfo> {
     return { name: "Usuário", role: null, roleKey: null, jobTitle: null, redirectLogout: "/login" };
   }
 
+  // "Ver como" (29/11): o menu mostra o usuário visto, não o admin. Sem isso o gestor visto ficava sem áreas.
+  const viewAsTarget = await readViewAsTargetId();
+  if (viewAsTarget && viewAsTarget !== session.user.id && (await isActivePlatformAdmin(session.user.id))) {
+    const [target] = await getDatabase()
+      .select({ id: schema.user.id, name: schema.user.name })
+      .from(schema.user)
+      .where(eq(schema.user.id, viewAsTarget))
+      .limit(1);
+    if (target) return loadUserDisplayInfo({ id: target.id, name: target.name }, { viewingAs: true });
+  }
+
   const cached = displayInfoCache.get(session.user.id);
   if (cached) return cached;
-  const info = await loadUserDisplayInfo(session);
+  const info = await loadUserDisplayInfo({ id: session.user.id, name: session.user.name });
   if (!info.isPlatformAdmin) displayInfoCache.set(session.user.id, info);
   return info;
 }
 
-async function loadUserDisplayInfo(session: NonNullable<Awaited<ReturnType<typeof getCachedSession>>>): Promise<UserDisplayInfo> {
+async function loadUserDisplayInfo(sessionUser: { id: string; name: string }, options: { viewingAs?: boolean } = {}): Promise<UserDisplayInfo> {
   const [dbUser] = await getDatabase()
     .select({ isPlatformAdmin: schema.user.isPlatformAdmin })
     .from(schema.user)
-    .where(eq(schema.user.id, session.user.id))
+    .where(eq(schema.user.id, sessionUser.id))
     .limit(1);
 
-  const isPlatformAdmin = !!dbUser?.isPlatformAdmin;
+  // Vendo como outra pessoa: nada de recursos de admin no menu (a faixa do "ver como" já tem o voltar).
+  const isPlatformAdmin = !options.viewingAs && !!dbUser?.isPlatformAdmin;
 
   const [membership] = await getDatabase()
     .select({
@@ -132,7 +145,7 @@ async function loadUserDisplayInfo(session: NonNullable<Awaited<ReturnType<typeo
     })
     .from(schema.tenantMemberships)
     .leftJoin(schema.customRoles, eq(schema.tenantMemberships.customRoleId, schema.customRoles.id))
-    .where(eq(schema.tenantMemberships.userId, session.user.id))
+    .where(eq(schema.tenantMemberships.userId, sessionUser.id))
     .limit(1);
 
   let role = membership?.role ?? null;
@@ -164,13 +177,13 @@ async function loadUserDisplayInfo(session: NonNullable<Awaited<ReturnType<typeo
     ? [
       ...(await listEffectiveCapabilities({ tenantId: membership.tenantId, role: role ?? membership.role, jobTitle, customRoleId: membership.customRoleId })),
       ...(await listEffectiveRoutes({ tenantId: membership.tenantId, customRoleId: membership.customRoleId })),
-    ].filter((permission) => permission !== "usar_agente_ia" || !agentOffUsers.includes(session.user.id))
+    ].filter((permission) => permission !== "usar_agente_ia" || !agentOffUsers.includes(sessionUser.id))
     : [];
   const userProfileEnabled = await isUserProfileEnabled();
   const relationshipCenterEnabled = (await getFeatureFlag(FEATURE_FLAGS.RELATIONSHIP_CENTER).catch(() => "false")) === "true";
 
   return {
-    name: session.user.name,
+    name: sessionUser.name,
     role: displayRoleLabel,
     roleKey: role,
     jobTitle,

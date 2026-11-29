@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { AuthorizationError, AuthenticationError } from "@/shared/auth/errors";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
+import { getUserDisplayInfo } from "@/shared/auth/actions";
 import { AppShell } from "@/components/app-shell";
 import { brokerAiAccess } from "@/features/ai-gateway/broker-ai-pilot";
 import { canEnterErpRoute } from "@/features/erp/route-access";
@@ -323,6 +324,9 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
     canViewAs: Boolean(context.viewAs) || Boolean(currentUser?.isPlatformAdmin),
     viewingAs: context.viewAs ? { name: currentUser?.name ?? "usuário", role: context.role } : null,
   };
+  // "Ver como" bloqueia toda chamada POST, inclusive a que o menu usa para buscar o usuário: o menu
+  // ficava sem áreas (gestor visto, 29/11). O servidor já entrega o usuário visto.
+  const viewAsSidebarUser = context.viewAs ? await getUserDisplayInfo().catch(() => null) : null;
   const membership = shell && shell.availabilityStatus !== null ? { availabilityStatus: shell.availabilityStatus, leadToastEnabled: shell.leadToastEnabled } : undefined;
   // With realtime switched off the server sends no signals; a null topic makes
   // the client fall back to periodic reconciliation instead of trusting a silent channel.
@@ -340,6 +344,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
       >
       <AppShell
         viewAs={viewAsState}
+        initialSidebarUser={viewAsSidebarUser}
         cleanUiEnabled={cleanUiEnabled}
         directorLiteEnabled={directorLiteStyleEnabled}
         negotiationsEnabled={negotiationsAreaSetting === "true" && negotiationsRouteAccess}
