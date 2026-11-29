@@ -48,7 +48,6 @@ import type { TenantContext } from "@/shared/auth/types";
 import { LightLeadsList, type LightLeadItem } from "@/features/broker-workspace/components/light-leads-list";
 import { isBrokerMyWalletEnabled } from "@/features/customers/broker-my-wallet-flag";
 import { stripLeadOriginForRole } from "@/features/leads/broker-visibility";
-import { isOutsideManagerScope, MANAGER_HOME_PATH } from "@/features/manager-scope/manager-routes";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getDatabase, schema } from "@/shared/db";
@@ -62,6 +61,7 @@ import { getMonthlyForecast } from "@/features/leads/monthly-forecast-query";
 import { forecastViewer } from "@/features/leads/monthly-forecast";
 import { LeadsLiteForecast } from "./leads-lite-forecast";
 import { OVERDUE_TASK_VALUE, leadLastContactAtSql, listCoolingLeads, overdueTaskLeadFilter } from "@/features/leads/cooling-radar-query";
+import { listWaitingLeads } from "@/features/customer-waiting/waiting-list";
 import { buildDrizzleFilter, buildDrizzleOrderBy } from "@/shared/data-table/drizzle-filters";
 import { leadsColumnMap, leadsSortMap } from "./leads-table-config";
 import type { ExtendedColumnFilter, ExtendedColumnSort, JoinOperator } from "@/types/data-table";
@@ -165,8 +165,7 @@ async function LeadsPageContent({
 }) {
   await connection();
   const context = await withPerfSpan("tenant_context.resolve", () => getRequiredTenantContext());
-  // Gestor na versão antiga (10/11): sem a lista geral de leads; os leads da unidade aparecem no perfil do corretor.
-  if (isOutsideManagerScope(context.role, context.jobTitle)) redirect(MANAGER_HOME_PATH);
+  // Gestor de unidade (28/11): abre a lista; buildLeadScopeWhere já recorta pela unidade da sessão.
   const postSaleEnabled = (context.role === "director" || context.role === "manager")
     && await getFeatureFlag(FEATURE_FLAGS.POST_SALE_AUDIT).catch(() => "false") === "true";
   // Mesma regra do useDirectorLitePage, no servidor: chave do diretor ligada e /leads fora do opt-out.
@@ -196,7 +195,10 @@ async function LeadsPageContent({
   )
     redirect("/access-denied");
 
-  if (context.role === "supervisor" && (await getLiteAudience(context)) === "supervisor") {
+  // "Esperando resposta" (?view=esperando, 27/11): o link do menu e do Ctrl+K abre a visão para todos os papéis,
+  // então o radar da supervisão e a lista leve do corretor dão lugar à tela de leads só nesta visão.
+  const waitingViewRequested = (await searchParams).view === "esperando";
+  if (!waitingViewRequested && context.role === "supervisor" && (await getLiteAudience(context)) === "supervisor") {
     const params = await searchParams;
     return <Suspense fallback={<SupervisorRadarLoading />}><SupervisorRadarContent context={context} search={params.search ?? ""} view={params.vista === "lista" ? "lista" : "equipe"} listId={params.lista?.slice(0, 80) || null} /></Suspense>;
   }
@@ -205,7 +207,7 @@ async function LeadsPageContent({
   // Mantém a experiência simples do dashboard lite: lista leve com busca,
   // filtros de situação e acesso direto ao atendimento. As ações de aceitar,
   // abrir e atualizar continuam funcionando no detalhe do lead.
-  if (context.role === "broker" && (await experienceModePromise) === "LIGHT") {
+  if (!waitingViewRequested && context.role === "broker" && (await experienceModePromise) === "LIGHT") {
     const [slaRow] = await lightSlaPromise;
     const lightSlaMinutes = Math.max(1, Number(slaRow?.minutes ?? 15));
 
@@ -298,7 +300,7 @@ async function LeadsPageContent({
   const filters = await searchParams;
   const db = getDatabase();
   const canViewUnassigned = context.role === "director";
-  const allowedViews = new Set(["list", "kanban", "esfriando", "qualificacoes", "radar", "perdidos", "sem-atribuicao"]);
+  const allowedViews = new Set(["list", "kanban", "esperando", "esfriando", "qualificacoes", "radar", "perdidos", "sem-atribuicao"]);
   const requestedView = filters.view && allowedViews.has(filters.view) ? filters.view : undefined;
   const initialView = requestedView === "sem-atribuicao" && !canViewUnassigned ? "list" : requestedView;
 
@@ -837,10 +839,14 @@ async function LeadsPageContent({
   const coolingRows = initialView === "esfriando"
     ? await withPerfSpan("leads.cooling", () => listCoolingLeads(context, { requestedBranchId: filters.branch, extra: commonWhere }))
     : null;
+  // Esperando resposta (?view=esperando): clientes esperando uma pessoa da equipe, com o mesmo escopo e filtros da tela.
+  const waiting = initialView === "esperando"
+    ? await withPerfSpan("leads.waiting", () => listWaitingLeads(context, { requestedBranchId: filters.branch, extra: commonWhere }))
+    : null;
   // Previsão do mês (26/11): só no kanban Lite com valores comerciais; no escopo de quem vê e na filial escolhida.
   // Se a consulta falhar, a linha só não aparece.
   const forecast = directorLitePage && leadCommercialValuesEnabled ? await loadLiteForecast(context, filters.branch ?? null) : null;
-  const hasWorkspace = Boolean(leads.length || qualifyingLeads.length || unassignedRows.length || initialView === "esfriando");
+  const hasWorkspace = Boolean(leads.length || qualifyingLeads.length || unassignedRows.length || initialView === "esfriando" || initialView === "esperando");
   // Props simples (serializáveis): no Lite o LeadsWorkspace (client) monta o LeadsFilters com as abas no fim da barra.
   const leadsFiltersProps = {
     branches,
@@ -976,6 +982,25 @@ async function LeadsPageContent({
                   lead: { monthlyValue: lead.monthlyValue, livesCount: lead.livesCount ?? legacyLeadLivesCount(lead.qualificationDetails) },
                 }),
               }))) : null}
+              waitingLeads={waiting ? stripLeadOriginForRole(context.role, waiting.rows.map((lead) => ({
+                ...lead,
+                tags: [],
+                sourceMetadata: readMetaLeadDisplayDetails(lead.sourceChannel, lead.sourceMetadata),
+                isTeamList: lead.sourceChannel === TEAM_LIST_SOURCE,
+                queueName: teamQueueName(lead),
+                createdAt: lead.createdAt.toISOString(),
+                assignedAt: lead.assignedAt?.toISOString() ?? null,
+                stageEnteredAt: lead.stageEnteredAt?.toISOString() ?? null,
+                serviceStartedAt: lead.serviceStartedAt?.toISOString() ?? null,
+                firstContactAt: lead.firstContactAt?.toISOString() ?? null,
+                lastContactAt: lead.lastContactAt?.toISOString() ?? null,
+                nextOpenTaskDueAt: lead.nextOpenTaskDueAt?.toISOString() ?? null,
+                qualificationDetails: (lead.qualificationDetails as Record<string, unknown>) ?? null,
+                ...resolveLeadCommercialValues({
+                  lead: { monthlyValue: lead.monthlyValue, livesCount: lead.livesCount ?? legacyLeadLivesCount(lead.qualificationDetails) },
+                }),
+              }))) : null}
+              waitingSettings={waiting?.settings ?? null}
               qualifyingLeads={stripLeadOriginForRole(context.role, qualifyingLeads.map((lead) => ({
                 ...lead,
                 tags: tagsByLead.get(lead.id) ?? [],

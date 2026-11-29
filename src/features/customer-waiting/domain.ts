@@ -2,24 +2,40 @@ import { addBusinessMilliseconds, businessMillisecondsBetween, isWithinBusinessH
 
 /**
  * Cliente aguardando o corretor (plano 2026-11-04). Pure rules: from the lead's messages, is the customer waiting
- * for a person of the company, since when, and which step of the ladder (AI acknowledgement and first charge,
- * second charge, reassignment) the wait has reached. Times count only in business hours.
+ * for a person of the company, since when, and which step of the ladder (broker, team, board, redistribution;
+ * plano "Ninguém fica sem resposta" de 27/11/2026) the wait has reached. Times count only in business hours.
  */
 
-export type CustomerWaitingStage = "watching" | "acknowledge" | "second_charge" | "reassign";
+/**
+ * "Ninguém fica sem resposta" (27/11/2026): four steps. acknowledge = notice to the broker, second_charge = broker,
+ * supervisor and unit manager, director = the board, reassign = redistribution by the queue.
+ */
+export type CustomerWaitingStage = "watching" | "acknowledge" | "second_charge" | "director" | "reassign";
 
 export type CustomerWaitingPolicy = {
   acknowledgeMinutes: number;
   secondChargeMinutes: number;
+  directorMinutes: number;
   reassignMinutes: number;
 };
 
-/** Defaults approved on 04/11/2026: 15 min, 45 min and 2 h of business time. */
+/** Defaults approved on 27/11/2026: 15 min, 45 min, 2 h and 4 h of business time. */
 export const DEFAULT_CUSTOMER_WAITING_POLICY: CustomerWaitingPolicy = {
   acknowledgeMinutes: 15,
   secondChargeMinutes: 45,
-  reassignMinutes: 120,
+  directorMinutes: 120,
+  reassignMinutes: 240,
 };
+
+/** The steps read from the company's configuration (response-guard-settings.ts). */
+export function customerWaitingPolicyFrom(settings: { brokerMinutes: number; teamMinutes: number; directorMinutes: number; redistributeMinutes: number }): CustomerWaitingPolicy {
+  return {
+    acknowledgeMinutes: settings.brokerMinutes,
+    secondChargeMinutes: settings.teamMinutes,
+    directorMinutes: settings.directorMinutes,
+    reassignMinutes: settings.redistributeMinutes,
+  };
+}
 
 export const META_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -51,7 +67,7 @@ export type CustomerWaitingAssessment = {
   aiRepliedLast: boolean;
 };
 
-const STAGE_ORDER: Array<Exclude<CustomerWaitingStage, "watching">> = ["acknowledge", "second_charge", "reassign"];
+export const STAGE_ORDER: Array<Exclude<CustomerWaitingStage, "watching">> = ["acknowledge", "second_charge", "director", "reassign"];
 
 function time(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);
@@ -120,13 +136,16 @@ export function soundsFrustrated(body: string | null | undefined) {
 
 function stageFor(waitingMs: number, policy: CustomerWaitingPolicy): CustomerWaitingStage {
   if (waitingMs >= policy.reassignMinutes * 60_000) return "reassign";
+  if (waitingMs >= policy.directorMinutes * 60_000) return "director";
   if (waitingMs >= policy.secondChargeMinutes * 60_000) return "second_charge";
   if (waitingMs >= policy.acknowledgeMinutes * 60_000) return "acknowledge";
   return "watching";
 }
 
 function thresholdMinutes(stage: Exclude<CustomerWaitingStage, "watching">, policy: CustomerWaitingPolicy) {
-  return stage === "acknowledge" ? policy.acknowledgeMinutes : stage === "second_charge" ? policy.secondChargeMinutes : policy.reassignMinutes;
+  if (stage === "acknowledge") return policy.acknowledgeMinutes;
+  if (stage === "second_charge") return policy.secondChargeMinutes;
+  return stage === "director" ? policy.directorMinutes : policy.reassignMinutes;
 }
 
 /**
@@ -138,6 +157,8 @@ export function assessCustomerWaiting(input: {
   assignedAt: Date | string | null;
   now: Date;
   policy?: CustomerWaitingPolicy;
+  /** The clock never starts before this (the guard was switched on): no backlog fires at once. */
+  clockFloor?: Date | string | null;
 }): CustomerWaitingAssessment | null {
   const policy = input.policy ?? DEFAULT_CUSTOMER_WAITING_POLICY;
   const ordered = [...input.messages].filter((message) => Number.isFinite(time(message.sentAt))).sort((left, right) => time(left.sentAt) - time(right.sentAt));
@@ -162,7 +183,8 @@ export function assessCustomerWaiting(input: {
   if (!unanswered.length) return null;
 
   const cycleStartedAt = time(unanswered[0].sentAt);
-  const clockStartedAt = Number.isFinite(assignedAt) ? Math.max(cycleStartedAt, assignedAt) : cycleStartedAt;
+  const floor = input.clockFloor ? time(input.clockFloor) : NaN;
+  const clockStartedAt = Math.max(cycleStartedAt, Number.isFinite(assignedAt) ? assignedAt : -Infinity, Number.isFinite(floor) ? floor : -Infinity);
   const now = input.now.getTime();
   const waitingMs = clockStartedAt < now ? businessMillisecondsBetween(new Date(clockStartedAt), input.now) : 0;
   const stage = stageFor(waitingMs, policy);
@@ -181,7 +203,8 @@ export function assessCustomerWaiting(input: {
     stage,
     nextStage,
     nextStageAt,
-    urgent: Boolean(frustrated) || unanswered.length >= 3,
+    // From the board's step on, the lead shows as urgent.
+    urgent: Boolean(frustrated) || unanswered.length >= 3 || stage === "director" || stage === "reassign",
     customerQuote: quoteSource?.body?.trim().slice(0, 160) ?? null,
     metaWindowOpen: now - lastCustomerAt < META_WINDOW_MS,
     outsideBusinessHours: !isWithinBusinessHours(input.now),
@@ -189,24 +212,27 @@ export function assessCustomerWaiting(input: {
   };
 }
 
-/** What the guard would do at each step; the observation mode only records it (F1). */
+/** What the guard does at each step. */
 export const STAGE_ACTIONS: Record<Exclude<CustomerWaitingStage, "watching">, string> = {
-  acknowledge: "IA acolhe o cliente e 1ª cobrança ao corretor",
-  second_charge: "2ª cobrança ao corretor e aviso à gestão",
-  reassign: "Troca de corretor",
+  acknowledge: "Aviso ao corretor",
+  second_charge: "2º aviso ao corretor, ao supervisor e ao gestor",
+  director: "Aviso à direção",
+  reassign: "Redistribuição pela fila",
 };
 
-/** Short label for screens: "Cobrado 2x", "Troca de corretor". */
+/** Short label for screens: "Cobrado 2x", "Redistribuído". */
 export const STAGE_LABELS: Record<CustomerWaitingStage, string> = {
   watching: "Aguardando",
   acknowledge: "Cobrado 1x",
   second_charge: "Cobrado 2x",
-  reassign: "Troca de corretor",
+  director: "Direção avisada",
+  reassign: "Redistribuído",
 };
 
 /** The next step, as a noun for "… às 14:20". */
 export const STEP_NAMES: Record<Exclude<CustomerWaitingStage, "watching">, string> = {
-  acknowledge: "1ª cobrança",
-  second_charge: "2ª cobrança",
-  reassign: "troca de corretor",
+  acknowledge: "1º aviso",
+  second_charge: "2º aviso",
+  director: "aviso à direção",
+  reassign: "redistribuição",
 };

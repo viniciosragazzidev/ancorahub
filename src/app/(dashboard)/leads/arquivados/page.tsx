@@ -17,6 +17,8 @@ import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { formatShowingRange } from "@/components/ui/page-footer-summary";
 
+import { canOpenArchivedLeads, managerUnitLeadScope } from "@/features/manager-scope/unit-scope";
+
 import { ArchivedLeadsLite } from "./archived-leads-lite";
 
 const PAGE_SIZE = 50;
@@ -35,7 +37,8 @@ export default async function ArchivedLeadsPage({
 }) {
   await connection();
   const context = await getRequiredTenantContext();
-  if (context.role !== "director") redirect("/access-denied");
+  // 28/11: o gestor de unidade também abre, só com os arquivados da unidade (managerUnitLeadScope).
+  if (!canOpenArchivedLeads(context)) redirect("/access-denied");
 
   const params = await searchParams;
   const search = params.search?.trim() ?? "";
@@ -52,6 +55,7 @@ export default async function ArchivedLeadsPage({
     eq(schema.leads.tenantId, context.tenantId),
     isNotNull(schema.leads.archivedAt),
     isNull(schema.leads.deletedAt),
+    managerUnitLeadScope(context),
     searchFilter,
   );
   const db = getDatabase();

@@ -302,8 +302,9 @@ export function plantaoReportLocalHour(now: Date) {
  * Texto do grupo, no formato aprovado em 11/11: uma seção por bloco, com linha em branco entre elas.
  * "Outras filas" (Venâncio, Alessandra...) fica fora do texto: entra só na conferência do total.
  * O plantão Premium aparece como PREMIUM (antes "Online").
+ * `waitedLine` (27/11/2026) fecha o texto: "Clientes que esperaram mais de 2 h", por corretor.
  */
-export function buildPlantaoReportText(metrics: PlantaoReportMetrics, now: Date) {
+export function buildPlantaoReportText(metrics: PlantaoReportMetrics, now: Date, waitedLine?: string | null) {
   const [, month, day] = plantaoReportWindow(now).reportedDayKey.split("-");
   const lines = [
     `📊 *Resultado do Plantão* · ${day}/${month}`,
@@ -330,5 +331,7 @@ export function buildPlantaoReportText(metrics: PlantaoReportMetrics, now: Date)
     `💻 PREMIUM: manhã ${averageRoundedUp(metrics.quantity.onlineMorning)} · tarde ${averageRoundedUp(metrics.quantity.onlineAfternoon)}`,
     `🧑‍💼 Presencial: manhã ${averageRoundedUp(metrics.quantity.inPersonMorning)} · tarde ${averageRoundedUp(metrics.quantity.inPersonAfternoon)}`,
   );
+  // "Ninguém fica sem resposta" (27/11/2026): clientes que esperaram mais que o tempo da direção, por corretor.
+  if (waitedLine) lines.push("", waitedLine);
   return lines.join("\n");
 }

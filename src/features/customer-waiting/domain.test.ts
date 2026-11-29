@@ -48,10 +48,10 @@ describe("assessCustomerWaiting", () => {
     });
   });
 
-  it("Vera: two business hours later the broker would have been replaced, and the complaint is quoted", () => {
+  it("Vera: two business hours later the board is warned, and the complaint is quoted", () => {
     const at = assessCustomerWaiting({ messages: vera, assignedAt: veraAssignedAt, now: new Date("2026-10-20T17:40:00Z") });
-    expect(at?.stage).toBe("reassign");
-    expect(at?.nextStage).toBeNull();
+    expect(at?.stage).toBe("director");
+    expect(at?.nextStage).toBe("reassign");
     expect(at?.urgent).toBe(true);
     expect(at?.customerQuote).toBe("Esqueceram  de me dar os valores");
     expect(at?.metaWindowOpen).toBe(true);
@@ -63,7 +63,7 @@ describe("assessCustomerWaiting", () => {
 
   it("an AI message after the assignment does not close the cycle", () => {
     const at = assessCustomerWaiting({ messages: [...vera, ai("2026-10-20T17:50:00Z", "Vera, recebi sua mensagem.")], assignedAt: veraAssignedAt, now: new Date("2026-10-20T18:00:00Z") });
-    expect(at?.stage).toBe("reassign");
+    expect(at?.stage).toBe("director");
   });
 
   it("closings, stickers and repeated ad text do not open a cycle", () => {
@@ -77,7 +77,17 @@ describe("assessCustomerWaiting", () => {
 
   it("an AI answer after the assignment keeps the broker accountable but marks that the customer got a reply", () => {
     const at = assessCustomerWaiting({ messages: [incoming("2026-10-21T12:05:00Z", "Não tenho plano"), ai("2026-10-21T12:05:20Z", "Pronto, já passei suas informações para Luiz.")], assignedAt: veraAssignedAt, now: new Date("2026-10-21T16:00:00Z") });
-    expect(at).toMatchObject({ stage: "reassign", aiRepliedLast: true });
+    expect(at).toMatchObject({ stage: "director", aiRepliedLast: true });
+  });
+
+  it("four business hours without a reply reach the redistribution", () => {
+    const at = assessCustomerWaiting({ messages: [incoming("2026-10-21T12:05:00Z", "Qual o valor?")], assignedAt: veraAssignedAt, now: new Date("2026-10-21T16:10:00Z") });
+    expect(at).toMatchObject({ stage: "reassign", nextStage: null, urgent: true });
+  });
+
+  it("the clock floor (guard switched on) keeps an old cycle from firing at once", () => {
+    const at = assessCustomerWaiting({ messages: [incoming("2026-10-21T12:05:00Z", "Qual o valor?")], assignedAt: veraAssignedAt, now: new Date("2026-10-21T16:10:00Z"), clockFloor: "2026-10-21T16:00:00Z" });
+    expect(at).toMatchObject({ stage: "watching", waitingBusinessMinutes: 10, cycleStartedAt: "2026-10-21T12:05:00.000Z", clockStartedAt: "2026-10-21T16:00:00.000Z" });
   });
 
   it("does not count the night: a message at 22:00 is still in the first step at 08:10", () => {

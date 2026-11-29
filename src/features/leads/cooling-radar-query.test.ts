@@ -83,6 +83,14 @@ describe("colunas e filtro de tarefa", () => {
     expect(query.sql).toContain('"whatsapp_messages"."tenant_id" = "leads"."tenant_id"');
   });
 
+  it("com o cliente esperando, vale a última resposta de uma pessoa da equipe (a IA não conta)", () => {
+    const query = render(leadLastContactAtSql);
+    expect(query.sql).toContain(`filter (where "whatsapp_messages"."direction" = 'incoming')`);
+    expect(query.sql).toContain(`"whatsapp_messages"."direction" = 'outgoing'`);
+    expect(query.sql).toContain(`not in ('assistant', 'system')`);
+    expect(query.sql).toMatch(/case\s+when max\("whatsapp_messages"\."sent_at"\) filter \(where "whatsapp_messages"\."direction" = 'incoming'\)\s+> coalesce/);
+  });
+
   it("retorno marcado: tarefa aberta com prazo no futuro", () => {
     const query = render(leadNextOpenTaskDueAtSql);
     expect(query.sql).toContain('"lead_tasks"."completed_at" is null');

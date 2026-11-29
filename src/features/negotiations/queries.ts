@@ -525,7 +525,7 @@ export async function getNegotiationsDashboard(context: TenantContext, requested
   };
 }
 
-const WAITING_STAGE_RANK: Record<CustomerWaitingStage, number> = { reassign: 0, second_charge: 1, acknowledge: 2, watching: 3 };
+const WAITING_STAGE_RANK: Record<CustomerWaitingStage, number> = { reassign: 0, director: 1, second_charge: 2, acknowledge: 3, watching: 4 };
 
 /** Observação F1: a espera de todos os leads do escopo (inclusive os que ainda não são negociação, como o aceite sem conversa). */
 async function loadNegotiationWaiting(

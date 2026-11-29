@@ -1,0 +1,495 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+
+import { getSystemSetting, setSystemSetting } from "@/features/system-settings/queries";
+import { publishNotification } from "@/features/notifications/send-push-helper";
+import { buildDeclinedLeadReleaseUpdate } from "@/features/leads/decline-policy";
+import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { getDatabase, schema } from "@/shared/db";
+import { resolveSystemUserId } from "@/shared/tenant/system-user";
+import { isWithinBusinessHours } from "@/shared/time/business-hours";
+
+import { customerWaitingPolicyFrom } from "./domain";
+import {
+  afterHoursMessageId,
+  afterHoursReplyText,
+  decideAfterHoursReply,
+  decideGuardRedistribution,
+  effectiveWaiting,
+  guardCycleKey,
+  guardNotice,
+  guardNotificationKey,
+  guardTimelineNote,
+  queueNoBrokerKey,
+  queueNoBrokerNotice,
+  RESPONSE_GUARD_AFTER_HOURS_ACTION,
+  RESPONSE_GUARD_DISTRIBUTION_SOURCE,
+  RESPONSE_GUARD_REDISTRIBUTED_ACTION,
+  RESPONSE_GUARD_STAGE_ACTION,
+  STAGE_AUDIENCE,
+  stageMinutes,
+  stageToFire,
+  type AfterHoursChannel,
+  type GuardAudience,
+  type GuardStage,
+  type RedistributionSkip,
+} from "./guard-rules";
+import { loadCustomerWaitingLeads, type CustomerWaitingLead } from "./queries";
+import { responseGuardSettingKey, type ResponseGuardSettings } from "./response-guard-settings";
+
+const LOOKBACK_DAYS = 7;
+const INBOUND = ["incoming", "inbound"] as const;
+/** Mesmo corte do alerta da tela (ai-qualification/live-alerts-rules.ts). */
+const QUEUE_NO_BROKER_MINUTES = 15;
+const QUEUE_NO_BROKER_LIMIT = 50;
+const QUEUE_WAITING_STATES = ["queued", "unassigned", "returned_to_queue"] as const;
+
+export type ResponseGuardTenantResult = {
+  waiting: number;
+  fired: number;
+  redistributed: number;
+  afterHoursReplies: number;
+  queueNoBroker: number;
+};
+
+/** Quando o vigia passou a valer na empresa: ciclos antigos contam a partir daqui, para não disparar o acumulado de uma vez. */
+export function responseGuardSinceKey(tenantId: string) {
+  return `${responseGuardSettingKey(tenantId)}_since`;
+}
+
+async function guardSince(tenantId: string, now: Date) {
+  const raw = await getSystemSetting(responseGuardSinceKey(tenantId)).catch(() => null);
+  if (raw && Number.isFinite(Date.parse(raw))) return new Date(raw);
+  await setSystemSetting(responseGuardSinceKey(tenantId), now.toISOString(), now);
+  return now;
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message.slice(0, 160) : "unknown";
+}
+
+/** O vigia de uma empresa com a configuração ligada. Cada parte falha sozinha. */
+export async function runResponseGuardForTenant(tenantId: string, settings: ResponseGuardSettings, now: Date): Promise<ResponseGuardTenantResult> {
+  const result: ResponseGuardTenantResult = { waiting: 0, fired: 0, redistributed: 0, afterHoursReplies: 0, queueNoBroker: 0 };
+  const since = await guardSince(tenantId, now);
+  const policy = customerWaitingPolicyFrom(settings);
+  const leads = await loadCustomerWaitingLeads({ tenantId, now, lookbackDays: LOOKBACK_DAYS, policy, clockFloor: since });
+  result.waiting = leads.length;
+  const withinBusinessHours = isWithinBusinessHours(now);
+
+  if (leads.length) {
+    const db = getDatabase();
+    const replyIds = new Map(leads.map((lead) => [lead.leadId, afterHoursMessageId(lead.leadId, lead.assessment.cycleStartedAt)]));
+    const replies = await db.select({ id: schema.whatsappMessages.id, sentAt: schema.whatsappMessages.sentAt })
+      .from(schema.whatsappMessages)
+      .where(and(eq(schema.whatsappMessages.tenantId, tenantId), inArray(schema.whatsappMessages.id, [...replyIds.values()])));
+    const replyAt = new Map(replies.map((row) => [row.id, row.sentAt]));
+
+    // Escada
+    const cycles = leads.map((lead) => {
+      const waiting = effectiveWaiting({ assessment: lead.assessment, afterHoursReplyAt: replyAt.get(replyIds.get(lead.leadId)!) ?? null, now, policy });
+      return { lead, waiting, cycleKey: guardCycleKey(lead.leadId, waiting.clockStartedAt) };
+    });
+    const due = cycles.filter((cycle) => cycle.waiting.stage !== "watching");
+    if (due.length) {
+      const logged = await db.select({ leadId: schema.auditLogs.entidadeId, metadata: schema.auditLogs.metadata })
+        .from(schema.auditLogs)
+        .where(and(
+          eq(schema.auditLogs.entidade, "lead"),
+          eq(schema.auditLogs.acao, RESPONSE_GUARD_STAGE_ACTION),
+          inArray(schema.auditLogs.entidadeId, due.map((cycle) => cycle.lead.leadId)),
+          gte(schema.auditLogs.createdAt, new Date(now.getTime() - (LOOKBACK_DAYS + 1) * 86_400_000)),
+        ));
+      const firedByCycle = new Map<string, Set<string>>();
+      for (const row of logged) {
+        const key = `${row.leadId}|${String(row.metadata?.cycleKey ?? "")}`;
+        const set = firedByCycle.get(key) ?? new Set<string>();
+        set.add(String(row.metadata?.stage ?? ""));
+        firedByCycle.set(key, set);
+      }
+      const actorId = await resolveSystemUserId(tenantId);
+      for (const cycle of due) {
+        const stage = stageToFire(cycle.waiting.stage, firedByCycle.get(`${cycle.lead.leadId}|${cycle.cycleKey}`) ?? new Set());
+        if (!stage) continue;
+        try {
+          const redistributed = await fireStage({ tenantId, settings, now, actorId, lead: cycle.lead, stage, cycleKey: cycle.cycleKey, clockStartedAt: cycle.waiting.clockStartedAt, waitingMinutes: cycle.waiting.waitingMinutes });
+          result.fired += 1;
+          if (redistributed) result.redistributed += 1;
+        } catch (error) {
+          console.error("[response-guard] stage_failed", { tenantId, leadId: cycle.lead.leadId, stage, error: errorText(error) });
+        }
+      }
+    }
+
+    // Fora do horário: a IA responde uma vez por ciclo.
+    if (!withinBusinessHours && settings.afterHoursReply) {
+      for (const lead of leads) {
+        try {
+          if (await replyAfterHours({ tenantId, settings, now, lead, messageId: replyIds.get(lead.leadId)!, alreadySent: replyAt.has(replyIds.get(lead.leadId)!) })) result.afterHoursReplies += 1;
+        } catch (error) {
+          console.error("[response-guard] after_hours_failed", { tenantId, leadId: lead.leadId, error: errorText(error) });
+        }
+      }
+    }
+  }
+
+  if (withinBusinessHours) {
+    result.queueNoBroker = await notifyQueueNoBroker(tenantId, now).catch((error) => {
+      console.error("[response-guard] queue_no_broker_failed", { tenantId, error: errorText(error) });
+      return 0;
+    });
+  }
+  return result;
+}
+
+type LeadDetail = {
+  id: string;
+  nome: string;
+  status: string;
+  telefone: string;
+  branchId: string | null;
+  queueId: string | null;
+  corretorId: string | null;
+};
+
+async function loadLead(tenantId: string, leadId: string): Promise<LeadDetail | null> {
+  const [lead] = await getDatabase().select({
+    id: schema.leads.id,
+    nome: schema.leads.nome,
+    status: schema.leads.status,
+    telefone: schema.leads.telefone,
+    branchId: schema.leads.branchId,
+    queueId: schema.leads.queueId,
+    corretorId: schema.leads.corretorId,
+  }).from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId), isNull(schema.leads.deletedAt))).limit(1);
+  return lead ?? null;
+}
+
+/** Corretor, supervisor dele, gestores da unidade do lead e diretores (só pessoas ativas na empresa). */
+async function loadAudience(tenantId: string, lead: LeadDetail) {
+  const db = getDatabase();
+  const [owner] = lead.corretorId
+    ? await db.select({ name: schema.user.name, role: schema.tenantMemberships.role, supervisorId: schema.tenantMemberships.supervisorId })
+      .from(schema.tenantMemberships)
+      .innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
+      .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.userId, lead.corretorId))).limit(1)
+    : [];
+  const people = await db.select({ userId: schema.tenantMemberships.userId, role: schema.tenantMemberships.role })
+    .from(schema.tenantMemberships)
+    .where(and(
+      eq(schema.tenantMemberships.tenantId, tenantId),
+      eq(schema.tenantMemberships.status, "active"),
+      or(
+        eq(schema.tenantMemberships.role, "director"),
+        lead.branchId ? and(eq(schema.tenantMemberships.role, "manager"), eq(schema.tenantMemberships.branchId, lead.branchId)) : sql`false`,
+        owner?.supervisorId ? eq(schema.tenantMemberships.userId, owner.supervisorId) : sql`false`,
+      ),
+    ));
+  const audience: Record<GuardAudience, string[]> = {
+    broker: lead.corretorId ? [lead.corretorId] : [],
+    supervisor: owner?.supervisorId && people.some((person) => person.userId === owner.supervisorId) ? [owner.supervisorId] : [],
+    manager: people.filter((person) => person.role === "manager").map((person) => person.userId),
+    director: people.filter((person) => person.role === "director").map((person) => person.userId),
+  };
+  return { audience, brokerName: owner?.name ?? null, ownerRole: owner?.role ?? null };
+}
+
+/** Dispara um degrau: grava o degrau (antes, para nunca repetir), redistribui no último e avisa. */
+async function fireStage(input: {
+  tenantId: string;
+  settings: ResponseGuardSettings;
+  now: Date;
+  actorId: string;
+  lead: CustomerWaitingLead;
+  stage: GuardStage;
+  cycleKey: string;
+  clockStartedAt: string;
+  waitingMinutes: number;
+}): Promise<boolean> {
+  const db = getDatabase();
+  const lead = await loadLead(input.tenantId, input.lead.leadId);
+  if (!lead || lead.corretorId !== input.lead.brokerId) return false;
+  const { audience, brokerName, ownerRole } = await loadAudience(input.tenantId, lead);
+
+  let redistributed = false;
+  let skip: RedistributionSkip | null = null;
+  if (input.stage === "reassign") {
+    const { isLeadInActiveAutoSale } = await import("@/features/auto-sale/repository");
+    const inAutoSale = await isLeadInActiveAutoSale(input.tenantId, lead.id).catch(() => true);
+    const decision = decideGuardRedistribution({ settings: input.settings, status: lead.status, ownerRole, inAutoSale });
+    if (!decision.redistribute) skip = decision.skip;
+  }
+
+  await db.insert(schema.auditLogs).values({
+    id: randomUUID(),
+    userId: input.actorId,
+    entidade: "lead",
+    entidadeId: lead.id,
+    acao: RESPONSE_GUARD_STAGE_ACTION,
+    metadata: {
+      stage: input.stage,
+      cycleKey: input.cycleKey,
+      cycleStartedAt: input.lead.assessment.cycleStartedAt,
+      clockStartedAt: input.clockStartedAt,
+      waitingBusinessMinutes: input.waitingMinutes,
+      unansweredCount: input.lead.assessment.unansweredCount,
+      urgent: input.lead.assessment.urgent,
+      customerQuote: input.lead.assessment.customerQuote,
+      brokerId: lead.corretorId,
+      branchId: lead.branchId,
+      ...(input.stage === "reassign" ? { redistribute: !skip, skip } : {}),
+    },
+    createdAt: input.now,
+  });
+
+  if (input.stage === "reassign" && !skip) {
+    redistributed = await redistributeLead({ tenantId: input.tenantId, lead, actorId: input.actorId, now: input.now, cycleKey: input.cycleKey, waitingMinutes: input.waitingMinutes });
+  }
+
+  const minutes = stageMinutes(input.stage, input.settings);
+  const sent = new Set<string>();
+  for (const group of STAGE_AUDIENCE[input.stage]) {
+    for (const recipientId of audience[group]) {
+      if (sent.has(recipientId)) continue;
+      sent.add(recipientId);
+      const notice = guardNotice({ stage: input.stage, audience: group, leadName: lead.nome, brokerName, minutes, redistributed, skip });
+      await publishNotification({
+        capability: "lead_waiting_reply",
+        tenantId: input.tenantId,
+        recipientUserId: recipientId,
+        leadId: lead.id,
+        type: "lead_waiting_reply",
+        title: notice.title,
+        message: notice.message,
+        pushTitle: notice.pushTitle,
+        pushBody: notice.pushBody,
+        url: `/leads/${lead.id}`,
+        tag: `lead-${lead.id}`,
+        idempotencyKey: guardNotificationKey(lead.id, input.cycleKey, input.stage, recipientId),
+      }).catch((error) => console.warn("[response-guard] notice_failed", { leadId: lead.id, stage: input.stage, error: errorText(error) }));
+    }
+  }
+  return redistributed;
+}
+
+/**
+ * Solta o lead e redistribui pela fila sem o corretor antigo, no padrão da troca do pós-venda
+ * (post-sale-audit/handoff.ts). Só solta se o lead ainda está com o mesmo corretor.
+ */
+async function redistributeLead(input: { tenantId: string; lead: LeadDetail; actorId: string; now: Date; cycleKey: string; waitingMinutes: number }) {
+  const db = getDatabase();
+  const previousBrokerId = input.lead.corretorId;
+  if (!previousBrokerId) return false;
+  const reason = `Cliente sem resposta há ${input.waitingMinutes} minutos úteis.`;
+  const released = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.leads)
+      .set({ ...buildDeclinedLeadReleaseUpdate(input.now), redistributionCount: sql`${schema.leads.redistributionCount} + 1` })
+      .where(and(
+        eq(schema.leads.id, input.lead.id),
+        eq(schema.leads.tenantId, input.tenantId),
+        eq(schema.leads.corretorId, previousBrokerId),
+        isNull(schema.leads.deletedAt),
+      ))
+      .returning({ id: schema.leads.id });
+    if (!row) return false;
+    await tx.update(schema.leadAssignmentAttempts)
+      .set({ status: "released", releasedAt: input.now, releaseReason: reason })
+      .where(and(
+        eq(schema.leadAssignmentAttempts.tenantId, input.tenantId),
+        eq(schema.leadAssignmentAttempts.leadId, input.lead.id),
+        eq(schema.leadAssignmentAttempts.brokerId, previousBrokerId),
+        eq(schema.leadAssignmentAttempts.status, "open"),
+      ));
+    // O evento guarda o corretor antigo: a distribuição o deixa de fora das ofertas deste lead.
+    await tx.insert(schema.leadDistributionEvents).values({
+      id: randomUUID(),
+      tenantId: input.tenantId,
+      leadId: input.lead.id,
+      fromBranchId: input.lead.branchId,
+      toBranchId: input.lead.branchId,
+      fromQueueId: input.lead.queueId,
+      toQueueId: input.lead.queueId,
+      previousOwnerId: previousBrokerId,
+      newOwnerId: null,
+      action: "returned_to_queue",
+      source: RESPONSE_GUARD_DISTRIBUTION_SOURCE,
+      strategy: "automatic",
+      reason,
+      actorId: input.actorId,
+      metadata: { cycleKey: input.cycleKey, waitingBusinessMinutes: input.waitingMinutes, excludedBrokerId: previousBrokerId },
+      createdAt: input.now,
+    });
+    await tx.insert(schema.auditLogs).values({
+      id: randomUUID(),
+      userId: input.actorId,
+      entidade: "lead",
+      entidadeId: input.lead.id,
+      acao: RESPONSE_GUARD_REDISTRIBUTED_ACTION,
+      metadata: { source: "customer_waiting", cycleKey: input.cycleKey, previousBrokerId, waitingBusinessMinutes: input.waitingMinutes },
+      createdAt: input.now,
+    });
+    await tx.insert(schema.leadInteractions).values({
+      id: `customer-waiting-redistribute-${input.lead.id}-${input.cycleKey}`,
+      leadId: input.lead.id,
+      userId: input.actorId,
+      tipo: "system_alert",
+      conteudo: guardTimelineNote({ leadName: input.lead.nome, minutes: input.waitingMinutes }),
+      metadata: { source: "customer_waiting", cycleKey: input.cycleKey, previousBrokerId },
+      createdAt: input.now,
+    }).onConflictDoNothing();
+    return true;
+  });
+  if (!released) return false;
+  try {
+    const { enqueueAndProcessLeadDistribution } = await import("@/features/lead-distribution/jobs");
+    await enqueueAndProcessLeadDistribution({ tenantId: input.tenantId, leadId: input.lead.id, source: "customer_waiting" });
+  } catch (error) {
+    // O lead já está na fila: o job de distribuição tenta de novo.
+    console.error("[response-guard] distribution_failed", { leadId: input.lead.id, error: errorText(error) });
+  }
+  return true;
+}
+
+/** Mesmo canal em que o cliente escreveu: número oficial Meta da empresa ou WAHA com execução aberta. WhatsApp do corretor não serve. */
+async function resolveReplyChannel(tenantId: string, leadId: string): Promise<AfterHoursChannel> {
+  const db = getDatabase();
+  const [last] = await db.select({
+    communicationChannelId: schema.whatsappMessages.communicationChannelId,
+    wahaNumberId: schema.whatsappMessages.wahaNumberId,
+    whatsappConnectionId: schema.whatsappMessages.whatsappConnectionId,
+  }).from(schema.whatsappMessages)
+    .where(and(eq(schema.whatsappMessages.tenantId, tenantId), eq(schema.whatsappMessages.leadId, leadId), inArray(schema.whatsappMessages.direction, [...INBOUND])))
+    .orderBy(desc(schema.whatsappMessages.sentAt)).limit(1);
+  if (!last || last.whatsappConnectionId) return null;
+  if (last.communicationChannelId) {
+    const [channel] = await db.select({ id: schema.communicationChannels.id, provider: schema.communicationChannels.provider, channelType: schema.communicationChannels.channelType, ownerUserId: schema.communicationChannels.ownerUserId, status: schema.communicationChannels.status })
+      .from(schema.communicationChannels)
+      .where(and(eq(schema.communicationChannels.id, last.communicationChannelId), eq(schema.communicationChannels.tenantId, tenantId))).limit(1);
+    if (channel && channel.provider === "meta_cloud" && channel.channelType === "shared" && !channel.ownerUserId && channel.status === "active") return { type: "meta", ref: channel.id };
+    return null;
+  }
+  if (last.wahaNumberId) {
+    const [run] = await db.select({ id: schema.wahaCadenceRuns.id }).from(schema.wahaCadenceRuns)
+      .where(and(
+        eq(schema.wahaCadenceRuns.tenantId, tenantId),
+        eq(schema.wahaCadenceRuns.recipientType, "lead"),
+        eq(schema.wahaCadenceRuns.recipientId, leadId),
+        eq(schema.wahaCadenceRuns.wahaNumberId, last.wahaNumberId),
+      ))
+      .orderBy(desc(schema.wahaCadenceRuns.createdAt)).limit(1);
+    return run ? { type: "waha", ref: run.id } : null;
+  }
+  return null;
+}
+
+async function replyAfterHours(input: { tenantId: string; settings: ResponseGuardSettings; now: Date; lead: CustomerWaitingLead; messageId: string; alreadySent: boolean }) {
+  if (input.alreadySent) return false;
+  const channel = await resolveReplyChannel(input.tenantId, input.lead.leadId);
+  const decision = decideAfterHoursReply({ settings: input.settings, withinBusinessHours: false, assessment: input.lead.assessment, alreadySent: false, channel });
+  if (!decision.send || !channel) return false;
+  const lead = await loadLead(input.tenantId, input.lead.leadId);
+  if (!lead) return false;
+  const db = getDatabase();
+  const body = afterHoursReplyText(lead.nome);
+  // Gravada antes do envio com id fixo por ciclo: duas rodadas nunca mandam duas vezes.
+  const [claimed] = await db.insert(schema.whatsappMessages).values({
+    id: input.messageId,
+    tenantId: input.tenantId,
+    leadId: lead.id,
+    senderRole: "assistant",
+    provider: channel.type === "meta" ? "meta_cloud" : "waha",
+    communicationChannelId: channel.type === "meta" ? channel.ref : null,
+    phone: lead.telefone,
+    direction: "outbound",
+    body,
+    sentAt: input.now,
+  }).onConflictDoNothing().returning({ id: schema.whatsappMessages.id });
+  if (!claimed) return false;
+
+  let providerMessageId: string | null = null;
+  try {
+    if (channel.type === "waha") {
+      const { enqueueWahaAiReply } = await import("@/features/waha-cadence/service");
+      providerMessageId = await enqueueWahaAiReply({ tenantId: input.tenantId, runId: channel.ref, body });
+    } else {
+      const [row] = await db.select().from(schema.communicationChannels)
+        .where(and(eq(schema.communicationChannels.id, channel.ref), eq(schema.communicationChannels.tenantId, input.tenantId))).limit(1);
+      if (!row) throw new Error("meta_channel_unavailable");
+      const { sendMetaCloudChannelText } = await import("@/features/communication-channels/service");
+      const { resolveCanonicalWhatsAppDestination } = await import("@/features/communication-channels/phone-resolution");
+      const to = (await resolveCanonicalWhatsAppDestination({ tenantId: input.tenantId, phone: lead.telefone, leadId: lead.id })) ?? lead.telefone;
+      const sent = await sendMetaCloudChannelText({ channel: row, to, body });
+      if (!sent.messageId) throw new Error("meta_not_sent");
+      providerMessageId = sent.messageId;
+    }
+  } catch (error) {
+    console.warn("[response-guard] after_hours_send_failed", { tenantId: input.tenantId, leadId: lead.id, channel: channel.type, error: errorText(error) });
+  }
+  await db.update(schema.whatsappMessages)
+    .set(providerMessageId ? { providerStatus: "sent", messageId: providerMessageId } : { providerStatus: "failed" })
+    .where(and(eq(schema.whatsappMessages.id, input.messageId), eq(schema.whatsappMessages.tenantId, input.tenantId)));
+  await db.insert(schema.auditLogs).values({
+    id: randomUUID(),
+    userId: await resolveSystemUserId(input.tenantId),
+    entidade: "lead",
+    entidadeId: lead.id,
+    acao: RESPONSE_GUARD_AFTER_HOURS_ACTION,
+    metadata: { channel: channel.type, sent: Boolean(providerMessageId), cycleStartedAt: input.lead.assessment.cycleStartedAt },
+    createdAt: input.now,
+  }).catch(() => undefined);
+  return Boolean(providerMessageId);
+}
+
+/**
+ * Alerta "Lead sem corretor" (queue_no_broker) promovido a push: lead esperando corretor na fila há mais de 15 min
+ * avisa o gestor da unidade e a direção, uma vez por lead e por dia (chave de idempotência da notificação).
+ */
+async function notifyQueueNoBroker(tenantId: string, now: Date) {
+  const db = getDatabase();
+  const waitingSince = sql<Date>`coalesce(${schema.leads.distributionUpdatedAt}, ${schema.leads.createdAt})`;
+  const leads = await db.select({ id: schema.leads.id, nome: schema.leads.nome, branchId: schema.leads.branchId, since: waitingSince })
+    .from(schema.leads)
+    .where(and(
+      eq(schema.leads.tenantId, tenantId),
+      isNull(schema.leads.deletedAt),
+      isNull(schema.leads.archivedAt),
+      isNull(schema.leads.corretorId),
+      inArray(schema.leads.distributionStatus, [...QUEUE_WAITING_STATES]),
+      lte(waitingSince, new Date(now.getTime() - QUEUE_NO_BROKER_MINUTES * 60_000)),
+      gte(waitingSince, new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000)),
+      visibleToManagement(),
+    ))
+    .orderBy(waitingSince)
+    .limit(QUEUE_NO_BROKER_LIMIT);
+  if (!leads.length) return 0;
+  const people = await db.select({ userId: schema.tenantMemberships.userId, role: schema.tenantMemberships.role, branchId: schema.tenantMemberships.branchId })
+    .from(schema.tenantMemberships)
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.status, "active"), inArray(schema.tenantMemberships.role, ["director", "manager"])));
+  let notified = 0;
+  for (const lead of leads) {
+    const minutes = Math.max(QUEUE_NO_BROKER_MINUTES, Math.floor((now.getTime() - new Date(lead.since).getTime()) / 60_000));
+    // Gestor só recebe o que é da unidade dele; lead sem unidade vai só para a direção.
+    const recipients = people.filter((person) => person.role === "director" || (lead.branchId && person.branchId === lead.branchId));
+    for (const person of recipients) {
+      const notice = queueNoBrokerNotice({ leadName: lead.nome, minutes, audience: person.role === "director" ? "director" : "manager" });
+      await publishNotification({
+        capability: "lead_queue_no_broker",
+        tenantId,
+        recipientUserId: person.userId,
+        leadId: lead.id,
+        type: "lead_queue_no_broker",
+        title: notice.title,
+        message: notice.message,
+        pushTitle: notice.pushTitle,
+        pushBody: notice.pushBody,
+        url: `/leads/${lead.id}`,
+        tag: `lead-${lead.id}`,
+        idempotencyKey: queueNoBrokerKey(lead.id, person.userId, now),
+      }).catch((error) => console.warn("[response-guard] queue_notice_failed", { leadId: lead.id, error: errorText(error) }));
+    }
+    notified += 1;
+  }
+  return notified;
+}

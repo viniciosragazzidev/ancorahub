@@ -4,6 +4,7 @@ import {
   classifyCooling,
   formatIdle,
   lastActivityMs,
+  lastContactFromMessages,
   lastContactLabel,
   noReplyStripe,
   returnInLabel,
@@ -84,5 +85,37 @@ describe("textos do cartão", () => {
   it("tempo desde o último contato", () => {
     expect(lastContactLabel(hoursAgo(50), now)).toBe("há 2 dias");
     expect(lastContactLabel(null, now)).toBe("Sem contato ainda");
+  });
+});
+
+describe("último contato com o cliente esperando (27/11/2026)", () => {
+  it("mensagem do cliente sem resposta não zera o relógio: vale a última resposta da equipe", () => {
+    const at = lastContactFromMessages([
+      { direction: "outgoing", senderRole: "user", sentAt: hoursAgo(50) },
+      { direction: "incoming", sentAt: hoursAgo(30) },
+      { direction: "incoming", sentAt: hoursAgo(2) },
+    ]);
+    expect(at).toBe(new Date(hoursAgo(50)).getTime());
+    expect(classifyCooling({ status: "quote_sent", lastContactAt: new Date(at!).toISOString() }, now)?.level).toBe("at_risk");
+  });
+
+  it("a IA respondendo não conta como resposta da equipe", () => {
+    const at = lastContactFromMessages([
+      { direction: "outbound", senderRole: "broker", sentAt: hoursAgo(80) },
+      { direction: "incoming", sentAt: hoursAgo(10) },
+      { direction: "outbound", senderRole: "assistant", sentAt: hoursAgo(9) },
+    ]);
+    expect(at).toBe(new Date(hoursAgo(80)).getTime());
+  });
+
+  it("sem resposta de ninguém da equipe, não há último contato pelas mensagens", () => {
+    expect(lastContactFromMessages([{ direction: "incoming", sentAt: hoursAgo(5) }])).toBeNull();
+  });
+
+  it("sem pendência, vale a última mensagem de qualquer direção", () => {
+    expect(lastContactFromMessages([
+      { direction: "incoming", sentAt: hoursAgo(10) },
+      { direction: "outgoing", sentAt: hoursAgo(4) },
+    ])).toBe(new Date(hoursAgo(4)).getTime());
   });
 });

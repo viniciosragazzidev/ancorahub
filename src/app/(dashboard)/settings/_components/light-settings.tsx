@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarClock,
   ChevronRight,
+  Hourglass,
   MessageCircle,
   Puzzle,
   ShieldCheck,
@@ -23,7 +24,7 @@ import {
 import styles from "./light-settings.module.css";
 
 export type LightSettingsSection = {
-  id: "conta" | "disponibilidade" | "whatsapp" | "seguranca" | "extensao" | "placar" | "acessibilidade" | "unidade" | "notificacoes" | "telefone" | "recursos" | "etiquetas";
+  id: "conta" | "disponibilidade" | "whatsapp" | "seguranca" | "extensao" | "placar" | "acessibilidade" | "unidade" | "notificacoes" | "telefone" | "recursos" | "etiquetas" | "sem-resposta";
   title: string;
   description: string;
   node: ReactNode;
@@ -44,12 +45,13 @@ const SECTION_ICONS: Record<SectionId, LucideIcon> = {
   extensao: Puzzle,
   recursos: SlidersHorizontal,
   etiquetas: Tag,
+  "sem-resposta": Hourglass,
 };
 
 // Groups of the list, like a phone settings screen. Order inside a group follows the order the page sends.
 const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
   { title: "Conta", ids: ["conta", "telefone", "unidade", "seguranca"] },
-  { title: "Atendimento", ids: ["disponibilidade", "whatsapp", "notificacoes", "placar"] },
+  { title: "Atendimento", ids: ["disponibilidade", "whatsapp", "notificacoes", "placar", "sem-resposta"] },
   { title: "Empresa", ids: ["recursos", "etiquetas"] },
   { title: "Preferências", ids: ["acessibilidade", "extensao"] },
 ];

@@ -72,8 +72,19 @@ import { DpoLite, MediaRetentionLite } from "./_components/lite/privacy-lite";
 import { getDpo } from "@/features/leads/lgpd/dpo-server";
 import { getMediaRetentionPolicy } from "@/features/leads/lgpd/media-retention-store";
 import { InternalNumbersLite } from "./_components/lite/internal-numbers-lite";
+import { ResponseGuardLite } from "./_components/lite/response-guard-lite";
+import { getSystemSetting } from "@/features/system-settings/queries";
+import { parseResponseGuardSettings, responseGuardSettingKey } from "@/features/customer-waiting/response-guard-settings";
 import { getInternalDirectory, getInternalNumbers } from "@/features/internal-contacts/queries";
 import { formatInternalNumberLines } from "@/features/internal-contacts/decision";
+
+/** Vigia "Ninguém fica sem resposta" da empresa: ausente ou ilegível = padrões (ligado). */
+async function readResponseGuard(tenantId: string) {
+  return parseResponseGuardSettings(await getSystemSetting(responseGuardSettingKey(tenantId)).catch(() => null));
+}
+
+const RESPONSE_GUARD_TITLE = "Ninguém fica sem resposta";
+const RESPONSE_GUARD_DESCRIPTION = "Avisos e redistribuição quando o cliente espera";
 
 export default async function SettingsPage({ searchParams }: { searchParams?: Promise<{ tab?: string }> }) {
   // /configuracoes/comissoes redireciona para cá com ?tab=comissoes (next.config.ts): mostra as regras de comissão (20/11).
@@ -171,6 +182,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
             { id: "whatsapp", title: "WhatsApp pessoal", description: "O número que você usa no atendimento", node: <LightWhatsappSection connected={whatsappConnection?.status === "ready"} status={whatsappConnection?.status ?? "disconnected"} /> },
             { id: "notificacoes", title: "Notificações", description: "Avisos no celular e no navegador", node: <div className="rounded-3xl bg-(--surface) p-5 shadow-(--shadow-resting)"><PushNotificationManager variant="compact" /></div> },
             { id: "recursos", title: "Recursos", description: "O que está ligado para a corretora", node: <ResourcesLite groups={resourceGroups} /> },
+            { id: "sem-resposta", title: RESPONSE_GUARD_TITLE, description: RESPONSE_GUARD_DESCRIPTION, node: <ResponseGuardLite initial={await readResponseGuard(context.tenantId)} canEdit={false} /> },
             ...(managerTags ? [{ id: "etiquetas" as const, title: "Etiquetas", description: "Nome, cor e uso das etiquetas dos leads", node: <TagsLite initialTags={managerTags} /> }] : []),
             { id: "seguranca", title: "Segurança", description: "Autenticação em duas etapas e chaves de acesso", node: <SecurityTab enabled={user[0]?.twoFactorEnabled ?? false} email={user[0]?.email ?? "sua conta"} /> },
             ...(extensionPilot ? [{ id: "extensao" as const, title: "Extensão para o WhatsApp Web", description: "Atendimento contextual no navegador", node: extension }] : []),
@@ -314,7 +326,11 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     const internalSection: SettingsLiteSection | null = internal
       ? { id: "numeros-internos", title: "Números internos", description: "Quem escreve no WhatsApp e não é lead", node: <InternalNumbersLite initialText={formatInternalNumberLines(internal[0])} teamCount={internal[1].team.size} /> }
       : null;
-    const extraSections = [proposalsSection, postSaleSequenceSection, tagsSection, internalSection, resourcesSection, lgpdSection, voiceSection].filter((section): section is SettingsLiteSection => Boolean(section));
+    // Ninguém fica sem resposta (27/11): diretor edita; gestor e supervisor veem; a action confere o papel de novo.
+    const responseGuardSection: SettingsLiteSection | null = context.role === "director" || context.role === "manager" || context.role === "supervisor"
+      ? { id: "sem-resposta", title: RESPONSE_GUARD_TITLE, description: RESPONSE_GUARD_DESCRIPTION, node: <ResponseGuardLite initial={await readResponseGuard(context.tenantId)} canEdit={context.role === "director"} /> }
+      : null;
+    const extraSections = [responseGuardSection, proposalsSection, postSaleSequenceSection, tagsSection, internalSection, resourcesSection, lgpdSection, voiceSection].filter((section): section is SettingsLiteSection => Boolean(section));
     const sections = [...tabIds.map((id) => nodes[id]).filter((section): section is SettingsLiteSection => Boolean(section)), ...extraSections];
     // Direção limpa (28/11/2026): moldura da área (título e abas de Configurações), seções sem texto fixo e os
     // atalhos que antes eram um bloco de "relacionados" como links discretos sob a lista de seções.

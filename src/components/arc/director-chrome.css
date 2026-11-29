@@ -351,10 +351,10 @@
 .arc-venancor[data-skin="diretor"] .director-light-app-header > div {
   box-sizing: border-box;
   width: min(100%, 1328px);
-  /* Barra de 56px alinhada ao topo do menu (nome da empresa) e à esquerda (28/11/2026). */
+  /* Barra de 56px alinhada ao topo do menu (nome da empresa), centralizada como o conteúdo (29/11/2026). */
   min-height: 56px;
   height: 56px;
-  margin-inline: 0;
+  margin-inline: var(--content-mi, auto);
   padding: 0 clamp(16px, 4vw, 32px);
   gap: 8px;
 }
@@ -1049,8 +1049,8 @@
   width: 100%;
   max-width: 1328px;
   min-width: 0;
-  /* Alinhado à esquerda, logo depois do menu, como a Salte (28/11/2026). */
-  margin-inline: 0;
+  /* Centralizado por padrão (29/11/2026); segue --content-mi (venancor-scope.css). */
+  margin-inline: var(--content-mi, auto);
   padding: 24px clamp(16px, 4vw, 32px) 96px;
 }
 /* Página com título próprio (sem a barra de topo): o título fica na altura do nome da empresa no menu. */
