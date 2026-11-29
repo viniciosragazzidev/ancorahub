@@ -301,6 +301,7 @@ export function QueueDelete1a1({ open, onOpenChange, target, loading, dependenci
       title="Excluir fila"
       description={description}
       danger
+      hold
       pending={forceDeleting || loading}
       confirmLabel={hasDeps ? (forceDeleting ? "Desvinculando…" : "Desvincular e excluir fila") : "Excluir fila"}
       onConfirm={() => { if (!dependencies) return; if (hasDeps) onForceDelete(); else onDelete(); }}

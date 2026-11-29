@@ -12,6 +12,23 @@ import { useMemo, useState } from "react";
 import type { LeadWorkspaceItem } from "@/features/leads/components/lead-workspace-types";
 import { LeadsFilters } from "@/app/(dashboard)/leads/_components/leads-filters";
 import { LeadsLiteKanban } from "@/app/(dashboard)/leads/leads-lite-kanban";
+import { computeMonthlyForecast, defaultForecastChances } from "@/features/leads/monthly-forecast";
+
+/** Previsão de exemplo (Leads vivo): bruto por etapa em centavos. */
+const FORECAST = {
+  ...computeMonthlyForecast([
+    { status: "in_contact", total: 96, withValue: 90, grossCents: 6_000_000 },
+    { status: "contacted", total: 40, withValue: 38, grossCents: 3_800_000 },
+    { status: "quote_sent", total: 42, withValue: 41, grossCents: 4_500_000 },
+    { status: "awaiting_reply", total: 30, withValue: 30, grossCents: 4_000_000 },
+    { status: "negotiation", total: 18, withValue: 18, grossCents: 4_000_000 },
+    { status: "documentation_pending", total: 9, withValue: 9, grossCents: 2_000_000 },
+    { status: "under_analysis", total: 5, withValue: 5, grossCents: 1_100_000 },
+  ]),
+  chances: defaultForecastChances(),
+  scopeLabel: "Leads abertos da empresa",
+  canConfigure: true,
+};
 import { LeadsListSwitch } from "@/app/(dashboard)/leads/leads-lite-list";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import pageStyles from "@/app/(dashboard)/leads/leads-lite-page.module.css";
@@ -78,6 +95,7 @@ export function LeadsFixtureList({ leads }: { leads: LeadWorkspaceItem[] }) {
           selectedIds={selected}
           onClearSelection={() => setSelected([])}
           bulk={bulk}
+          forecast={FORECAST}
         />
       ) : (
         <LeadsListSwitch

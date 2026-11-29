@@ -1,7 +1,8 @@
 /** ?tela=distribuicao: o Resumo da Distribuição 1:1 (27/11/2026) com dados de exemplo, na moldura real. */
 import { DistributionInbox } from "@/app/(dashboard)/leads/distribuicao/_components/distribution-inbox";
 import { DirectorDailySummary1a1 } from "@/app/(dashboard)/leads/distribuicao/_components/director-daily-summary-1a1";
-import { AssignSection1a1, DistributionHead1a1, LiveStrip1a1 } from "@/app/(dashboard)/leads/distribuicao/_components/resumo-1a1-shell";
+import { AssignSection1a1, DistributionHead1a1, LiveStrip1a1, TurnEntries1a1 } from "@/app/(dashboard)/leads/distribuicao/_components/resumo-1a1-shell";
+import { toHours } from "@/features/dashboard/essential/pulse-core";
 import s from "@/app/(dashboard)/leads/distribuicao/_components/resumo-1a1.module.css";
 import type { BrokerDailySummaryItem } from "@/features/lead-distribution/broker-summary-service";
 
@@ -75,6 +76,8 @@ export function DistribuicaoShellScreen() {
     <main className={`arc-venancor ${s.gx} ${s.page}`} data-skin="diretor">
       <DistributionHead1a1 available={38} waiting={12} />
       <LiveStrip1a1 text="5 de 6 no plantão agora · 22 corretores conectados · última distribuição há 40 s" canAssign showQueue />
+      {/* Exemplo: entradas do turno até as 15h. */}
+      <TurnEntries1a1 total={63} nowIndex={9} hours={toHours([[6, 1, 0], [7, 0, 1], [8, 2, 1], [9, 3, 2], [10, 5, 3], [11, 7, 4], [12, 4, 3], [13, 3, 2], [14, 2, 2], [15, 3, 2]].flatMap(([hour, form, whatsapp]) => [{ hour, channel: "form", total: form }, { hour, channel: "whatsapp", total: whatsapp }]))} />
       <AssignSection1a1 count={1204}>
         <DistributionInbox
           role="director"

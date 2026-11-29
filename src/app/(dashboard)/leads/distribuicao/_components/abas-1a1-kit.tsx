@@ -6,6 +6,7 @@
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
 
+import { VivoStrip } from "@/components/lite/vivo";
 import { cn } from "@/lib/utils";
 import { PlInfo, PlSheet, SearchIcon, pl } from "../plantao/_components/plantoes-1a1-kit";
 import ab from "./abas-1a1.module.css";
@@ -23,8 +24,6 @@ export type Tab1a1Stat = {
   panelDescription?: string;
 };
 
-const TONE: Record<string, string | undefined> = { success: ab.toneSuccess, warning: ab.toneWarning, danger: ab.toneDanger };
-
 export function Tab1a1({ title, lead, stats, actions, children }: { title: string; lead: string; stats: Tab1a1Stat[]; actions?: ReactNode; children?: ReactNode }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const open = stats.find((stat) => stat.key === openKey && stat.panel) ?? null;
@@ -35,25 +34,19 @@ export function Tab1a1({ title, lead, stats, actions, children }: { title: strin
         <h2 className={ab.title}>{title} <PlInfo label={`Sobre ${title}`}>{lead}</PlInfo></h2>
         {actions ? <div className={ab.headActions}>{actions}</div> : null}
       </div>
-      <div className={cn(pl.strip, pl.in)} style={{ animationDelay: "80ms" }}>
-        {stats.map((stat) => {
-          const body = (
-            <>
-              <span className={pl.stripLabel}>{stat.label}</span>
-              <span className={cn(stat.text ? pl.stripText : pl.stripValue, stat.tone ? TONE[stat.tone] : undefined)}>
-                {typeof stat.value === "number" ? stat.value.toLocaleString("pt-BR") : stat.value}
-              </span>
-              {stat.hint ? <span className={pl.stripHint}>{stat.hint}</span> : null}
-              {stat.panel ? <span className={pl.stripAction}>Ajustar</span> : null}
-            </>
-          );
-          return stat.panel ? (
-            <button key={stat.key} type="button" className={pl.stripItem} onClick={() => setOpenKey(stat.key)} aria-haspopup="dialog">{body}</button>
-          ) : (
-            <div key={stat.key} className={pl.stripItem}>{body}</div>
-          );
-        })}
-      </div>
+      {/* Leads vivo (29/11/2026): faixa viva; o número com configuração abre a gaveta ("Ajustar" com o chevron). */}
+      <VivoStrip
+        label={`Resumo de ${title}`}
+        className={pl.in}
+        items={stats.map((stat) => ({
+          label: stat.label,
+          value: typeof stat.value === "number" ? stat.value.toLocaleString("pt-BR") : stat.value,
+          detail: stat.hint,
+          text: stat.text,
+          valueTone: stat.tone === "neutral" ? undefined : stat.tone,
+          action: stat.panel ? { label: "Ajustar", onClick: () => setOpenKey(stat.key) } : undefined,
+        }))}
+      />
       {children}
       <PlSheet open={Boolean(open)} onOpenChange={(next) => { if (!next) setOpenKey(null); }} title={open?.label ?? ""} description={open?.panelDescription} width={560}>
         <div className={ab.panelHost}>{open?.panel}</div>

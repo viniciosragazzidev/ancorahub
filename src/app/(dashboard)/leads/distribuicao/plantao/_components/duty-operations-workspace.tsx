@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarDays, ShieldAlert } from "lucide-react";
+import { VivoStrip } from "@/components/lite/vivo";
 import { DutyPassPicker } from "./duty-pass-picker";
 import { plantaoDone, plantaoFailed } from "./plantao-feedback";
 import { toast } from "@/components/ui/sonner";
@@ -1459,6 +1461,7 @@ function DutyInspector({
           description={`Ele sairá da distribuição e os ${assignments.length} corretor(es) da escala ficarão inativos neste plantão. O histórico será preservado e a regra poderá ser restaurada.`}
           confirmLabel={pending ? "Arquivando…" : "Arquivar plantão"}
           danger
+          hold
           pending={pending}
           onConfirm={() => runAction(archiveDutyScheduleAction, "Plantão arquivado.", true)}
         />
@@ -1469,6 +1472,7 @@ function DutyInspector({
           description="Esta ação remove a regra e a escala de corretores de forma definitiva. O registro de auditoria será preservado, mas o plantão não poderá ser restaurado."
           confirmLabel={pending ? "Excluindo…" : "Excluir plantão"}
           danger
+          hold
           pending={pending}
           onConfirm={() => runAction(deleteDutyScheduleAction, "Plantão excluído permanentemente.", true)}
         />
@@ -2210,18 +2214,15 @@ export function DutyOperationsWorkspace({ snapshot, queues = [], queueOrders = [
           </div>
         </div>
 
-        <section className={cn(pl.strip, pl.in)} aria-label="Números do mês">
-          <div className={pl.stripItem}>
-            <span className={pl.stripLabel}>Dias com plantão</span>
-            <span className={pl.stripValue}>{monthDays.total}</span>
-            <span className={pl.stripHint}>{monthDays.upcoming} por acontecer<span className={pl.statLabelLong}> · {monthDays.finished} {monthDays.finished === 1 ? "encerrado" : "encerrados"}</span></span>
-          </div>
-          <div className={pl.stripItem}>
-            <span className={pl.stripLabel}>Dias sem cobertura</span>
-            <span className={pl.stripValue} style={gapCount ? { color: "var(--warning)" } : undefined}>{gapCount}</span>
-            <span className={pl.stripHint}>abaixo do mínimo</span>
-          </div>
-        </section>
+        {/* Leads vivo (29/11/2026): faixa viva com tile colorido. */}
+        <VivoStrip
+          label="Números do mês"
+          className={pl.in}
+          items={[
+            { label: "Dias com plantão", value: monthDays.total.toLocaleString("pt-BR"), icon: <CalendarDays aria-hidden="true" />, detail: <>{monthDays.upcoming} por acontecer<span className={pl.statLabelLong}> · {monthDays.finished} {monthDays.finished === 1 ? "encerrado" : "encerrados"}</span></> },
+            { label: "Dias sem cobertura", value: gapCount.toLocaleString("pt-BR"), icon: <ShieldAlert aria-hidden="true" />, valueTone: gapCount ? "warning" : undefined, detail: "abaixo do mínimo" },
+          ]}
+        />
 
         {isPreviewPromise(queueOrders) ? (
           <Suspense fallback={<DutyQueueOrderBoardLoading />}>

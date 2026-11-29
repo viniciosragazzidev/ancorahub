@@ -11,6 +11,7 @@ import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 
 import { BrokerProfileLink } from "@/components/broker-profile-link";
 import { LiteKanban, type LiteKanbanSkin } from "@/components/lite/data/kanban";
+import { IconTile } from "@/components/lite/vivo";
 import { ActionNoticeLine, useActionNotice } from "@/components/lite/feedback/action-notice";
 import { queueHueToDotColor } from "@/features/lead-distribution/queue-color";
 import { lastContactLabel, noReplyStripe } from "@/features/leads/cooling-radar";
@@ -25,6 +26,7 @@ import { LeadsLiteBulk, type LeadsLiteBulkConfig } from "./leads-lite-bulk";
 import { Leads1a1Menu, type Leads1a1MenuItem } from "./_components/leads-1a1-menu";
 import a1 from "./leads-1a1.module.css";
 import { liteStageLabel } from "./lite-stage-labels";
+import { liteStageTone } from "./lite-stage-tones";
 import { LeadsLiteForecast, type LeadsLiteForecastData } from "./leads-lite-forecast";
 
 export type LeadsLiteKanbanProps = {
@@ -120,6 +122,7 @@ export function LeadsLiteKanban({
         onMoveColumn={onMoveColumn}
         skin={KANBAN_SKIN}
         renderSummary={(column) => kanbanColumnSummary(column.items, { showValue: commercialValuesEnabled })}
+        renderTitleLead={(column) => { const stage = liteStageTone(column.id); return <IconTile tone={stage.tone} size="sm">{stage.icon}</IconTile>; }}
         renderCard={(lead) => {
           const actor = stageActor(lead);
           const next = nextStageFor(lead.status, actor);

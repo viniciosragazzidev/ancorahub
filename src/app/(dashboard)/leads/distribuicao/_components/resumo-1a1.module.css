@@ -318,3 +318,21 @@
   .statValue { font-size: 20px; }
   .statDetail { display: none; }
 }
+
+/* Leads vivo (29/11/2026, artifact https://claude.ai/artifact/FYBxx3DuupJRvxx5vy2gLK): entradas do turno em matriz de
+   pontos com o horário quente, faixa viva dos corretores, situação com ponto e chevron no fim da linha. */
+.turnCard { padding: 18px 24px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: none; }
+.turnHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.turnTitle { margin: 0; font-size: 16px; font-weight: 500; }
+.turnTotal { flex: 1; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.turnLegend { justify-content: flex-end; }
+.hotSwatch { width: 10px !important; height: 10px !important; border-radius: 3px !important; background: var(--cat-blue-soft); }
+.brow.browVivo { grid-template-columns: minmax(200px, 1.7fr) 150px repeat(4, minmax(80px, 0.7fr)) minmax(110px, 0.9fr) minmax(110px, 0.9fr) 90px minmax(120px, 0.9fr) 20px; min-width: 1190px; }
+.periodSeg { flex: none; }
+@media (max-width: 720px) {
+  .turnCard { padding: 16px; }
+  .turnTotal { flex: 1; }
+  .turnLegend { order: 5; flex-basis: 100%; justify-content: flex-start; gap: 6px 12px; }
+  .periodSeg { display: flex; width: 100%; }
+  .periodSeg > button { flex: 1; }
+}

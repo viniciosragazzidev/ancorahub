@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 
+import { LivePill, ProgressRing, SegmentBar, VivoStrip, type SegmentBarPart } from "@/components/lite/vivo";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,7 @@ import { BrokerDayHistoryTrigger } from "./broker-day-history-trigger";
 import { DutyLeadsCutControl } from "./duty-leads-cut-control";
 import { DutyTurnAutoRefresh } from "./duty-turn-auto-refresh";
 import { DutyTurnSortableGrid } from "./duty-turn-sortable-grid";
-import { PlantaoActions, PlantaoHistoryDistributions, PlantaoLeadsTable, PlantaoPendingRoster, PlantaoSinceControl, PlantaoTurnStrip, type PlantaoLeadRow } from "./plantao-pagina-1a1";
+import { PlantaoActions, PlantaoHistoryDistributions, PlantaoLeadsTable, PlantaoPendingRoster, PlantaoSinceControl, PlantaoTabs, PlantaoTurnStrip, type PlantaoLeadRow } from "./plantao-pagina-1a1";
 import { PlInfo, TypeDot } from "./plantoes-1a1-kit";
 // Este arquivo roda no servidor: as classes e funções vêm direto daqui, nunca de um módulo "use client" (lá elas chegam
 // como referência de cliente e a página saía sem estilo em produção, 27/11/2026).
@@ -51,6 +52,10 @@ export type PlantaoPaginaEscala = {
   shortTitle: string;
   badge: string;
   badgeGood: boolean;
+  /** Leads vivo: anel de confirmados (ou escalados sobre o mínimo) no lugar do selo. */
+  ring?: { done: number; total: number; label: string; danger?: boolean } | null;
+  /** Leads vivo: como a escala está agora (atendendo, esperando a vez, livres e o resto fora). Só com o status ao vivo. */
+  live?: { parts: SegmentBarPart[]; rest: SegmentBarPart | null } | null;
   sub: string;
   turn: { scheduleName: string; previous: { id: string; name: string; offeredAt: string; outcome?: "accepted" | "skip" | "waiting" } | null; current: { id: string; name: string; offeredAt: string } | null; nextName: string | null } | null;
   autoRefresh: boolean;
@@ -97,15 +102,6 @@ export type PlantaoPaginaHistory = {
 
 const SORTABLE = { wrap: pp.sortWrap, over: pp.sortWrapOver, drag: pp.sortWrapDrag, grip: pp.sortGrip, overlay: pp.dragOverlay, withGrip: pp.withGrip };
 
-function Tabs({ label, tabs }: { label: string; tabs: PlantaoPaginaLeads["channelTabs"] }) {
-  return (
-    <ScrollArea orientation="horizontal">
-      <nav className={pp.tabs} aria-label={label}>
-        {tabs.map((tab) => <Link key={tab.key} href={tab.href} className={pp.tab} aria-current={tab.active ? "page" : undefined}>{tab.label}<span className={pp.tabCount}>{tab.count}</span></Link>)}
-      </nav>
-    </ScrollArea>
-  );
-}
 
 export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage, occurrences, stats, escala, leads, history, managerNote }: {
   backHref: string;
@@ -154,25 +150,29 @@ export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage
         </section>
       ) : null}
 
-      {/* Direção limpa (28/11/2026): números numa faixa só. */}
-      <section className={cn(pl.strip, pl.in)} aria-label="Resumo do plantão" style={{ animationDelay: "80ms" }}>
-        {stats.map((stat) => (
-          <div key={stat.label} className={pl.stripItem}>
-            <span className={pl.stripLabel}><span className={pp.long}>{stat.label}</span><span className={pp.short}>{stat.shortLabel ?? stat.label}</span></span>
-            <span className={pl.stripValue} style={stat.warn ? { color: "var(--warning)" } : undefined}>{stat.value}</span>
-            <span className={pl.stripHint}><span className={pp.long}>{stat.detail}</span><span className={pp.short}>{stat.shortDetail ?? stat.detail}</span></span>
-          </div>
-        ))}
-      </section>
+      {/* Leads vivo (29/11/2026): faixa viva, um tile colorido por número; o que falta na cobertura em âmbar. */}
+      <VivoStrip
+        label="Resumo do plantão"
+        className={pl.in}
+        items={stats.map((stat) => ({
+          label: stat.label,
+          value: stat.value,
+          valueTone: stat.warn ? "warning" as const : undefined,
+          detail: <><span className={pp.long}>{stat.detail}</span><span className={pp.short}>{stat.shortDetail ?? stat.detail}</span></>,
+        }))}
+      />
 
       {escala ? (
         <section className={cn(pl.in, pp.escala, pp.escalaBare)} aria-labelledby="plantao-escala" style={{ animationDelay: "120ms" }}>
-          <div className={pp.headRow}>
-            <div className={pp.headText}>
-              <h2 id="plantao-escala" className={pp.h2}><span className={pp.long}>{escala.title}</span><span className={pp.short}>{escala.shortTitle}</span> <span className={cn(pl.badge, pl.num, escala.badgeGood && pl.bGood)}>{escala.badge}</span> <PlInfo label="Sobre a escala">{escala.sub}{escala.rotationText ? <><br /><br />{escala.rotationText}</> : null}</PlInfo></h2>
+          <div className={pp.escalaHead}>
+            {escala.ring ? <ProgressRing done={escala.ring.done} total={escala.ring.total} danger={escala.ring.danger} label={escala.ring.label} /> : null}
+            <div className={pp.escalaHeadText}>
+              <h2 id="plantao-escala" className={pp.h2}><span className={pp.long}>{escala.title}</span><span className={pp.short}>{escala.shortTitle}</span> {escala.ring ? null : <span className={cn(pl.badge, pl.num, escala.badgeGood && pl.bGood)}>{escala.badge}</span>} <PlInfo label="Sobre a escala">{escala.sub}{escala.rotationText ? <><br /><br />{escala.rotationText}</> : null}</PlInfo></h2>
+              <p className={pp.escalaSub}>{escala.ring ? `${escala.badge} · ` : ""}{escala.sub}</p>
             </div>
-            {escala.turn ? <span className={cn(pl.badge, pl.bGood, pp.hideMobile)}><span className={pl.dot} style={{ background: "var(--success)" }} aria-hidden="true" />Ao vivo</span> : null}
+            {escala.turn ? <span className={pp.hideMobile}><LivePill /></span> : null}
           </div>
+          {escala.live ? <SegmentBar tone="teal" parts={escala.live.parts} rest={escala.live.rest} label="Como a escala está agora" /> : null}
           {escala.autoRefresh ? <DutyTurnAutoRefresh /> : null}
           {escala.turn ? <PlantaoTurnStrip {...escala.turn} /> : null}
           {escala.startIntervalText ? <p role="status" className={pp.note}>{escala.startIntervalText}</p> : null}
@@ -220,8 +220,8 @@ export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage
               cut={<DutyLeadsCutControl scheduleId={leads.since.cut.scheduleId} cutAt={leads.since.cut.cutAt} lite={{ link: pp.cutLink, input: cn(pp.input, pp.inputSm), primary: cn(pl.pill, pl.pillPrimary, pl.pillSm), ghost: cn(pl.pill, pl.pillGhost, pl.pillSm) }} />}
             />
           ) : null}
-          {leads.queueTabs.length ? <Tabs label="Filtrar leads aguardando distribuição por fila" tabs={leads.queueTabs} /> : null}
-          <Tabs label="Filtrar leads por canal de entrada" tabs={leads.channelTabs} />
+          {leads.queueTabs.length ? <PlantaoTabs label="Filtrar leads aguardando distribuição por fila" tabs={leads.queueTabs} /> : null}
+          <PlantaoTabs label="Filtrar leads por canal de entrada" tabs={leads.channelTabs} />
           <PlantaoLeadsTable groups={leads.groups} empty={leads.empty} emptyGroup="Nenhum lead distribuído neste turno." drawer={leads.drawer} />
         </section>
       ) : null}

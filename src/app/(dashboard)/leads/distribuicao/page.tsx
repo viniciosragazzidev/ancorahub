@@ -58,7 +58,9 @@ import directorDistributionStyles from "./_components/director-distribution-page
 import { TtlCache } from "@/shared/cache/ttl-cache";
 import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 import { getLiveStatuses } from "@/features/live-status/service";
-import { AssignSection1a1, DistributionHead1a1, LiveStrip1a1 } from "./_components/resumo-1a1-shell";
+import { AssignSection1a1, DistributionHead1a1, LiveStrip1a1, TurnEntries1a1 } from "./_components/resumo-1a1-shell";
+import { getTurnEntriesByHour } from "@/features/lead-distribution/turn-entries";
+import { turnHourIndex } from "@/features/lead-distribution/turn-hours";
 import { Tab1a1 } from "./_components/abas-1a1-kit";
 import { DistributionHealth1a1 } from "./_components/health-1a1";
 import { DirectorDailySummary1a1 } from "./_components/director-daily-summary-1a1";
@@ -887,7 +889,8 @@ export default async function LeadDistributionPage({
   // Resumo 1:1 (27/11/2026, artifact "Distribuição · Resumo"): topo, abas, faixa ao vivo, leads aguardando e corretores
   // na marcação do artifact. As outras abas seguem no desenho anterior até o refino de cada uma.
   if (directorLite && view === "resumo_dia") {
-    const [liveStatuses, lastDistribution] = await Promise.all([
+    const turnNow = new Date();
+    const [liveStatuses, lastDistribution, turnEntries] = await Promise.all([
       (await shouldShowLiveStatusStrip(context)) ? getLiveStatuses(context).catch(() => null) : Promise.resolve(null),
       db.select({ at: max(schema.leadDistributionEvents.createdAt) })
         .from(schema.leadDistributionEvents)
@@ -896,6 +899,8 @@ export default async function LeadDistributionPage({
         .where(and(eq(schema.leadDistributionEvents.tenantId, context.tenantId), managerUnitLeadScope(context)))
         .then((rows) => rows[0]?.at ?? null)
         .catch(() => null),
+      // Leads vivo (29/11/2026): entradas do turno por hora, com o horário quente.
+      getTurnEntriesByHour(context, turnNow).catch(() => null),
     ]);
     const duty = liveStatuses?.statuses.find((status) => status.id === "plantao");
     const onlineBrokers = brokerStatsByBranch
@@ -931,6 +936,7 @@ export default async function LeadDistributionPage({
         <DistributionHead1a1 available={totalAvailable} waiting={totalNewLeads} />
         <LiveStrip1a1 text={liveParts} canAssign={canAssign}
           showQueue={canViewDistributionQueues(context.role) && (!allowedViews || allowedViews.includes("filas"))} />
+        {turnEntries ? <TurnEntries1a1 hours={turnEntries.hours} total={turnEntries.total} nowIndex={turnHourIndex(turnNow, turnEntries.hours.length)} /> : null}
         {inbox}
         <DirectorDailySummary1a1
           initialData={brokerSummary}

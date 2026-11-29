@@ -5,6 +5,7 @@
  * no topo. Clicar na linha abre a gaveta do lead com as ligações para ele no período e o atalho para o lead.
  * Somente leitura, sem CTA na tela: a ligação nasce no app do celular.
  */
+import { VivoStrip } from "@/components/lite/vivo";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -80,11 +81,15 @@ export function CallsLite({ rows, summary, period, brokerId, brokers, canSeeTeam
         {canSeeTeam ? <LiteUrlSelect label="Corretor" param="corretor" value={brokerId ?? ""} options={brokerOptions} className={page.select} /> : null}
       </div>
 
-      <dl className={styles.summary} aria-label="Resumo do período">
-        <div className={styles.summaryItem}><dt>Ligações</dt><dd>{summary.calls.toLocaleString("pt-BR")}</dd></div>
-        <div className={styles.summaryItem}><dt>Atendidas</dt><dd>{summary.answered.toLocaleString("pt-BR")}</dd></div>
-        <div className={styles.summaryItem}><dt>Tempo em ligação</dt><dd>{formatTalkTotal(summary.talkSeconds)}</dd></div>
-      </dl>
+      {/* Leads vivo (29/11/2026): faixa viva com tile colorido. */}
+      <VivoStrip
+        label="Resumo do período"
+        items={[
+          { label: "Ligações", value: summary.calls.toLocaleString("pt-BR") },
+          { label: "Atendidas", value: summary.answered.toLocaleString("pt-BR") },
+          { label: "Tempo em ligação", value: formatTalkTotal(summary.talkSeconds) },
+        ]}
+      />
 
       {rows.length === 0 ? (
         <div className={page.empty}>

@@ -243,3 +243,12 @@
 .turnSlot[data-turn="current"] .turnName { color: var(--d-action-text, var(--chat-action-text)); }
 .turnDetail { display: inline; font-size: 13px; }
 .turnDetail::before { content: "\00B7  "; }
+
+/* Leads vivo (29/11/2026, artifact https://claude.ai/artifact/FYBxx3DuupJRvxx5vy2gLK): sublinhado que desliza nas abas,
+   anel de confirmados e barra segmentada da escala. */
+.tabsSliding { position: relative; }
+.tabsSliding[data-ready] .tab[aria-current="page"]::after { display: none; }
+.escalaHead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.escalaHeadText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.escalaSub { margin: 0; font-size: 14px; color: var(--text-muted); }
+@media (max-width: 720px) { .escalaSub { font-size: 12px; } }

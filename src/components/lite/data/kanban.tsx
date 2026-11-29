@@ -27,6 +27,8 @@ export type LiteKanbanProps<T> = {
   renderFooter?: (column: LiteKanbanColumn<T>) => ReactNode;
   /** Linha curta abaixo do nome da etapa no cabeçalho (ex.: soma do valor e vidas). Nada quando devolve null. */
   renderSummary?: (column: LiteKanbanColumn<T>) => ReactNode;
+  /** Peça antes do nome da etapa no cabeçalho da marcação 1:1 (ex.: o tile colorido da etapa, Leads vivo). */
+  renderTitleLead?: (column: LiteKanbanColumn<T>) => ReactNode;
   /** Coluna `activeId` vai para o lugar da coluna `overId` (mesma regra do arrastar com o mouse). */
   onMoveColumn: (activeId: string, overId: string) => void;
   /** Texto da coluna vazia. */
@@ -44,7 +46,7 @@ type Picked = { id: string; from: number; to: number };
 
 const countLabel = (count: number) => (count === 1 ? "1 lead" : `${count} leads`);
 
-export function LiteKanban<T>({ label, columns, itemKey, renderCard, onMoveColumn, renderFooter, renderSummary, emptyText = "Nenhum lead nesta etapa", skin }: LiteKanbanProps<T>) {
+export function LiteKanban<T>({ label, columns, itemKey, renderCard, onMoveColumn, renderFooter, renderSummary, renderTitleLead, emptyText = "Nenhum lead nesta etapa", skin }: LiteKanbanProps<T>) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const [dragging, setDragging] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -146,6 +148,7 @@ export function LiteKanban<T>({ label, columns, itemKey, renderCard, onMoveColum
                 onHandleKey={onHandleKey(column.id)}
                 footer={renderFooter?.(column)}
                 summary={renderSummary?.(column)}
+                titleLead={renderTitleLead?.(column)}
                 skin={skin}
                 onHandleBlur={() => {
                   if (picked?.id === column.id) {
@@ -197,7 +200,7 @@ function previewOrder<T>(columns: LiteKanbanColumn<T>[], picked: Picked) {
   return next;
 }
 
-function SortableColumn<T>({ column, position, total, hintId, picked, dragging, handleRef, onHandleKey, onHandleBlur, footer, summary, skin, children }: {
+function SortableColumn<T>({ column, position, total, hintId, picked, dragging, handleRef, onHandleKey, onHandleBlur, footer, summary, titleLead, skin, children }: {
   column: LiteKanbanColumn<T>;
   position: number;
   total: number;
@@ -209,6 +212,7 @@ function SortableColumn<T>({ column, position, total, hintId, picked, dragging, 
   onHandleBlur: () => void;
   footer?: ReactNode;
   summary?: ReactNode;
+  titleLead?: ReactNode;
   skin?: LiteKanbanSkin;
   children: ReactNode;
 }) {
@@ -237,6 +241,7 @@ function SortableColumn<T>({ column, position, total, hintId, picked, dragging, 
           >
             <GripVertical aria-hidden="true" size={14} />
           </button>
+          {titleLead}
           <h2 id={titleId} className={skin.title}>{column.title}</h2>
           <span className={skin.count}>
             <span aria-hidden="true">{column.items.length.toLocaleString("pt-BR")}</span>

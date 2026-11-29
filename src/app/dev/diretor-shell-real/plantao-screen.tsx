@@ -108,6 +108,8 @@ export function PlantaoShellScreen({ search }: { search: Record<string, string |
       ]}
       escala={{
         title: "Confirmação da escala", shortTitle: "Escala", badge: "3/4 confirmados", badgeGood: false, sub: "3 de 4 prontos para receber o próximo lead agora.",
+        ring: { done: 3, total: 4, label: "3 de 4 corretores confirmados" },
+        live: { parts: [{ key: "atendendo", label: "Atendendo", value: 1 }, { key: "esperando", label: "Esperando a vez", value: 1 }, { key: "livres", label: "Livres", value: 1 }], rest: { key: "fora", label: "Fora", value: 1 } },
         turn: { scheduleName: "Adesão Online", previous: { id: "br-2", name: "Sara Soares", offeredAt: minutesAgo(9), outcome: "accepted" }, current: { id: "br-0", name: "Vitória Augusto", offeredAt: minutesAgo(2) }, nextName: "Raiana Nunes" },
         autoRefresh: false,
         startIntervalText: null,

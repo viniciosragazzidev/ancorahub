@@ -568,6 +568,22 @@ export default async function DutyScheduleProfilePage({ params, searchParams }: 
           shortTitle: "Escala",
           badge: presenceEnabled && roster.length ? `${confirmedCount}/${roster.length} confirmados` : `${roster.length} escalados`,
           badgeGood: Boolean(presenceEnabled && roster.length && confirmedCount === roster.length),
+          // Leads vivo (29/11/2026): anel de confirmados; sem confirmação de presença, escalados sobre o mínimo.
+          ring: roster.length ? (presenceEnabled
+            ? { done: confirmedCount, total: roster.length, label: `${confirmedCount} de ${roster.length} corretores confirmados` }
+            : { done: Math.min(coverage.assigned, coverage.minimum || coverage.assigned), total: coverage.minimum || coverage.assigned, danger: !coverage.covered, label: `${coverage.assigned} de ${coverage.minimum} corretores escalados` }) : null,
+          live: liveStatusEnabled && roster.length ? (() => {
+            const present = roster.filter((entry) => !entry.absent);
+            const count = (...states: string[]) => present.filter((entry) => states.includes(entry.liveStatus)).length;
+            return {
+              parts: [
+                { key: "atendendo", label: "Atendendo", value: count("offer_pending", "capacity_full") },
+                { key: "esperando", label: "Esperando a vez", value: count("cooldown", "start_interval") },
+                { key: "livres", label: "Livres", value: count("ready") },
+              ],
+              rest: { key: "fora", label: "Fora", value: count("paused", "blocked") },
+            };
+          })() : null,
           sub: liveStatusEnabled && roster.length ? `${readyNowCount} de ${roster.length} prontos para receber o próximo lead agora.` : presenceEnabled ? "Acompanhe quem confirmou presença neste turno." : "Quem está na escala ativa deste plantão agora.",
           turn: turnState ? {
             scheduleName: schedule.name,

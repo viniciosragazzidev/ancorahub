@@ -14,6 +14,7 @@
 .tone[data-tone="pink"] { --tone: var(--cat-pink); --tone-soft: var(--cat-pink-soft); --tone-ink: var(--cat-pink-ink); }
 .tone[data-tone="orange"] { --tone: var(--cat-orange); --tone-soft: var(--cat-orange-soft); --tone-ink: var(--cat-orange-ink); }
 /* Ao vivo e WhatsApp: a cor de status (sucesso), com texto. */
+.tone[data-tone="neutral"] { --tone: var(--text-muted); --tone-soft: var(--surface-muted); --tone-ink: var(--text-secondary); }
 .tone[data-tone="live"] { --tone: var(--success); --tone-soft: color-mix(in oklab, var(--success) 12%, white); --tone-ink: var(--success); }
 
 .num { font-variant-numeric: tabular-nums; }
@@ -21,6 +22,18 @@
 /* Ícone em quadradinho colorido */
 .tile { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--tone-soft); color: var(--tone-ink); }
 .tile svg { width: 16px; height: 16px; }
+.tileSm { width: 24px; height: 24px; border-radius: 8px; }
+.tileSm svg { width: 13px; height: 13px; }
+
+/* Chevron do fim da linha (Leads vivo): vira seta com a linha sob o ponteiro ou com foco. */
+.rowChev { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; color: var(--text-muted); }
+.rowChev svg { width: 18px; height: 18px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) and (pointer: fine) {
+  :is(tr, li, [role="row"], button, a):hover .rowChev .chevC { transform: translateX(2px); }
+  :is(tr, li, [role="row"], button, a):hover .rowChev .chevL { transform: scaleX(1); opacity: 1; }
+}
+:is(tr, li, [role="row"], button, a):focus-visible .rowChev .chevC { transform: translateX(2px); }
+:is(tr, li, [role="row"], button, a):focus-visible .rowChev .chevL { transform: scaleX(1); opacity: 1; }
 
 /* Chevron que vira seta (estudo "Chevron morph" de microinteractions.dev, Juan Di Nella, MIT; LICENSE-microinteractions.md) */
 .chev { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; font-size: 14px; font-weight: 500; color: var(--chat-action-strong, oklch(55% 0.21 258)); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
@@ -96,7 +109,9 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 .seg:not([data-ready]) .segBtn:is([aria-current="true"], [aria-pressed="true"]) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 
 /* Matriz de pontos (entradas por hora) */
-.dm { display: grid; grid-template-columns: repeat(var(--dm-cols, 14), minmax(0, 1fr)); gap: 8px; align-items: end; padding-top: 34px; }
+.dm { --dm-gap: 8px; position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(var(--dm-cols, 14), minmax(0, 1fr)); gap: var(--dm-gap); align-items: end; padding-top: 34px; }
+/* Faixa sombreada atrás de algumas colunas (horário quente, Leads vivo). */
+.dmBand { position: absolute; z-index: -1; top: 22px; bottom: -6px; left: calc((100% + var(--dm-gap)) * var(--band-from) / var(--dm-cols, 14) - var(--dm-gap) / 2); width: calc((100% + var(--dm-gap)) * var(--band-span) / var(--dm-cols, 14)); border-radius: 14px; background: var(--tone-soft); opacity: 0.7; pointer-events: none; }
 .dmCol { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
 .dmCol > i { width: 10px; height: 10px; border-radius: 3px; background: #eeeef2; animation: vivoDot 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .dmCol > i[data-k="primary"] { background: var(--tone-ink); }
@@ -107,6 +122,11 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 @keyframes vivoDot { from { transform: scale(0.4); opacity: 0; } to { transform: none; } }
 .dmPeak { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; min-height: 24px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 9999px; background: var(--foreground); color: #fff; font-size: 12px; font-weight: 500; }
 .dmPeak::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: var(--foreground); }
+/* Pico na primeira ou na última coluna: o balão encosta na borda do gráfico em vez de sair dela. */
+.dmPeak[data-edge="start"] { left: 0; transform: none; }
+.dmPeak[data-edge="start"]::after { left: 5px; margin-left: 0; }
+.dmPeak[data-edge="end"] { left: auto; right: 0; transform: none; }
+.dmPeak[data-edge="end"]::after { left: auto; right: 5px; margin-left: 0; }
 .dmLabels { display: grid; grid-template-columns: repeat(var(--dm-cols, 14), minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .dmLabels > span { font-size: 12px; text-align: center; color: var(--text-muted); }
 .dmLabels > span[data-now="true"] { color: var(--tone-ink); font-weight: 500; }
@@ -127,6 +147,29 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 .vstatValue strong { font-size: 32px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
 .vstatUnit { font-size: 14px; color: var(--text-secondary); }
 .vstatNote { margin: 0; font-size: 12px; color: var(--text-muted); }
+.vstatValue strong.vstatText { font-size: 18px; letter-spacing: -0.01em; line-height: 1.3; }
+.vstatValue strong[data-tone="success"] { color: var(--success); }
+.vstatValue strong[data-tone="warning"] { color: var(--warning); }
+.vstatValue strong[data-tone="danger"] { color: var(--danger); }
+.vstatBtn { font: inherit; color: inherit; text-align: left; background: transparent; border-top: 0; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; }
+.strip > .vstatBtn + .vstat, .strip > .vstat + .vstatBtn, .strip > .vstatBtn + .vstatBtn { border-left: 1px solid var(--vivo-line); }
+.vstatBtn:hover { background: #fafafc; }
+.strip:has(.vstatBtn) { overflow: hidden; }
+.vstatAction { min-height: 20px; font-size: 12px; }
+@media (hover: hover) and (pointer: fine) {
+  .vstatBtn:hover .chevC { transform: translateX(2px); }
+  .vstatBtn:hover .chevL { transform: scaleX(1); opacity: 1; }
+}
+
+/* Barra segmentada (Leads vivo): uma cor de categoria em três intensidades e o resto neutro. */
+.sbar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sbarTrack { display: flex; gap: 2px; height: 10px; border-radius: 9999px; overflow: hidden; }
+.sbarTrack > span { flex-basis: 0; min-width: 4px; transition: flex-grow 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.sbarTrack > span[data-level="0"], .sbarSwatch[data-level="0"] { background: var(--tone-ink); }
+.sbarTrack > span[data-level="1"], .sbarSwatch[data-level="1"] { background: color-mix(in oklab, var(--tone) 55%, white); }
+.sbarTrack > span[data-level="2"], .sbarSwatch[data-level="2"] { background: color-mix(in oklab, var(--tone) 22%, white); }
+.sbarTrack > span[data-level="rest"], .sbarSwatch[data-level="rest"] { background: #eeeef2; }
+.legend i.sbarSwatch { border-radius: 2px; }
 
 /* Situação com ponto */
 .sdot { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--surface-muted); color: var(--text-secondary); }
@@ -156,12 +199,14 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
   .lscValue strong { font-size: 36px; }
   .lscNote { font-size: 12px; }
   .chartAvgLabel, .chartPeakLabel { display: none; }
-  .dm { gap: 4px; }
+  .dm { --dm-gap: 4px; }
   .dmLabels { gap: 4px; }
   .dmLabels > span:nth-child(even) { visibility: hidden; }
   /* Com 30 colunas o rótulo vem de 5 em 5 (data-hide); "hoje" aparece sempre. */
   .dmLabels > span[data-hide]:not([data-hide="true"]), .dmLabels:has(> span[data-hide]) > span:not([data-hide="true"]) { visibility: visible; }
   .dmLabels > span[data-now="true"] { visibility: visible; }
+  /* O rótulo de agora sempre aparece; os vizinhos dele somem para não encostar ("14h15h16h"). */
+  .dmLabels > span[data-now="true"] + span, .dmLabels > span:has(+ span[data-now="true"]) { visibility: hidden; }
   .strip { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vstat { padding: 16px; gap: 8px; }
   .vstat + .vstat { border-left: 0; }
@@ -177,14 +222,14 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 
 @media (prefers-reduced-motion: reduce) {
   .liveDot::after, .chartLine, .chartNowRing, .dmCol > i { animation: none; }
-  .segThumb, .ringArc, .chevC, .chevL, .underline, .holdFill { transition: none; }
+  .segThumb, .ringArc, .chevC, .chevL, .underline, .holdFill, .sbarTrack > span { transition: none; }
   .hold[data-holding="true"] .holdFill { transition: none; }
 }
 :global(html[data-reduce-motion="1"]) :is(.underline, .holdFill, .hold[data-holding="true"] .holdFill) { transition: none; }
 :global(html[data-interface-motion="off"]) :is(.underline, .holdFill, .hold[data-holding="true"] .holdFill) { transition: none; }
 :global(html[data-reduce-motion="1"]) :is(.chartLine, .chartNowRing, .dmCol > i) { animation: none; }
 :global(html[data-reduce-motion="1"]) .liveDot::after { animation: none; }
-:global(html[data-reduce-motion="1"]) :is(.segThumb, .ringArc, .chevC, .chevL) { transition: none; }
+:global(html[data-reduce-motion="1"]) :is(.segThumb, .ringArc, .chevC, .chevL, .sbarTrack > span) { transition: none; }
 :global(html[data-interface-motion="off"]) :is(.chartLine, .chartNowRing, .dmCol > i) { animation: none; }
 :global(html[data-interface-motion="off"]) .liveDot::after { animation: none; }
-:global(html[data-interface-motion="off"]) :is(.segThumb, .ringArc) { transition: none; }
+:global(html[data-interface-motion="off"]) :is(.segThumb, .ringArc, .sbarTrack > span) { transition: none; }

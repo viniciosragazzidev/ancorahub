@@ -10,18 +10,27 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
-import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, Blocks, Building2, CalendarDays, CheckCircle2, ClipboardCheck, Hourglass, Receipt, Scale, ShoppingBag, Target, UserPlus, Users, Wallet, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, Blocks, Building2, CalendarDays, CheckCircle2, ClipboardCheck, Filter, History, Hourglass, ListOrdered, Phone, PhoneCall, Receipt, Route, Scale, ShieldCheck, ShoppingBag, Shuffle, Target, Timer, UserPlus, Users, Wallet, XCircle } from "lucide-react";
 
 import { CHART_H, CHART_W, liveChart } from "./live-chart";
 import s from "./vivo.module.css";
 
-export type VivoTone = "blue" | "violet" | "teal" | "amber" | "pink" | "orange" | "live";
+export type VivoTone = "blue" | "violet" | "teal" | "amber" | "pink" | "orange" | "live" | "neutral";
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 
 /** Ícone em quadradinho colorido (fundo da cor a 12%, ícone na tinta da cor). */
-export function IconTile({ tone, children, className }: { tone: VivoTone; children: ReactNode; className?: string }) {
-  return <span className={cx(s.tone, s.tile, className)} data-tone={tone} aria-hidden="true">{children}</span>;
+export function IconTile({ tone, children, className, size }: { tone: VivoTone; children: ReactNode; className?: string; /** "sm": 24px, para cabeçalho de coluna (Leads vivo). */ size?: "sm" }) {
+  return <span className={cx(s.tone, s.tile, size === "sm" && s.tileSm, className)} data-tone={tone} aria-hidden="true">{children}</span>;
+}
+
+/** Chevron do fim da linha: vira seta quando a linha (tr, li, [role=row], botão ou link) está sob o ponteiro. */
+export function RowChevron({ className }: { className?: string }) {
+  return (
+    <span className={cx(s.rowChev, className)} aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path className={s.chevC} d="M10 7L15 12L10 17" /><path className={s.chevL} d="M8 12H16" /></svg>
+    </span>
+  );
 }
 
 function ChevronMorph() {
@@ -182,13 +191,15 @@ export type DotMatrixColumn = { label: string; primary: number; secondary: numbe
  * Matriz de pontos por coluna (Fulcrum e Fintrack): cada ponto vale `unit` (o maior total cabe em `rows` pontos).
  * `primary` usa a tinta da cor e `secondary` a cor a 55%; colunas depois de `nowIndex` ficam hachuradas.
  */
-export function DotMatrixChart({ tone, columns, nowIndex, rows = 8, peakLabel, label }: {
+export function DotMatrixChart({ tone, columns, nowIndex, rows = 8, peakLabel, label, band }: {
   tone: VivoTone;
   columns: readonly DotMatrixColumn[];
   nowIndex: number;
   rows?: number;
   peakLabel?: (total: number) => string;
   label: string;
+  /** Faixa sombreada atrás das colunas `from` a `to` (inclusive), ex.: o horário quente. A legenda fica com quem usa. */
+  band?: { from: number; to: number } | null;
 }) {
   const totals = columns.map((column) => column.primary + column.secondary);
   const max = Math.max(0, ...totals);
@@ -197,6 +208,13 @@ export function DotMatrixChart({ tone, columns, nowIndex, rows = 8, peakLabel, l
   return (
     <div className={s.tone} data-tone={tone} style={{ ["--dm-cols" as string]: columns.length }}>
       <div className={s.dm} role="img" aria-label={label}>
+        {band && band.to >= band.from ? (
+          <span
+            className={s.dmBand}
+            aria-hidden="true"
+            style={{ ["--band-from" as string]: band.from, ["--band-span" as string]: band.to - band.from + 1 }}
+          />
+        ) : null}
         {columns.map((column, index) => {
           const primary = Math.round(column.primary / unit);
           const secondary = Math.round(column.secondary / unit);
@@ -209,7 +227,7 @@ export function DotMatrixChart({ tone, columns, nowIndex, rows = 8, peakLabel, l
                   style={{ animationDelay: `${200 + index * 24 + row * 12}ms` }}
                 />
               ))}
-              {index === peakIndex && peakLabel ? <span className={cx(s.dmPeak, s.num)}>{peakLabel(max)}</span> : null}
+              {index === peakIndex && peakLabel ? <span className={cx(s.dmPeak, s.num)} data-edge={index === 0 ? "start" : index === columns.length - 1 ? "end" : undefined}>{peakLabel(max)}</span> : null}
             </div>
           );
         })}
@@ -228,7 +246,7 @@ export function HatchSwatch() {
 
 export const vivoLegendClass = s.legend;
 
-export type SegmentedOption = { value: string; label: string; href?: string };
+export type SegmentedOption = { value: string; label: ReactNode; href?: string };
 
 /**
  * Segmentado com o fundo que desliza até a opção escolhida (estudo "Tab indicator", adaptado a links e botões).
@@ -317,6 +335,17 @@ export function statIcon(label: string): ReactNode {
     if (/mês|mes |período|periodo|competên|dia|último|ultimo|situação|estado/.test(text)) return CalendarDays;
     if (/módulo|modulo/.test(text)) return Blocks;
     if (/lead/.test(text)) return UserPlus;
+    // Leads vivo (29/11/2026): números da distribuição, do plantão e das ligações.
+    if (/cobertura/.test(text)) return ShieldCheck;
+    if (/fila/.test(text)) return ListOrdered;
+    if (/prazo|aceite|tempo/.test(text)) return Timer;
+    if (/regra|roteamento|ddd/.test(text)) return Route;
+    if (/desqualific/.test(text)) return Filter;
+    if (/distribui|ranking/.test(text)) return Shuffle;
+    if (/falh|erro/.test(text)) return AlertTriangle;
+    if (/evento|histór|histor/.test(text)) return History;
+    if (/atendid/.test(text)) return PhoneCall;
+    if (/ligaç|ligac/.test(text)) return Phone;
     return BarChart3;
   };
   const Icon = pick();
@@ -331,24 +360,73 @@ export function splitMoney(value: ReactNode): { prefix?: string; main: ReactNode
   return { prefix: "R$", main: `${match[1]}${match[2]}`, suffix: match[3] };
 }
 
-export type VivoStatItem = { label: string; value: ReactNode; unit?: string; detail?: ReactNode; tone?: VivoTone; icon?: ReactNode };
+export type VivoStatItem = {
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  detail?: ReactNode;
+  tone?: VivoTone;
+  icon?: ReactNode;
+  /** Cor de status no valor (sempre com texto): "Ranking ligado" em verde, dias sem cobertura em âmbar. */
+  valueTone?: "success" | "warning" | "danger";
+  /** Valor em palavra ("Ligada"), num corpo menor que o de número. */
+  text?: boolean;
+  /** O número abre a gaveta com a configuração dele ("Ajustar" com o chevron). */
+  action?: { label: string; onClick: () => void };
+};
 
 /** Um número da faixa viva: tile colorido e nome, número com prefixo e unidade menores, nota curta. */
-export function VivoStat({ label, value, unit, detail, tone, icon }: VivoStatItem) {
+export function VivoStat({ label, value, unit, detail, tone, icon, valueTone, text, action }: VivoStatItem) {
   const { prefix, main, suffix } = splitMoney(value);
   const after = unit ?? suffix;
-  return (
-    <div className={cx(s.tone, s.vstat)} data-tone={tone} data-auto={tone ? undefined : ""}>
+  const body = (
+    <>
       <div className={s.vstatHead}>
         <span className={s.tile} aria-hidden="true">{icon ?? statIcon(label)}</span>
         <p className={s.vstatLabel}>{label}</p>
       </div>
       <p className={s.vstatValue}>
         {prefix ? <span className={s.vstatUnit}>{prefix}</span> : null}
-        <strong className={s.num}>{main}</strong>
+        <strong className={cx(s.num, text && s.vstatText)} data-tone={valueTone}>{main}</strong>
         {after ? <span className={s.vstatUnit}>{after}</span> : null}
       </p>
       {detail ? <p className={cx(s.vstatNote, s.num)}>{detail}</p> : null}
+      {action ? <span className={cx(s.chev, s.vstatAction)}>{action.label}<ChevronMorph /></span> : null}
+    </>
+  );
+  return action ? (
+    <button type="button" className={cx(s.tone, s.vstat, s.vstatBtn)} data-tone={tone} data-auto={tone ? undefined : ""} onClick={action.onClick} aria-haspopup="dialog">{body}</button>
+  ) : (
+    <div className={cx(s.tone, s.vstat)} data-tone={tone} data-auto={tone ? undefined : ""}>{body}</div>
+  );
+}
+
+export type SegmentBarPart = { key: string; label: string; value: number };
+
+/**
+ * Barra segmentada com legenda (Tessera "Logged, Planned, Free"): uma cor de categoria, do mais forte ao mais claro;
+ * `rest` fica neutra no fim. Sem total, nada.
+ */
+export function SegmentBar({ tone, parts, rest, label }: { tone: VivoTone; parts: readonly SegmentBarPart[]; rest?: SegmentBarPart | null; label: string }) {
+  const all = rest ? [...parts, rest] : [...parts];
+  const total = all.reduce((sum, part) => sum + Math.max(0, part.value), 0);
+  if (total <= 0) return null;
+  const level = (index: number) => (rest && index === all.length - 1 ? "rest" : String(Math.min(index, 2)));
+  return (
+    <div className={cx(s.tone, s.sbar)} data-tone={tone} role="group" aria-label={label}>
+      <div className={s.sbarTrack} aria-hidden="true">
+        {all.map((part, index) => part.value > 0 ? (
+          <span key={part.key} data-level={level(index)} style={{ flexGrow: part.value }} />
+        ) : null)}
+      </div>
+      <span className={s.legend}>
+        {all.map((part, index) => (
+          <span key={part.key} className={s.num}>
+            <i className={s.sbarSwatch} data-level={level(index)} aria-hidden="true" />
+            {part.label} {part.value.toLocaleString("pt-BR")}
+          </span>
+        ))}
+      </span>
     </div>
   );
 }

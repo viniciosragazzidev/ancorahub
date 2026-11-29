@@ -8,7 +8,12 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { Clock } from "lucide-react";
+
 import { useNavFlags, useNavUser } from "@/components/navigation/nav-access";
+import { DotMatrixChart, HatchSwatch, IconTile, LivePill, vivoLegendClass } from "@/components/lite/vivo";
+import type { PulseHour } from "@/features/dashboard/essential/pulse-core";
+import { hotWindow, hourRangeLabel } from "@/features/lead-distribution/turn-hours";
 import { navRowTabs, resolveNavLocation } from "@/shared/navigation/nav-registry";
 
 import s from "./resumo-1a1.module.css";
@@ -45,7 +50,7 @@ export function DistributionHead1a1({ available, waiting }: { available: number;
 export function LiveStrip1a1({ text, canAssign, showQueue }: { text: string; canAssign: boolean; showQueue: boolean }) {
   return (
     <div className={`${s.card} ${s.in} ${s.live}`} role="status">
-      <span className={s.liveTag}><span className={s.dot} style={{ background: "var(--success)" }} aria-hidden="true" />Ao vivo</span>
+      <LivePill />
       <span className={s.liveText}>{text}</span>
       <span className={s.grow} />
       {canAssign ? <Link className={`${s.pill} ${s.pillQuiet} ${s.pillSm}`} href="?atribuir=1" scroll={false}>Atribuir</Link> : null}
@@ -88,6 +93,48 @@ export function AssignSection1a1({ count, children }: { count: number; children:
         <svg className={s.chevron} width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open ? <div id={bodyId} className={s.assignBody}>{children}</div> : null}
+    </section>
+  );
+}
+
+/**
+ * Entradas do turno por hora (Leads vivo, 29/11/2026, artifact https://claude.ai/artifact/FYBxx3DuupJRvxx5vy2gLK): matriz
+ * de pontos das 06h às 19h, formulário na cor cheia e WhatsApp a 55%, a faixa do horário quente (as 3 horas seguidas com
+ * mais entradas) e o balão do pico. Horas que ainda não chegaram ficam hachuradas.
+ */
+export function TurnEntries1a1({ hours, total, nowIndex }: { hours: PulseHour[]; total: number; nowIndex: number }) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const hot = hotWindow(hours);
+  const totals = hours.map((hour) => hour.whatsapp + hour.form);
+  const peak = Math.max(0, ...totals);
+  const peakHour = peak > 0 ? hours[totals.indexOf(peak)]?.hour : null;
+  const n = (value: number) => value.toLocaleString("pt-BR");
+  const label = [
+    "Entradas do turno por hora, das 06h às 19h",
+    peakHour !== null && peakHour !== undefined ? `pico de ${n(peak)} às ${pad(peakHour)}h` : "sem entradas ainda",
+    hot ? `horário quente das ${hourRangeLabel(hot.from, hot.to)}` : null,
+  ].filter(Boolean).join("; ");
+  return (
+    <section className={`${s.card} ${s.in} ${s.turnCard}`} aria-labelledby="turno-horas" style={{ animationDelay: "60ms" }}>
+      <header className={s.turnHead}>
+        <IconTile tone="blue"><Clock /></IconTile>
+        <h2 id="turno-horas" className={s.turnTitle}>Entradas do turno</h2>
+        <span className={s.turnTotal}>{n(total)} desde 19h</span>
+        <span className={`${vivoLegendClass} ${s.turnLegend}`}>
+          <span><i style={{ background: "var(--cat-blue-ink)", borderRadius: 2 }} aria-hidden="true" />Formulário</span>
+          <span><i style={{ background: "var(--cat-blue)", opacity: 0.55, borderRadius: 2 }} aria-hidden="true" />WhatsApp</span>
+          {hot ? <span><i className={s.hotSwatch} aria-hidden="true" />Horário quente · {hourRangeLabel(hot.from, hot.to)}</span> : null}
+          {nowIndex >= 0 && nowIndex < hours.length - 1 ? <span><HatchSwatch />Ainda não chegou</span> : null}
+        </span>
+      </header>
+      <DotMatrixChart
+        tone="blue"
+        columns={hours.map((hour) => ({ label: `${pad(hour.hour)}h`, primary: hour.form, secondary: hour.whatsapp }))}
+        nowIndex={nowIndex}
+        peakLabel={(value) => `Pico · ${n(value)}`}
+        band={hot}
+        label={label}
+      />
     </section>
   );
 }

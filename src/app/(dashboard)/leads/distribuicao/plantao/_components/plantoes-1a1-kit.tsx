@@ -8,9 +8,10 @@
  */
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { useArcPortalTarget } from "@/components/arc/arc-scope-context";
+import { HoldConfirmButton } from "@/components/lite/vivo";
 import { cn } from "@/lib/utils";
 import { typeColor } from "./duty-type-tag";
 
@@ -94,9 +95,12 @@ export function PlSheet({
   );
 }
 
-/** Confirmação no mesmo estilo (título, texto, Cancelar e a ação). */
+/**
+ * Confirmação no mesmo estilo (título, texto, Cancelar e a ação). `hold` (Leads vivo, 29/11/2026): ação destrutiva
+ * pede segurar o botão por 1 segundo (estudo "Hold to confirm", Juan Di Nella, MIT), com a dica ao lado.
+ */
 export function PlConfirm({
-  open, onOpenChange, title, description, confirmLabel, onConfirm, danger, pending, cancelLabel = "Cancelar",
+  open, onOpenChange, title, description, confirmLabel, onConfirm, danger, pending, cancelLabel = "Cancelar", hold = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -107,8 +111,10 @@ export function PlConfirm({
   danger?: boolean;
   pending?: boolean;
   cancelLabel?: string;
+  hold?: boolean;
 }) {
   const container = useArcPortalTarget();
+  const holdHintId = useId();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <DialogPrimitive.Portal container={container ?? undefined}>
@@ -119,8 +125,11 @@ export function PlConfirm({
             <DialogPrimitive.Description className={s.p}>{description}</DialogPrimitive.Description>
             <div className={s.dialogFoot}>
               <button type="button" className={cn(s.pill, s.pillQuiet)} onClick={() => onOpenChange(false)} disabled={pending}>{cancelLabel}</button>
-              <button type="button" className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onClick={onConfirm} disabled={pending}>{confirmLabel}</button>
+              {hold
+                ? <HoldConfirmButton className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onConfirm={onConfirm} disabled={pending} hintId={holdHintId}>{confirmLabel}</HoldConfirmButton>
+                : <button type="button" className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onClick={onConfirm} disabled={pending}>{confirmLabel}</button>}
             </div>
+            {hold ? <p id={holdHintId} className={s.small} style={{ margin: 0, textAlign: "right" }}>Segure o botão por 1 segundo. No teclado, segure Enter.</p> : null}
           </DialogPrimitive.Popup>
         </div>
       </DialogPrimitive.Portal>

@@ -415,6 +415,7 @@ export function BrokerOccurrence1a1(props: BrokerOccurrence1a1Props) {
         description={absent ? `${brokerName} volta a poder receber leads nesta ocorrência.` : `${brokerName} deixa de receber leads neste plantão.`}
         confirmLabel={busy === "absence" ? "Salvando…" : absent ? "Desfazer falta" : "Marcar falta"}
         danger={!absent}
+        hold={!absent}
         pending={busy !== null}
         onConfirm={() => { setConfirm(null); void absence(); }}
       />

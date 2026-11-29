@@ -10,6 +10,8 @@ export {
   LivePill,
   LiveStatCard,
   ProgressRing,
+  RowChevron,
+  SegmentBar,
   SegmentedIndicator,
   vivoLegendClass,
   HoldConfirmButton,
@@ -20,5 +22,5 @@ export {
   VivoStat,
   VivoStrip,
 } from "./vivo";
-export type { ChartTick, DotMatrixColumn, SegmentedOption, StatusTone, VivoStatItem, VivoTone } from "./vivo";
+export type { ChartTick, DotMatrixColumn, SegmentBarPart, SegmentedOption, StatusTone, VivoStatItem, VivoTone } from "./vivo";
 export { liveChart, niceCeil } from "./live-chart";

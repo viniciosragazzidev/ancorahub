@@ -6,11 +6,13 @@
  * Salvar é ocasional: LiteActionButton, sucesso só depois do servidor, erro com a causa e "Tentar de novo".
  */
 import { useState, type ReactNode } from "react";
+import { Target } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/arc/input/input";
 import { LiteActionButton } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import { DotMatrixChart, IconTile, vivoLegendClass } from "@/components/lite/vivo";
 import { saveForecastChancesAction } from "@/features/leads/monthly-forecast-actions";
 import {
   FORECAST_STAGES,
@@ -37,24 +39,57 @@ export function LeadsLiteForecast({ forecast, columnsMenu }: { forecast: LeadsLi
   // Chance média = previsto sobre o bruto, a mesma conta da gaveta por etapa.
   const averageChance = forecast.totalGrossCents > 0 ? Math.round((forecast.totalWeightedCents / forecast.totalGrossCents) * 100) : null;
 
-  // Cartão do artifact "Leads da gestão" (27/11/2026): previsão em 28px, bruto e chance média, "Ver por etapa" e "Colunas".
+  // Leads vivo (29/11/2026, artifact https://claude.ai/artifact/FYBxx3DuupJRvxx5vy2gLK): tile, previsão com o "R$" menor e,
+  // à direita, a matriz de pontos por etapa (previsto na cor cheia, o resto do bruto a 55%).
+  const columns = forecast.stages.map((stage) => ({
+    key: stage.status,
+    label: SHORT_STAGE[stage.status] ?? stage.label,
+    primary: Math.max(0, stage.weightedCents),
+    secondary: Math.max(0, stage.grossCents - stage.weightedCents),
+  }));
+  const hasMatrix = columns.some((column) => column.primary + column.secondary > 0);
+  const top = forecast.stages.reduce<(typeof forecast.stages)[number] | null>((best, stage) => (!best || stage.weightedCents > best.weightedCents ? stage : best), null);
+  const [currency, ...digits] = total.split(/s+/);
   return (
     <div className={`${a1.card} ${a1.forecast}`}>
-      <button type="button" className={a1.forecastValueBtn} onClick={() => setDetailsOpen(true)} title={hover} aria-haspopup="dialog">
-        <p className={a1.forecastLabel}>Previsão do mês</p>
-        <p className={a1.forecastValue}>{total}</p>
-      </button>
-      <div className={a1.forecastFacts}>
-        <span>Bruto {formatForecastCents(forecast.totalGrossCents)}</span>
-        {averageChance !== null ? <span>Chance média {averageChance}%</span> : null}
-        {missing ? <span>{missing}</span> : null}
+      <div className={a1.forecastMain}>
+        <div className={a1.forecastHead}>
+          <IconTile tone="violet"><Target /></IconTile>
+          <h2 className={a1.forecastTitle}>Previsão do mês</h2>
+        </div>
+        <button type="button" className={a1.forecastValueBtn} onClick={() => setDetailsOpen(true)} title={hover} aria-haspopup="dialog" aria-label={`Previsão do mês: ${total}. Ver por etapa`}>
+          {digits.length ? <span className={a1.forecastCurrency}>{currency}</span> : null}
+          <span className={a1.forecastValue}>{digits.length ? digits.join(" ") : total}</span>
+        </button>
+        <div className={a1.forecastFacts}>
+          <span>Bruto {formatForecastCents(forecast.totalGrossCents)}</span>
+          {averageChance !== null ? <span>Chance média {averageChance}%</span> : null}
+          {missing ? <span className={a1.forecastMissing}>{missing}</span> : null}
+        </div>
+        <div className={a1.forecastActions}>
+          <button type="button" className={`${a1.pill} ${a1.pillQuiet} ${a1.pillQuietFlat}`} onClick={() => setDetailsOpen(true)} aria-haspopup="dialog">Ver por etapa</button>
+          {canConfigure ? (
+            <button type="button" className={`${a1.pill} ${a1.pillQuiet} ${a1.pillQuietFlat}`} onClick={() => setSettingsOpen(true)} aria-haspopup="dialog">Configurações</button>
+          ) : null}
+          {columnsMenu}
+        </div>
       </div>
-      <span className={a1.spacer} />
-      <button type="button" className={`${a1.pill} ${a1.pillQuiet} ${a1.pillQuietFlat}`} onClick={() => setDetailsOpen(true)} aria-haspopup="dialog">Ver por etapa</button>
-      {canConfigure ? (
-        <button type="button" className={`${a1.pill} ${a1.pillQuiet} ${a1.pillQuietFlat}`} onClick={() => setSettingsOpen(true)} aria-haspopup="dialog">Configurações</button>
+      {hasMatrix ? (
+        <div className={a1.forecastChart}>
+          <span className={`${vivoLegendClass} ${a1.forecastLegend}`}>
+            <span><i style={{ background: "var(--cat-violet-ink)", borderRadius: 2 }} aria-hidden="true" />Previsto</span>
+            <span><i style={{ background: "var(--cat-violet)", opacity: 0.55, borderRadius: 2 }} aria-hidden="true" />Resto do bruto</span>
+          </span>
+          <DotMatrixChart
+            tone="violet"
+            rows={6}
+            nowIndex={-1}
+            columns={columns}
+            peakLabel={(value) => `Bruto ${formatForecastCents(value)}`}
+            label={`Previsão por etapa${top && top.weightedCents > 0 ? `; maior previsto em ${top.label}, ${formatForecastCents(top.weightedCents)}` : ""}`}
+          />
+        </div>
       ) : null}
-      {columnsMenu}
 
       <LiteSidePanel open={detailsOpen} onOpenChange={setDetailsOpen} title="Previsão do mês" description={`${forecast.scopeLabel}. Valor mensal vezes a chance da etapa.`}>
         <ForecastBreakdown forecast={forecast} />
@@ -67,6 +102,17 @@ export function LeadsLiteForecast({ forecast, columnsMenu }: { forecast: LeadsLi
     </div>
   );
 }
+
+/** Rótulo curto da etapa embaixo da coluna (a gaveta "Ver por etapa" mostra o nome inteiro). */
+const SHORT_STAGE: Record<string, string> = {
+  in_contact: "Atendimento",
+  contacted: "Contato",
+  quote_sent: "Cotação",
+  awaiting_reply: "Retorno",
+  negotiation: "Negociação",
+  documentation_pending: "Documentos",
+  under_analysis: "Análise",
+};
 
 export function ForecastBreakdown({ forecast }: { forecast: MonthlyForecast }) {
   const missing = withoutValueLabel(forecast.withoutValue);

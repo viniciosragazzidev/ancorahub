@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
+import { LivePill, useSlidingUnderline } from "@/components/lite/vivo";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motionTokens } from "@/components/arc/motion-tokens";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,22 @@ type TurnSlotInput = { id: string; name: string; offeredAt: string; outcome?: "a
 const clock = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" });
 const OUTCOME = { accepted: "Aceitou", skip: "Pulou a vez", waiting: "Aguardando" } as const;
 
+/** Abas dos leads do plantão (fila e canal) com o sublinhado que desliza até a aba atual (Leads vivo). */
+export function PlantaoTabs({ label, tabs }: { label: string; tabs: Array<{ key: string; label: string; count: number; href: string; active: boolean }> }) {
+  const active = tabs.find((tab) => tab.active)?.key ?? "";
+  const { listRef, barRef, barClassName } = useSlidingUnderline(active);
+  return (
+    <ScrollArea orientation="horizontal">
+      <div ref={listRef} className={cn(pp.tabs, pp.tabsSliding)}>
+        <nav aria-label={label} style={{ display: "contents" }}>
+          {tabs.map((tab) => <Link key={tab.key} href={tab.href} className={pp.tab} aria-current={tab.active ? "page" : undefined}>{tab.label}<span className={pp.tabCount}>{tab.count}</span></Link>)}
+        </nav>
+        <span ref={barRef} className={barClassName} aria-hidden="true" />
+      </div>
+    </ScrollArea>
+  );
+}
+
 /** Rodízio nos 3 blocos do artifact: anterior, recebendo agora e próximo. */
 export function PlantaoTurnStrip({ scheduleName, previous, current, nextName }: { scheduleName: string; previous: DutyQueueOrderPreview["previous"] | TurnSlotInput; current: DutyQueueOrderPreview["current"] | TurnSlotInput; nextName: string | null }) {
   const reduceMotion = useReducedMotion() ?? false;
@@ -125,7 +142,8 @@ export function PlantaoTurnStrip({ scheduleName, previous, current, nextName }: 
     <div className={pp.turn} role="group" aria-label={`Rodízio do ${scheduleName}`}>
       {slots.map((slot) => (
         <div key={slot.role} className={pp.turnSlot} data-turn={slot.role}>
-          <span className={pp.turnLabel}>{slot.label}</span>
+          {/* Leads vivo: quem recebe agora ganha a pílula ao vivo. */}
+          {slot.role === "current" && current ? <LivePill label={slot.label} /> : <span className={pp.turnLabel}>{slot.label}</span>}
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={slot.key} initial={reduceMotion ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16 }} transition={reduceMotion ? { duration: 0 } : motionTokens.spring.smooth}>
               <span className={pp.turnName}>{slot.name ?? "Sem corretor"}</span>

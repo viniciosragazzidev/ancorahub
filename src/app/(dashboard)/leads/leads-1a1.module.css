@@ -211,11 +211,29 @@
 .waitHint { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Kanban: previsão do mês */
-.forecast { padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
-.forecastLabel { margin: 0; font-size: 12px; color: var(--text-muted); }
-.forecastValue { margin: 2px 0 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.forecastFacts { display: flex; flex-wrap: wrap; gap: 20px; font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.forecastValueBtn { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+/* Leads vivo (29/11/2026): número com o "R$" menor à esquerda, matriz de pontos por etapa à direita. */
+.forecast { padding: 18px 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 24px; align-items: end; }
+.forecastMain { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.forecastHead { display: flex; align-items: center; gap: 10px; }
+.forecastTitle { margin: 0; font-size: 16px; font-weight: 500; }
+.forecastCurrency { font-size: 16px; color: var(--text-secondary); }
+.forecastValue { font-size: 44px; font-weight: 500; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.forecastFacts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.forecastMissing { color: var(--text-muted); }
+.forecastActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.forecastValueBtn { align-self: flex-start; display: inline-flex; align-items: baseline; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.forecastChart { min-width: 0; }
+.forecastLegend { justify-content: flex-end; margin-bottom: -8px; }
+@media (max-width: 767px) {
+  .forecast { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 12px; }
+  .forecastMain { display: contents; }
+  .forecastValue { font-size: 36px; }
+  .forecastCurrency { font-size: 14px; }
+  .forecastFacts { font-size: 12px; }
+  .forecastChart { order: 1; }
+  .forecastActions { order: 2; }
+  .forecastLegend { justify-content: flex-start; margin-bottom: 0; }
+}
 .spacer { flex: 1; }
 .pillQuietFlat { box-shadow: none; }
 .coolRow[data-tone="muted"] { color: var(--text-muted); }
@@ -247,7 +265,7 @@
 .kboard { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: flex-start; }
 .kcol { flex: 0 0 280px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 1.5rem; background: var(--surface-muted); touch-action: pan-y; }
 .kcol[data-lifted="true"] { box-shadow: var(--shadow-floating); position: relative; z-index: 2; }
-.khead { display: flex; align-items: baseline; gap: 6px; padding: 4px 6px 6px; }
+.khead { display: flex; align-items: center; gap: 8px; padding: 4px 6px 6px; }
 .khandle {
   align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: -4px; padding: 0; border: 0; border-radius: 9999px;
   background: transparent; color: var(--text-muted); cursor: grab;
