@@ -58,7 +58,9 @@ export function NotificationPopover() {
   const updatePosition = useCallback(() => {
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
-      const right = Math.max(12, window.innerWidth - rect.right);
+      // Celular (< 560px): o painel ocupa a largura toda (inset-x-4); a campainha fica no lado esquerdo da barra e
+      // calcular o right por ela espremia o painel numa faixa de ~100px.
+      const right = window.innerWidth < 560 ? 16 : Math.max(12, window.innerWidth - rect.right);
       const top = Math.max(8, rect.bottom + 8);
       setPopoverPos({ top, right });
     }

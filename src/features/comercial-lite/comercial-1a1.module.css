@@ -38,7 +38,7 @@
 .view[aria-current="page"] { background: var(--c-surface); color: var(--c-foreground); border-color: var(--c-border); }
 
 .card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 24px; min-width: 0; }
-.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.strip { display: grid; grid-template-columns: repeat(var(--strip-cols, 4), minmax(0, 1fr)); }
 .stat { padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .stat + .stat { border-left: 1px solid var(--c-border); }
 .sl { margin: 0; font-size: 14px; color: var(--c-text-secondary); }
@@ -125,13 +125,15 @@
   .main { padding: 16px 16px 48px !important; gap: 16px; }
   .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat { padding: 16px; }
-  .stat:nth-child(3), .stat:nth-child(4) { border-top: 1px solid var(--c-border); }
-  .stat:nth-child(3) { border-left: 0; }
+  .stat:nth-child(n + 3) { border-top: 1px solid var(--c-border); }
+  .stat:nth-child(odd) { border-left: 0; }
+  .stat:nth-child(1), .stat:nth-child(2) { border-top: 0; }
   .sv { font-size: 22px; }
   .sd { display: none; }
   .search { max-width: none; flex-basis: 100%; }
   .search input { font-size: 16px; }
   .desktopOnly { display: none; }
+  .headActions a[href="/equipe"] { display: none; }
   .mobileOnly { display: block; }
 }
 
@@ -151,7 +153,12 @@
 .row:focus-visible .rowChev path:last-child { opacity: 1; transform: scaleX(1); }
 @media (prefers-reduced-motion: reduce) { .rowChev path { transition: none !important; } }
 :global(html[data-reduce-motion="1"]) .rowChev path, :global(html[data-interface-motion="off"]) .rowChev path { transition: none !important; }
-@media (max-width: 767px) { .daysCard { padding: 16px; } }
+@media (max-width: 767px) {
+  .daysCard { padding: 16px; }
+  /* Título numa linha só e a legenda embaixo, em largura total (antes o título quebrava em 3 linhas). */
+  .daysTitle { flex: 1 1 auto; white-space: nowrap; }
+  .daysHead > :last-child { flex-basis: 100%; }
+}
 
 /* Atalhos discretos no rodapé da página (28/11/2026, Marketing e Configurações). */
 .quietLinks { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 4px 0; font-size: 14px; }

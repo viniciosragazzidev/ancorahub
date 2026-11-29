@@ -47,7 +47,7 @@ export function PostSaleEvaluationCard({ report, periodDays = 30, variant }: { r
         {facts.map((fact) => (
           <div className="min-w-0 border-b border-border/60 pb-3" key={fact.label}>
             <p className="text-xs text-muted-foreground">{fact.label}</p>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{fact.value}</p>
+            <p className={typeof fact.value === "number" || /^[\d.,/%]+$/.test(String(fact.value)) ? "mt-1 text-xl font-medium tabular-nums" : "mt-1 text-base font-medium"}>{fact.value}</p>
             <p className="mt-1 text-xs text-muted-foreground">{fact.detail}</p>
           </div>
         ))}

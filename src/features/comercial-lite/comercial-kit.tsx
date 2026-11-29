@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { useNavFlags, useNavUser } from "@/components/navigation/nav-access";
 import { useSlidingUnderline, VivoStrip, type VivoTone } from "@/components/lite/vivo";
@@ -64,7 +64,7 @@ export type StripItem = { label: string; value: ReactNode; detail?: ReactNode; /
 export function StatStrip({ items, label = "Resumo", vivo = false }: { items: StripItem[]; label?: string; vivo?: boolean }) {
   if (vivo) return <VivoStrip label={label} items={items} />;
   return (
-    <section className={cn(s.card, s.strip)} aria-label={label} style={items.length !== 4 ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}>
+    <section className={cn(s.card, s.strip)} aria-label={label} style={items.length !== 4 ? ({ "--strip-cols": items.length } as CSSProperties) : undefined}>
       {items.map((item) => (
         <div key={item.label} className={s.stat}>
           <p className={s.sl}>{item.label}</p>
