@@ -4,7 +4,7 @@
  * CLAUDE.md: --chat-action oklch(62% .2 255), superfícies #f7f7f9/#fff, borda rgb(16 16 40 / .08), sombras de repouso).
  */
 .gx {
-  --p-background: #f7f7f9;
+  --p-background: #ffffff; /* fundo branco em todas as rotas, como a Conversas (28/11/2026) */
   --p-surface: #fff;
   --p-surface-muted: #f1f1f5;
   --p-foreground: #0b0b12;

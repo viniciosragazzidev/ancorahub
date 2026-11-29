@@ -4,7 +4,7 @@
  * abas de seção em pílula, tabela com cabeçalho cinza e gaveta no clique da linha.
  */
 .gx {
-  --c-background: #f7f7f9;
+  --c-background: #ffffff; /* fundo branco em todas as rotas, como a Conversas (28/11/2026) */
   --c-surface: #ffffff;
   --c-surface-muted: #f1f1f5;
   --c-foreground: #0b0b12;
