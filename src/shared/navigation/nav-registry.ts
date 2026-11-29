@@ -89,7 +89,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     section: "Principal",
     tabs: [
       { id: "leads", label: "Leads", description: "Todos os leads, por etapa, fila e corretor", href: "/leads", permission: "acessar_leads" },
-      { id: "arquivados", label: "Arquivados", description: "Leads arquivados, para consultar ou reativar", href: "/leads/arquivados", permission: "acessar_leads", roles: ["director"] },
+      // 28/11: o gestor de unidade também vê, só os da unidade (marketing e financeiro, papel manager, não).
+      { id: "arquivados", label: "Arquivados", description: "Leads arquivados, para consultar ou reativar", href: "/leads/arquivados", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance"] },
       // Tarefas por prazo (25/11, DeskComm §7.2): Minhas e Da equipe. O antigo /tarefas/dashboard fica sob esta aba.
       { id: "tarefas", label: "Tarefas", description: "Retornos e tarefas por prazo, suas e da equipe", href: "/tarefas", permission: "acessar_tarefas" },
       // Minhas ligações (26/11, DeskComm): as ligações do Call Âncora com resultado e duração, suas e da equipe.
@@ -103,6 +104,10 @@ export const NAV_AREAS: readonly NavArea[] = [
     section: "Operação",
     tabs: [
       { id: "hoje", label: "Resumo", description: "Como os leads de hoje estão sendo distribuídos", href: "/distribuicao", permission: "acessar_qualificacao_ia", roles: ["director", "manager"], paths: ["/distribuicao", "/leads/distribuicao"], cargoCapability: "lead_queues_view" },
+      // Gestor de unidade (28/11): o Resumo da unidade, só leitura. A aba do diretor pede a capacidade da IA, que o
+      // gestor perdeu em 10/11; esta pede a de leads e some para marketing e financeiro.
+      // Vem depois da aba do diretor: no mesmo endereço, a primeira vence (título e aba atual do diretor).
+      { id: "resumo-unidade", label: "Resumo", description: "Como os leads de hoje da sua unidade estão sendo distribuídos", href: "/distribuicao", permission: "acessar_leads", roles: ["manager"], excludeJobTitles: ["marketing", "finance"] },
       { id: "regras", label: "Entradas e regras", description: "De onde os leads chegam e para quem vão", href: "/distribuicao?view=roteamento", alsoAt: ["/leads/distribuicao"], permission: "acessar_qualificacao_ia", roles: ["director", "manager"], cargoCapability: "distribution_settings_manage" },
       { id: "filas", label: "Filas", description: "Filas de leads esperando corretor", href: "/distribuicao?view=filas", alsoAt: ["/leads/distribuicao"], permission: "acessar_qualificacao_ia", roles: ["director"], cargoCapability: "lead_queues_view" },
       { id: "plantoes", label: "Plantões", description: "Escala dos plantões e quem confirmou presença", href: "/distribuicao?view=plantao", alsoAt: ["/leads/distribuicao"], permission: "acessar_qualificacao_ia", roles: ["director", "manager"], paths: ["/leads/distribuicao/plantao"], cargoCapability: "duty_schedules_manage" },

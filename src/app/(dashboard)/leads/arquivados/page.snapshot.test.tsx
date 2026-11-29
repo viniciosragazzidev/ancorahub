@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   liteKey: { on: false },
-  context: { role: "director", tenantId: "t1", userId: "u1" } as { role: string; tenantId: string; userId: string },
+  context: { role: "director", tenantId: "t1", userId: "u1" } as { role: string; jobTitle?: string; tenantId: string; userId: string },
   results: [] as unknown[][],
 }));
 
@@ -27,6 +27,11 @@ vi.mock("@/shared/db", () => {
   return { getDatabase: () => ({ select: () => make() }), schema: new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) }) };
 });
 vi.mock("drizzle-orm", () => ({ and: () => ({}), asc: () => ({}), count: () => ({}), eq: () => ({}), ilike: () => ({}), isNotNull: () => ({}), isNull: () => ({}), or: () => ({}) }));
+// Recorte da unidade (28/11): a regra de quem abre é a real; o SQL do recorte é testado em unit-scope.test.ts.
+vi.mock("@/features/manager-scope/unit-scope", () => ({
+  canOpenArchivedLeads: (context: { role: string; jobTitle?: string }) => context.role === "director" || (context.role === "manager" && !["marketing", "finance"].includes(context.jobTitle ?? "")),
+  managerUnitLeadScope: () => undefined,
+}));
 vi.mock("@/shared/auth/tenant-context", () => ({ getRequiredTenantContext: async () => state.context }));
 vi.mock("@/features/director-lite/style-flag", async () => {
   const { isDirectorLiteRouteOptedOut } = await import("@/components/arc/director-lite-routes");
@@ -59,8 +64,10 @@ describe("/leads/arquivados com a chave desligada", () => {
     expect(html).toMatchSnapshot();
   });
 
-  it("quem não é diretor vai para acesso negado", async () => {
-    state.context = { role: "manager", tenantId: "t1", userId: "u2" };
+  it("quem não é diretor nem gestor de unidade vai para acesso negado", async () => {
+    state.context = { role: "manager", jobTitle: "marketing", tenantId: "t1", userId: "u2" };
+    await expect(ArchivedLeadsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/access-denied");
+    state.context = { role: "supervisor", tenantId: "t1", userId: "u2" };
     await expect(ArchivedLeadsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/access-denied");
   });
 });

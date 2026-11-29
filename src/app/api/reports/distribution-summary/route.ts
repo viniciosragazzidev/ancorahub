@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   try {
     const context = await getRequiredTenantContext();
     // Relatório da distribuição e dos plantões: fora do gestor desde 10/11 (os plantões misturam unidades).
-    if (isOutsideManagerScope(context.role, context.jobTitle)) return NextResponse.json({ error: "Relatório indisponível para o gestor." }, { status: 403 });
+    // Gestor de unidade (28/11): exporta o Resumo só da própria unidade; sem unidade, nada (fail closed).
+    if (isOutsideManagerScope(context.role, context.jobTitle) && !context.branchId) return NextResponse.json({ error: "Relatório indisponível para o gestor sem unidade." }, { status: 403 });
     if ((context.role !== "director" && context.role !== "manager") || !hasCapability(context.role, "exportar_relatorios_operacionais", context.jobTitle)) {
       return NextResponse.json({ error: "Sem permissão para exportar este resumo." }, { status: 403 });
     }

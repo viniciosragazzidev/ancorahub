@@ -14,9 +14,11 @@ describe("acesso a itens de navegação e busca", () => {
     expect(canShowNavigationItem({ url: "/marketing/campanhas", permission: "acessar_campanhas_meta" }, { roleKey: "manager", jobTitle: "manager", permissions: ["acessar_campanhas_meta"] })).toBe(false);
   });
 
-  it("gestor de unidade só vê as rotas da gestão da unidade (10/11)", () => {
-    const gestor = { roleKey: "manager" as const, jobTitle: "manager", permissions: ["acessar_leads", "convidar_corretor", "acessar_dashboard"] };
-    expect(canShowNavigationItem(leads, gestor)).toBe(false);
+  it("gestor de unidade só vê as rotas da gestão da unidade (10/11, ampliada em 28/11)", () => {
+    const gestor = { roleKey: "manager" as const, jobTitle: "manager", permissions: ["acessar_leads", "convidar_corretor", "acessar_dashboard", "acessar_qualificacao_ia"] };
+    expect(canShowNavigationItem(leads, gestor)).toBe(true);
+    expect(canShowNavigationItem({ url: "/marketing/campanhas", permission: "acessar_leads" }, gestor)).toBe(false);
+    expect(canShowNavigationItem({ url: "/qualificacao", permission: "acessar_qualificacao_ia" }, gestor)).toBe(false);
     expect(canShowNavigationItem({ url: "/equipe", permission: "convidar_corretor" }, gestor)).toBe(true);
     expect(canShowNavigationItem({ url: "/dashboard", permission: "acessar_dashboard" }, gestor)).toBe(true);
     expect(canShowNavigationItem(leads, { ...gestor, jobTitle: "marketing" })).toBe(true);

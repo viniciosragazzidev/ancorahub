@@ -1,13 +1,15 @@
 "use server";
 
 import { isOutsideManagerScope, MANAGER_DISTRIBUTION_REFUSAL } from "@/features/manager-scope/manager-routes";
+import { resolveBrokerSummaryBranch } from "./broker-summary-branch";
 import { requireCargoCapability } from "@/shared/auth/authorization";
 import { z } from "zod";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { fetchBrokerDailySummary, type BrokerDailySummaryAggregate } from "./broker-summary-service";
 
-function assertAdminRole(role: string) {
-  if (isOutsideManagerScope(role)) throw new Error(MANAGER_DISTRIBUTION_REFUSAL);
+function assertAdminRole(role: string, jobTitle?: string | null) {
+  // Marketing e financeiro (papel manager) não têm unidade para ver.
+  if (role === "manager" && !isOutsideManagerScope(role, jobTitle)) throw new Error(MANAGER_DISTRIBUTION_REFUSAL);
   if (role !== "director" && role !== "manager") {
     throw new Error("Apenas Diretores ou Gestores podem visualizar o resumo de desempenho.");
   }
@@ -27,7 +29,7 @@ export async function getBrokerDailySummaryAction(
 ): Promise<BrokerDailySummaryAggregate> {
   const context = await getRequiredTenantContext();
   await requireCargoCapability(context, "lead_queues_view");
-  assertAdminRole(context.role);
+  assertAdminRole(context.role, context.jobTitle);
 
   const parsed = brokerSummaryQuerySchema.parse(input);
   const now = new Date();
@@ -51,11 +53,7 @@ export async function getBrokerDailySummaryAction(
     }
   }
 
-  // Manager branch scope
-  const targetBranchId =
-    context.role === "manager" && context.branchId
-      ? context.branchId
-      : parsed.branchId || undefined;
+  const targetBranchId = resolveBrokerSummaryBranch(context, parsed.branchId);
 
   return fetchBrokerDailySummary(context.tenantId, {
     startDate,
