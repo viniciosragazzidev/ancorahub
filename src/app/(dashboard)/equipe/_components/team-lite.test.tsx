@@ -86,12 +86,19 @@ describe("TeamLite", () => {
     expect(screen.queryByRole("button", { name: /Filtrar por unidade/ })).not.toBeInTheDocument();
   });
 
-  it("excluir pede a confirmação Lite e chama a mesma ação", async () => {
+  it("excluir pede a confirmação Lite, segurando o botão (Equipe vivo), e chama a mesma ação", async () => {
     renderTeam();
     fireEvent.click(within(table()).getByRole("button", { name: "Ações de Ana Souza" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
     const dialog = screen.getByRole("alertdialog", { name: "Excluir membro" });
-    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Excluir membro" })); });
+    const confirm = within(dialog).getByRole("button", { name: "Excluir membro" });
+    // Um clique só não exclui: é preciso segurar 1 s (aqui, Enter pressionado).
+    fireEvent.click(confirm);
+    expect(team.deleteTeamMemberAction).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.keyDown(confirm, { key: "Enter" });
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    });
     const data = (team.deleteTeamMemberAction.mock.calls[0] as unknown as [unknown, FormData])[1];
     expect(data.get("memberId")).toBe("m1");
     expect(screen.getByRole("status")).toHaveTextContent("Ana Souza removido da equipe");
