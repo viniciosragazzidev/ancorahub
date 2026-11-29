@@ -12,9 +12,10 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { Activity, ArrowLeft, BadgeCheck, CalendarDays, Hourglass, KeyRound, ListChecks, MessageSquare, MessagesSquare, MonitorSmartphone, ShoppingBag, UserCheck, Users, UsersRound } from "lucide-react";
 
 import { DotsIcon, PlMenu, PlSheet, initials } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
+import { CoverChip, ProfileCover, ProgressRing, RowChevron, StatusDot, UpcomingList, type CoverFact, type UpcomingItem } from "@/components/lite/vivo";
 import { liteDateFormatter } from "@/components/lite/format/date";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
@@ -51,12 +52,21 @@ const fmt = (value: number) => value.toLocaleString("pt-BR");
 const plural = (count: number, one: string, many: string) => `${fmt(count)} ${count === 1 ? one : many}`;
 const roleLabel = (member: Pick<RoleProfileMember, "role" | "jobTitle">) => JOB_TITLE_LABELS[member.jobTitle] ?? ROLE_LABELS[member.role] ?? member.role;
 
+/** Situação do acesso com ponto (Equipe vivo, 29/11/2026): ativo verde, pendente âmbar, desativado neutro. */
 function StatusBadge({ status }: { status: RolePerson["status"] }) {
-  return <span className={cn(cm.badge, status === "active" && cm.bGood, status === "pending" && cm.bWarn)}>{STATUS_LABEL[status]}</span>;
+  return <StatusDot tone={status === "active" ? "success" : status === "pending" ? "warning" : "neutral"}>{STATUS_LABEL[status]}</StatusDot>;
 }
 
-/** Moldura do perfil: avatar, nome, selos, "Equipe" e o ⋯. */
-function ProfileFrame({ member, badges, children }: { member: RoleProfileMember; badges: string[]; children: React.ReactNode }) {
+/** Fatos que todo perfil tem na capa: desde quando está na equipe e o último acesso. */
+function baseFacts(member: RoleProfileMember, access: MemberAccess, now: Date): { joined: CoverFact; lastAccess: CoverFact } {
+  return {
+    joined: { label: "Na equipe desde", value: longDate.format(new Date(member.joinedAt)), detail: member.email },
+    lastAccess: { label: "Último acesso", value: formatLastAccess(access.lastAccessAt, now), detail: access.lastAccessAt ? formatLastAccessDetail(access.lastAccessAt) : undefined },
+  };
+}
+
+/** Moldura do perfil (Equipe vivo, 29/11/2026): a capa em degradê com avatar, nome, selos, "Equipe", o ⋯ e os fatos. */
+function ProfileFrame({ member, badges, facts, children }: { member: RoleProfileMember; badges: string[]; facts: CoverFact[]; children: React.ReactNode }) {
   const router = useRouter();
   const [copied, setCopied] = useState<string | null>(null);
   const copyEmail = async () => {
@@ -65,32 +75,29 @@ function ProfileFrame({ member, badges, children }: { member: RoleProfileMember;
   };
   return (
     <main className={cn("arc-venancor", cm.gx, cm.main)} data-skin="diretor">
-      <div className={cm.head}>
-        <div className={x.ph}>
-          <span className={x.pav} aria-hidden="true">{initials(member.name)}</span>
-          <div style={{ minWidth: 0 }}>
-            <h1>{member.name}</h1>
-            <span className={x.badges}>
-              {badges.map((badge) => <span key={badge} className={cm.badge}>{badge}</span>)}
-              <StatusBadge status={member.status} />
-            </span>
-          </div>
-        </div>
-        <div className={cm.headActions}>
-          {copied ? <span className={cm.muted} role="status">{copied}</span> : null}
-          <Link href="/equipe" className={cn(cm.pill, cm.quiet)}><ArrowLeft aria-hidden="true" size={16} />Equipe</Link>
-          <PlMenu triggerClassName={t.more} triggerLabel="Mais ações" trigger={<DotsIcon />} items={[
-            { label: "Ver na lista da equipe", onSelect: () => router.push("/equipe") },
-            { label: "Copiar e-mail", onSelect: () => void copyEmail() },
-          ]} />
-        </div>
-      </div>
+      <ProfileCover
+        name={member.name}
+        line={<>{badges.map((badge) => <CoverChip key={badge}>{badge}</CoverChip>)}<StatusBadge status={member.status} /></>}
+        actions={(
+          <>
+            {copied ? <span className={cm.muted} role="status">{copied}</span> : null}
+            {/* No celular a barra do topo já tem o voltar ("‹ Equipe"); este some lá. */}
+            <Link href="/equipe" className={cn(cm.pill, cm.quiet, t.backDesk)}><ArrowLeft aria-hidden="true" size={16} />Equipe</Link>
+            <PlMenu triggerClassName={t.more} triggerLabel="Mais ações" trigger={<DotsIcon />} items={[
+              { label: "Ver na lista da equipe", onSelect: () => router.push("/equipe") },
+              { label: "Copiar e-mail", onSelect: () => void copyEmail() },
+            ]} />
+          </>
+        )}
+        facts={facts}
+      />
       {children}
     </main>
   );
 }
 
-function DataCard({ member, access, now, extra }: { member: RoleProfileMember; access: MemberAccess; now: Date; extra?: React.ReactNode }) {
+/** Dados que não estão na capa: a unidade e o e-mail (desde quando e o último acesso foram para a capa). */
+function DataCard({ member, extra }: { member: RoleProfileMember; extra?: React.ReactNode }) {
   return (
     <section className={cm.card} aria-labelledby="perfil-dados">
       <div className={x.ch}><h2 id="perfil-dados" className={x.h2}>Dados</h2></div>
@@ -98,9 +105,19 @@ function DataCard({ member, access, now, extra }: { member: RoleProfileMember; a
         <dt>Unidade</dt><dd>{member.branchName ?? "Geral da empresa"}</dd>
         {extra}
         <dt>E-mail</dt><dd>{member.email}</dd>
-        <dt>No time desde</dt><dd>{longDate.format(new Date(member.joinedAt))}</dd>
-        <dt>Último acesso</dt><dd title={formatLastAccessDetail(access.lastAccessAt)}>{formatLastAccess(access.lastAccessAt, now)}</dd>
       </dl>
+    </section>
+  );
+}
+
+/** Cartão "Próximos" do perfil: só aparece com item real. */
+function UpcomingCard({ items, more }: { items: UpcomingItem[]; more?: React.ReactNode }) {
+  if (!items.length) return null;
+  return (
+    <section className={cm.card} aria-labelledby="perfil-proximos">
+      <div className={x.ch}><h2 id="perfil-proximos" className={x.h2}>Próximos</h2></div>
+      <div className={x.upBody}><UpcomingList items={items} /></div>
+      {more}
     </section>
   );
 }
@@ -152,8 +169,8 @@ function PeopleTable({ people, label, showRole, canOpenNonBroker, windowDays }: 
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const columns = showRole
-    ? "minmax(0,2.2fr) 110px minmax(0,1.3fr) 110px 120px 110px 100px"
-    : "minmax(0,2.4fr) minmax(0,1.2fr) 110px 120px 110px 100px";
+    ? "minmax(0,2.2fr) 110px minmax(0,1.3fr) 110px 120px 110px 110px 20px"
+    : "minmax(0,2.4fr) minmax(0,1.2fr) 110px 120px 110px 110px 20px";
   const needle = query.trim().toLocaleLowerCase("pt-BR");
   const rows = people.filter((person) => !needle || `${person.name} ${person.email}`.toLocaleLowerCase("pt-BR").includes(needle));
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -177,7 +194,7 @@ function PeopleTable({ people, label, showRole, canOpenNonBroker, windowDays }: 
                 <div className={cn(cm.row, cm.th)} role="row" style={{ gridTemplateColumns: columns }}>
                   <span role="columnheader">{showRole ? "Pessoa" : "Corretor"}</span>
                   {showRole ? <><span role="columnheader">Função</span><span role="columnheader">Supervisor</span></> : <span role="columnheader">Unidade</span>}
-                  <span role="columnheader">Leads ativos</span><span role="columnheader">Sem 1º contato</span><span role="columnheader">Vendas {windowDays} dias</span><span role="columnheader">Status</span>
+                  <span role="columnheader">Leads ativos</span><span role="columnheader">Sem 1º contato</span><span role="columnheader">Vendas {windowDays} dias</span><span role="columnheader">Status</span><span role="columnheader" aria-hidden="true" />
                 </div>
                 {pageRows.map((person) => (
                   <div key={person.userId} className={cn(cm.row, person.status === "disabled" && t.rowOff)} role="row" tabIndex={0} style={{ gridTemplateColumns: columns }} onClick={() => setOpenId(person.userId)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(person.userId); }}>
@@ -195,6 +212,7 @@ function PeopleTable({ people, label, showRole, canOpenNonBroker, windowDays }: 
                     <span role="cell" className={cm.num}>{fmt(person.withoutFirstContact)}</span>
                     <span role="cell" className={cm.num}>{fmt(person.sales)}</span>
                     <span role="cell"><StatusBadge status={person.status} /></span>
+                    <span role="cell"><RowChevron /></span>
                   </div>
                 ))}
               </div>
@@ -205,7 +223,7 @@ function PeopleTable({ people, label, showRole, canOpenNonBroker, windowDays }: 
               <div key={person.userId} className={cm.mRow} role="button" tabIndex={0} onClick={() => setOpenId(person.userId)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(person.userId); }}>
                 <span className={t.av} aria-hidden="true">{initials(person.name)}</span>
                 <div className={cm.mBody}><span className={cm.t1}>{person.name}</span><span className={cm.sub}>{plural(person.activeLeads, "lead ativo", "leads ativos")}</span></div>
-                <div className={cm.mEnd}><StatusBadge status={person.status} /></div>
+                <div className={cm.mEnd}><StatusBadge status={person.status} /><RowChevron /></div>
               </div>
             ))}
           </div>
@@ -258,13 +276,30 @@ export function SupervisorProfile1a1({ member, data, access, now, canOpenNonBrok
   const at = useMemo(() => new Date(now), [now]);
   const [tab, setTab] = useState<"resumo" | "time" | "acompanhamento" | "acesso">("resumo");
   const top = [...data.team].sort((a, b) => b.activeLeads - a.activeLeads).slice(0, 5);
+  const { joined, lastAccess } = baseFacts(member, access, at);
+  // Próximos do supervisor: os retornos marcados nos feedbacks (followUpAt) que ainda não passaram, do mais perto.
+  const followUps: UpcomingItem[] = data.notes
+    .filter((note) => note.followUpAt && new Date(note.followUpAt).getTime() >= at.getTime())
+    .sort((a, b) => new Date(a.followUpAt!).getTime() - new Date(b.followUpAt!).getTime())
+    .slice(0, 3)
+    .map((note) => ({
+      key: note.id,
+      tone: "violet" as const,
+      icon: <MessageSquare aria-hidden="true" />,
+      title: `Retomar com ${note.brokerName}`,
+      detail: `${noteDate.format(new Date(note.followUpAt!))} · ${NOTE_KIND[note.kind] ?? note.kind}`,
+    }));
   return (
-    <ProfileFrame member={member} badges={[roleLabel(member), member.branchName ?? "Geral da empresa"]}>
-      <StatStrip label="Resumo do time" items={[
-        { label: "Corretores do time", value: fmt(data.team.length), detail: plural(data.activeCount, "ativo", "ativos") },
-        { label: "Leads ativos", value: fmt(data.totals.activeLeads), detail: "em atendimento no time" },
-        { label: "Sem 1º contato", value: fmt(data.totals.withoutFirstContact), detail: "leads abertos no time" },
-        { label: `Vendas em ${data.salesWindowDays} dias`, value: fmt(data.totals.sales), detail: "vendas ativas do time" },
+    <ProfileFrame member={member} badges={[roleLabel(member), member.branchName ?? "Geral da empresa"]} facts={[
+      joined,
+      lastAccess,
+      { label: "Time", value: plural(data.team.length, "corretor", "corretores"), detail: plural(data.activeCount, "ativo", "ativos") },
+    ]}>
+      <StatStrip vivo label="Resumo do time" items={[
+        { label: "Corretores do time", value: fmt(data.team.length), detail: plural(data.activeCount, "ativo", "ativos"), icon: <Users aria-hidden="true" /> },
+        { label: "Leads ativos", value: fmt(data.totals.activeLeads), detail: "em atendimento no time", icon: <Activity aria-hidden="true" /> },
+        { label: "Sem 1º contato", value: fmt(data.totals.withoutFirstContact), detail: "leads abertos no time", icon: <Hourglass aria-hidden="true" /> },
+        { label: `Vendas em ${data.salesWindowDays} dias`, value: fmt(data.totals.sales), detail: "vendas ativas do time", icon: <ShoppingBag aria-hidden="true" /> },
       ]} />
       <FilterTabs label="Seções do perfil" value={tab} onChange={setTab} items={[
         { value: "resumo", label: "Resumo" },
@@ -276,7 +311,15 @@ export function SupervisorProfile1a1({ member, data, access, now, canOpenNonBrok
         <div className={x.cols}>
           <div className={x.stack}>
             <section className={cm.card} aria-labelledby="sup-time">
-              <div className={x.ch}><h2 id="sup-time" className={x.h2}>Time</h2><span className={x.chSub}>{plural(data.team.length, "corretor", "corretores")}</span></div>
+              <div className={x.ch}>
+                <h2 id="sup-time" className={x.h2}>Time</h2>
+                {data.team.length ? (
+                  <span className={x.ringHead}>
+                    <span className={x.chSub}>{fmt(data.activeCount)} de {fmt(data.team.length)} ativos</span>
+                    <ProgressRing done={data.activeCount} total={data.team.length} label={`${data.activeCount} de ${data.team.length} corretores ativos`} />
+                  </span>
+                ) : <span className={x.chSub}>{plural(data.team.length, "corretor", "corretores")}</span>}
+              </div>
               {top.length ? top.map((person) => (
                 <div key={person.userId} className={x.li}>
                   <span className={t.av} aria-hidden="true">{initials(person.name)}</span>
@@ -291,7 +334,10 @@ export function SupervisorProfile1a1({ member, data, access, now, canOpenNonBrok
               <NotesList notes={data.notes} limit={3} />
             </section>
           </div>
-          <DataCard member={member} access={access} now={at} />
+          <div className={x.stack}>
+            <UpcomingCard items={followUps} />
+            <DataCard member={member} />
+          </div>
         </div>
       ) : null}
       {tab === "time" ? <PeopleTable people={data.team} label="Corretores do time" showRole={false} canOpenNonBroker={canOpenNonBroker} windowDays={data.salesWindowDays} /> : null}
@@ -312,14 +358,31 @@ export function ManagerProfile1a1({ member, data, access, now, canOpenNonBroker 
   const supervisors = data.team.filter((person) => person.role === "supervisor");
   const brokers = data.team.filter((person) => person.role === "broker");
   const todayDuties = data.duties && data.today ? data.duties.filter((duty) => duty.date === data.today) : [];
+  const { joined, lastAccess } = baseFacts(member, access, at);
+  // Próximos do gestor: os plantões de hoje e dos próximos dias com gente da unidade (até 3).
+  const nextDuties: UpcomingItem[] = (data.duties ?? []).slice(0, 3).map((duty) => ({
+    key: duty.key,
+    tone: "teal" as const,
+    icon: <CalendarDays aria-hidden="true" />,
+    title: duty.scheduleName,
+    detail: `${dutyDayLabel(duty.date, data.today ?? "")} · ${duty.startsAt} às ${duty.endsAt} · ${plural(duty.brokers.length, "corretor", "corretores")}`,
+  }));
   return (
-    <ProfileFrame member={member} badges={[roleLabel(member), member.branchName ?? "Geral da empresa"]}>
-      <StatStrip label="Resumo da unidade" items={[
-        { label: "Pessoas", value: fmt(data.counts.people), detail: "na unidade" },
-        { label: "Supervisores", value: fmt(data.counts.supervisors), detail: "com time na unidade" },
-        { label: "Corretores", value: fmt(data.counts.brokers), detail: `${fmt(data.counts.availableBrokers)} disponíveis agora` },
-        { label: "Leads ativos", value: fmt(data.counts.activeLeads), detail: `${fmt(data.counts.waitingLeads)} aguardando corretor` },
-        { label: `Vendas em ${data.salesWindowDays} dias`, value: fmt(data.counts.sales), detail: "vendas ativas da unidade" },
+    <ProfileFrame member={member} badges={[roleLabel(member), member.branchName ?? "Geral da empresa"]} facts={[
+      joined,
+      ...(data.duties ? [{
+        label: "Plantão hoje",
+        value: todayDuties.length ? plural(todayDuties.length, "plantão na unidade", "plantões na unidade") : "Sem plantão hoje",
+        detail: todayDuties.length ? todayDuties.map((duty) => duty.scheduleName).join(", ") : undefined,
+      }] : []),
+      lastAccess,
+    ]}>
+      <StatStrip vivo label="Resumo da unidade" items={[
+        { label: "Pessoas", value: fmt(data.counts.people), detail: "na unidade", icon: <Users aria-hidden="true" /> },
+        { label: "Supervisores", value: fmt(data.counts.supervisors), detail: "com time na unidade", icon: <UsersRound aria-hidden="true" /> },
+        { label: "Corretores", value: fmt(data.counts.brokers), detail: `${fmt(data.counts.availableBrokers)} disponíveis agora`, icon: <UserCheck aria-hidden="true" /> },
+        { label: "Leads ativos", value: fmt(data.counts.activeLeads), detail: `${fmt(data.counts.waitingLeads)} aguardando corretor`, icon: <Activity aria-hidden="true" /> },
+        { label: `Vendas em ${data.salesWindowDays} dias`, value: fmt(data.counts.sales), detail: "vendas ativas da unidade", icon: <ShoppingBag aria-hidden="true" />, tone: "blue" },
       ]} />
       <FilterTabs label="Seções do perfil" value={tab} onChange={setTab} items={[
         { value: "resumo", label: "Resumo" },
@@ -330,6 +393,18 @@ export function ManagerProfile1a1({ member, data, access, now, canOpenNonBroker 
       {tab === "resumo" ? (
         <div className={x.cols}>
           <div className={x.stack}>
+            {data.counts.brokers ? (
+              <section className={cm.card} aria-labelledby="ges-agora">
+                <div className={x.ch}><h2 id="ges-agora" className={x.h2}>Agora na unidade</h2></div>
+                <div className={x.ringRow}>
+                  <ProgressRing size="lg" done={data.counts.availableBrokers} total={data.counts.brokers} label={`${data.counts.availableBrokers} de ${data.counts.brokers} corretores disponíveis`} />
+                  <span className={x.liBody}>
+                    <span className={cm.t1}>{plural(data.counts.availableBrokers, "corretor disponível", "corretores disponíveis")}</span>
+                    <span className={cm.sub}>{plural(data.counts.waitingLeads, "lead aguardando corretor", "leads aguardando corretor")}</span>
+                  </span>
+                </div>
+              </section>
+            ) : null}
             <section className={cm.card} aria-labelledby="ges-sup">
               <div className={x.ch}><h2 id="ges-sup" className={x.h2}>Supervisores da unidade</h2><span className={x.chSub}>{plural(supervisors.length, "supervisor", "supervisores")}</span></div>
               {supervisors.length ? supervisors.map((person) => {
@@ -345,19 +420,20 @@ export function ManagerProfile1a1({ member, data, access, now, canOpenNonBroker 
               }) : <p className={x.empty}>Nenhum supervisor na unidade.</p>}
               <button type="button" className={cn(x.lnk, x.back)} onClick={() => setTab("equipe")}>Ver a equipe da unidade</button>
             </section>
-            {data.duties ? (
-              <section className={cm.card} aria-labelledby="ges-pl">
-                <div className={x.ch}><h2 id="ges-pl" className={x.h2}>Plantões de hoje</h2><span className={x.chSub}>{plural(todayDuties.length, "plantão", "plantões")}</span></div>
-                {todayDuties.length ? todayDuties.map((duty) => (
-                  <div key={duty.key} className={x.li}>
-                    <span className={x.liBody}><span className={cm.t1}>{duty.scheduleName}</span><span className={cm.sub}>{duty.startsAt} às {duty.endsAt}</span></span>
-                    <span className={cm.badge}>{plural(duty.brokers.length, "corretor", "corretores")}</span>
-                  </div>
-                )) : <p className={x.empty}>{data.duties.length ? `Próximo: ${data.duties[0]!.scheduleName}, ${dutyDayLabel(data.duties[0]!.date, data.today ?? "").toLocaleLowerCase("pt-BR")}.` : "Nenhum plantão com corretor da unidade nos próximos dias."}</p>}
-              </section>
-            ) : null}
           </div>
-          <DataCard member={member} access={access} now={at} />
+          <div className={x.stack}>
+            {data.duties ? (
+              nextDuties.length ? (
+                <UpcomingCard items={nextDuties} more={<button type="button" className={cn(x.lnk, x.back)} onClick={() => setTab("plantoes")}>Ver plantões da unidade</button>} />
+              ) : (
+                <section className={cm.card} aria-labelledby="ges-pl">
+                  <div className={x.ch}><h2 id="ges-pl" className={x.h2}>Próximos</h2></div>
+                  <p className={x.empty}>Nenhum plantão com corretor da unidade nos próximos dias.</p>
+                </section>
+              )
+            ) : null}
+            <DataCard member={member} />
+          </div>
         </div>
       ) : null}
       {tab === "equipe" ? <PeopleTable people={data.team} label="Equipe da unidade" showRole canOpenNonBroker={canOpenNonBroker} windowDays={data.salesWindowDays} /> : null}
@@ -373,15 +449,27 @@ export function OtherProfile1a1({ member, access, now }: { member: RoleProfileMe
   const at = useMemo(() => new Date(now), [now]);
   const [tab, setTab] = useState<"resumo" | "acesso">("resumo");
   const badges = [access.customRole?.name ?? roleLabel(member), access.customRole?.scope ?? member.branchName ?? "Geral da empresa"];
+  const { joined, lastAccess } = baseFacts(member, access, at);
+  const tasks: UpcomingItem[] = member.tasks.open ? [{
+    key: "tarefas",
+    tone: "amber",
+    icon: <ListChecks aria-hidden="true" />,
+    title: plural(member.tasks.open, "tarefa aberta", "tarefas abertas"),
+    detail: member.tasks.overdue ? plural(member.tasks.overdue, "vencida", "vencidas") : "nenhuma vencida",
+  }] : [];
   return (
-    <ProfileFrame member={member} badges={badges}>
-      <StatStrip label="Resumo do acesso" items={[
-        { label: "Último acesso", value: formatLastAccess(access.lastAccessAt, at), detail: formatLastAccessDetail(access.lastAccessAt) },
+    <ProfileFrame member={member} badges={badges} facts={[
+      joined,
+      lastAccess,
+      { label: "Cargo", value: access.customRole?.name ?? roleLabel(member), detail: access.customRole?.scope ?? ROLE_LABELS[member.role] },
+    ]}>
+      <StatStrip vivo label="Resumo do acesso" items={[
+        { label: "Último acesso", value: formatLastAccess(access.lastAccessAt, at), detail: formatLastAccessDetail(access.lastAccessAt), icon: <KeyRound aria-hidden="true" />, text: true },
         ...(access.customRole ? [
-          { label: "Telas liberadas", value: fmt(access.screens.length), detail: `pelo cargo ${access.customRole.name}` },
-          { label: "Permissões", value: fmt(access.permissionCount), detail: `de ${fmt(access.catalogCount)} no catálogo` },
+          { label: "Telas liberadas", value: fmt(access.screens.length), detail: `pelo cargo ${access.customRole.name}`, icon: <MonitorSmartphone aria-hidden="true" /> },
+          { label: "Permissões", value: fmt(access.permissionCount), detail: `de ${fmt(access.catalogCount)} no catálogo`, icon: <BadgeCheck aria-hidden="true" /> },
         ] : []),
-        { label: "Interações", value: fmt(member.interactions), detail: "registradas no CRM" },
+        { label: "Interações", value: fmt(member.interactions), detail: "registradas no CRM", icon: <MessagesSquare aria-hidden="true" /> },
       ]} />
       <FilterTabs label="Seções do perfil" value={tab} onChange={setTab} items={[{ value: "resumo", label: "Resumo" }, { value: "acesso", label: "Acesso" }]} />
       {tab === "resumo" ? (
@@ -396,7 +484,10 @@ export function OtherProfile1a1({ member, access, now }: { member: RoleProfileMe
               </dl>
             ) : <p className={x.empty}>Nenhuma atividade registrada no CRM.</p>}
           </section>
-          <DataCard member={member} access={access} now={at} />
+          <div className={x.stack}>
+            <UpcomingCard items={tasks} />
+            <DataCard member={member} />
+          </div>
         </div>
       ) : null}
       {tab === "acesso" ? <AccessSection member={member} access={access} /> : null}

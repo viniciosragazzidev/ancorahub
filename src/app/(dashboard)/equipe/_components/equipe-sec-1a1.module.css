@@ -138,3 +138,9 @@
 .warning { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; }
 /* Chaves da gaveta de unidade: rótulo à esquerda, chave à direita */
 .sheetLi > span:only-child { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* Equipe vivo (29/11/2026, artifact https://claude.ai/artifact/FJB7SAJ5mMCQVsoa37K19P): Próximos, anel no cabeçalho
+ * do Time e o "Agora na unidade" do gestor. */
+.upBody { padding: 4px 20px 16px; }
+.ringHead { display: inline-flex; align-items: center; gap: 10px; }
+.ringRow { display: flex; align-items: center; gap: 14px; padding: 4px 20px 20px; }

@@ -9,9 +9,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Hourglass, ListChecks, ShoppingBag, UsersRound } from "lucide-react";
 
-import { ComercialPage, FilterTabs, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
+import { CoverChip, ProfileCover, ProgressRing, StatusDot, UpcomingList, type CoverFact, type StatusTone, type UpcomingItem } from "@/components/lite/vivo";
+import { FilterTabs, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
+import { formatLastAccess, formatLastAccessDetail } from "@/features/team/last-access";
 import { cn } from "@/lib/utils";
 
 import { LiteFilterChips } from "@/components/lite/controls";
@@ -23,7 +25,8 @@ import { acceptRate, formatDuration, RANK_LABEL, type BrokerOfferStats, type Ran
 import { LeadNameHoverCard } from "@/features/leads/components/lead-hover-card";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
 import { SupervisorNoteHistory } from "@/features/supervisor-workspace/broker-profile/supervisor-broker-profile";
-import { BrokerLeadsExportButton } from "./broker-leads-export-button";
+import { DotsIcon, PlMenu } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
+import { useBrokerLeadsExport } from "./broker-leads-export-button";
 import type { SupervisorNote } from "@/features/supervisor-workspace/notes-types";
 import type { getTeamMemberProfile } from "@/features/team/member-profile";
 
@@ -50,6 +53,8 @@ const PERIODS: Array<{ id: Period; label: string }> = [
   { id: "all", label: "Todos" },
 ];
 const AVAILABILITY: Record<string, string> = { available: "Disponível", paused: "Pausado", on_duty: "Em plantão", offline: "Fora do plantão" };
+/** Disponibilidade com ponto (capa do perfil, Equipe vivo 29/11/2026): é o dado real de "agora"; não há presença online. */
+const AVAILABILITY_TONE: Record<string, StatusTone> = { available: "success", on_duty: "info", paused: "warning", offline: "neutral" };
 const ROLE_LABELS: Record<string, string> = { director: "Diretor", manager: "Gestor", supervisor: "Supervisor", broker: "Corretor" };
 const PRESENCE: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = {
   confirmed: { label: "Presença confirmada", tone: "success" },
@@ -219,7 +224,9 @@ function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   );
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, now }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, now }: {
+  /** Último acesso (lista da equipe), para a capa. */
+  lastAccessAt?: string | null;
   profile: Profile;
   /** Supervisor do corretor (tenant_memberships.supervisor_id); href só quando quem vê pode abrir o perfil dele. */
   supervisor?: { name: string; href: string | null } | null;
@@ -257,36 +264,77 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
     ...(showFeedbacks ? [{ value: "feedbacks" as const, label: "Feedbacks", count: notes.length }] : []),
   ];
   const supervisorLabel = supervisor ? (supervisor.href ? <Link href={supervisor.href} className={page.cellLink}>{supervisor.name}</Link> : supervisor.name) : "Sem supervisor";
-  const factList = (
-    <dl className={styles.facts1a1}>
-      {isBroker ? <div><dt>Supervisor</dt><dd>{supervisorLabel}</dd></div> : null}
-      <div><dt>Disponibilidade</dt><dd>{AVAILABILITY[member.availabilityStatus] ?? member.availabilityStatus}</dd></div>
-      <div><dt>No time desde</dt><dd>{longDate.format(new Date(member.joinedAt))}</dd></div>
-      {member.brokerCode ? <div><dt>Código</dt><dd className={page.numeric}>{member.brokerCode}</dd></div> : null}
-      {member.brokerLifecycleStatus ? <div><dt>Cadastro</dt><dd>{sentence(member.brokerLifecycleStatus.replace(/_/g, " "))}</dd></div> : null}
-      {whatsapp ? (
-        <div><dt>WhatsApp</dt><dd><span className={page.badge} data-tone={whatsapp.connected ? "success" : "warning"}>{whatsapp.connected ? "Conectado" : "Não conectado"}</span>{whatsapp.connected && whatsapp.connectedAt ? <span className={page.cellSub}> desde {longDate.format(new Date(whatsapp.connectedAt))}</span> : null}</dd></div>
-      ) : null}
-    </dl>
-  );
+  // Capa (Equipe vivo, 29/11/2026): disponibilidade com ponto quando o acesso está ativo; fora isso, a situação do acesso.
+  const availability = AVAILABILITY[member.availabilityStatus] ?? member.availabilityStatus;
+  const today = dayKey.format(at);
+  const dutyToday = dutyDays.find((day) => day.date === today) ?? null;
+  const coverFacts: CoverFact[] = [
+    { label: "Na equipe desde", value: longDate.format(new Date(member.joinedAt)), detail: member.email },
+    ...(isBroker ? [{ label: "Plantão hoje", value: dutyToday ? dutyToday.scheduleName : "Sem plantão hoje", detail: dutyToday ? `${dutyToday.startsAt} às ${dutyToday.endsAt}` : availability }] : []),
+    { label: "Último acesso", value: formatLastAccess(lastAccessAt, at), detail: lastAccessAt ? formatLastAccessDetail(lastAccessAt) : undefined },
+    ...(whatsapp ? [{
+      label: "WhatsApp",
+      value: <StatusDot tone={whatsapp.connected ? "success" : "warning"}>{whatsapp.connected ? "Conectado" : "Não conectado"}</StatusDot>,
+      detail: whatsapp.connected && whatsapp.connectedAt ? `desde ${longDate.format(new Date(whatsapp.connectedAt))}` : undefined,
+    }] : []),
+  ];
+  // Próximos: plantões de hoje e dos próximos dias (até 3) e as tarefas abertas; só o que existe.
+  const nextDuties = dutyDays.filter((day) => day.date >= today && day.state !== "done").slice(0, 3);
+  const upcoming: UpcomingItem[] = [
+    ...nextDuties.map((day) => ({
+      key: `${day.date}:${day.scheduleId}`,
+      tone: "teal" as const,
+      icon: <CalendarDays aria-hidden="true" />,
+      title: day.scheduleName,
+      detail: `${day.date === today ? "Hoje" : dayLabel(day.date)} · ${day.startsAt} às ${day.endsAt}`,
+      href: `/leads/distribuicao/plantao/${day.scheduleId}`,
+    })),
+    ...(metrics.tasks.open > 0 ? [{
+      key: "tarefas",
+      tone: "amber" as const,
+      icon: <ListChecks aria-hidden="true" />,
+      title: `${metrics.tasks.open} ${metrics.tasks.open === 1 ? "tarefa aberta" : "tarefas abertas"}`,
+      detail: metrics.tasks.overdue ? `${metrics.tasks.overdue} vencida${metrics.tasks.overdue === 1 ? "" : "s"}` : "nenhuma vencida",
+    }] : []),
+  ];
+  const hasData = Boolean(member.brokerCode || member.brokerLifecycleStatus);
+  const exporter = useBrokerLeadsExport(member.userId);
 
   return (
-    <ComercialPage
-      title={member.name ?? "Pessoa"}
-      summary={<><span className={cn(cm.badge, active ? cm.bGood : statusLabel === "Pendente" ? cm.bWarn : undefined)}>{statusLabel}</span> {roleName} · {member.branchName ?? "Geral da empresa"}{isBroker ? <> · Supervisor: {supervisorLabel}</> : null} · {member.email}</>}
-      actions={(
-        <>
-          <Link href="/equipe" className={cn(cm.pill, cm.quiet)}><ArrowLeft aria-hidden="true" size={16} />Equipe</Link>
-          {canExportLeads && isBroker ? <BrokerLeadsExportButton brokerId={member.userId} compact /> : null}
-        </>
-      )}
-    >
-      <StatStrip label="Resumo operacional" items={[
-        { label: "Carteira", value: metrics.leads.total, detail: `${metrics.leads.active} em andamento` },
-        { label: "Qualificados", value: metrics.leads.qualified, detail: `${metrics.leads.converted} convertidos` },
-        { label: "Sem contato", value: metrics.leads.withoutFirstContact, detail: `${firstContactRate}% com 1º contato` },
-        { label: "Vendas ativas", value: metrics.sales.active, detail: currency.format(Number(metrics.sales.volume)) },
-        { label: "Tarefas abertas", value: metrics.tasks.open, detail: `${metrics.tasks.overdue} vencida${metrics.tasks.overdue === 1 ? "" : "s"}` },
+    <main className={cn("arc-venancor", cm.gx, cm.main)} data-skin="diretor">
+      <ProfileCover
+        name={member.name ?? "Pessoa"}
+        line={(
+          <>
+            <CoverChip>{roleName}</CoverChip>
+            <CoverChip>{member.branchName ?? "Geral da empresa"}</CoverChip>
+            {active && isBroker
+              ? <StatusDot tone={AVAILABILITY_TONE[member.availabilityStatus] ?? "neutral"}>{availability}</StatusDot>
+              : <StatusDot tone={active ? "success" : statusLabel === "Pendente" ? "warning" : "neutral"}>{statusLabel}</StatusDot>}
+            {isBroker ? <span>Supervisor: {supervisorLabel}</span> : null}
+          </>
+        )}
+        actions={(
+          <>
+            {exporter.message ? <span className={cm.muted} role="status" aria-live="polite">{exporter.message}</span> : null}
+            {/* No celular a barra do topo já tem o voltar ("‹ Equipe"); este some lá. */}
+            <Link href="/equipe" className={cn(cm.pill, cm.quiet, styles.backDesk)}><ArrowLeft aria-hidden="true" size={16} />Equipe</Link>
+            {canExportLeads && isBroker ? (
+              <PlMenu triggerClassName={styles.moreBtn} triggerLabel={exporter.busy ? "Gerando a exportação" : "Mais ações"} trigger={<DotsIcon />} items={[
+                { label: exporter.busy ? "Gerando…" : "Exportar leads", onSelect: () => void exporter.exportLeads(true), disabled: exporter.busy },
+                { label: "Exportar só os em andamento", onSelect: () => void exporter.exportLeads(false), disabled: exporter.busy },
+              ]} />
+            ) : null}
+          </>
+        )}
+        facts={coverFacts}
+      />
+      <StatStrip vivo label="Resumo operacional" items={[
+        { label: "Carteira", value: metrics.leads.total, detail: `${metrics.leads.active} em andamento`, icon: <UsersRound aria-hidden="true" /> },
+        { label: "Qualificados", value: metrics.leads.qualified, detail: `${metrics.leads.converted} convertidos`, icon: <CheckCircle2 aria-hidden="true" /> },
+        { label: "Sem contato", value: metrics.leads.withoutFirstContact, detail: `${firstContactRate}% com 1º contato`, icon: <Hourglass aria-hidden="true" /> },
+        { label: "Vendas ativas", value: metrics.sales.active, detail: currency.format(Number(metrics.sales.volume)), icon: <ShoppingBag aria-hidden="true" /> },
+        { label: "Tarefas abertas", value: metrics.tasks.open, detail: `${metrics.tasks.overdue} vencida${metrics.tasks.overdue === 1 ? "" : "s"}`, icon: <ListChecks aria-hidden="true" />, tone: "blue" },
       ]} />
 
       {postSaleEvaluation}
@@ -314,8 +362,10 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
                   <h2 id="membro-ofertas" className={page.sectionTitle}>Ofertas enviadas x aceitas</h2>
                   <span className={page.cellSub}>{offerRate === null ? "Sem respostas ainda" : `${offerRate}% de aceite`}</span>
                 </div>
-                <p className={styles.big}>{offers.accepted}<span className={page.muted}>/{offers.total}</span> <span className={page.cellSub}>aceitas de enviadas</span></p>
-                <Bar label={`${offers.accepted} de ${offers.total} ofertas aceitas`} parts={[{ key: "accepted", value: offers.accepted, tone: "success" }, { key: "rest", value: Math.max(0, offers.total - offers.accepted), tone: "none" }]} />
+                <div className={styles.ringRow}>
+                  <ProgressRing size="lg" done={offers.accepted} total={offers.total} label={`${offers.accepted} de ${offers.total} ofertas aceitas`} />
+                  <p className={styles.ringText}>{offers.accepted} {offers.accepted === 1 ? "aceita" : "aceitas"} <span className={page.cellSub}>de {offers.total} {offers.total === 1 ? "enviada" : "enviadas"}</span></p>
+                </div>
                 <dl className={styles.trio}>
                   <div><dt>Recusadas</dt><dd>{offers.declined}</dd></div>
                   <div><dt>Expiradas</dt><dd>{offers.expired}</dd></div>
@@ -337,10 +387,22 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
           </div>
 
           <aside className={page.stack}>
-            <section className={page.card} aria-labelledby="membro-dados">
-              <div className={page.cardHead}><h2 id="membro-dados" className={page.sectionTitle}>Dados</h2></div>
-              {factList}
-            </section>
+            {upcoming.length ? (
+              <section className={page.card} aria-labelledby="membro-proximos">
+                <div className={page.cardHead}><h2 id="membro-proximos" className={page.sectionTitle}>Próximos</h2></div>
+                <UpcomingList items={upcoming} />
+                {isBroker && dutyDays.length ? <button type="button" className={styles.more} onClick={() => setTab("plantoes")}>Ver plantões</button> : null}
+              </section>
+            ) : null}
+            {hasData ? (
+              <section className={page.card} aria-labelledby="membro-dados">
+                <div className={page.cardHead}><h2 id="membro-dados" className={page.sectionTitle}>Dados</h2></div>
+                <dl className={styles.facts1a1}>
+                  {member.brokerCode ? <div><dt>Código</dt><dd className={page.numeric}>{member.brokerCode}</dd></div> : null}
+                  {member.brokerLifecycleStatus ? <div><dt>Cadastro</dt><dd>{sentence(member.brokerLifecycleStatus.replace(/_/g, " "))}</dd></div> : null}
+                </dl>
+              </section>
+            ) : null}
             {isBroker && ranking ? (
               <section className={page.card} aria-labelledby="membro-ranking">
                 <div className={styles.cardHeadRow}>
@@ -396,6 +458,6 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
         </section>
       ) : null}
       {scopeNote ? <p className={page.muted}>Você está vendo apenas dados e leads da sua unidade.</p> : null}
-    </ComercialPage>
+    </main>
   );
 }

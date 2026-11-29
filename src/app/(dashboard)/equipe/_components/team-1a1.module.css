@@ -35,6 +35,16 @@
 
 .shortcuts { display: flex; gap: 8px; flex-wrap: wrap; }
 
+/* Equipe vivo (29/11/2026, artifact https://claude.ai/artifact/FJB7SAJ5mMCQVsoa37K19P): segmentado com fundo que
+ * desliza (não estica na coluna), fim da linha com o ⋯ e o chevron que vira seta. */
+.views { align-self: flex-start; }
+/* Perfil: o voltar some no celular (a barra do topo já tem "‹ Equipe"); o ⋯ não estica na linha de ações. */
+@media (max-width: 767px) {
+  .backDesk { display: none !important; }
+  .more { flex: none !important; }
+}
+.end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+
 @media (max-width: 767px) {
   .select { flex-basis: 100%; }
 }

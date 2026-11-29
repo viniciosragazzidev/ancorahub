@@ -254,6 +254,21 @@
   font-weight: 500;
 }
 
+/* Equipe vivo (29/11/2026, artifact https://claude.ai/artifact/FJB7SAJ5mMCQVsoa37K19P): anel das ofertas ao lado do
+ * número e o link "Ver plantões" do cartão Próximos. */
+.ringRow { display: flex; align-items: center; gap: 14px; }
+.ringText { margin: 0; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.more { align-self: flex-start; border: 0; background: none; padding: 0; min-height: 44px; font: inherit; font-size: 14px; font-weight: 500; color: oklch(55% 0.21 258); cursor: pointer; }
+.more:hover { color: oklch(48% 0.21 258); }
+/* ⋯ da capa (exportar leads) e o voltar que some no celular (a barra do topo já tem "‹ Equipe"). */
+.moreBtn { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid rgb(16 16 40 / 0.08); border-radius: 9999px; background: #fff; color: #0b0b12; cursor: pointer; }
+.moreBtn:hover { background: #f8f8f9; }
+.moreBtn svg { width: 18px; height: 18px; }
+@media (max-width: 767px) {
+  .backDesk { display: none !important; }
+  .moreBtn { flex: none !important; }
+}
+
 /* Perfil 1:1 (28/11/2026): dados em lista de rótulo e valor dentro do cartão lateral. */
 .facts1a1 { display: grid; gap: 10px; margin: 0; font-size: 14px; }
 .facts1a1 > div { display: flex; justify-content: space-between; gap: 12px; }

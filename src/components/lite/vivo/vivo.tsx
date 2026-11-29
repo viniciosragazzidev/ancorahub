@@ -90,17 +90,18 @@ export function initialsOf(name: string) {
 }
 
 /** Anel de progresso com a fração no centro ("2/3"). Vermelho só quando `danger` (status, com texto ao lado). */
-export function ProgressRing({ done, total, danger, label }: { done: number; total: number; danger?: boolean; label: string }) {
+export function ProgressRing({ done, total, danger, label, size }: { done: number; total: number; danger?: boolean; label: string; /** "lg": 56px, ao lado de um número (perfil do membro, Equipe vivo). */ size?: "lg" }) {
   const r = 18;
   const length = 2 * Math.PI * r;
   const fraction = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
   return (
-    <span className={s.ring} data-tone={danger ? "danger" : undefined} role="img" aria-label={label}>
+    <span className={cx(s.ring, size === "lg" && s.ringLg)} data-tone={danger ? "danger" : undefined} role="img" aria-label={label}>
       <svg viewBox="0 0 44 44" aria-hidden="true">
         <circle className={s.ringTrack} cx="22" cy="22" r={r} fill="none" strokeWidth="4" />
         <circle className={s.ringArc} cx="22" cy="22" r={r} fill="none" strokeWidth="4" strokeDasharray={length.toFixed(1)} strokeDashoffset={(length * (1 - fraction)).toFixed(1)} />
       </svg>
-      <b aria-hidden="true">{done}/{total}</b>
+      {/* "214/260" não cabe no anel: a partir de 3 dígitos o centro mostra a porcentagem (o rótulo fica com a fração). */}
+      <b aria-hidden="true">{`${done}/${total}`.length > 5 ? `${Math.round(fraction * 100)}%` : `${done}/${total}`}</b>
     </span>
   );
 }
@@ -608,5 +609,71 @@ export function ResizeHandle({ value, min, max, onChange, onCommit, label, class
     >
       <i aria-hidden="true" />
     </span>
+  );
+}
+
+// ─── Capa do perfil e "Próximos" (Equipe vivo, 29/11/2026) ─────────────────────────────────────────────────────────
+// Cópia 1:1 do artifact "Equipe vivo" (https://claude.ai/artifact/FJB7SAJ5mMCQVsoa37K19P). O degradê da capa é um dos
+// dois lugares liberados (regra de 29/11/2026): só os tons suaves da paleta (--cat-*-soft), nunca arco-íris forte.
+
+export type CoverFact = { label: string; value: ReactNode; detail?: ReactNode };
+
+/** Selo neutro da linha da capa (função, unidade). */
+export function CoverChip({ children }: { children: ReactNode }) {
+  return <span className={s.coverChip}>{children}</span>;
+}
+
+/**
+ * Capa do perfil do membro: faixa em degradê suave, avatar sobreposto (iniciais), nome, linha de selos, ações à
+ * direita e os fatos em tiles (até 4 por linha; 2 no celular). Sem dado, o fato nem entra: quem chama decide.
+ */
+export function ProfileCover({ name, line, actions, facts }: { name: string; line?: ReactNode; actions?: ReactNode; facts?: readonly CoverFact[] }) {
+  const shown = facts ?? [];
+  return (
+    <section className={s.cover} aria-label={name}>
+      <div className={s.coverBand} aria-hidden="true" />
+      <div className={s.coverBody}>
+        <span className={s.coverAvatar} aria-hidden="true">{initialsOf(name)}</span>
+        <div className={s.coverId}>
+          <h1>{name}</h1>
+          {line ? <div className={s.coverLine}>{line}</div> : null}
+        </div>
+        {actions ? <div className={s.coverActions}>{actions}</div> : null}
+      </div>
+      {shown.length ? (
+        <div className={s.coverFacts} style={{ ["--cover-cols" as string]: Math.min(4, shown.length) }}>
+          {shown.map((fact) => (
+            <div key={fact.label} className={s.coverFact}>
+              <span className={s.coverFactLabel}>{fact.label}</span>
+              <span className={s.coverFactValue}>{fact.value}</span>
+              {fact.detail ? <span className={s.coverFactDetail}>{fact.detail}</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export type UpcomingItem = { key: string; tone: VivoTone; icon: ReactNode; title: ReactNode; detail?: ReactNode; href?: string };
+
+/** "Próximos" (Tessera "Upcoming"): tile colorido por tipo (plantão, retorno, tarefas), título e quando. */
+export function UpcomingList({ items }: { items: readonly UpcomingItem[] }) {
+  return (
+    <ul className={s.upList}>
+      {items.map((item) => {
+        const body = (
+          <>
+            <IconTile tone={item.tone}>{item.icon}</IconTile>
+            <span className={s.upBody}>
+              <span className={s.upTitle}>{item.title}</span>
+              {item.detail ? <span className={s.upDetail}>{item.detail}</span> : null}
+            </span>
+            {item.href ? <RowChevron /> : null}
+          </>
+        );
+        return <li key={item.key} className={s.upItem}>{item.href ? <Link href={item.href} className={s.upLink}>{body}</Link> : body}</li>;
+      })}
+    </ul>
   );
 }

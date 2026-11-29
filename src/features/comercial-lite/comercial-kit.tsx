@@ -55,7 +55,7 @@ export function ComercialPage({ title, summary, meta, actions, children }: { tit
   );
 }
 
-export type StripItem = { label: string; value: ReactNode; detail?: ReactNode; /** Só na faixa viva. */ unit?: string; tone?: VivoTone; icon?: ReactNode };
+export type StripItem = { label: string; value: ReactNode; detail?: ReactNode; /** Só na faixa viva. */ unit?: string; tone?: VivoTone; icon?: ReactNode; /** Só na faixa viva: valor em palavra ("há 2 h"), num corpo menor que o de número. */ text?: boolean };
 
 /**
  * Os números de resumo numa faixa só (direção limpa: um cartão, divisórias finas). Com `vivo` (Comercial vivo,

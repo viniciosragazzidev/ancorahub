@@ -320,6 +320,7 @@ export function DeleteMemberLite({ member, open, onOpenChange, onDone }: { membe
     <LiteConfirmDialog
       open={open}
       tone="danger"
+      hold
       title="Excluir membro"
       confirmLabel="Excluir membro"
       onCancel={() => onOpenChange(false)}

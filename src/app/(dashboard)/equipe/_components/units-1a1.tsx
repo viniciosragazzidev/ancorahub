@@ -11,6 +11,9 @@
  */
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Activity, Building2, Inbox, UserCheck } from "lucide-react";
+
+import { StatusDot } from "@/components/lite/vivo";
 import { useRouter } from "next/navigation";
 
 import { DotsIcon, PlMenu, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
@@ -40,7 +43,7 @@ const fmt = (value: number) => value.toLocaleString("pt-BR");
 const plural = (count: number, one: string, many: string) => `${fmt(count)} ${count === 1 ? one : many}`;
 
 function StatusBadge({ unit }: { unit: UnitLite }) {
-  return <span className={cn(cm.badge, unit.status === "active" && cm.bGood)}>{unit.status === "active" ? "Ativa" : "Inativa"}</span>;
+  return <StatusDot tone={unit.status === "active" ? "success" : "neutral"}>{unit.status === "active" ? "Ativa" : "Inativa"}</StatusDot>;
 }
 
 export function Units1a1({ units, canManage, summary, today }: { units: Unit1a1[]; canManage: boolean; summary: string; today: string }) {
@@ -97,11 +100,11 @@ export function Units1a1({ units, canManage, summary, today }: { units: Unit1a1[
       )}
     >
       <TeamViews1a1 active="unidades" />
-      <StatStrip items={[
-        { label: "Unidades ativas", value: active, detail: `de ${plural(units.length, "unidade", "unidades")}` },
-        { label: "Recebendo leads", value: accepting, detail: "com recebimento ligado" },
-        { label: "Corretores disponíveis", value: available, detail: "agora, somando as unidades" },
-        { label: "Em atendimento", value: inService, detail: "leads abertos nas unidades" },
+      <StatStrip vivo items={[
+        { label: "Unidades ativas", value: active, detail: `de ${plural(units.length, "unidade", "unidades")}`, icon: <Building2 aria-hidden="true" /> },
+        { label: "Recebendo leads", value: accepting, detail: "com recebimento ligado", icon: <Inbox aria-hidden="true" /> },
+        { label: "Corretores disponíveis", value: available, detail: "agora, somando as unidades", icon: <UserCheck aria-hidden="true" /> },
+        { label: "Em atendimento", value: inService, detail: "leads abertos nas unidades", icon: <Activity aria-hidden="true" /> },
       ]} />
 
       <section className={cm.card} aria-label="Unidades">

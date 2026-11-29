@@ -12,12 +12,14 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Clock, Inbox, Mail, UserCheck } from "lucide-react";
 
 import { whatsappHref } from "@/app/(dashboard)/clientes/clientes-lite";
 import { PlMenu, PlSheet, DotsIcon, initials } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { LiteBulkBar, LiteSelect } from "@/components/lite/controls";
 import { liteDateFormatter } from "@/components/lite/format/date";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import { RowChevron, SegmentedIndicator, StatusDot, type StatusTone } from "@/components/lite/vivo";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/components/ui/sonner";
 import { ComercialPage, FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
@@ -47,15 +49,21 @@ const ORDER_OPTIONS: Array<{ value: MemberOrder; label: string }> = [
 ];
 type Sheet = { kind: "edit" | "delete" | "transfer" | "password"; member: TeamMemberLite } | null;
 
-/** Visões da página (membros, unidades e equipes): pílulas, como as abas das outras áreas. */
+const TEAM_VIEWS = [
+  { value: "membros", label: "Membros", href: "/equipe" },
+  { value: "unidades", label: "Unidades", href: "/equipe?visao=unidades" },
+  { value: "equipes", label: "Equipes", href: "/equipe?visao=equipes" },
+] as const;
+
+/** Visões da página (membros, unidades e equipes): segmentado com o fundo que desliza (Equipe vivo, 29/11/2026). */
 export function TeamViews1a1({ active }: { active: "membros" | "unidades" | "equipes" }) {
-  return (
-    <nav className={cm.views} aria-label="Equipe e unidades">
-      <Link href="/equipe" className={cm.view} aria-current={active === "membros" ? "page" : undefined}>Membros</Link>
-      <Link href="/equipe?visao=unidades" className={cm.view} aria-current={active === "unidades" ? "page" : undefined}>Unidades</Link>
-      <Link href="/equipe?visao=equipes" className={cm.view} aria-current={active === "equipes" ? "page" : undefined}>Equipes</Link>
-    </nav>
-  );
+  return <SegmentedIndicator label="Equipe e unidades" options={TEAM_VIEWS} active={active} className={t.views} />;
+}
+
+/** Situação do acesso com ponto: ativo em verde, convite pendente em âmbar, desativado neutro (sempre com texto). */
+export function MemberStatusDot({ status }: { status: TeamMemberLite["status"] }) {
+  const tone: StatusTone = status === "active" ? "success" : status === "pending" ? "warning" : "neutral";
+  return <StatusDot tone={tone}>{STATUS_LABELS[status]}</StatusDot>;
 }
 
 /** Ações do topo: "Convidar" (único primário, em painel lateral) e o ⋯ com cargos e permissões. */
@@ -120,8 +128,6 @@ function Transfers({ initial }: { initial: PendingTransferRequest[] }) {
     </section>
   );
 }
-
-const statusClass = (status: TeamMemberLite["status"]) => (status === "active" ? cm.bGood : status === "pending" ? cm.bWarn : undefined);
 
 export type Team1a1Props = {
   members: TeamMemberLite[];
@@ -309,9 +315,8 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
     return items;
   };
 
-  const COLUMNS = `${canBulk ? "28px " : ""}minmax(240px, 1.6fr) minmax(130px, .8fr) minmax(150px, 1fr) 110px 130px 44px`;
+  const COLUMNS = `${canBulk ? "28px " : ""}minmax(240px, 1.6fr) minmax(130px, .8fr) minmax(150px, 1fr) 120px 130px 72px`;
   const summary = `${members.length.toLocaleString("pt-BR")} ${members.length === 1 ? "pessoa" : "pessoas"} · ${branches.length.toLocaleString("pt-BR")} ${branches.length === 1 ? "unidade" : "unidades"}`;
-  const supervisorName = (member: TeamMemberLite) => (member.supervisorId ? members.find((other) => other.userId === member.supervisorId)?.name ?? null : null);
 
   return (
     <ComercialPage
@@ -321,11 +326,11 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
     >
       <TeamViews1a1 active="membros" />
 
-      <StatStrip label="Resumo da equipe" items={[
-        { label: "Acessos ativos", value: activeCount.toLocaleString("pt-BR"), detail: `de ${members.length.toLocaleString("pt-BR")} ${members.length === 1 ? "pessoa" : "pessoas"}` },
-        { label: "Convites pendentes", value: counts.pending.toLocaleString("pt-BR"), detail: "aguardando o primeiro acesso" },
-        { label: "Sem entrar há 7 dias", value: staleCount.toLocaleString("pt-BR"), detail: "entre quem tem acesso" },
-        { label: "Leads sem atendimento", value: unassignedLeads.toLocaleString("pt-BR"), detail: "aguardando corretor" },
+      <StatStrip vivo label="Resumo da equipe" items={[
+        { label: "Acessos ativos", value: activeCount.toLocaleString("pt-BR"), detail: `de ${members.length.toLocaleString("pt-BR")} ${members.length === 1 ? "pessoa" : "pessoas"}`, icon: <UserCheck aria-hidden="true" /> },
+        { label: "Convites pendentes", value: counts.pending.toLocaleString("pt-BR"), detail: "aguardando o primeiro acesso", icon: <Mail aria-hidden="true" /> },
+        { label: "Sem entrar há 7 dias", value: staleCount.toLocaleString("pt-BR"), detail: "entre quem tem acesso", icon: <Clock aria-hidden="true" /> },
+        { label: "Leads sem atendimento", value: unassignedLeads.toLocaleString("pt-BR"), detail: "aguardando corretor", icon: <Inbox aria-hidden="true" /> },
       ]} />
 
       {showTransfers ? <Transfers initial={transferRequests} /> : null}
@@ -378,10 +383,13 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
                   </span>
                   <span role="cell" className={cm.cell}>{JOB_TITLE_LABELS[member.jobTitle] ?? ROLE_LABELS[member.role]}{member.customRoleName ? <span className={cm.sub}>{member.customRoleName}</span> : null}</span>
                   <span role="cell" className={cn(cm.cell, !member.branchId && cm.muted)} title={member.branchName ?? undefined}>{member.branchId ? member.branchName ?? "Unidade vinculada" : "Geral da empresa"}</span>
-                  <span role="cell"><span className={cn(cm.badge, statusClass(member.status))}>{STATUS_LABELS[member.status]}</span></span>
+                  <span role="cell"><MemberStatusDot status={member.status} /></span>
                   <span role="cell" className={cn(cm.cell, isLastAccessStale(member.lastAccessAt, now) && cm.muted)} title={formatLastAccessDetail(member.lastAccessAt)}>{formatLastAccess(member.lastAccessAt, now)}</span>
-                  <span role="cell" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                    <PlMenu triggerClassName={cm.icon} triggerLabel={`Ações de ${member.name ?? member.email}`} trigger={<DotsIcon />} items={actionsOf(member)} />
+                  <span role="cell" className={t.end}>
+                    <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                      <PlMenu triggerClassName={cm.icon} triggerLabel={`Ações de ${member.name ?? member.email}`} trigger={<DotsIcon />} items={actionsOf(member)} />
+                    </span>
+                    <RowChevron />
                   </span>
                 </div>
               )) : (
@@ -396,7 +404,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
             <div key={member.id} className={cm.mRow} role="button" tabIndex={0} onClick={() => setOpenId(member.id)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(member.id); }}>
               <span className={t.av} aria-hidden="true">{initials(member.name ?? member.email)}</span>
               <span className={cm.mBody}><span className={cm.t1}>{member.name ?? "Sem nome"}</span><span className={cm.sub}>{JOB_TITLE_LABELS[member.jobTitle] ?? ROLE_LABELS[member.role]} · {member.branchId ? member.branchName ?? "Unidade vinculada" : "Geral da empresa"}</span></span>
-              <span className={cm.mEnd}><span className={cn(cm.badge, statusClass(member.status))}>{STATUS_LABELS[member.status]}</span></span>
+              <span className={cm.mEnd}><MemberStatusDot status={member.status} /><RowChevron /></span>
             </div>
           ))}
         </div>
@@ -425,7 +433,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
         badges={opened ? (
           <>
             <span className={cm.badge}>{JOB_TITLE_LABELS[opened.jobTitle] ?? ROLE_LABELS[opened.role]}</span>
-            <span className={cn(cm.badge, statusClass(opened.status))}>{STATUS_LABELS[opened.status]}</span>
+            <MemberStatusDot status={opened.status} />
           </>
         ) : null}
         footer={opened ? (
@@ -448,7 +456,6 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
               })() : null}
               <dt>E-mail</dt><dd>{opened.email || "Definido no cadastro"}</dd>
               <dt>WhatsApp</dt><dd>{opened.phone ? formatLeadPhone(opened.phone) : "Não informado"}</dd>
-              {opened.role === "broker" ? <><dt>Supervisor</dt><dd>{supervisorName(opened) ?? "Sem supervisor"}</dd></> : null}
               <dt>Último acesso</dt><dd>{formatLastAccessDetail(opened.lastAccessAt)}</dd>
             </dl>
             <div className={t.shortcuts}>

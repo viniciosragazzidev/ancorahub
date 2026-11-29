@@ -6,12 +6,15 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
-export function BrokerLeadsExportButton({ brokerId, compact = false }: { brokerId: string; compact?: boolean }) {
-  const [includeClosed, setIncludeClosed] = useState(true);
+/**
+ * Exportar os leads do corretor em CSV. O hook serve ao botão com a caixinha (modo normal) e ao menu ⋯ do perfil Lite
+ * (Equipe vivo, 29/11/2026: no celular a caixinha e o botão apertavam a linha; virou duas opções do menu).
+ */
+export function useBrokerLeadsExport(brokerId: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function exportLeads() {
+  async function exportLeads(includeClosed: boolean) {
     setBusy(true);
     setMessage("");
     try {
@@ -44,13 +47,20 @@ export function BrokerLeadsExportButton({ brokerId, compact = false }: { brokerI
     }
   }
 
+  return { busy, message, exportLeads };
+}
+
+export function BrokerLeadsExportButton({ brokerId, compact = false }: { brokerId: string; compact?: boolean }) {
+  const [includeClosed, setIncludeClosed] = useState(true);
+  const { busy, message, exportLeads } = useBrokerLeadsExport(brokerId);
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label className="flex min-h-9 items-center gap-2 text-xs text-muted-foreground">
         <Checkbox checked={includeClosed} disabled={busy} onCheckedChange={(checked) => setIncludeClosed(checked === true)} />
         Incluir convertidos e perdidos
       </label>
-      <Button size={compact ? "sm" : "default"} variant="outline" disabled={busy} onClick={exportLeads}>
+      <Button size={compact ? "sm" : "default"} variant="outline" disabled={busy} onClick={() => void exportLeads(includeClosed)}>
         <Download className="size-4" aria-hidden="true" />
         {busy ? "Gerando…" : "Exportar leads"}
       </Button>

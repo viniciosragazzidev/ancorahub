@@ -13,6 +13,7 @@ import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import type { TeamMemberLite } from "@/app/(dashboard)/equipe/_components/member-sheets-lite";
 import { UnitsLite, type UnitLite } from "@/features/branches/components/units-lite";
 import { MemberProfileLite } from "@/app/(dashboard)/equipe/[id]/_components/member-profile-lite";
+import { PostSaleEvaluationCard } from "@/features/post-sale-audit/components/post-sale-evaluation-card";
 import { MEMBER_PROFILE_FIXTURE, PROFILE_NOW } from "@/app/(dashboard)/equipe/[id]/_components/member-profile-fixtures";
 import { CargosLite, type CargoCapability, type CargoRole } from "@/app/(dashboard)/equipe/cargos/_components/cargos-lite";
 import { TeamInviteLite } from "@/app/(dashboard)/equipe/_components/team-invite-lite";
@@ -192,6 +193,10 @@ export function MembroShellScreen() {
           showFeedbacks
           ranking={{ stats: { offered: 120, accepted: 104, medianAcceptSeconds: 74 } as never, ranks: [{ key: "speed", position: 2, total: 18 }, { key: "rate", position: 4, total: 18 }] as never, periodDays: 7, withoutStep: 2 }}
           scopeNote={false}
+          canExportLeads
+          supervisor={{ name: "Bruno Lima", href: "/equipe/user-sup" }}
+          lastAccessAt="2026-10-27T11:20:00.000Z"
+          postSaleEvaluation={<PostSaleEvaluationCard variant="lite" report={{ sent: 0, responded: 0, attendancePercent: null, attended: 0, attendanceAnswered: 0, averageRating: null, closePercent: null, closed: 0, closeAnswered: 0, noContact: 0, openAlerts: 0 } as never} />}
           now={PROFILE_NOW}
         />
     </>

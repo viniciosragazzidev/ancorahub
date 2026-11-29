@@ -8,6 +8,7 @@
  * estavam: só a direção altera. Tudo sai de uma lista de pesquisas do período; os filtros não voltam ao servidor.
  */
 import { useMemo, useRef, useState, useTransition } from "react";
+import { AlertTriangle, MessageCircle, Send, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { DotsIcon, PlMenu, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
@@ -162,11 +163,11 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
         </div>
       )}
     >
-      <StatStrip label="Números do período" items={[
-        { label: "Enviadas", value: fmt(summary.sent), detail: `${fmt(summary.delivered)} entregues` },
-        { label: "Respondidas", value: fmt(summary.responded), detail: summary.responseRate === null ? "sem envios ainda" : `${summary.responseRate}% de resposta` },
-        { label: "Nota média", value: summary.averageRating === null ? "Sem nota" : `${summary.averageRating.toLocaleString("pt-BR")}/5`, detail: plural(summary.ratingCount, "nota", "notas") },
-        { label: "Alertas abertos", value: fmt(summary.openAlerts), detail: "pedem retorno" },
+      <StatStrip vivo label="Números do período" items={[
+        { label: "Enviadas", value: fmt(summary.sent), detail: `${fmt(summary.delivered)} entregues`, icon: <Send aria-hidden="true" /> },
+        { label: "Respondidas", value: fmt(summary.responded), detail: summary.responseRate === null ? "sem envios ainda" : `${summary.responseRate}% de resposta`, icon: <MessageCircle aria-hidden="true" /> },
+        { label: "Nota média", value: summary.averageRating === null ? "Sem nota" : `${summary.averageRating.toLocaleString("pt-BR")}/5`, detail: plural(summary.ratingCount, "nota", "notas"), icon: <Star aria-hidden="true" /> },
+        { label: "Alertas abertos", value: fmt(summary.openAlerts), detail: "pedem retorno", icon: <AlertTriangle aria-hidden="true" /> },
       ]} />
       {busy && showPeriod ? <p className={cm.muted} role="status">Atualizando o período…</p> : null}
       {periodError ? <p className={cm.muted} role="alert">{periodError}</p> : null}

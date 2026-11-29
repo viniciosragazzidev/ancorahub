@@ -34,6 +34,7 @@ import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag"
 import { MemberProfileLite } from "./_components/member-profile-lite";
 import { ManagerProfile1a1, OtherProfile1a1, SupervisorProfile1a1, type RoleProfileMember } from "./_components/member-role-profile-1a1";
 import { getManagerRoleProfile, getMemberAccess, getSupervisorName, getSupervisorRoleProfile } from "@/features/team/member-role-profile";
+import { getLastAccessByUser } from "@/features/team/last-access-query";
 import { OutOfTeamProfile } from "./_components/out-of-team-profile";
 import { BrokerLeadsExportButton } from "./_components/broker-leads-export-button";
 import { canExportBrokerLeads } from "@/features/team/broker-lead-export-access";
@@ -272,7 +273,11 @@ export default async function TeamMemberProfilePage({
       }
       return <OtherProfile1a1 member={roleMember} access={access} now={now.toISOString()} />;
     }
-    const supervisorName = await getSupervisorName(context, member.supervisorId ?? null).catch(() => null);
+    const [supervisorName, lastAccess] = await Promise.all([
+      getSupervisorName(context, member.supervisorId ?? null).catch(() => null),
+      // Capa do perfil (Equipe vivo, 29/11/2026): o último acesso do corretor, como na lista da equipe.
+      getLastAccessByUser([member.userId], "perfil").catch(() => null),
+    ]);
     const supervisor = member.supervisorId && supervisorName
       ? { name: supervisorName, href: context.role === "director" ? `/equipe/${encodeURIComponent(member.supervisorId)}` : null }
       : null;
@@ -288,8 +293,9 @@ export default async function TeamMemberProfilePage({
           ranking={isBroker && ranking ? { stats: ranking.stats, ranks: ranking.ranks, periodDays: ranking.periodDays, withoutStep: ranking.withoutStep } : null}
           scopeNote={context.role === "manager"}
           canExportLeads={canExportLeads}
-          postSaleEvaluation={postSaleEvaluation}
+          postSaleEvaluation={postSaleSummary?.ok && postSaleSummary.data ? <PostSaleEvaluationCard report={postSaleSummary.data} variant="lite" /> : undefined}
           whatsapp={whatsapp}
+          lastAccessAt={lastAccess?.get(member.userId) ?? null}
           now={new Date().toISOString()}
         />
       </>

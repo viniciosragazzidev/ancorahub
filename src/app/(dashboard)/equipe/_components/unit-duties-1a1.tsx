@@ -10,7 +10,9 @@
  */
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { CalendarClock, CalendarDays, PauseCircle, Users } from "lucide-react";
 
+import { StatusDot } from "@/components/lite/vivo";
 import { PlSheet, initials } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ComercialPage, FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
@@ -25,6 +27,11 @@ const COLUMNS = "minmax(0,1.5fr) minmax(0,1.3fr) 140px minmax(0,2fr) 110px";
 const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
 type Filter = "all" | "today" | "next";
+
+/** "Hoje" em azul (informação, com texto) e "Agendado" neutro: situação com ponto (Equipe vivo, 29/11/2026). */
+function DayDot({ today }: { today: boolean }) {
+  return <StatusDot tone={today ? "info" : "neutral"}>{today ? "Hoje" : "Agendado"}</StatusDot>;
+}
 
 export function dutyDayLabel(day: string, today: string) {
   const label = weekday.format(new Date(`${day}T12:00:00-03:00`));
@@ -90,7 +97,7 @@ export function UnitDutyTable({ occurrences, today, note }: { occurrences: UnitD
                   <span className={cm.cell} style={{ display: "block" }}>{names(item.brokers.map((broker) => broker.name))}</span>
                   <span className={cm.sub}>{brokerCount(item.brokers.length)}{paused(item) ? ` · ${paused(item)} ${paused(item) === 1 ? "pausado" : "pausados"}` : ""}</span>
                 </span>
-                <span role="cell"><span className={cn(cm.badge, item.date === today && cm.bGood)}>{item.date === today ? "Hoje" : "Agendado"}</span></span>
+                <span role="cell"><DayDot today={item.date === today} /></span>
               </div>
             )) : (
               <div className={cm.empty}><p className={cm.emptyTitle}>Nenhum plantão encontrado</p><p className={cm.emptyText}>Ajuste a busca ou troque de aba.</p></div>
@@ -106,7 +113,7 @@ export function UnitDutyTable({ occurrences, today, note }: { occurrences: UnitD
               <span className={cm.sub}>{dutyDayLabel(item.date, today)} · {item.startsAt} às {item.endsAt}</span>
             </div>
             <div className={cm.mEnd}>
-              <span className={cn(cm.badge, item.date === today && cm.bGood)}>{item.date === today ? "Hoje" : "Agendado"}</span>
+              <DayDot today={item.date === today} />
               <span className={cm.sub}>{brokerCount(item.brokers.length)}</span>
             </div>
           </div>
@@ -122,7 +129,7 @@ export function UnitDutyTable({ occurrences, today, note }: { occurrences: UnitD
         description={opened ? `${dutyDayLabel(opened.date, today)} · ${opened.startsAt} às ${opened.endsAt}` : undefined}
         badges={opened ? (
           <>
-            {opened.date === today ? <span className={cn(cm.badge, cm.bGood)}>Hoje</span> : <span className={cm.badge}>Agendado</span>}
+            <DayDot today={opened.date === today} />
             <span className={cm.badge}>{brokerCount(opened.brokers.length)} da unidade</span>
           </>
         ) : null}
@@ -143,7 +150,7 @@ export function UnitDutyTable({ occurrences, today, note }: { occurrences: UnitD
                     <Link href={`/equipe/${encodeURIComponent(broker.id)}`} className={x.personName}>{broker.name}</Link>
                     <span className={cm.sub}>{broker.startsAt} às {broker.endsAt}</span>
                   </span>
-                  {broker.paused ? <span className={cn(cm.badge, cm.bWarn)}>Pausado</span> : null}
+                  {broker.paused ? <StatusDot tone="warning">Pausado</StatusDot> : null}
                   {opened.date === today ? <Link href={`/plantoes/corretor/${encodeURIComponent(broker.id)}?plantao=${encodeURIComponent(opened.scheduleId)}`} className={x.sheetLink}>Ver plantão agora</Link> : null}
                 </div>
               ))}
@@ -177,11 +184,11 @@ export function UnitDuties1a1({ occurrences, today, state }: {
         <div className={cm.card} role="status"><div className={cm.empty}><p className={cm.emptyTitle}>Sua conta ainda não tem unidade</p><p className={cm.emptyText}>Peça ao diretor para vincular você a uma unidade.</p></div></div>
       ) : (
         <>
-          <StatStrip items={[
-            { label: "Hoje", value: todayCount, detail: "plantões com gente da unidade" },
-            { label: "Próximos 7 dias", value: occurrences.length - todayCount, detail: "plantões agendados" },
-            { label: "Corretores escalados", value: brokerIds.size, detail: "da sua unidade" },
-            { label: "Pausados", value: pausedCount, detail: "escalas com pausa" },
+          <StatStrip vivo items={[
+            { label: "Hoje", value: todayCount, detail: "plantões com gente da unidade", icon: <CalendarDays aria-hidden="true" /> },
+            { label: "Próximos 7 dias", value: occurrences.length - todayCount, detail: "plantões agendados", icon: <CalendarClock aria-hidden="true" /> },
+            { label: "Corretores escalados", value: brokerIds.size, detail: "da sua unidade", icon: <Users aria-hidden="true" /> },
+            { label: "Pausados", value: pausedCount, detail: "escalas com pausa", icon: <PauseCircle aria-hidden="true" /> },
           ]} />
           {occurrences.length === 0 ? (
             <div className={cm.card} role="status"><div className={cm.empty}><p className={cm.emptyTitle}>Nenhum plantão nos próximos dias</p><p className={cm.emptyText}>Nenhum corretor da sua unidade está escalado. Para mudar a escala, fale com o diretor.</p></div></div>

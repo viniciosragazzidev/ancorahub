@@ -12,6 +12,9 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Archive, BadgeCheck, FilePen, Users } from "lucide-react";
+
+import { StatusDot } from "@/components/lite/vivo";
 
 import { DotsIcon, PlMenu, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { Switch } from "@/components/arc/switch/switch";
@@ -84,7 +87,7 @@ export function permissionSummary(permissions: string[]) {
 
 function StatusBadge({ status }: { status: CargoRole["status"] }) {
   const info = STATUS[status];
-  return <span className={cn(cm.badge, info.tone === "good" && cm.bGood, info.tone === "warn" && cm.bWarn)}>{info.label}</span>;
+  return <StatusDot tone={info.tone === "good" ? "success" : info.tone === "warn" ? "warning" : "neutral"}>{info.label}</StatusDot>;
 }
 
 function ToggleRow({ id, title, description, detail, checked, onToggle }: { id: string; title: string; description: string; detail?: string; checked: boolean; onToggle: () => void }) {
@@ -341,11 +344,11 @@ export function CargosLite({ enabled, catalog, routeCatalog, roles }: { enabled:
         </div>
       ) : null}
 
-      <StatStrip items={[
-        { label: "Ativos", value: count("active"), detail: "em uso pela equipe" },
-        { label: "Rascunhos", value: count("draft"), detail: "ainda sem efeito" },
-        { label: "Arquivados", value: count("archived"), detail: "fora de uso" },
-        { label: "Pessoas com cargo", value: people, detail: "somando todos os cargos" },
+      <StatStrip vivo items={[
+        { label: "Ativos", value: count("active"), detail: "em uso pela equipe", icon: <BadgeCheck aria-hidden="true" /> },
+        { label: "Rascunhos", value: count("draft"), detail: "ainda sem efeito", icon: <FilePen aria-hidden="true" /> },
+        { label: "Arquivados", value: count("archived"), detail: "fora de uso", icon: <Archive aria-hidden="true" /> },
+        { label: "Pessoas com cargo", value: people, detail: "somando todos os cargos", icon: <Users aria-hidden="true" /> },
       ]} />
 
       <section className={cm.card} aria-label="Cargos">

@@ -9,6 +9,9 @@
  * envio e a lista confirma depois do servidor, com a mensagem dele; a falha mostra a causa e "Tentar de novo".
  */
 import { useMemo, useState } from "react";
+import { CheckCircle2, Hourglass, KeyRound, XCircle } from "lucide-react";
+
+import { StatusDot } from "@/components/lite/vivo";
 
 import { PlConfirm, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { formatLiteDate } from "@/components/lite/format/date";
@@ -53,7 +56,7 @@ function outcome(request: RecoveryLiteRequest) {
 
 function StatusBadge({ status }: { status: string }) {
   const info = STATUS[status];
-  return <span className={cn(cm.badge, info?.tone === "good" && cm.bGood, info?.tone === "warn" && cm.bWarn)}>{info?.label ?? status}</span>;
+  return <StatusDot tone={info?.tone === "good" ? "success" : info?.tone === "warn" ? "warning" : "neutral"}>{info?.label ?? status}</StatusDot>;
 }
 
 export function RecoveryLite({ requests }: { requests: RecoveryLiteRequest[] }) {
@@ -128,11 +131,11 @@ export function RecoveryLite({ requests }: { requests: RecoveryLiteRequest[] }) 
 
   return (
     <ComercialPage title="Recuperação de senha" summary={`${counts.all.toLocaleString("pt-BR")} ${counts.all === 1 ? "pedido" : "pedidos"} · ${counts.requested.toLocaleString("pt-BR")} ${counts.requested === 1 ? "pendente" : "pendentes"}`}>
-      <StatStrip items={[
-        { label: "Pendentes", value: counts.requested, detail: "aguardando análise" },
-        { label: "Aprovadas", value: counts.approved, detail: "link enviado à pessoa" },
-        { label: "Rejeitadas", value: counts.rejected, detail: "pedidos recusados" },
-        { label: "Concluídas", value: counts.completed, detail: "senha redefinida" },
+      <StatStrip vivo items={[
+        { label: "Pendentes", value: counts.requested, detail: "aguardando análise", icon: <Hourglass aria-hidden="true" /> },
+        { label: "Aprovadas", value: counts.approved, detail: "link enviado à pessoa", icon: <CheckCircle2 aria-hidden="true" /> },
+        { label: "Rejeitadas", value: counts.rejected, detail: "pedidos recusados", icon: <XCircle aria-hidden="true" /> },
+        { label: "Concluídas", value: counts.completed, detail: "senha redefinida", icon: <KeyRound aria-hidden="true" /> },
       ]} />
 
       <section className={cm.card} aria-label="Pedidos de recuperação">
