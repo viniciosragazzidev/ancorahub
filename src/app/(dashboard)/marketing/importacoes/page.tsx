@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import { eq } from "drizzle-orm";
 
 import { DashboardHeader } from "@/components/dashboard-header";
@@ -7,8 +6,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { hasCapability } from "@/shared/auth/permissions";
 import { getDatabase, schema } from "@/shared/db";
 import { MarketingImportClient } from "./_components/marketing-import-client";
-import { MarketingImportLite } from "./_components/marketing-import-lite";
-import litePage from "@/components/lite/page/lite-page.module.css";
+import { Imports1a1 } from "@/features/marketing-lite/imports-1a1";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { getImportHistoryAction, getLastImportAction } from "@/features/marketing-import/actions";
 
@@ -35,18 +33,15 @@ export default async function MarketingImportacoesPage() {
     : `${history.length.toLocaleString("pt-BR")} ${history.length === 1 ? "importação" : "importações"} no histórico`;
 
   if (await isDirectorLitePageOnServer(context, "/marketing/importacoes")) {
+    // Marketing 1:1 com o artifact (29/11/2026): a moldura e a gaveta de nova importação vêm do componente cliente.
     return (
-      <ComercialPage title="Importações" summary={summary}>
-        <div className={litePage.stack} style={{ padding: 0 }}>
-          <MarketingImportLite
-            branches={branches}
-            history={history}
-            lastImport={lastImport}
-            canChooseBranch={context.role === "director" || isCentralMarketing}
-            userBranchId={context.branchId}
-          />
-        </div>
-      </ComercialPage>
+      <Imports1a1
+        branches={branches}
+        history={history}
+        lastImport={lastImport}
+        canChooseBranch={context.role === "director" || isCentralMarketing}
+        userBranchId={context.branchId}
+      />
     );
   }
 

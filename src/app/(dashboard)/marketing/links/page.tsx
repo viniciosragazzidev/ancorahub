@@ -6,7 +6,7 @@ import { listTrackingLinks } from "@/features/tracking-links/service";
 import { requireCapability } from "@/shared/auth/authorization";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
-import { TrackingLinksLite } from "./_components/tracking-links-lite";
+import { TrackingLinks1a1 } from "@/features/marketing-lite/links-1a1";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +38,6 @@ export default async function MarketingLinksPage() {
     );
   }
 
-  const leads = data.links.reduce((sum, link) => sum + link.leads, 0);
-  const summary = [
-    `${data.links.length.toLocaleString("pt-BR")} ${data.links.length === 1 ? "link" : "links"}`,
-    `${leads.toLocaleString("pt-BR")} ${leads === 1 ? "lead" : "leads"}`,
-  ].join(" · ");
-
-  return (
-    <ComercialPage title="Links rastreáveis" summary={summary}>
-      <TrackingLinksLite initialLinks={data.links} numbers={data.numbers} baseUrl={baseUrl} />
-    </ComercialPage>
-  );
+  // Marketing 1:1 com o artifact (29/11/2026): a moldura, as gavetas e o resumo vêm do componente cliente.
+  return <TrackingLinks1a1 initialLinks={data.links} numbers={data.numbers} baseUrl={baseUrl} />;
 }

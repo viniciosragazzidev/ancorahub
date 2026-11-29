@@ -6,16 +6,16 @@
  */
 import { DashboardHeader } from "@/components/dashboard-header";
 import litePage from "@/components/lite/page/lite-page.module.css";
-import { ComercialPage, HeadLink, QuietLinks } from "@/features/comercial-lite/comercial-kit";
-import { CampaignsLite } from "@/features/meta-ads/components/lite/campaigns-lite";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import { CampaignDetailLite } from "@/features/meta-ads/components/lite/campaign-detail-lite";
-import { CaptureControlLite } from "@/features/meta-ads/components/lite/capture-control-lite";
 import { MetaConversionsLite } from "@/features/meta-ads/components/lite/meta-conversions-lite";
 import { MetaIntegrationLite } from "@/features/meta-ads/components/lite/meta-integration-lite";
-import { MetaStatusLite } from "@/features/meta-ads/components/lite/meta-status-lite";
 import type { MetaSyncInfo } from "@/features/meta-ads/components/lite/meta-lite-shared";
 import { META_ASSETS_FIXTURE, META_CAMPAIGNS_FIXTURE, META_CONNECTION_FIXTURE, META_CONVERSIONS_FIXTURE, META_DETAIL_ADS_FIXTURE, META_DETAIL_FORMS_FIXTURE, META_QUEUES_FIXTURE, META_TOTALS_FIXTURE } from "@/features/meta-ads/components/lite/meta-fixtures";
-import { MarketingImportLite } from "@/app/(dashboard)/marketing/importacoes/_components/marketing-import-lite";
+import { Campaigns1a1 } from "@/features/marketing-lite/campaigns-1a1";
+import { Imports1a1 } from "@/features/marketing-lite/imports-1a1";
+import { TrackingLinks1a1 } from "@/features/marketing-lite/links-1a1";
+import type { TrackingLinkRow } from "@/features/tracking-links/service";
 import { PaymentProofValidatorLite, type ValidatorLiteResult } from "@/features/payment-proof-validator/components/payment-proof-validator-lite";
 import { SubscriptionLite } from "@/app/(dashboard)/assinatura/_components/subscription-lite";
 import { SystemGuideLite } from "@/features/guide/components/system-guide-lite";
@@ -33,16 +33,7 @@ import { gestaoOverviewFixture, gestaoTeamFixture } from "./gestao-fixtures";
 const SYNC: MetaSyncInfo = { tone: "success", label: "Concluída", detail: "há 1 h · 342 itens", title: "Última sincronização: 25/10/2026, 10:40", errorDetails: null };
 
 export function CampanhasShellScreen() {
-  return (
-    <ComercialPage title="Campanhas" summary="12 campanhas · 1.284 leads · 46 vendas" actions={<HeadLink href="/integrations/meta" label="Conexão Meta" />}>
-      <div className={litePage.stack} style={{ padding: 0 }}>
-        <MetaStatusLite connected sync={SYNC} captureModeLabel="Captura seletiva" />
-        <CampaignsLite campaigns={META_CAMPAIGNS_FIXTURE} totals={META_TOTALS_FIXTURE} />
-        <CaptureControlLite globalMode="selective" canConfigure />
-        <QuietLinks label="Atalhos de marketing" links={[{ label: "Materiais de divulgação", href: "/materiais-divulgacao" }, { label: "Webhooks e formulários", href: "/settings?tab=integracoes" }, { label: "Como a IA atende os leads", href: "/qualificacao" }]} />
-      </div>
-    </ComercialPage>
-  );
+  return <Campaigns1a1 campaigns={META_CAMPAIGNS_FIXTURE} totals={META_TOTALS_FIXTURE} connected sync={SYNC} captureModeLabel="Captura seletiva" globalMode="selective" canConfigure />;
 }
 
 export function CampanhaShellScreen() {
@@ -72,13 +63,19 @@ const IMPORT_HISTORY = Array.from({ length: 9 }, (_, index) => ({
 }));
 
 export function ImportacoesShellScreen() {
-  return (
-    <ComercialPage title="Importações" summary="9 importações no histórico">
-      <div className={litePage.stack} style={{ padding: 0 }}>
-        <MarketingImportLite branches={[{ id: "b1", name: "Barra da Tijuca" }, { id: "b2", name: "Niterói 1" }]} history={IMPORT_HISTORY} lastImport={IMPORT_HISTORY[0]!} canChooseBranch userBranchId={null} />
-      </div>
-    </ComercialPage>
-  );
+  return <Imports1a1 branches={[{ id: "b1", name: "Barra da Tijuca" }, { id: "b2", name: "Niterói 1" }]} history={IMPORT_HISTORY} lastImport={IMPORT_HISTORY[0]!} canChooseBranch userBranchId={null} />;
+}
+
+const LINKS_FIXTURE: TrackingLinkRow[] = [
+  { id: "l1", code: "ig-bio", name: "Instagram bio", destination: "whatsapp", whatsappPhone: "5521998124410", whatsappMessage: "Olá! Quero conhecer os planos de saúde.", utmSource: "instagram", utmMedium: null, utmCampaign: "bio-novembro", status: "active", createdAt: "2026-11-03T12:00:00-03:00", clicks: 1402, leads: 96, sales: 8 },
+  { id: "l2", code: "pf-recreio", name: "Panfleto Recreio", destination: "form", whatsappPhone: null, whatsappMessage: null, utmSource: "panfleto", utmMedium: "impresso", utmCampaign: null, status: "active", createdAt: "2026-11-10T12:00:00-03:00", clicks: 488, leads: 31, sales: 2 },
+  { id: "l3", code: "gmn", name: "Google Meu Negócio", destination: "whatsapp", whatsappPhone: "5521998124410", whatsappMessage: null, utmSource: "google", utmMedium: null, utmCampaign: null, status: "active", createdAt: "2026-11-12T12:00:00-03:00", clicks: 301, leads: 14, sales: 1 },
+  { id: "l4", code: "carla", name: "Cartão de visita Carla", destination: "whatsapp", whatsappPhone: "5521998124410", whatsappMessage: "Oi, Carla! Vim pelo cartão.", utmSource: "cartao", utmMedium: null, utmCampaign: null, status: "active", createdAt: "2026-11-18T12:00:00-03:00", clicks: 96, leads: 5, sales: 0 },
+  { id: "l5", code: "feira-barra", name: "Feira Barra Shopping", destination: "form", whatsappPhone: null, whatsappMessage: null, utmSource: "evento", utmMedium: null, utmCampaign: "feira-nov", status: "paused", createdAt: "2026-11-21T12:00:00-03:00", clicks: 29, leads: 2, sales: 0 },
+];
+
+export function LinksShellScreen() {
+  return <TrackingLinks1a1 initialLinks={LINKS_FIXTURE} numbers={[{ phone: "5521998124410", label: "Matriz" }]} baseUrl="https://crm.ancorasaude.cloud" />;
 }
 
 export function MetaShellScreen() {
