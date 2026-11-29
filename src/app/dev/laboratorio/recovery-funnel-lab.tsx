@@ -4,7 +4,8 @@
  * Laboratório: Funil de recuperação (recuperação, fase 2). A tela real com números simulados no tamanho da linha
  * de base de produção (cerca de 120 recuperados por semana) e T2–T4 pulados por template não aprovado.
  */
-import { RecoveryFunnelView } from "@/features/lead-recovery/components/recovery-funnel-view";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
+import { RecoveryFunnelView, recoverySummary } from "@/features/lead-recovery/components/recovery-funnel-view";
 import { weekStartOf, type RecoveryFunnelData } from "@/features/lead-recovery/metrics-core";
 
 export function labRecoveryFunnelData(now = new Date()): RecoveryFunnelData {
@@ -52,10 +53,11 @@ export function labRecoveryFunnelData(now = new Date()): RecoveryFunnelData {
 }
 
 export function RecoveryFunnelLab() {
+  const data = labRecoveryFunnelData();
   return (
-    <main className="arc-venancor mx-auto flex max-w-6xl flex-col gap-ds-24 p-ds-24 font-ds-inter">
-      <RecoveryFunnelView data={labRecoveryFunnelData()} canEdit />
-    </main>
+    <ComercialPage title="Recuperação" summary={recoverySummary(data)}>
+      <RecoveryFunnelView data={data} canEdit />
+    </ComercialPage>
   );
 }
 

@@ -189,10 +189,7 @@ export function TurboShellScreen() {
   const row = (name: string, label: string, touch: string, status: string, category: string | null) => ({ name, label, touch, expectedCategory: category ?? "UTILITY", status, category, quality: null, rejectedReason: status === "REJECTED" ? "Conteúdo promocional em template de utilidade" : null, body: "Olá {{1}}! Vi que você se interessou por um plano de saúde. Quer receber as opções da sua região?", buttons: ["Quero receber", "Agora não"] });
   return (
     <>
-      <DashboardHeader breadcrumb="Qualificação" title="Qualificação turbo" />
-      <main className={litePage.stack}>
         <TurboAdminLite data={{ settings: { enabled: true, cadence: true, learn: false, companyDisplayName: "Âncora Saúde", silenceFollowUp: true, silenceFollowUpChannel: "same" }, templates: [row("t0_lead_ads", "Primeira mensagem (Lead Ads)", "t0", "APPROVED", "UTILITY"), row("t1_reminder", "Lembrete de 20 minutos", "t1", "PENDING", "UTILITY"), row("t2_reengage", "Reengajamento de 3 horas", "t2", "REJECTED", "MARKETING"), row("t4_goodbye", "Despedida", "t4", "MISSING", null)], metaConnected: true, canEdit: true } as never} />
-      </main>
     </>
   );
 }

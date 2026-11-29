@@ -1,52 +1,84 @@
 "use client";
 
 /**
- * Aba "Permissões" do hub de qualificação no visual Lite: os gatilhos do agente (o mesmo painel, numa moldura Lite) e
- * a governança das ferramentas, com a mesma troca de permissão; ações críticas seguem bloqueadas.
+ * "Permissões" (Crescimento · Configurar IA, 29/11/2026): cópia 1:1 do artifact
+ * https://claude.ai/artifact/5672ATuAL4L13uK6Q6Jkhn#artboard-Permissoes. Ferramentas da IA numa tabela com a chave de
+ * permitir (a mesma ação de hoje; ações críticas ficam sempre bloqueadas) e as capacidades do agente com gaveta.
  */
 import { useState } from "react";
 
-import compat from "@/components/lite/page/lite-compat.module.css";
-import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
-import page from "@/components/lite/page/lite-page.module.css";
+import { cm } from "@/features/comercial-lite/comercial-kit";
+import { cn } from "@/lib/utils";
 
-import { AgentTriggersPanel } from "../agent-triggers-panel";
 import type { QualificationHubProps } from "../qualification-hub-types";
-import { ActionNote, BusyLabel, type ActionStatus } from "./action-status-lite";
-import { LiteHint } from "@/components/lite/page/lite-hint";
+import { CapabilitiesCard } from "../configurar/capabilities-1a1";
+import { Card, cf, Toggle } from "../configurar/configurar-kit";
+import { ActionNote, type ActionStatus } from "./action-status-lite";
 
 type Tool = QualificationHubProps["toolPermissions"][number];
 
 const CATEGORY_LABEL: Record<string, string> = { critical: "Crítica", read_only: "Só leitura", write: "Escrita" };
+const COLUMNS = "minmax(0, 1.6fr) 140px 200px";
 
 /** `status.tools`: a última troca de permissão (enviando, confirmada na seção ou o erro com "Tentar de novo"). */
-export function PermissionsTabLite({ tools, onToggle, status = {} }: { tools: Tool[]; onToggle: (tool: Tool) => void; status?: Record<string, ActionStatus | undefined> }) {
+export function PermissionsTabLite({ tools, onToggle, status = {}, capabilitySheet, onCapabilitySheet }: {
+  tools: Tool[];
+  onToggle: (tool: Tool) => void;
+  status?: Record<string, ActionStatus | undefined>;
+  capabilitySheet: string | null;
+  onCapabilitySheet: (sheet: string | null) => void;
+}) {
   const busy = status.tools?.state === "busy";
   const [pendingTool, setPendingTool] = useState<string | null>(null);
-  const columns: LiteColumn<Tool>[] = [
-    { id: "name", label: "Ferramenta", primary: true, render: (tool) => <span className={page.cellTitle}>{tool.displayName}</span> },
-    { id: "category", label: "Categoria", nowrap: true, render: (tool) => <span className={page.badge} data-tone={tool.category === "critical" ? "danger" : undefined}>{CATEGORY_LABEL[tool.category] ?? tool.category}</span> },
-    { id: "description", label: "Descrição", secondary: true, render: (tool) => <span className={page.muted}>{tool.description}</span> },
-    { id: "permission", label: "Permissão", render: (tool) => (tool.isCritical ? (
-      <span className={page.badge} data-tone="danger">Bloqueada (crítica)</span>
-    ) : (
-      <button type="button" className={page.button} aria-pressed={tool.permission === "allowed"} aria-label={`${tool.displayName}: ${tool.permission === "allowed" ? "permitida, clique para bloquear" : "bloqueada, clique para permitir"}`} disabled={busy} aria-busy={(busy && pendingTool === tool.toolName) || undefined} onClick={() => { setPendingTool(tool.toolName); onToggle(tool); }}>
-        <BusyLabel busy={busy && pendingTool === tool.toolName} label="Salvando…">{tool.permission === "allowed" ? "Permitida" : "Bloqueada"}</BusyLabel>
-      </button>
-    )) },
-  ];
+  const toggle = (tool: Tool) => {
+    setPendingTool(tool.toolName);
+    onToggle(tool);
+  };
+  const permission = (tool: Tool) => (tool.isCritical ? (
+    <span className={cn(cm.badge, cf.bad)}>Sempre bloqueada</span>
+  ) : (
+    <>
+      <span className={cf.swState}>{busy && pendingTool === tool.toolName ? "Salvando…" : tool.permission === "allowed" ? "Permitida" : "Bloqueada"}</span>
+      <Toggle
+        checked={tool.permission === "allowed"}
+        onChange={() => toggle(tool)}
+        label={`${tool.displayName}: ${tool.permission === "allowed" ? "permitida, clique para bloquear" : "bloqueada, clique para permitir"}`}
+        disabled={busy}
+        busy={busy && pendingTool === tool.toolName}
+      />
+    </>
+  ));
   return (
     <>
-      <div className={compat.compat}>
-        <AgentTriggersPanel />
-      </div>
-      <section className={page.group} aria-labelledby="tools-title">
-        <header className={page.cardHead}>
-          <h2 id="tools-title" className={page.cardTitle}>Ferramentas da IA<LiteHint text="O que a IA pode consultar ou alterar (MCP). Ações críticas ficam sempre bloqueadas." /></h2>
-          <ActionNote status={status.tools} />
-        </header>
-        <LiteResponsiveData caption="Permissões das ferramentas da IA" columns={columns} rows={tools} rowKey={(tool) => tool.toolName} rowTone={(tool) => (tool.isCritical ? "muted" : undefined)} empty={<p className={page.emptyText}>Nenhuma ferramenta cadastrada.</p>} />
-      </section>
+      <Card id="tools-title" title="Ferramentas da IA" description="O que a IA pode consultar ou alterar sozinha. Ações críticas ficam sempre bloqueadas." aside={<ActionNote status={status.tools} />}>
+        {tools.length ? (
+          <>
+            <div className={cm.desktopOnly}>
+              <div className={cn(cm.row, cm.th, cf.thMuted)} style={{ gridTemplateColumns: COLUMNS }}>
+                <span>Ferramenta</span><span>Categoria</span><span className={cf.right}>Permissão</span>
+              </div>
+              {tools.map((tool) => (
+                <div key={tool.toolName} className={cn(cm.row, cf.static)} style={{ gridTemplateColumns: COLUMNS }}>
+                  <span><span className={cm.t1}>{tool.displayName}</span><span className={cm.sub}>{tool.description}</span></span>
+                  <span><span className={cn(cm.badge, tool.category === "critical" && cf.bad)}>{CATEGORY_LABEL[tool.category] ?? tool.category}</span></span>
+                  <span className={cf.end}>{permission(tool)}</span>
+                </div>
+              ))}
+            </div>
+            <div className={cm.mobileOnly}>
+              {tools.map((tool) => (
+                <div key={tool.toolName} className={cm.mRow} style={{ cursor: "default" }}>
+                  <div className={cm.mBody}><span className={cm.t1}>{tool.displayName}</span><span className={cm.sub}>{CATEGORY_LABEL[tool.category] ?? tool.category}</span></div>
+                  <span className={cf.end}>{permission(tool)}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className={cm.empty}><p className={cm.emptyTitle}>Nenhuma ferramenta cadastrada</p></div>
+        )}
+      </Card>
+      <CapabilitiesCard sheet={capabilitySheet} onSheet={onCapabilitySheet} />
     </>
   );
 }

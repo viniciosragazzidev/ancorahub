@@ -1,19 +1,20 @@
 "use client";
 
 /**
- * Hub de qualificação IA no visual Lite, quebrado por aba (cada aba é um arquivo). Mesmos dados, as mesmas Server
- * Actions, mensagens e o mesmo ?tab= (com os redirecionamentos de abas antigas) da tela atual. O salvar do topo grava
- * os campos da aba "Prompt e comportamento", como hoje.
+ * Qualificação IA no Lite (Crescimento · Configurar IA, 29/11/2026): cópia 1:1 do artifact
+ * https://claude.ai/artifact/5672ATuAL4L13uK6Q6Jkhn. Cada seção é uma página do menu lateral (?tab=), com título,
+ * resumo e ações próprias no topo; sem abas repetindo o menu. Mesmos dados, as mesmas Server Actions e os mesmos
+ * redirecionamentos de abas antigas. O "Salvar alterações" grava os campos de "Prompt e comportamento", como hoje.
  *
  * Feedback (FEEDBACK.md, nível 1): salvar e configurar mostram o envio no botão, confirmam na própria seção depois
  * do servidor e, se falham, mostram a causa e "Tentar de novo". Toast nenhum repete o que já aparece na tela.
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { DashboardHeader } from "@/components/dashboard-header";
-import page from "@/components/lite/page/lite-page.module.css";
-import { LiteActionButton, LiteMenu } from "@/components/lite/controls";
+import { LiteActionButton } from "@/components/lite/controls";
+import { ComercialPage, cm } from "@/features/comercial-lite/comercial-kit";
 import {
   deleteFollowUpRuleAction,
   saveFollowUpRuleAction,
@@ -21,23 +22,39 @@ import {
   updateQualificationSettingsAction,
   updateToolPermissionAction,
 } from "@/features/ai-qualification/actions";
-import { useFeedback } from "@/lib/feedback/use-feedback";
 import { BulkQualificationDialog } from "@/features/ai-qualification/components/bulk-qualification-dialog";
+import { followUpInertBadge } from "@/features/ai-qualification/followup-execution";
+import { useFeedback } from "@/lib/feedback/use-feedback";
+import { cn } from "@/lib/utils";
 
 import type { QualificationHubProps } from "../qualification-hub-types";
 import { parseInputForFields, type SimMemory } from "../simulator-memory";
+import { cf, MoreMenu } from "../configurar/configurar-kit";
 import { ConfigHistoryPanelLite } from "./config-history-panel-lite";
-import { DiagnosticTabLite } from "./diagnostic-tab-lite";
+import { connectivitySummary, DiagnosticTabLite } from "./diagnostic-tab-lite";
 import { FollowUpTabLite, type FollowUpDraft } from "./followup-tab-lite";
-import { OverviewTabLite, type OverviewFields } from "./overview-tab-lite";
+import { n, OverviewTabLite, type OverviewFields } from "./overview-tab-lite";
 import { PermissionsTabLite } from "./permissions-tab-lite";
 import { SimulatorTabLite } from "./simulator-tab-lite";
 import { useActionStatus } from "./action-status-lite";
-import styles from "./qualification-lite.module.css";
 
 const TAB_REDIRECTS: Record<string, string> = { mcp_governance: "agent_triggers", destinations: "overview", brokers: "overview", system_messages: "overview", alerts: "simulator", training: "overview" };
+const TABS = ["overview", "agent_triggers", "followup_rules", "whatsapp_diag", "simulator"] as const;
+type Tab = (typeof TABS)[number];
+const TITLES: Record<Tab, string> = {
+  overview: "Prompt e comportamento",
+  agent_triggers: "Permissões",
+  followup_rules: "Follow-up",
+  whatsapp_diag: "Conectividade",
+  simulator: "Simulador",
+};
 const DEFAULT_INITIAL = "Olá! Sou o assistente virtual do AncoraHub. Vou fazer algumas perguntas rápidas para preparar seu atendimento.";
 const DEFAULT_HANDOFF = "Vou encaminhar você para um corretor da equipe agora.";
+const DEFAULT_DRAFT: FollowUpDraft = { name: "", trigger: "qualification_abandoned", delay: 120, messageMode: "fixed", messageText: "Olá! Ainda posso te ajudar com a cotação do seu plano?" };
+
+function plural(count: number, one: string, many: string) {
+  return `${n(count)} ${count === 1 ? one : many}`;
+}
 
 function fieldsFrom(settings: QualificationHubProps["settings"]): OverviewFields {
   return {
@@ -49,6 +66,10 @@ function fieldsFrom(settings: QualificationHubProps["settings"]): OverviewFields
     businessContext: settings?.businessContext || "",
     customInstructions: settings?.customInstructions || "",
   };
+}
+
+function firstBotMessage(settings: QualificationHubProps["settings"]) {
+  return { sender: "bot" as const, text: `Olá! Tudo bem? Sou a ${settings?.assistantName || "Ana"} da Âncora Corretora. Que ótimo falar com você! Para te passar as melhores opções de planos, como posso te chamar?` };
 }
 
 export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRules: initialRules, toolPermissions: initialTools, stats, alerts: initialAlerts, canSeeConfigHistory = false }: QualificationHubProps) {
@@ -64,15 +85,17 @@ export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRul
   const [tools, setTools] = useState(initialTools);
   // Os alertas têm tela própria (/ia/alertas): aqui só contam para o resumo e o link do Simulador.
   const alerts = initialAlerts;
-  const [draft, setDraft] = useState<FollowUpDraft>({ name: "", trigger: "qualification_abandoned", delay: 120, messageMode: "fixed", messageText: "Olá! Ainda posso te ajudar com a cotação do seu plano?" });
+  const [draft, setDraft] = useState<FollowUpDraft>(DEFAULT_DRAFT);
   const [simMemory, setSimMemory] = useState<SimMemory>({});
   const [simConversation, setSimConversation] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
-  const [simMessages, setSimMessages] = useState<Array<{ sender: "user" | "bot"; text: string }>>(() => [
-    { sender: "bot", text: `Olá! Tudo bem? Sou a ${settings?.assistantName || "Ana"} da Âncora Corretora. Que ótimo falar com você! Para te passar as melhores opções de planos, como posso te chamar?` },
-  ]);
+  const [simMessages, setSimMessages] = useState<Array<{ sender: "user" | "bot"; text: string }>>(() => [firstBotMessage(settings)]);
   const [simInput, setSimInput] = useState("");
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [ruleSheet, setRuleSheet] = useState(false);
+  const [testSheet, setTestSheet] = useState(false);
+  const [capabilitySheet, setCapabilitySheet] = useState<string | null>(null);
 
   useEffect(() => {
     if (!settings) return;
@@ -81,17 +104,10 @@ export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRul
   }, [settings]);
 
   const activeAlerts = alerts.filter((alert) => alert.status === "active").length;
-  const tabs = [
-    { id: "overview", label: "Prompt e comportamento" },
-    { id: "agent_triggers", label: "Permissões" },
-    { id: "followup_rules", label: "Follow-up" },
-    { id: "whatsapp_diag", label: "Conectividade" },
-    { id: "simulator", label: `Simulador${activeAlerts > 0 ? ` (${activeAlerts})` : ""}` },
-  ];
   const requested = searchParams.get("tab");
-  // A aba vem da URL: a barra da área Atendimento IA troca a query.
+  // A seção vem da URL: o menu lateral do Crescimento troca a query.
   const resolved = TAB_REDIRECTS[requested ?? ""] ?? requested;
-  const activeTab = (tabs.some((tab) => tab.id === resolved) ? resolved! : "overview");
+  const activeTab: Tab = (TABS as readonly string[]).includes(resolved ?? "") ? (resolved as Tab) : "overview";
 
   const toggleEnabled = async (next: boolean) => {
     setFields((current) => ({ ...current, enabled: next }));
@@ -138,22 +154,23 @@ export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRul
     }
     await run("rule", async () => {
       const updated = await saveFollowUpRuleAction({
-      name: draft.name,
-      enabled: false,
-      trigger: draft.trigger as Parameters<typeof saveFollowUpRuleAction>[0]["trigger"],
-      delayMinutes: Number(draft.delay),
-      maxAttempts: 3,
-      minimumIntervalMinutes: 60,
-      allowedDays: [1, 2, 3, 4, 5],
-      allowedStartTime: "08:00",
-      allowedEndTime: "18:00",
-      timezone: "America/Sao_Paulo",
-      messageMode: draft.messageMode,
-      fixedMessage: draft.messageText,
-      stopConditions: ["client_responded", "human_taken", "lead_closed", "sale_completed", "opt_out"],
+        name: draft.name,
+        enabled: false,
+        trigger: draft.trigger as Parameters<typeof saveFollowUpRuleAction>[0]["trigger"],
+        delayMinutes: Number(draft.delay),
+        maxAttempts: 3,
+        minimumIntervalMinutes: 60,
+        allowedDays: [1, 2, 3, 4, 5],
+        allowedStartTime: "08:00",
+        allowedEndTime: "18:00",
+        timezone: "America/Sao_Paulo",
+        messageMode: draft.messageMode,
+        fixedMessage: draft.messageText,
+        stopConditions: ["client_responded", "human_taken", "lead_closed", "sale_completed", "opt_out"],
       });
       setRules(updated);
       setDraft((current) => ({ ...current, name: "" }));
+      setRuleSheet(false);
       return updated;
     }, { done: "Regra preparada. O envio automático segue desligado.", fallback: "Não deu para salvar a regra agora.", keeps: "O formulário continua preenchido." });
   };
@@ -213,33 +230,94 @@ export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRul
     }
   };
 
+  const restartSim = () => {
+    setSimConversation([]);
+    setSimMemory({});
+    setSimInput("");
+    setSimMessages([firstBotMessage(settings)]);
+  };
+
+  const allowed = tools.filter((tool) => tool.permission === "allowed").length;
+  const inertRules = rules.filter((rule) => followUpInertBadge(rule)).length;
+  const summaries: Record<Tab, string> = {
+    overview: [
+      plural(stats.operation.startedToday, "lead atendido hoje", "leads atendidos hoje"),
+      `${n(stats.operation.active)} em atendimento`,
+      activeAlerts > 0 ? plural(activeAlerts, "alerta ativo", "alertas ativos") : null,
+    ].filter(Boolean).join(" · "),
+    agent_triggers: `${plural(tools.length, "ferramenta", "ferramentas")} · ${plural(allowed, "permitida", "permitidas")} · ${plural(tools.length - allowed, "bloqueada", "bloqueadas")}`,
+    followup_rules: [plural(rules.length, "regra", "regras"), inertRules > 0 ? "envio automático desligado" : null].filter(Boolean).join(" · "),
+    whatsapp_diag: connectivitySummary(whatsappDiagnostic),
+    simulator: "Teste a IA antes de valer para os leads. Nada é enviado ao cliente.",
+  };
+
+  const more = (
+    <MoreMenu
+      label={activeTab === "overview" && canSeeConfigHistory ? "Mais ações do prompt" : "Mais ações"}
+      items={[
+        { label: "Qualificar em massa", onSelect: () => setBulkOpen(true) },
+        activeTab === "overview" && canSeeConfigHistory ? { label: "Histórico", onSelect: () => setHistoryOpen(true) } : null,
+      ]}
+    />
+  );
+  const actions: Record<Tab, ReactNode> = {
+    overview: (
+      <>
+        <span className={cn(cm.badge, fields.enabled && cm.bGood)}>{fields.enabled ? <span className={cf.dot} aria-hidden="true" /> : null}{fields.enabled ? "IA operando" : "IA pausada"}</span>
+        {more}
+        <LiteActionButton key={saveRevision} busyLabel="Salvando…" doneLabel="Alterações salvas" keeps="O que você escreveu continua aqui." errorFallback="As alterações não foram salvas." onAction={save}>Salvar alterações</LiteActionButton>
+      </>
+    ),
+    agent_triggers: (
+      <>
+        {more}
+        <button type="button" className={cn(cm.pill, cm.primary)} onClick={() => setCapabilitySheet("new")}>Registrar capacidade</button>
+      </>
+    ),
+    followup_rules: (
+      <>
+        {more}
+        <button type="button" className={cn(cm.pill, cm.primary)} onClick={() => { clear("rule"); setRuleSheet(true); }}>Nova regra</button>
+      </>
+    ),
+    whatsapp_diag: (
+      <>
+        {more}
+        <button type="button" className={cn(cm.pill, cm.quiet)} onClick={() => setTestSheet(true)}>Enviar mensagem de teste</button>
+      </>
+    ),
+    simulator: (
+      <>
+        {more}
+        <Link href="/ia/alertas" className={cn(cm.pill, cm.quiet)}>Ver alertas{activeAlerts > 0 ? ` (${plural(activeAlerts, "aberto", "abertos")})` : ""}</Link>
+        <button type="button" className={cn(cm.pill, cm.quiet)} onClick={restartSim} disabled={simMessages.length <= 1 && !simLoading}>Recomeçar conversa</button>
+      </>
+    ),
+  };
+
   return (
-    <>
-      <DashboardHeader
-        breadcrumb="Qualificação IA"
-        title="Qualificação IA"
-        /* Resumo do topo (anatomia de página), só com o que a tela já carrega. */
-        summary={[
-          `${stats.operation.startedToday.toLocaleString("pt-BR")} ${stats.operation.startedToday === 1 ? "lead atendido" : "leads atendidos"} hoje`,
-          `${stats.operation.active.toLocaleString("pt-BR")} em atendimento`,
-          activeAlerts > 0 ? `${activeAlerts.toLocaleString("pt-BR")} ${activeAlerts === 1 ? "alerta ativo" : "alertas ativos"}` : null,
-        ].filter(Boolean).join(" · ")}
-      />
-      <main className={page.stack}>
-        <div className={styles.actions}>
-          <span className={page.badge} data-tone={fields.enabled ? "success" : undefined}>{fields.enabled ? "IA operando" : "IA pausada"}</span>
-          <BulkQualificationDialog trigger={<button type="button" className={page.button}>Qualificar em massa</button>} />
-          {activeTab === "overview" && canSeeConfigHistory ? <LiteMenu label="Mais ações do prompt" items={[{ id: "history", label: "Histórico", onSelect: () => setHistoryOpen(true) }]} /> : null}
-          <LiteActionButton key={saveRevision} className={page.toolbarEnd} busyLabel="Salvando…" doneLabel="Alterações salvas" keeps="O que você escreveu continua aqui." errorFallback="As alterações não foram salvas." onAction={save}>Salvar alterações</LiteActionButton>
-        </div>
-        <div id="qualification-panel" className={page.stack}>
-          {activeTab === "overview" ? <OverviewTabLite stats={stats} fields={fields} onChange={(patch) => { setFields((current) => ({ ...current, ...patch })); setSaveRevision((value) => value + 1); }} onToggleEnabled={toggleEnabled} enabledStatus={status.enabled} /> : null}
-          {activeTab === "whatsapp_diag" ? <DiagnosticTabLite diagnostic={whatsappDiagnostic} /> : null}
-          {activeTab === "agent_triggers" ? <PermissionsTabLite tools={tools} onToggle={toggleTool} status={status} /> : null}
-          {activeTab === "followup_rules" ? <FollowUpTabLite rules={rules} draft={draft} onDraft={(patch) => { setDraft((current) => ({ ...current, ...patch })); if (status.rule?.state !== "busy") clear("rule"); }} onSubmit={saveRule} onDelete={deleteRule} ruleStatus={status.rule} rulesStatus={status.rules} /> : null}
-          {activeTab === "simulator" ? <SimulatorTabLite activeAlerts={activeAlerts} messages={simMessages} input={simInput} onInput={setSimInput} onSend={sendSim} loading={simLoading} memory={simMemory} /> : null}
-        </div>
-      </main>
+    <ComercialPage title={TITLES[activeTab]} summary={summaries[activeTab]} actions={<div className={cf.headActions}>{actions[activeTab]}</div>}>
+      {activeTab === "overview" ? (
+        <OverviewTabLite stats={stats} fields={fields} onChange={(patch) => { setFields((current) => ({ ...current, ...patch })); setSaveRevision((value) => value + 1); }} onToggleEnabled={toggleEnabled} enabledStatus={status.enabled} />
+      ) : null}
+      {activeTab === "agent_triggers" ? <PermissionsTabLite tools={tools} onToggle={toggleTool} status={status} capabilitySheet={capabilitySheet} onCapabilitySheet={setCapabilitySheet} /> : null}
+      {activeTab === "followup_rules" ? (
+        <FollowUpTabLite
+          rules={rules}
+          draft={draft}
+          onDraft={(patch) => { setDraft((current) => ({ ...current, ...patch })); if (status.rule?.state !== "busy") clear("rule"); }}
+          onSubmit={saveRule}
+          onDelete={deleteRule}
+          ruleStatus={status.rule}
+          rulesStatus={status.rules}
+          sheetOpen={ruleSheet}
+          onSheetOpen={setRuleSheet}
+        />
+      ) : null}
+      {activeTab === "whatsapp_diag" ? <DiagnosticTabLite diagnostic={whatsappDiagnostic} testOpen={testSheet} onTestOpen={setTestSheet} /> : null}
+      {activeTab === "simulator" ? <SimulatorTabLite messages={simMessages} input={simInput} onInput={setSimInput} onSend={sendSim} loading={simLoading} memory={simMemory} /> : null}
+
+      <BulkQualificationDialog open={bulkOpen} onOpenChange={setBulkOpen} />
       {canSeeConfigHistory ? (
         <ConfigHistoryPanelLite
           open={historyOpen}
@@ -253,6 +331,6 @@ export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRul
           }}
         />
       ) : null}
-    </>
+    </ComercialPage>
   );
 }

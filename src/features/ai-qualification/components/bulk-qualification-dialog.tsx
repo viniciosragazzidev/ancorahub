@@ -23,10 +23,19 @@ import {
 type BulkQualificationDialogProps = {
   trigger?: React.ReactElement;
   onSuccess?: () => void;
+  /** Aberto por fora (o ⋯ do topo da Qualificação IA, 29/11/2026): sem gatilho próprio. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function BulkQualificationDialog({ trigger, onSuccess }: BulkQualificationDialogProps) {
-  const [open, setOpen] = useState(false);
+export function BulkQualificationDialog({ trigger, onSuccess, open: controlledOpen, onOpenChange }: BulkQualificationDialogProps) {
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : innerOpen;
+  const setOpen = (next: boolean) => {
+    if (!controlled) setInnerOpen(next);
+    onOpenChange?.(next);
+  };
   const [filterType, setFilterType] = useState<string>("all_unqualified");
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [candidates, setCandidates] = useState<Array<{ id: string; nome: string; telefone: string; status: string; queueName?: string | null; failedAt?: string; windowEndsAt?: string }>>([]);
@@ -107,7 +116,7 @@ export function BulkQualificationDialog({ trigger, onSuccess }: BulkQualificatio
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={triggerElement} />
+      {controlled ? null : <DialogTrigger render={triggerElement} />}
       <DialogPopup className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">

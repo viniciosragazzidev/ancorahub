@@ -1,9 +1,8 @@
-import { DashboardHeader } from "@/components/dashboard-header";
 import { LiteUrlSelect } from "@/components/lite/controls/url-select";
-import litePage from "@/components/lite/page/lite-page.module.css";
 import { businessDaysBack, businessTurnStart } from "@/features/dashboard/essential/business-window";
 import { parseOverviewPeriod } from "@/features/dashboard/overview-filter";
-import { RecoveryFunnelView } from "@/features/lead-recovery/components/recovery-funnel-view";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
+import { RecoveryFunnelView, recoverySummary } from "@/features/lead-recovery/components/recovery-funnel-view";
 import { getRecoveryFunnel } from "@/features/lead-recovery/metrics";
 import { getTurboAdminData } from "@/features/qualification-turbo/actions";
 import { listLeadQualityQueues } from "@/features/reports/metrics/lead-quality-export";
@@ -47,21 +46,19 @@ export default async function QualificacaoRecuperacaoPage({ searchParams }: { se
     now,
   });
   const periodValue = period === "today" ? "hoje" : period === "7d" ? "7" : "30";
+  // Lite (29/11/2026, Crescimento · Configurar IA): moldura própria; os filtros (só intervalo e fila) ficam no topo.
   return (
-    <>
-      <DashboardHeader breadcrumb="Qualificação" title="Recuperação" summary={`${data.numbers.recovered.toLocaleString("pt-BR")} recuperados · ${PERIOD_TEXT[period].toLowerCase()} · ${queueName ?? "todas as filas"}`} />
-      <main className={litePage.stack}>
-        <RecoveryFunnelView
-          data={data}
-          canEdit={context.role === "director"}
-          filters={(
-            <>
-              <LiteUrlSelect label="Intervalo" param="periodo" value={periodValue} defaultValue="7" options={[{ value: "hoje", label: "Hoje" }, { value: "7", label: "7 dias" }, { value: "30", label: "30 dias" }]} />
-              <LiteUrlSelect label="Fila" param="fila" value={queueId ?? ""} defaultValue="" options={[{ value: "", label: "Todas as filas" }, ...queues.map((queue) => ({ value: queue.id, label: queue.name }))]} />
-            </>
-          )}
-        />
-      </main>
-    </>
+    <ComercialPage
+      title="Recuperação"
+      summary={recoverySummary(data)}
+      actions={(
+        <>
+          <LiteUrlSelect label="Intervalo" param="periodo" value={periodValue} defaultValue="7" options={[{ value: "hoje", label: "Hoje" }, { value: "7", label: "7 dias" }, { value: "30", label: "30 dias" }]} />
+          <LiteUrlSelect label="Fila" param="fila" value={queueId ?? ""} defaultValue="" options={[{ value: "", label: "Todas as filas" }, ...queues.map((queue) => ({ value: queue.id, label: queue.name }))]} />
+        </>
+      )}
+    >
+      <RecoveryFunnelView data={data} canEdit={context.role === "director"} />
+    </ComercialPage>
   );
 }
