@@ -9,6 +9,9 @@
 | `ux/UX_REDESIGN_CONTRACT.md` | Filosofia e regras de UX/redesign | Norma visual vigente |
 | `ux/UX_REDESIGN_CONTROL.md` | Etapa atual e próxima ação permitida | Controle obrigatório de UX |
 | `../AI_RULES.md` | Instruções operacionais para IA | Norma de execução vigente |
+| `implementations/active/2026-11-12-cotador-interno-sem-api-externa.md` | Cotador próprio por documentos oficiais: curadoria, revisão e automação interna | Plano; preferência sem API externa confirmada |
+| `implementations/active/2026-11-11-cotador-monitoramento-atualizacoes.md` | Monitoramento automático de alterações do Cotador FM, revisão e publicação governada | Plano proposto; monitoramento não ativado |
+| [Fontes confiáveis para o cotador](<../reports/Fontes confiáveis para o cotador.md>) | Pesquisa de fontes comerciais, regulatórias e licenças para cotador próprio de saúde/odonto no RJ | Pesquisa entregue; fornecimento, vigência, licença e SLA ainda a obter |
 | `business-rules.md` | Regras de domínio consolidadas e rastreáveis | Norma de comportamento vigente |
 | `product/resume-dashboard-plan.md` | Conteúdo e prioridades da home executiva `/resume` | Plano de produto vigente |
 | `product/corretor-resume-dashboard-plan.md` | Conteúdo e prioridades da home pessoal do Corretor | Plano de produto vigente |
