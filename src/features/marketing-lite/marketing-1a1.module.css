@@ -1,0 +1,92 @@
+/*
+ * Marketing no Lite (29/11/2026): cópia 1:1 do artifact "Crescimento: Marketing"
+ * (https://claude.ai/artifact/EKhY447Af9EH6QLchWy7mv). Moldura, faixa de números, abas, tabela e rodapé vêm do kit do
+ * Comercial (comercial-1a1.module.css); aqui ficam só as peças próprias: linha de sincronização, cabeçalho de conta,
+ * estado com ponto, área de soltar o arquivo, QR, barras de cliques e os blocos das gavetas.
+ */
+
+/* Linha de sincronização embaixo do resumo (Campanhas). */
+.sync { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--c-text-muted); }
+.sync > .dot { vertical-align: 1px; margin-right: 8px; }
+.sync > .linkBtn { margin-left: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 9999px; background: #a3a3ad; flex: none; display: inline-block; }
+.dotGood { background: var(--c-success, #0f7a4d); }
+.dotWarn { background: var(--c-warning, #a15c00); }
+.dotBad { background: #b42318; }
+.linkBtn { border: 0; background: none; padding: 0; font: inherit; color: var(--c-action-text); cursor: pointer; }
+.linkBtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Estado com ponto (veiculação na Meta). */
+.state { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--c-text-secondary); white-space: nowrap; }
+
+/* Cabeçalho de cada conta de anúncios dentro da tabela. */
+.ghead { display: flex; align-items: baseline; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--c-border); background: #fbfbfc; font-size: 14px; min-width: 0; }
+.ghead b { font-weight: 500; white-space: nowrap; }
+.ghead span { font-size: 12px; color: var(--c-text-muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bBad { background: color-mix(in oklab, #c2261b 10%, white); color: #b42318; }
+.fl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rowPaused .t1Paused { color: var(--c-text-secondary); }
+
+/* Gavetas: números em três colunas, lista de anúncios, título de bloco. */
+.bt { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+.mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mini > div { display: flex; flex-direction: column; gap: 4px; padding: 2px 12px; min-width: 0; }
+.mini > div:first-child { padding-left: 0; }
+.mini > div + div { border-left: 1px solid var(--c-border); }
+.ml { font-size: 12px; color: var(--c-text-muted); }
+.mv { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.md { font-size: 12px; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--c-border); font-size: 14px; }
+.li:first-of-type { border-top: 0; padding-top: 4px; }
+.lt { flex: 1; min-width: 0; }
+.n { font-variant-numeric: tabular-nums; color: var(--c-text-secondary); white-space: nowrap; }
+
+/* Nova importação: área de soltar, campo e resultado. */
+.drop { border: 1.5px dashed rgb(16 16 40 / 0.16); border-radius: 20px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.drop[data-active="true"] { border-color: var(--c-action); background: color-mix(in oklab, var(--c-action) 4%, white); }
+.drop svg { width: 24px; height: 24px; color: var(--c-text-muted); }
+.dropTitle { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.dropSub { margin: 0; font-size: 12px; color: var(--c-text-muted); }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 14px; font-weight: 500; }
+.note { margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.5; }
+.note code { font-size: 12px; background: var(--c-surface-muted); border-radius: 6px; padding: 1px 6px; }
+.details summary { display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
+.details summary::-webkit-details-marker { display: none; }
+.details summary svg { width: 16px; height: 16px; color: var(--c-text-muted); transition: transform 160ms ease; }
+.details[open] summary svg { transform: rotate(180deg); }
+.details[open] .note { margin-top: 12px; }
+.links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+.links button { display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; padding: 0; font: inherit; color: var(--c-action-text); cursor: pointer; }
+.links button:disabled { opacity: 0.5; cursor: default; }
+.rh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-size: 14px; font-weight: 500; }
+.ok { font-size: 12px; font-weight: 500; color: var(--c-success, #0f7a4d); }
+.err { margin: 0; font-size: 14px; color: #b42318; }
+.lnk { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--c-action-text); cursor: pointer; }
+
+/* Gaveta do link: copiar, QR com números, barras de cliques por dia. */
+.copy { display: flex; gap: 8px; }
+.copyInput { flex: 1; min-width: 0; min-height: 44px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--c-border); background: var(--c-surface); font: inherit; font-size: 14px; color: var(--c-foreground); font-variant-numeric: tabular-nums; outline: none; }
+.copyBtn { min-width: 112px; }
+.qrRow { display: flex; gap: 18px; align-items: center; }
+.qr { width: 120px; height: 120px; flex: none; border-radius: 16px; border: 1px solid var(--c-border); display: grid; place-items: center; color: var(--c-foreground); background: var(--c-surface); }
+.nums { flex: 1; display: grid; gap: 10px; }
+.nums > div { display: flex; justify-content: space-between; font-size: 14px; color: var(--c-text-secondary); }
+.nums b { font-weight: 500; color: var(--c-foreground); font-variant-numeric: tabular-nums; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 72px; margin-top: 4px; }
+.bars i { flex: 1; background: #dedee5; border-radius: 3px 3px 0 0; min-height: 2px; display: block; }
+.axis { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.danger { background: transparent; color: #b42318 !important; }
+.danger:hover { background: color-mix(in oklab, #c2261b 6%, white); }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.input, .select, .textarea { width: 100%; min-height: 44px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--c-border); background: var(--c-surface); font: inherit; font-size: 14px; color: var(--c-foreground); outline: none; min-width: 0; }
+.textarea { border-radius: 20px; padding: 12px 16px; min-height: 96px; resize: vertical; line-height: 1.45; }
+.select { appearance: none; padding-right: 40px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23666674' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; }
+.input:focus, .select:focus, .textarea:focus, .copyInput:focus { border-color: color-mix(in oklab, #3b2dff 55%, white); }
+.hint { font-size: 12px; color: var(--c-text-muted); }
+
+@media (max-width: 767px) {
+  .input, .select, .textarea, .copyInput { font-size: 16px; }
+  .ghead { padding: 10px 16px; flex-direction: column; gap: 2px; }
+}

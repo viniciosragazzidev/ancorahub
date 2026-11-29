@@ -37,13 +37,14 @@ export function ComercialViews() {
 }
 
 /** Moldura da página: título, resumo e ações em cima e o conteúdo (as abas da área ficam no menu lateral). */
-export function ComercialPage({ title, summary, actions, children }: { title: string; summary?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function ComercialPage({ title, summary, meta, actions, children }: { title: string; summary?: ReactNode; /** Linha abaixo do resumo (a sincronização da Meta em Campanhas). */ meta?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <main className={cn("arc-venancor", s.gx, s.main)} data-skin="diretor">
       <div className={s.head}>
         <div>
           <h1 className={s.h1}>{title}</h1>
           {summary ? <p className={s.sum}>{summary}</p> : null}
+          {meta}
         </div>
         {actions ? <div className={s.headActions}>{actions}</div> : null}
       </div>
