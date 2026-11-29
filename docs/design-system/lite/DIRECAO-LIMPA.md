@@ -21,7 +21,8 @@ eiaira.com. A salte.com, segunda referência citada, não resolve (DNS); ficou s
    - título de seção sem parágrafo embaixo, salvo quando a frase muda a decisão;
    - explicação longa vai para o `?` ou para a gaveta.
 4. **Números em linha:** três ou quatro números de resumo ficam numa faixa só (um cartão, divisórias finas), e não
-   em quatro cartões separados.
+   em quatro cartões separados. Exceção desde 29/11/2026: quando cada número tem o seu gráfico, vira cartão de
+   número (`LiveStatCard`, 2 por linha), como no Painel.
 5. **Uma coisa por bloco:** cada cartão responde uma pergunta. Configurações, filtros secundários e textos de
    ajuda vão para gaveta, menu ⋯ ou "Configurações ▾".
 6. **Espaço:**
@@ -32,7 +33,13 @@ eiaira.com. A salte.com, segunda referência citada, não resolve (DNS); ficou s
    - neutro em tudo;
    - azul de ação só no primário;
    - status só com texto;
-   - nunca mais de uma cor cromática no mesmo componente.
+   - nunca mais de uma cor cromática no mesmo componente;
+   - desde 29/11/2026 (plano "Rotas mais vivas", aprovado): cada categoria pode ter um tom da paleta `--cat-*` no
+     ícone em tile, na linha e área do gráfico e no selo de variação. Um tom por componente.
+8. **Gráficos vivos (29/11/2026):** número com a unidade menor e o selo de variação; gráfico com o ponto de agora,
+   projeção pontilhada e linha de referência rotulada (média ou meta); o que ainda não chegou fica hachurado
+   (`--hatch`); contagens por hora podem virar matriz de pontos. "Ao vivo" usa a pílula com o ponto pulsando.
+   Degradê só na capa do perfil do membro e no cartão de resumo da IA. Peças em `src/components/lite/vivo`.
 
 ## Como aplicar numa rota
 

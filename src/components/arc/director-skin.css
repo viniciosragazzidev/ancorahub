@@ -69,6 +69,16 @@
   --ease-in-out: ease-in-out;
   /* Cartões chapados (28/11/2026, referência eiaira.com): sem sombra, só o contorno fino. Menus e gavetas seguem com --shadow-floating. */
   --shadow-resting: none;
+  /* Paleta de categorias (29/11/2026, plano "Rotas mais vivas", aprovada pelo usuário): seis tons só para ícone em tile,
+     linha e área de gráfico. Uma cor de categoria por componente. -soft é o fundo (12%), -ink é o texto e o ícone. */
+  --cat-blue: oklch(60% 0.19 255); --cat-blue-soft: oklch(60% 0.19 255 / 0.12); --cat-blue-ink: oklch(47% 0.19 258);
+  --cat-violet: oklch(58% 0.2 292); --cat-violet-soft: oklch(58% 0.2 292 / 0.12); --cat-violet-ink: oklch(46% 0.2 292);
+  --cat-teal: oklch(64% 0.12 188); --cat-teal-soft: oklch(64% 0.12 188 / 0.12); --cat-teal-ink: oklch(45% 0.1 190);
+  --cat-amber: oklch(75% 0.15 72); --cat-amber-soft: oklch(75% 0.15 72 / 0.14); --cat-amber-ink: oklch(50% 0.12 62);
+  --cat-pink: oklch(64% 0.2 355); --cat-pink-soft: oklch(64% 0.2 355 / 0.12); --cat-pink-ink: oklch(49% 0.19 355);
+  --cat-orange: oklch(67% 0.18 45); --cat-orange-soft: oklch(67% 0.18 45 / 0.12); --cat-orange-ink: oklch(51% 0.17 42);
+  /* Hachurado oficial dos gráficos (29/11/2026): o que ainda não chegou ou ainda está com a IA. */
+  --hatch: repeating-linear-gradient(135deg, rgb(16 16 40 / 0.12) 0 1px, transparent 1px 5px);
   --control-height-sm: 44px;
 }
 

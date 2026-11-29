@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { NotificationPopover } from "@/components/notification-popover";
+import { SegmentedIndicator } from "@/components/lite/vivo";
 import { useSidebar } from "@/components/ui/sidebar";
 
 import styles from "./painel.module.css";
@@ -32,19 +33,16 @@ function greeting(now: Date) {
   return hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 }
 
+/** Período com o fundo que desliza até a opção (Painel vivo, 29/11/2026; estudo "Tab indicator" de microinteractions.dev). */
 function Segment({ label, items, active, onSelect, className }: { label: string; items: HeaderOption[]; active: string; onSelect?: (value: string) => void; className?: string }) {
   return (
-    <div role="group" aria-label={label} className={`${styles.segment} ${className ?? ""}`}>
-      {items.map((item) => {
-        const current = item.value === active;
-        const cls = `${styles.segbtn} ${current ? styles.segbtnOn : ""}`;
-        return onSelect ? (
-          <button key={item.value} type="button" className={cls} aria-pressed={current} onClick={() => onSelect(item.value)}>{item.label}</button>
-        ) : (
-          <Link key={item.value} href={item.href} className={cls} aria-current={current ? "true" : undefined}>{item.label}</Link>
-        );
-      })}
-    </div>
+    <SegmentedIndicator
+      label={label}
+      options={items.map((item) => ({ value: item.value, label: item.label, href: item.href }))}
+      active={active}
+      onSelect={onSelect}
+      className={`${styles.segment} ${className ?? ""}`}
+    />
   );
 }
 
