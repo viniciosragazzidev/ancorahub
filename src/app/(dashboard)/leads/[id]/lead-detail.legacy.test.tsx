@@ -276,26 +276,20 @@ describe("perfil do lead com a chave desligada", () => {
     // Na moldura real, o AppShell liga o provider da pele do diretor; as peças compartilhadas leem a chave dele.
     const { container } = render(<NuqsTestingAdapter><ArcScopeProvider enabled>{tree}</ArcScopeProvider></NuqsTestingAdapter>);
     fixtures.liteStyle.current = false;
+    // Perfil 1:1 (28/11/2026): nome no topo, faixa de números, linha do tempo e abas, dados ao lado.
     expect(container.querySelector('[data-skin="diretor"]')).not.toBeNull();
-    expect(screen.getByTestId("dashboard-header")).toHaveTextContent("Perfil do lead");
-    expect(screen.getByRole("heading", { level: 2, name: "Maria Nova" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Maria Nova" })).toBeInTheDocument();
     expect(screen.getAllByText("Em atendimento").length).toBeGreaterThan(0);
-    expect(screen.getByRole("tab", { name: "Atendimento" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab", { name: "Linha do tempo" }).length).toBeGreaterThan(0);
     expect(screen.getByRole("tab", { name: /Documentos/ })).toBeDisabled();
-    expect(screen.getByRole("tab", { name: "Tarefas (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Tarefas/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Dados do lead" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Conversas/ })).toHaveAttribute("href", `/conversas?leadId=${fixtures.lead.id}&draft=broker_intro`);
-    expect(screen.getByRole("heading", { name: "Dados da empresa (PME)" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Origem Meta Ads" })).toBeInTheDocument();
-    expect(container.textContent).toContain("Painel de supervisão e gestão");
-    // Peças compartilhadas no visual Lite: rótulos em sentence case e sem caixa alta.
-    for (const label of ["Status do SLA", "Responsável", "Tarefas no lead"]) {
-      for (const element of screen.getAllByText(label)) expect(element.className).not.toMatch(/uppercase/);
-    }
+    expect(screen.getByRole("heading", { name: "Origem e campanha" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Abrir conversa/ })).toHaveAttribute("href", `/conversas?leadId=${fixtures.lead.id}&draft=broker_intro`);
+    expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
+    expect(container.textContent).toContain("Redistribuir para outro corretor");
     expect(screen.getByText("Próxima ação").className).not.toMatch(/uppercase/);
     expect(container.textContent).toContain("Excluir");
-    // Contrato: sem título da página repetido no corpo e sem caixa alta nas peças Lite.
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   }, 30_000);
 });
 
@@ -314,7 +308,7 @@ describe("perfil do lead no Lite para papéis do modo normal que não são diret
       const { container } = render(<NuqsTestingAdapter><ArcScopeProvider enabled>{tree}</ArcScopeProvider></NuqsTestingAdapter>);
       expect(container.querySelector('[data-skin="diretor"]')).not.toBeNull();
       // Marketing de outra unidade vê o nome mascarado, como no legado; o título do perfil existe nos dois casos.
-      expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole("heading", { level: 1 }).length).toBeGreaterThan(0);
       expect(screen.queryByRole("button", { name: /Excluir lead/ })).not.toBeInTheDocument();
       expect(container.textContent).not.toContain("Excluir lead");
     }, 30_000);

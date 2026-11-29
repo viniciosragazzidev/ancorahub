@@ -42,7 +42,9 @@ import { StartServiceButton } from "./start-service-button";
 import { MarkLeadInServiceButton } from "@/features/leads/components/mark-lead-in-service-button";
 import { canDirectorMarkLeadInService } from "@/features/leads/director-service-start";
 import { SupervisionPanel } from "./supervision-panel";
-import { DirectorLiteLeadDetail } from "./director-lite-lead-detail";
+import { LeadPerfil1a1 } from "./lead-perfil-1a1";
+import { isOutsideManagerScope } from "@/features/manager-scope/manager-routes";
+import type { TimelineEvent } from "./lead-perfil-1a1-client";
 import { LeadJourneyCard } from "@/features/lead-journey/components/lead-journey-card";
 import { getLeadJourneyRow } from "@/features/lead-journey/queries";
 import litePageStyles from "../leads-lite-page.module.css";
@@ -227,6 +229,9 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
       productName: schema.carrierPlans.name,
       // The plantão that handed the lead out ("PME", "PRESENCIAL TARDE").
       dutyScheduleName: schema.unitDutySchedules.name,
+      // Perfil 1:1 (28/11/2026): 1º contato e fila na faixa e nos dados do lead.
+      firstContactAt: schema.leads.firstContactAt,
+      queueName: sql<string | null>`(select ${schema.leadQueues.name} from ${schema.leadQueues} where ${schema.leadQueues.id} = ${schema.leads.queueId} and ${schema.leadQueues.tenantId} = ${schema.leads.tenantId} limit 1)`,
     })
     .from(schema.leads)
     .leftJoin(schema.user, eq(schema.leads.corretorId, schema.user.id))
@@ -717,11 +722,89 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
       hasCompletedSale: lead.status === "converted",
       firstContactCompleted: lead.status !== "new" && lead.status !== "distributed",
     }, context.role, context.jobTitle);
+    // Perfil 1:1 (28/11/2026): mensagens recentes do WhatsApp e cotações para a linha do tempo e a faixa de números.
+    const [recentMessages, quotesCountRows] = await Promise.all([
+      hasPermission(context.role, "acessar_conversas") && !shouldMask
+        ? getDatabase().select({ id: schema.whatsappMessages.id, body: schema.whatsappMessages.body, direction: schema.whatsappMessages.direction, sentAt: schema.whatsappMessages.sentAt, senderRole: schema.whatsappMessages.senderRole, mediaKind: schema.whatsappMessages.mediaKind })
+          .from(schema.whatsappMessages)
+          .where(and(eq(schema.whatsappMessages.tenantId, context.tenantId), eq(schema.whatsappMessages.leadId, lead.id), notStatusBroadcastSql(schema.whatsappMessages.messageId), sql`not (${schema.whatsappMessages.mediaKind} is null and lower(trim(coalesce(${schema.whatsappMessages.body}, ''))) in ('', '[text]'))`))
+          .orderBy(desc(schema.whatsappMessages.sentAt))
+          .limit(60)
+          .catch(() => [])
+        : Promise.resolve([]),
+      getDatabase().select({ total: sql<number>`count(*)::int` }).from(schema.quotes).where(and(eq(schema.quotes.tenantId, context.tenantId), eq(schema.quotes.leadId, lead.id))).catch(() => [{ total: 0 }]),
+    ]);
+    const datedMessages = recentMessages.filter((message) => message.sentAt);
+    const lastMsg = datedMessages[0];
+    const messageEvents: TimelineEvent[] = datedMessages.map((message) => {
+      const out = isOutboundMessage(message.direction);
+      return {
+        id: `wa-${message.id}`,
+        type: "msg",
+        label: out ? (message.senderRole === "assistant" ? "Atendente virtual" : (lead.corretorNome ?? "Equipe")) : lead.nome,
+        text: message.body || (message.mediaKind === "audio" ? "Áudio" : message.mediaKind ? "Anexo" : ""),
+        at: new Date(message.sentAt as Date | string).toISOString(),
+        by: null,
+        dir: out ? "out" : "in",
+      };
+    });
+    const interactionLabel: Record<string, { type: TimelineEvent["type"]; label: string }> = {
+      status_change: { type: "stage", label: "Etapa" },
+      service_started: { type: "stage", label: "Atendimento iniciado" },
+      note: { type: "note", label: "Nota" },
+      system_alert: { type: "system", label: "Aviso do sistema" },
+      document_upload: { type: "doc", label: "Documento enviado" },
+      document_review: { type: "doc", label: "Documento revisado" },
+      quote_generated: { type: "quote", label: "Cotação" },
+      whatsapp_msg: { type: "msg", label: "WhatsApp" },
+    };
+    const interactionEvents: TimelineEvent[] = interactions
+      // As mensagens vêm do WhatsApp; o registro antigo de mensagem só entra quando não há conversa carregada.
+      .filter((interaction) => interaction.tipo !== "whatsapp_msg" || datedMessages.length === 0)
+      .map((interaction) => {
+        const kind = interactionLabel[interaction.tipo] ?? { type: "system" as const, label: "Registro" };
+        const assignment = kind.type === "system" && /atribu|distribu|redistribu/i.test(interaction.conteudo ?? "");
+        return {
+          id: `int-${interaction.id}`,
+          type: assignment ? "assign" : kind.type,
+          label: assignment ? "Atribuição" : kind.label,
+          text: interaction.conteudo ?? "",
+          at: new Date(interaction.createdAt).toISOString(),
+          by: interaction.userName ?? null,
+        };
+      });
+    const taskEvents: TimelineEvent[] = tasks.map((task) => ({
+      id: `task-${task.id}`,
+      type: "task",
+      label: task.completedAt ? "Tarefa concluída" : "Tarefa criada",
+      text: `${task.title}${task.dueAt && !task.completedAt ? ` · prazo ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(task.dueAt).replace(",", " às")}` : ""}`,
+      at: (task.completedAt ?? task.createdAt).toISOString(),
+      by: task.assigneeName ?? null,
+    }));
+    // Gestor de unidade (10/11): não abre /leads nem /conversas; o voltar leva para a Equipe.
+    const unitManager = isOutsideManagerScope(context.role, context.jobTitle);
+    const timelineEvents = [...messageEvents, ...interactionEvents, ...taskEvents].sort((left, right) => right.at.localeCompare(left.at));
+    const openTasks = tasks.filter((task) => !task.completedAt);
+    const nextOpenTask = [...openTasks].sort((left, right) => (left.dueAt?.getTime() ?? Infinity) - (right.dueAt?.getTime() ?? Infinity))[0] ?? null;
     return (
       <>
-        <DashboardHeader breadcrumb="Operação comercial" title="Perfil do lead" summary={lead.nome} />
         <main className={litePageStyles.page}>
-          <DirectorLiteLeadDetail
+          <LeadPerfil1a1
+            now={new Date(getCurrentTimestamp())}
+            temperature={qualDetails?.status ?? lead.qualificationStatus ?? null}
+            queueName={lead.queueName ?? null}
+            dutyScheduleName={lead.dutyScheduleName ?? null}
+            firstContactAt={lead.firstContactAt ?? null}
+            assignedAt={lead.assignedAt ?? null}
+            lastMessage={lastMsg ? { at: new Date(lastMsg.sentAt as Date | string), fromClient: !isOutboundMessage(lastMsg.direction) } : null}
+            nextTask={nextOpenTask ? { title: nextOpenTask.title, dueAt: nextOpenTask.dueAt } : null}
+            quotesCount={quotesCountRows[0]?.total ?? 0}
+            events={timelineEvents}
+            canWriteNote={!shouldMask}
+            isManagement={isManagement}
+            whatsappHref={canSeePersonalData ? buildWhatsAppUrl(lead.telefone, "") : null}
+            backHref={unitManager ? "/equipe" : "/leads"}
+            backLabel={unitManager ? "Equipe" : "Leads"}
             lead={{
               id: lead.id,
               nome: lead.nome,
@@ -770,7 +853,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
             defaultTab={defaultLeadTab}
             documentsCount={leadDocs.length}
             openTasksCount={tasks.filter((t) => !t.completedAt).length}
-            canAccessConversas={hasPermission(context.role, "acessar_conversas")}
+            canAccessConversas={hasPermission(context.role, "acessar_conversas") && !unitManager}
             sla={{
               urgent: slaUrgent,
               label: lead.status === "distributed" ? `SLA: ${remainingMinutes > 0 ? `expira em ${remainingMinutes}min` : "expirado"}` : "SLA em acompanhamento",
