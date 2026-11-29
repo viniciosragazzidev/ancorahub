@@ -3,7 +3,8 @@
  * (https://claude.ai/artifact/9pw91oyCcjn9V48jtktM8f): Situações, Mensagens, Fluxo de atendimento, Fluxos de WhatsApp
  * e Materiais das operadoras. Direção limpa: fundo branco, cartões sem sombra, borda fraca, Inter 400/500.
  */
-.page {
+/* Os apelidos valem também nas peças usadas dentro das gavetas, que abrem num portal fora de .page. */
+.page, .block, .sheetActions, .note, .btn, .option, .badge {
   --e-line: var(--border, rgb(16 16 40 / 0.08));
   --e-muted: var(--surface-muted, #f8f8f9);
   --e-fg: var(--foreground, #0b0b12);
@@ -11,6 +12,8 @@
   --e-fg3: var(--text-muted, #666674);
   --e-action: var(--chat-action, oklch(62% 0.2 255));
   --e-action-soft: var(--chat-action-soft, oklch(62% 0.2 255 / 0.1));
+}
+.page {
   display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1040px; margin-inline: auto;
   color: var(--e-fg); letter-spacing: -0.01em; font-size: 14px; line-height: 1.45;
 }
@@ -27,7 +30,7 @@
 /* Cartão */
 .card { border: 1px solid var(--e-line); border-radius: 24px; background: var(--surface, #ffffff); overflow: hidden; }
 .head { display: flex; align-items: center; gap: 12px; padding: 18px 20px 14px; flex-wrap: wrap; }
-.headText { flex: 1 1 auto; min-width: 0; }
+.headText { flex: 1 1 0; min-width: 0; }
 .title { margin: 0; font-size: 16px; font-weight: 500; }
 .desc { margin: 2px 0 0; font-size: 14px; color: var(--e-fg3); }
 .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
