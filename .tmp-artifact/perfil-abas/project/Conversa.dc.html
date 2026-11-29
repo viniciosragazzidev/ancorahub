@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Aba Conversa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+.gx{--surface:#fff;--surface-muted:#f1f1f5;--foreground:#0b0b12;--text-secondary:#4b4b59;--text-muted:#666674;--border:rgb(16 16 40 / .08);--action:oklch(62% .2 255);--action-soft:oklch(62% .2 255 / .1);--action-text:oklch(48% .2 258);--success:#0f7a4d;--warning:#a15c00;--danger:#d4263a;font-family:Inter,system-ui,sans-serif;color:var(--foreground);background:#fff;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+.gx *{box-sizing:border-box}.num{font-variant-numeric:tabular-nums}
+.card{display:flex;flex-direction:column;gap:14px;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:1.5rem}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.t{margin:0;font-size:16px;font-weight:500}.m{margin:0;font-size:12px;color:var(--text-muted);line-height:1.5}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:9999px;border:0;font:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+.pri{background:var(--action);color:#fff}.qu{background:#fff;border:1px solid var(--border);color:var(--foreground)}.sm{min-height:36px;padding:0 14px}
+.badge{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:var(--surface-muted);color:var(--text-secondary);white-space:nowrap}
+.good{background:color-mix(in oklab,var(--success) 10%,white);color:var(--success)}.warn{background:color-mix(in oklab,var(--warning) 10%,white);color:var(--warning)}.bad{background:color-mix(in oklab,var(--danger) 9%,white);color:var(--danger)}.info{background:var(--action-soft);color:var(--action-text)}
+.seg{display:inline-flex;padding:3px;border-radius:9999px;background:var(--surface-muted);border:1px solid var(--border)}.sb{min-height:38px;padding:0 14px;border:1px solid transparent;border-radius:9999px;background:transparent;font:inherit;font-size:14px;font-weight:500;color:var(--text-muted)}.on{background:#fff;color:var(--foreground);border-color:var(--border)}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 12px 6px 8px;border-radius:9999px}
+.chk{display:grid;place-items:center;width:28px;height:28px;margin:8px;border-radius:9999px;border:1.5px solid rgb(16 16 40 / .25);background:#fff;flex:none}
+.body{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.rt{font-size:14px;font-weight:500}.rm{font-size:12px;color:var(--text-muted)}
+.av{display:grid;place-items:center;width:36px;height:36px;border-radius:9999px;background:var(--surface-muted);font-size:12px;font-weight:500;color:var(--text-secondary);flex:none}
+.di{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--surface-muted);color:var(--text-secondary);flex:none}
+.dr{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid rgb(16 16 40 / .06)}
+.bar{height:6px;border-radius:9999px;background:var(--surface-muted);overflow:hidden}.bar span{display:block;height:100%;width:33%;background:var(--success);border-radius:9999px}
+.drop{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px dashed rgb(16 16 40 / .16);border-radius:1.25rem}
+.in{min-height:44px;padding:0 16px;border-radius:9999px;border:1px solid var(--border);background:var(--surface-muted);font:inherit;font-size:14px;width:100%}
+.thread{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:1.25rem;background:var(--surface-muted)}
+.bub{display:flex;flex-direction:column;gap:4px;max-width:78%;padding:9px 12px 7px;border-radius:16px;background:#fff;font-size:14px;line-height:1.45}.out{align-self:flex-end;background:var(--action-soft)}.bt{align-self:flex-end;font-size:12px;color:var(--text-muted)}
+.menu{width:300px;padding:8px;border-radius:1.5rem;background:#fff;border:1px solid var(--border);box-shadow:0 16px 40px rgb(16 16 40 / .14)}
+.mg{display:flex;flex-direction:column;gap:2px;padding:4px 0}.mg+.mg{border-top:1px solid var(--border)}.mt{margin:4px 12px 2px;font-size:12px;color:var(--text-muted)}
+.mi{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9999px;font-size:14px}.danger .mi{color:var(--danger)}
+.aib{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--border)}.chip{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:9999px;border:1px solid var(--border);font-size:12px;color:var(--text-secondary)}
+.co{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:var(--surface-muted)}
+.person{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:1.25rem}
+</style>
+</helmet>
+<div class="gx" style="width:800px;min-height:460px;padding:24px;display:flex;flex-direction:column;gap:16px">
+<section class="card"><div class="head"><p class="t">Conversa no WhatsApp <span class="m num">2</span></p><a href="#conversas" class="pill pri sm" style="text-decoration:none">Abrir na Conversas</a></div>
+<div class="thread"><div class="bub out"><span>Perfeito, Mariana! Vou montar a cotação para vocês três e te mando amanhã.</span><span class="bt num">27/11 às 18:31 · Vitória Augusto</span></div><div class="bub"><span>Oi! A carência para parto é de quanto tempo nessa Amil?</span><span class="bt num">28/11 às 09:12</span></div></div>
+<p class="m">Últimas mensagens. Para responder, abra na Conversas.</p></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":800,"height":460}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
