@@ -6,7 +6,7 @@
 .gx {
   --p-background: #ffffff; /* fundo branco em todas as rotas, como a Conversas (28/11/2026) */
   --p-surface: #fff;
-  --p-surface-muted: #f1f1f5;
+  --p-surface-muted: #f8f8f9;
   --p-foreground: #0b0b12;
   --p-text-secondary: #4b4b59;
   --p-text-muted: #666674;
