@@ -70,7 +70,10 @@
 .avBtn:hover { background: color-mix(in oklab, var(--surface) 70%, transparent); }
 
 /* ------------------------------------------------------------------ painel */
-.panel { width: 224px; flex: none; min-width: 0; display: flex; flex-direction: column; background: #ffffff; border-right: 1px solid rgb(16 16 40 / 0.05); }
+.panel {
+  width: 224px; flex: none; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: #ffffff; border-right: 1px solid rgb(16 16 40 / 0.05);
+  transition: width var(--duration-fast, 160ms) var(--ease-smooth-out, cubic-bezier(0.16, 1, 0.3, 1)), opacity var(--duration-fast, 160ms) ease, border-right-width var(--duration-fast, 160ms) ease, visibility 0s;
+}
 .ph { display: flex; align-items: center; gap: 8px; height: 56px; flex: none; padding: 0 8px 0 12px; }
 .tenant { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
 .tenant > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -116,7 +119,31 @@
 
 /* Grupo de uma página só (Início, Conversas): só o rail, sem painel (29/11/2026). */
 :global([data-slot="sidebar-wrapper"]):has(.root [data-solo]) { --sidebar-width: 80px !important; }
-.wrap[data-solo] .panel { display: none; }
+/* A gaveta fecha encolhendo junto com a largura do menu (o conteúdo é cortado, não reflui) e abre do mesmo jeito. */
+.wrap[data-solo] .panel {
+  width: 0; opacity: 0; border-right-width: 0; visibility: hidden; pointer-events: none;
+  transition: width var(--duration-fast, 160ms) var(--ease-smooth-out, cubic-bezier(0.16, 1, 0.3, 1)), opacity var(--duration-instant, 120ms) ease, border-right-width var(--duration-fast, 160ms) ease, visibility 0s linear var(--duration-fast, 160ms);
+}
+@media (min-width: 768px) { .panel > * { min-width: 224px; } }
+
+/* Troca de grupo no rail: as seções e os itens da gaveta entram em sequência curta (28/11/2026 → 29/11/2026). */
+@keyframes salteItemIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.group > .sec, .group > .it { animation: salteItemIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.group > :nth-child(2) { animation-delay: 20ms; }
+.group > :nth-child(3) { animation-delay: 45ms; }
+.group > :nth-child(4) { animation-delay: 70ms; }
+.group > :nth-child(5) { animation-delay: 95ms; }
+.group > :nth-child(6) { animation-delay: 120ms; }
+.group > :nth-child(7) { animation-delay: 140ms; }
+.group > :nth-child(n + 8) { animation-delay: 160ms; }
+@media (prefers-reduced-motion: reduce) {
+  .panel, .wrap[data-solo] .panel { transition: none; }
+  .group > .sec, .group > .it { animation: none; }
+}
+:global(html[data-interface-motion="off"]) .panel,
+:global(html[data-interface-motion="off"]) .wrap[data-solo] .panel { transition: none; }
+:global(html[data-interface-motion="off"]) .group > .sec,
+:global(html[data-interface-motion="off"]) .group > .it { animation: none; }
 .superPop { display: flex; flex-direction: column; gap: 8px; width: 240px; padding: 8px; border-radius: var(--radius-panel); }
 
 /* Recolhido: só o rail (o painel some). */
