@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import { TeamInviteSection } from "../team-invite-section";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
-import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
-import { TeamInviteLite } from "../_components/team-invite-lite";
+import { isCustomRolesEnabled } from "@/features/custom-roles/service";
+import { getPendingInvites } from "@/features/team/pending-invites";
+import { Invite1a1 } from "../_components/invite-1a1";
 
 export default async function CreateTeamMemberPage() {
   const context = await getRequiredTenantContext();
@@ -20,21 +21,28 @@ export default async function CreateTeamMemberPage() {
     .where(eq(schema.branches.tenantId, context.tenantId));
 
   if (await isDirectorLitePageOnServer(context, "/equipe/convidar")) {
+    // Convidar 1:1 (28/11/2026): formulário em seções e os convites pendentes ao lado.
+    const [invites, customRoles] = await Promise.all([
+      getPendingInvites(context).catch((error) => {
+        console.error("[equipe/convidar] convites pendentes indisponíveis", error instanceof Error ? error.message : error);
+        return [];
+      }),
+      context.role === "director"
+        ? isCustomRolesEnabled(context.tenantId).then((enabled) => enabled
+          ? getDatabase().select({ id: schema.customRoles.id, name: schema.customRoles.name, scope: schema.customRoles.scope }).from(schema.customRoles).where(and(eq(schema.customRoles.tenantId, context.tenantId), eq(schema.customRoles.status, "active"))).orderBy(asc(schema.customRoles.name))
+          : []).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    const visibleBranches = context.role === "manager" && context.branchId ? branches.filter((branch) => branch.id === context.branchId) : branches;
     return (
-      <>
-        <DashboardHeader breadcrumb="Gestão de equipe" title="Criar membro" />
-        <main className={litePage.stack}>
-          <section className={`arc-venancor ${litePage.card} ${litePage.narrow}`} data-skin="diretor" aria-labelledby="convidar-titulo">
-            <div className={litePage.cardHead}>
-              <h2 id="convidar-titulo" className={litePage.sectionTitle}>Novo funcionário</h2>
-              <p className={litePage.muted}>
-                {context.role === "director" ? "Você pode criar diretores, gestores e corretores." : "Você pode criar apenas corretores."} A senha é criada pelo colaborador no primeiro acesso.
-              </p>
-            </div>
-            <TeamInviteLite branches={branches} canInviteManager={context.role === "director"} canInviteDirector={context.role === "director"} />
-          </section>
-        </main>
-      </>
+      <Invite1a1
+        branches={visibleBranches}
+        canInviteManager={context.role === "director"}
+        canInviteDirector={context.role === "director"}
+        customRoles={customRoles}
+        invites={invites}
+        renderedAt={new Date().toISOString()}
+      />
     );
   }
 

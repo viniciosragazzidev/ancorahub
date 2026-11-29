@@ -1,18 +1,20 @@
 "use client";
 
 /**
- * Equipe › Pós-venda no Lite (24/11): Visão geral (números, funil, regra, dia, alertas), Corretores (tabela +
- * painel com os leads), Leads (lista filtrável com a conversa no painel), Campanhas e Automações (com "O que sai
- * hoje"). Tudo sai de uma lista de pesquisas do período; os filtros não voltam ao servidor.
+ * Equipe › Pós-venda 1:1 (28/11/2026, artifact "Equipe", prancheta Pós-venda): título com o período e "Nova
+ * campanha" como único primário, faixa de quatro números, seções em pílula (Visão geral, Corretores, Leads,
+ * Campanhas, Automações), auditoria por corretor em tabela com a gaveta do corretor (e dela a conversa do lead),
+ * campanhas recentes como lista e a campanha nova numa gaveta. A régua automática e a regra R0 continuam como
+ * estavam: só a direção altera. Tudo sai de uma lista de pesquisas do período; os filtros não voltam ao servidor.
  */
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { LiteActionButton, LiteMenu, LiteSelect } from "@/components/lite/controls";
-import { LiteSidePanel } from "@/components/lite/data/side-panel";
-import form from "@/components/lite/page/lite-form.module.css";
+import { DotsIcon, PlMenu, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
+import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
 import page from "@/components/lite/page/lite-page.module.css";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ComercialPage, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
 import {
   createPostSaleCampaignAction,
   duplicatePostSaleCampaignAction,
@@ -30,6 +32,7 @@ import {
   postSaleByBroker,
   postSaleByDay,
   postSaleByRule,
+  sortPostSaleSurveys,
   summarizePostSaleSurveys,
   type BrokerBreakdown,
   type PostSaleListFilters,
@@ -38,10 +41,12 @@ import {
 import { R0_DEFAULTS } from "@/features/post-sale-audit/r0-rules";
 import { POST_SALE_EXCLUSION_LABELS, type PostSaleAudience, type PostSaleExclusionReason } from "@/features/post-sale-audit/rules";
 import { POST_SALE_WAHA_OPENING_DEFAULT } from "@/features/post-sale-audit/template-contract";
+import { cn } from "@/lib/utils";
 
+import t from "../_components/team-1a1.module.css";
+import x from "../_components/equipe-sec-1a1.module.css";
 import { PostSaleAutoRules } from "./post-sale-auto-rules";
-import { PostSaleBrokerPanel, PostSaleBrokers } from "./post-sale-brokers";
-import { PostSaleLeadPanel } from "./post-sale-lead-panel";
+import { PostSaleChips, PostSaleLeadPanel, PostSaleStageBadge } from "./post-sale-lead-panel";
 import { PostSaleLeads } from "./post-sale-leads";
 import { PostSaleOverview } from "./post-sale-overview";
 import { PostSaleR0Settings } from "./post-sale-r0-settings";
@@ -55,12 +60,18 @@ type AudienceKind = "broker" | "queue" | "period" | "leadIds";
 type Preview = Awaited<ReturnType<typeof previewPostSaleAudienceAction>>;
 type Panel = { kind: "broker"; broker: BrokerBreakdown } | { kind: "lead"; row: PostSaleSurveyRow; from?: BrokerBreakdown } | null;
 
+const PAGE_SIZE = 20;
+const BROKER_COLUMNS = "minmax(0,2fr) 70px 90px 140px 90px minmax(0,1.4fr) minmax(0,1.3fr)";
+const fmt = (value: number) => value.toLocaleString("pt-BR");
+
 function dayKey(date = new Date()) {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 10);
 }
 
-const count = "text-xs tabular-nums text-muted-foreground";
+function plural(count: number, one: string, many: string) {
+  return `${fmt(count)} ${count === 1 ? one : many}`;
+}
 
 export function PostSaleWorkspace({ initialData, initialAudience, initialPreview, initialFeedback, initialTab = "visao-geral", initialRespondedOnly = false }: {
   initialTab?: PostSaleTab;
@@ -77,6 +88,7 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
   const [filters, setFilters] = useState<PostSaleListFilters>(initialRespondedOnly ? { ...EMPTY_POST_SALE_FILTERS, stage: "responded" } : EMPTY_POST_SALE_FILTERS);
   const [panel, setPanel] = useState<Panel>(null);
   const [periodError, setPeriodError] = useState("");
+  const [campaignOpen, setCampaignOpen] = useState(Boolean(initialAudience || initialPreview || initialFeedback));
   const [busy, startTransition] = useTransition();
 
   const surveys = data.surveys;
@@ -85,6 +97,8 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
   const days = useMemo(() => postSaleByDay(surveys, data.periodDays), [surveys, data.periodDays]);
   const brokers = useMemo(() => postSaleByBroker(surveys), [surveys]);
   const enabledAutomations = data.autoRules.rules.filter((rule) => rule.enabled).length + (data.r0.enabled ? 1 : 0);
+  const sent = surveys.filter((row) => row.sentAt).length;
+  const answered = surveys.filter((row) => row.lastReplyAt).length;
 
   /** Troca a aba sem recarregar a página e deixa a URL em `?aba=` (dá para voltar ou mandar o link). */
   function changeTab(value: string) {
@@ -123,33 +137,50 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
   const brokerRows = panel?.kind === "broker" ? surveys.filter((row) => (row.brokerId ?? "sem-corretor") === panel.broker.brokerId) : [];
   const panelTitle = panel?.kind === "broker" ? panel.broker.brokerName : panel?.kind === "lead" ? panel.row.leadName : "";
   const panelDescription = panel?.kind === "broker"
-    ? `${panel.broker.leads.toLocaleString("pt-BR")} ${panel.broker.leads === 1 ? "lead" : "leads"} em pós-venda nos últimos ${data.periodDays} dias`
+    ? `${plural(panel.broker.leads, "lead", "leads")} em pós-venda nos últimos ${data.periodDays} dias`
     : panel?.kind === "lead" ? `${panel.row.brokerName ?? "Sem corretor"} · ${postSaleRuleLabel(panel.row.ruleKey)}` : undefined;
   const showPeriod = tab !== "campanhas" && tab !== "automacoes";
+  const tabCounts: Partial<Record<PostSaleTab, string>> = {
+    corretores: fmt(brokers.length),
+    leads: fmt(surveys.length),
+    campanhas: data.campaigns.length ? fmt(data.campaigns.length) : undefined,
+    automacoes: `${enabledAutomations} ${enabledAutomations === 1 ? "ligada" : "ligadas"}`,
+  };
 
   return (
-    <div className={`arc-venancor ${page.stack}`} data-slot="post-sale-page">
-      <Tabs value={tab} onValueChange={changeTab} variant="segment" className="min-w-0 gap-4">
-        <div className={styles.cardHeadRow}>
-          <div className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <TabsList aria-label="Seções do pós-venda" className="w-max">
-              <TabsTrigger value="visao-geral">{POST_SALE_TAB_LABELS["visao-geral"]}</TabsTrigger>
-              <TabsTrigger value="corretores">{POST_SALE_TAB_LABELS.corretores}<span className={count}>{brokers.length}</span></TabsTrigger>
-              <TabsTrigger value="leads">{POST_SALE_TAB_LABELS.leads}<span className={count}>{surveys.length}</span></TabsTrigger>
-              <TabsTrigger value="campanhas">{POST_SALE_TAB_LABELS.campanhas}</TabsTrigger>
-              <TabsTrigger value="automacoes">{POST_SALE_TAB_LABELS.automacoes}<span className={count}>{enabledAutomations} {enabledAutomations === 1 ? "ligada" : "ligadas"}</span></TabsTrigger>
-            </TabsList>
-          </div>
+    <ComercialPage
+      title="Pós-venda"
+      summary={`${plural(sent, "pesquisa enviada", "pesquisas enviadas")} e ${plural(answered, "respondida", "respondidas")} nos últimos ${data.periodDays} dias`}
+      actions={(
+        <div className={x.headActions}>
           {showPeriod ? (
-            <div className={page.selectNarrow}>
+            <div className={x.period}>
               <LiteSelect label="Período" hideLabel value={String(data.periodDays)} onChange={changePeriod} options={[{ value: "7", label: "7 dias" }, { value: "30", label: "30 dias" }, { value: "90", label: "90 dias" }]} />
             </div>
           ) : null}
+          <button type="button" className={cn(cm.pill, cm.primary)} onClick={() => { changeTab("campanhas"); setCampaignOpen(true); }}>Nova campanha</button>
         </div>
-        {busy && showPeriod ? <p className={page.muted} role="status">Atualizando o período…</p> : null}
-        {periodError ? <p className={page.muted} role="alert">{periodError}</p> : null}
+      )}
+    >
+      <StatStrip label="Números do período" items={[
+        { label: "Enviadas", value: fmt(summary.sent), detail: `${fmt(summary.delivered)} entregues` },
+        { label: "Respondidas", value: fmt(summary.responded), detail: summary.responseRate === null ? "sem envios ainda" : `${summary.responseRate}% de resposta` },
+        { label: "Nota média", value: summary.averageRating === null ? "Sem nota" : `${summary.averageRating.toLocaleString("pt-BR")}/5`, detail: plural(summary.ratingCount, "nota", "notas") },
+        { label: "Alertas abertos", value: fmt(summary.openAlerts), detail: "pedem retorno" },
+      ]} />
+      {busy && showPeriod ? <p className={cm.muted} role="status">Atualizando o período…</p> : null}
+      {periodError ? <p className={cm.muted} role="alert">{periodError}</p> : null}
 
-        <TabsContent value="visao-geral" className="min-w-0">
+      <div className={x.views} role="tablist" aria-label="Seções do pós-venda">
+        {POST_SALE_TABS.map((value) => (
+          <button key={value} type="button" role="tab" aria-selected={tab === value} className={x.view} onClick={() => changeTab(value)}>
+            {POST_SALE_TAB_LABELS[value]}{tabCounts[value] ? <span className={x.viewCount}>{tabCounts[value]}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {tab === "visao-geral" ? (
+        <div role="tabpanel" className="min-w-0">
           <PostSaleOverview
             summary={summary}
             rules={rules}
@@ -159,21 +190,30 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
             onFilter={showLeads}
             onAlertHandled={async () => { await refresh(); }}
           />
-        </TabsContent>
+        </div>
+      ) : null}
 
-        <TabsContent value="corretores" className="min-w-0">
-          <PostSaleBrokers brokers={brokers} onOpen={(broker) => setPanel({ kind: "broker", broker })} />
-        </TabsContent>
+      {tab === "corretores" ? <BrokersTable brokers={brokers} onOpen={(broker) => setPanel({ kind: "broker", broker })} /> : null}
 
-        <TabsContent value="leads" className="min-w-0">
+      {tab === "leads" ? (
+        <div role="tabpanel" className="min-w-0">
           <PostSaleLeads rows={surveys} filters={filters} onFiltersChange={setFilters} onOpen={(row) => setPanel({ kind: "lead", row })} periodDays={data.periodDays} />
-        </TabsContent>
+        </div>
+      ) : null}
 
-        <TabsContent value="campanhas" className="min-w-0">
-          <PostSaleCampaigns data={data} initialAudience={initialAudience} initialPreview={initialPreview} initialFeedback={initialFeedback} onChanged={async () => { await refresh(); router.refresh(); }} />
-        </TabsContent>
+      <PostSaleCampaigns
+        data={data}
+        showList={tab === "campanhas"}
+        formOpen={campaignOpen}
+        onFormOpenChange={setCampaignOpen}
+        initialAudience={initialAudience}
+        initialPreview={initialPreview}
+        initialFeedback={initialFeedback}
+        onChanged={async () => { await refresh(); router.refresh(); }}
+      />
 
-        <TabsContent value="automacoes" className="grid min-w-0 gap-4">
+      {tab === "automacoes" ? (
+        <div role="tabpanel" className="grid min-w-0 gap-4">
           <PostSaleToday canForce={data.r0.canEdit} />
           <details className={page.card}>
             <summary className={page.cellTitle} style={{ cursor: "pointer" }}>Como funciona a régua</summary>
@@ -188,25 +228,122 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
           <PostSaleHandoffSettings initial={data.handoff} onSaved={(handoff) => setData((current) => ({ ...current, handoff: { ...current.handoff, ...handoff } }))} />
           <PostSaleAutoRules initial={data.autoRules} queues={data.queues} branches={data.branches} brokers={data.brokers} onSaved={(rule) => setData((current) => ({ ...current, autoRules: { ...current.autoRules, rules: current.autoRules.rules.map((item) => item.key === rule.key ? rule : item) } }))} />
           {!data.r0.canEdit ? <p className={page.muted}>Só a direção pode alterar as automações.</p> : null}
-        </TabsContent>
-      </Tabs>
+        </div>
+      ) : null}
 
-      <LiteSidePanel open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }} title={panelTitle} description={panelDescription}>
-        {panel?.kind === "broker" ? <PostSaleBrokerPanel broker={panel.broker} rows={brokerRows} onOpenLead={(row) => setPanel({ kind: "lead", row, from: panel.broker })} /> : null}
+      <PlSheet open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }} title={panelTitle} description={panelDescription}>
+        {panel?.kind === "broker" ? <BrokerSheet broker={panel.broker} rows={brokerRows} onOpenLead={(row) => setPanel({ kind: "lead", row, from: panel.broker })} /> : null}
         {panel?.kind === "lead" ? (
           <div className={styles.panel}>
-            {panel.from ? <button type="button" className={page.cellLink} style={{ justifySelf: "start" }} onClick={() => setPanel({ kind: "broker", broker: panel.from! })}>Voltar para {panel.from.brokerName}</button> : null}
+            {panel.from ? <button type="button" className={x.back} onClick={() => setPanel({ kind: "broker", broker: panel.from! })}>Voltar para {panel.from.brokerName}</button> : null}
             <PostSaleLeadPanel key={panel.row.id} row={panel.row} />
           </div>
         ) : null}
-      </LiteSidePanel>
-    </div>
+      </PlSheet>
+    </ComercialPage>
   );
 }
 
-/** Campanha manual (público, prévia com exclusões, disparo) e campanhas recentes com "Reenviar as que falharam". */
-function PostSaleCampaigns({ data, initialAudience, initialPreview, initialFeedback, onChanged }: {
+/** Auditoria por corretor: uma linha por corretor com pesquisas no período; o clique abre a gaveta. */
+function BrokersTable({ brokers, onOpen }: { brokers: BrokerBreakdown[]; onOpen: (broker: BrokerBreakdown) => void }) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const needle = query.trim().toLocaleLowerCase("pt-BR");
+  const rows = brokers.filter((broker) => !needle || broker.brokerName.toLocaleLowerCase("pt-BR").includes(needle));
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const pageRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const alerts = (broker: BrokerBreakdown) => broker.openAlerts || broker.noContact ? (
+    <span className={x.chips}>
+      {broker.openAlerts ? <span className={cn(cm.badge, cm.bWarn)}>{broker.openAlerts} {broker.openAlerts === 1 ? "aberto" : "abertos"}</span> : null}
+      {broker.noContact ? <span className={cn(cm.badge, cm.bWarn)}>{broker.noContact} sem contato</span> : null}
+    </span>
+  ) : <span className={cm.muted}>Nenhum</span>;
+
+  return (
+    <section className={cm.card} aria-label="Auditoria por corretor" role="tabpanel">
+      <div className={cm.bar}>
+        <SearchField value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Buscar corretor" label="Buscar corretor" />
+      </div>
+      {rows.length === 0 ? (
+        <div className={cm.empty}><p className={cm.emptyTitle}>{brokers.length ? "Nenhum corretor encontrado" : "Nenhuma pesquisa no período"}</p><p className={cm.emptyText}>{brokers.length ? "Ajuste a busca." : "Quando as pesquisas saírem, cada corretor aparece aqui."}</p></div>
+      ) : (
+        <>
+          <div className={cm.desktopOnly}>
+            <ScrollArea orientation="horizontal">
+              <div className={t.tableMin} role="table" aria-label="Pós-venda por corretor">
+                <div className={cn(cm.row, cm.th)} role="row" style={{ gridTemplateColumns: BROKER_COLUMNS }}>
+                  <span role="columnheader">Corretor</span><span role="columnheader">Leads</span><span role="columnheader">Enviadas</span><span role="columnheader">Respondidas</span><span role="columnheader">Nota</span><span role="columnheader">Falou com o cliente?</span><span role="columnheader">Alertas</span>
+                </div>
+                {pageRows.map((broker) => (
+                  <div key={broker.brokerId} className={cm.row} role="row" tabIndex={0} style={{ gridTemplateColumns: BROKER_COLUMNS }} onClick={() => onOpen(broker)} onKeyDown={(event) => { if (event.key === "Enter") onOpen(broker); }}>
+                    <span role="cell" className={cm.t1}>{broker.brokerName}</span>
+                    <span role="cell" className={cm.num}>{fmt(broker.leads)}</span>
+                    <span role="cell" className={cm.num}>{fmt(broker.sent)}</span>
+                    <span role="cell" className={cm.num}>{fmt(broker.responded)}{broker.responseRate !== null ? <span className={cm.muted}> · {broker.responseRate}%</span> : null}</span>
+                    <span role="cell" className={cn(cm.num, broker.averageRating === null && cm.muted)}>{broker.averageRating === null ? "Sem nota" : `${broker.averageRating.toLocaleString("pt-BR")}/5`}</span>
+                    <span role="cell">{broker.contactedAnswered ? <span className={cm.badge}>{broker.contactedPercent}% sim · {broker.contactedYes} de {broker.contactedAnswered}</span> : <span className={cm.muted}>Sem resposta</span>}</span>
+                    <span role="cell">{alerts(broker)}</span>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </div>
+          <div className={cm.mobileOnly}>
+            {pageRows.map((broker) => (
+              <div key={broker.brokerId} className={cm.mRow} role="button" tabIndex={0} onClick={() => onOpen(broker)} onKeyDown={(event) => { if (event.key === "Enter") onOpen(broker); }}>
+                <div className={cm.mBody}><span className={cm.t1}>{broker.brokerName}</span><span className={cm.sub}>{fmt(broker.responded)} de {fmt(broker.sent)} responderam</span></div>
+                <div className={cm.mEnd}>{alerts(broker)}</div>
+              </div>
+            ))}
+          </div>
+          <ListFoot page={current} totalPages={totalPages} total={rows.length} pageSize={PAGE_SIZE} noun={rows.length === 1 ? "corretor" : "corretores"} onPage={setPage} label="Páginas de corretores" />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Gaveta do corretor: números dele e os leads em pós-venda; o lead abre a conversa na mesma gaveta. */
+function BrokerSheet({ broker, rows, onOpenLead }: { broker: BrokerBreakdown; rows: PostSaleSurveyRow[]; onOpenLead: (row: PostSaleSurveyRow) => void }) {
+  const sorted = sortPostSaleSurveys(rows);
+  return (
+    <>
+      <dl className={cn(cm.dl, cm.num)}>
+        <dt>Enviadas</dt><dd>{fmt(broker.sent)}</dd>
+        <dt>Respondidas</dt><dd>{fmt(broker.responded)}{broker.responseRate !== null ? ` (${broker.responseRate}%)` : ""}</dd>
+        <dt>Nota média</dt><dd>{broker.averageRating === null ? "Sem nota" : `${broker.averageRating.toLocaleString("pt-BR")}/5`}</dd>
+        <dt>Falou com o cliente</dt><dd>{broker.contactedAnswered ? `${broker.contactedYes} de ${broker.contactedAnswered} disseram sim` : "Sem resposta a essa pergunta"}</dd>
+        <dt>Alertas abertos</dt><dd>{fmt(broker.openAlerts)}</dd>
+        {broker.failed ? <><dt>Não saíram</dt><dd>{fmt(broker.failed)}</dd></> : null}
+      </dl>
+      <section aria-label={`Leads de ${broker.brokerName}`}>
+        <h3 className={x.h3}>Leads ({fmt(sorted.length)})</h3>
+        <ul className={cn(x.list, x.tgList)}>
+          {sorted.map((row) => (
+            <li key={row.id}>
+              <button type="button" className={x.leadBtn} onClick={() => onOpenLead(row)}>
+                <span style={{ minWidth: 0 }}>
+                  <span className={cm.t1}>{row.leadName}</span>
+                  <span className={cm.sub}>{postSaleRuleLabel(row.ruleKey)}{row.alertOpen ? " · alerta aberto" : ""}</span>
+                  {row.lastReplyAt ? <PostSaleChips row={row} limit={3} /> : null}
+                </span>
+                <PostSaleStageBadge row={row} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+/** Campanha manual (público, prévia com exclusões, disparo) numa gaveta, e campanhas recentes com "Reenviar as que falharam". */
+function PostSaleCampaigns({ data, showList, formOpen, onFormOpenChange, initialAudience, initialPreview, initialFeedback, onChanged }: {
   data: WorkspaceData;
+  showList: boolean;
+  formOpen: boolean;
+  onFormOpenChange: (open: boolean) => void;
   initialAudience?: PostSaleAudience;
   initialPreview?: Preview;
   initialFeedback?: string;
@@ -227,7 +364,8 @@ function PostSaleCampaigns({ data, initialAudience, initialPreview, initialFeedb
   const [draftAudience, setDraftAudience] = useState<PostSaleAudience | null>(null);
   const [leadIdsAudience, setLeadIdsAudience] = useState<PostSaleAudience | null>(initialAudience?.kind === "leadIds" ? initialAudience : null);
   const [testNote, setTestNote] = useState("");
-  const formRef = useRef<HTMLElement>(null);
+  const [listNote, setListNote] = useState("");
+  const formRef = useRef<HTMLDivElement>(null);
   const [busy, startTransition] = useTransition();
 
   /** Mexer no público solta o público copiado: vale o que está no formulário. */
@@ -262,7 +400,9 @@ function PostSaleCampaigns({ data, initialAudience, initialPreview, initialFeedb
       if (!created.ok) { setFeedback(created.error); return; }
       const started = await startPostSaleCampaignAction(created.data.id);
       if (!started.ok) { setFeedback(started.error); return; }
-      setFeedback(`Campanha iniciada. ${started.data.queued} mensagens na fila, ${started.data.skipped} ignoradas e ${started.data.failed} falhas.`);
+      const done = `Campanha iniciada. ${started.data.queued} mensagens na fila, ${started.data.skipped} ignoradas e ${started.data.failed} falhas.`;
+      setFeedback(done);
+      setListNote(done);
       setPreview(null);
       setDraftId(null);
       setDraftAudience(null);
@@ -285,7 +425,7 @@ function PostSaleCampaigns({ data, initialAudience, initialPreview, initialFeedb
     setFeedback("");
     startTransition(async () => {
       const result = await duplicatePostSaleCampaignAction(campaign.id);
-      if (!result.ok) { setFeedback(`${result.error} Nada foi copiado.`); return; }
+      if (!result.ok) { setListNote(`${result.error} Nada foi copiado.`); return; }
       const values = postSaleAudienceToForm(result.data.audience);
       setKind(values.kind);
       setBrokerId(values.kind === "broker" ? values.brokerId : "");
@@ -300,7 +440,7 @@ function PostSaleCampaigns({ data, initialAudience, initialPreview, initialFeedb
       setPreview(null);
       setTestNote("");
       setFeedback(`Rascunho "${result.data.name}" criado com o mesmo público e texto. Revise, veja a prévia e dispare.`);
-      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      onFormOpenChange(true);
       await onChanged();
     });
   }
@@ -320,82 +460,89 @@ function PostSaleCampaigns({ data, initialAudience, initialPreview, initialFeedb
   }
 
   return (
-    <div className={page.stack}>
-      <section ref={formRef} className={page.card} aria-labelledby="pos-venda-nova-campanha">
-        <div className={page.cardHead}>
-          <h2 id="pos-venda-nova-campanha" className={page.cardTitle}>Nova campanha</h2>
-          <p className={page.cardDescription}>Escolha o público e veja a prévia com as exclusões antes de disparar.</p>
+    <>
+      {showList ? (
+        <section className={cm.card} aria-labelledby="pos-venda-campanhas" role="tabpanel">
+          <div className={x.ch}>
+            <h2 id="pos-venda-campanhas" className={x.h2}>Campanhas recentes</h2>
+            <span className={x.chSub}>{plural(data.campaigns.length, "campanha", "campanhas")}</span>
+          </div>
+          {listNote ? <p className={x.empty} role="status">{listNote}</p> : null}
+          {data.campaigns.length ? data.campaigns.map((campaign) => (
+            <div key={campaign.id} className={x.li}>
+              <span className={x.liBody}>
+                <span className={cm.t1}>{campaign.name}</span>
+                <span className={cm.sub}>{new Date(campaign.createdAt).toLocaleDateString("pt-BR")} · {postSaleRuleLabel(campaign.ruleKey)}</span>
+                <span className={cn(cm.sub, cm.num)}>{campaign.counts.sent} enviadas · {campaign.counts.failed} falharam · {campaign.counts.skipped} puladas{campaign.counts.queued ? ` · ${campaign.counts.queued} na fila` : ""}</span>
+                {retryFeedback?.campaignId === campaign.id ? <span className={cm.sub} style={{ whiteSpace: "normal" }} role={retryFeedback.error ? "alert" : "status"}>{retryFeedback.text}</span> : null}
+              </span>
+              {campaign.ruleKey === null && campaign.status !== "draft" && campaign.counts.retryable > 0 ? (
+                <button type="button" className={cn(cm.pill, cm.quiet)} disabled={busy} onClick={() => retryFailed(campaign)}>Reenviar as que falharam ({campaign.counts.retryable})</button>
+              ) : null}
+              {campaign.ruleKey === null ? (
+                <PlMenu triggerClassName={cm.icon} triggerLabel={`Ações de ${campaign.name}`} trigger={<DotsIcon />} items={[{ label: "Duplicar", onSelect: () => duplicate(campaign), disabled: busy }]} />
+              ) : null}
+            </div>
+          )) : <p className={x.empty}>Nenhuma campanha foi criada ainda.</p>}
+        </section>
+      ) : null}
+
+      <PlSheet
+        open={formOpen}
+        onOpenChange={onFormOpenChange}
+        title="Nova campanha"
+        description="Escolha o público e veja a prévia com as exclusões antes de disparar."
+        width={560}
+        footer={(
+          <>
+            <button type="button" className={cn(cm.pill, cm.quiet)} onClick={previewAudience} disabled={busy}>{busy ? "Calculando…" : "Ver prévia"}</button>
+            <LiteActionButton
+              tone="secondary"
+              busyLabel="Enviando teste…"
+              doneLabel="Teste enviado"
+              keeps="A campanha não foi disparada."
+              errorFallback="Não deu para enviar o teste agora."
+              disabled={busy || !audience}
+              buttonClassName={cn(cm.pill, cm.quiet)}
+              onAction={sendTest}
+            >
+              Enviar teste para mim
+            </LiteActionButton>
+            <button type="button" className={cn(cm.pill, cm.primary)} style={{ marginLeft: "auto" }} onClick={dispatchCampaign} disabled={busy || !preview?.ok || !preview.data.canStart}>Disparar campanha</button>
+          </>
+        )}
+      >
+        <div ref={formRef} className={x.blk}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <LiteSelect label="Público" value={kind} onChange={audienceChanged((value: string) => setKind(value as AudienceKind))} options={[
+              { value: "broker", label: "Por corretor" }, { value: "queue", label: "Por fila" }, { value: "period", label: "Por período de chegada" }, ...(leadIdsAudience?.kind === "leadIds" ? [{ value: "leadIds", label: "Leads selecionados" }] : []),
+            ]} />
+            {kind === "leadIds" && leadIdsAudience?.kind === "leadIds" ? <p className={`${page.muted} self-end`}>{leadIdsAudience.leadIds.length} leads selecionados.</p> : null}
+            {kind === "broker" ? <LiteSelect label="Corretor" value={brokerId} onChange={audienceChanged(setBrokerId)} placeholder="Selecione o corretor" options={data.brokers.map((broker) => ({ value: broker.id, label: broker.name }))} /> : null}
+            {kind === "queue" ? <LiteSelect label="Fila" value={queueId} onChange={audienceChanged(setQueueId)} placeholder="Selecione a fila" options={data.queues.map((queue) => ({ value: queue.id, label: queue.name }))} /> : null}
+            <label className={x.field}><span className={x.label}>Chegada a partir de</span><input className={x.input} type="date" value={from} onChange={(event) => audienceChanged(setFrom)(event.target.value)} /></label>
+            <label className={x.field}><span className={x.label}>Chegada até</span><input className={x.input} type="date" value={to} onChange={(event) => audienceChanged(setTo)(event.target.value)} /></label>
+            <label className={x.field}><span className={x.label}>Nome da campanha</span><input className={x.input} value={name} onChange={(event) => setName(event.target.value)} maxLength={120} /></label>
+          </div>
+          <label className={x.field}>
+            <span className={x.label}>Texto inicial do WhatsApp via WAHA</span>
+            <textarea className={x.textarea} value={openingMessage} onChange={(event) => setOpeningMessage(event.target.value)} rows={4} maxLength={4096} />
+            <span className={x.fieldHint}>Variáveis: {"{{nome}}, {{assistente}}, {{empresa}}, {{corretor}}"}. No canal Meta sai o template aprovado pos_venda_apresentacao.</span>
+          </label>
+          <span className={x.fieldHint}>O teste vai para o celular do seu perfil, com os dados de um cliente do público e pelo mesmo canal do disparo. Até {POST_SALE_TEST_HOURLY_LIMIT} por hora.</span>
+          {testNote ? <p className={x.sheetNote} role="status">{testNote}</p> : null}
+          {feedback ? <p className={x.sheetNote} role="status">{feedback}</p> : null}
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <LiteSelect label="Público" value={kind} onChange={audienceChanged((value: string) => setKind(value as AudienceKind))} options={[
-            { value: "broker", label: "Por corretor" }, { value: "queue", label: "Por fila" }, { value: "period", label: "Por período de chegada" }, ...(leadIdsAudience?.kind === "leadIds" ? [{ value: "leadIds", label: "Leads selecionados" }] : []),
-          ]} />
-          {kind === "leadIds" && leadIdsAudience?.kind === "leadIds" ? <p className={`${page.muted} self-end`}>{leadIdsAudience.leadIds.length} leads selecionados.</p> : null}
-          {kind === "broker" ? <LiteSelect label="Corretor" value={brokerId} onChange={audienceChanged(setBrokerId)} placeholder="Selecione o corretor" options={data.brokers.map((broker) => ({ value: broker.id, label: broker.name }))} /> : null}
-          {kind === "queue" ? <LiteSelect label="Fila" value={queueId} onChange={audienceChanged(setQueueId)} placeholder="Selecione a fila" options={data.queues.map((queue) => ({ value: queue.id, label: queue.name }))} /> : null}
-          <label className={form.field}><span className={form.label}>Chegada a partir de</span><input className={form.input} type="date" value={from} onChange={(event) => audienceChanged(setFrom)(event.target.value)} /></label>
-          <label className={form.field}><span className={form.label}>Chegada até</span><input className={form.input} type="date" value={to} onChange={(event) => audienceChanged(setTo)(event.target.value)} /></label>
-          <label className={form.field}><span className={form.label}>Nome da campanha</span><input className={form.input} value={name} onChange={(event) => setName(event.target.value)} maxLength={120} /></label>
-        </div>
-        <label className={form.field}>
-          <span className={form.label}>Texto inicial do WhatsApp via WAHA</span>
-          <textarea className={form.textarea} value={openingMessage} onChange={(event) => setOpeningMessage(event.target.value)} rows={4} maxLength={4096} />
-          <span className={form.hint}>Variáveis: {"{{nome}}, {{assistente}}, {{empresa}}, {{corretor}}"}. No canal Meta sai o template aprovado pos_venda_apresentacao.</span>
-        </label>
-        <div className={styles.actions}>
-          <button type="button" className={page.button} onClick={previewAudience} disabled={busy}>{busy ? "Calculando…" : "Ver prévia"}</button>
-          <LiteActionButton
-            tone="secondary"
-            busyLabel="Enviando teste…"
-            doneLabel="Teste enviado"
-            keeps="A campanha não foi disparada."
-            errorFallback="Não deu para enviar o teste agora."
-            disabled={busy || !audience}
-            onAction={sendTest}
-          >
-            Enviar teste para mim
-          </LiteActionButton>
-          <button type="button" className={page.primaryButton} onClick={dispatchCampaign} disabled={busy || !preview?.ok || !preview.data.canStart}>Disparar campanha</button>
-        </div>
-        <span className={form.hint}>O teste vai para o celular do seu perfil, com os dados de um cliente do público e pelo mesmo canal do disparo. Até {POST_SALE_TEST_HOURLY_LIMIT} por hora.</span>
-        {testNote ? <p className={page.muted} role="status">{testNote}</p> : null}
-        {feedback ? <p className={page.muted} role="status">{feedback}</p> : null}
         {preview?.ok ? (
-          <section className={page.group} aria-label="Prévia da campanha">
-            <p className={page.cellTitle}>{preview.data.totalEligible} elegíveis de {preview.data.totalSelected} selecionados</p>
+          <section className={x.blk} aria-label="Prévia da campanha">
+            <p className={cm.t1} style={{ margin: 0 }}>{preview.data.totalEligible} elegíveis de {preview.data.totalSelected} selecionados</p>
             <ul className="grid gap-1 text-sm text-[var(--text-secondary)]">{Object.entries(preview.data.excluded).filter(([, total]) => total > 0).map(([reason, total]) => <li key={reason}>{total} fora: {POST_SALE_EXCLUSION_LABELS[reason as PostSaleExclusionReason] ?? reason.replaceAll("_", " ")}</li>)}</ul>
-            <div className={styles.chips}>{preview.data.examples.map((example) => <span className={page.badge} key={example.leadId}>{example.name} · {example.channelType === "meta" ? "Meta" : "WhatsApp"}</span>)}</div>
-            {!preview.data.canStart ? <p className={page.muted} role="alert">{preview.data.totalEligible === 0 ? ((preview.data.excluded.template_unapproved ?? 0) > 0 ? "Nenhum lead pode receber agora. Os leads do número oficial esperam a Meta aprovar o template pos_venda_apresentacao." : "Nenhum lead pode receber agora. Ajuste o público.") : "Reduza o público para iniciar a campanha."}</p> : null}
+            <div className={x.chips}>{preview.data.examples.map((example) => <span className={cm.badge} key={example.leadId}>{example.name} · {example.channelType === "meta" ? "Meta" : "WhatsApp"}</span>)}</div>
+            {!preview.data.canStart ? <p className={x.sheetNote} role="alert">{preview.data.totalEligible === 0 ? ((preview.data.excluded.template_unapproved ?? 0) > 0 ? "Nenhum lead pode receber agora. Os leads do número oficial esperam a Meta aprovar o template pos_venda_apresentacao." : "Nenhum lead pode receber agora. Ajuste o público.") : "Reduza o público para iniciar a campanha."}</p> : null}
           </section>
         ) : null}
-        {preview && !preview.ok ? <p className={page.muted} role="alert">{preview.error}</p> : null}
-      </section>
-
-      <section className={page.card} aria-labelledby="pos-venda-campanhas">
-        <div className={page.cardHead}>
-          <h2 id="pos-venda-campanhas" className={page.cardTitle}>Campanhas recentes</h2>
-        </div>
-        {data.campaigns.length ? (
-          <ul className={styles.alertList}>
-            {data.campaigns.map((campaign) => (
-              <li key={campaign.id} className={styles.alertItem}>
-                <div className={styles.alertText}>
-                  <span className={page.cellTitle}>{campaign.name}</span>
-                  <span className={page.cellSub}>{new Date(campaign.createdAt).toLocaleDateString("pt-BR")} · {postSaleRuleLabel(campaign.ruleKey)}</span>
-                  <span className={`${page.cellSub} ${page.numeric}`}>{campaign.counts.sent} enviadas · {campaign.counts.failed} falharam · {campaign.counts.skipped} puladas{campaign.counts.queued ? ` · ${campaign.counts.queued} na fila` : ""}</span>
-                  {retryFeedback?.campaignId === campaign.id ? <span className={styles.detail} role={retryFeedback.error ? "alert" : "status"}>{retryFeedback.text}</span> : null}
-                </div>
-                {campaign.ruleKey === null && campaign.status !== "draft" && campaign.counts.retryable > 0 ? (
-                  <button type="button" className={page.button} disabled={busy} onClick={() => retryFailed(campaign)}>Reenviar as que falharam ({campaign.counts.retryable})</button>
-                ) : null}
-                {campaign.ruleKey === null ? (
-                  <LiteMenu label={`Ações de ${campaign.name}`} items={[{ id: "duplicar", label: "Duplicar", onSelect: () => duplicate(campaign), disabled: busy }]} />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : <p className={page.muted}>Nenhuma campanha foi criada ainda.</p>}
-      </section>
-    </div>
+        {preview && !preview.ok ? <p className={x.sheetNote} role="alert">{preview.error}</p> : null}
+      </PlSheet>
+    </>
   );
 }

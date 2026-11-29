@@ -8,7 +8,6 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { RecoveryRequestsTable } from "./recovery-requests-table";
 import { dailyCounts } from "@/shared/trends";
-import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { RecoveryLite } from "./_components/recovery-lite";
 
@@ -35,16 +34,8 @@ export default async function PasswordRecoveryPage() {
     .orderBy(schema.passwordResetRequests.createdAt);
 
   if (await isDirectorLitePageOnServer(context, "/equipe/recuperacoes")) {
-    const pending = requests.filter((r) => r.status === "requested").length;
-    const summary = `${requests.length.toLocaleString("pt-BR")} ${requests.length === 1 ? "pedido" : "pedidos"} · ${pending.toLocaleString("pt-BR")} ${pending === 1 ? "pendente" : "pendentes"}`;
-    return (
-      <>
-        <DashboardHeader breadcrumb="Equipe" title="Recuperação de senha" summary={summary} />
-        <main className={litePage.stack}>
-          <RecoveryLite requests={requests.map((request) => ({ ...request, createdAt: new Date(request.createdAt).toISOString(), reviewedAt: request.reviewedAt ? new Date(request.reviewedAt).toISOString() : null }))} />
-        </main>
-      </>
-    );
+    // Recuperação 1:1 (28/11/2026): a página inteira (título, números, tabela e gaveta) vem do componente.
+    return <RecoveryLite requests={requests.map((request) => ({ ...request, createdAt: new Date(request.createdAt).toISOString(), reviewedAt: request.reviewedAt ? new Date(request.reviewedAt).toISOString() : null }))} />;
   }
 
   const pendingCount = requests.filter((r) => r.status === "requested").length;

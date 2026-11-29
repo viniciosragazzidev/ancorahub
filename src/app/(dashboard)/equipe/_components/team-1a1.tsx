@@ -440,6 +440,12 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
             <dl className={cn(cm.dl, cm.num)}>
               <dt>Cargo</dt><dd>{JOB_TITLE_LABELS[opened.jobTitle] ?? ROLE_LABELS[opened.role]}{opened.customRoleName ? ` · ${opened.customRoleName}` : ""}</dd>
               <dt>Unidade</dt><dd>{opened.branchId ? opened.branchName ?? "Unidade vinculada" : "Geral da empresa"}</dd>
+              {opened.role === "broker" ? (() => {
+                // Supervisor do corretor (28/11/2026): o vínculo supervisor_id; o nome sai da própria lista.
+                const supervisor = opened.supervisorId ? members.find((member) => member.userId === opened.supervisorId) ?? null : null;
+                const label = supervisor?.name ?? supervisor?.email ?? (opened.supervisorId ? "Fora da sua lista" : "Sem supervisor");
+                return <><dt>Supervisor</dt><dd>{supervisor && canViewProfile && currentRole === "director" ? <Link href={`/equipe/${encodeURIComponent(supervisor.userId!)}`}>{label}</Link> : label}</dd></>;
+              })() : null}
               <dt>E-mail</dt><dd>{opened.email || "Definido no cadastro"}</dd>
               <dt>WhatsApp</dt><dd>{opened.phone ? formatLeadPhone(opened.phone) : "Não informado"}</dd>
               {opened.role === "broker" ? <><dt>Supervisor</dt><dd>{supervisorName(opened) ?? "Sem supervisor"}</dd></> : null}

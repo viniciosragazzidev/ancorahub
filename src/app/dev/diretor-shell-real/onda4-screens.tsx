@@ -45,14 +45,7 @@ export const RECOVERY_FIXTURES: RecoveryLiteRequest[] = Array.from({ length: 14 
 });
 
 export function RecuperacoesShellScreen() {
-  return (
-    <>
-      <DashboardHeader breadcrumb="Equipe" title="Recuperação de senha" />
-      <main className={litePage.stack}>
-        <RecoveryLite requests={RECOVERY_FIXTURES} />
-      </main>
-    </>
-  );
+  return <RecoveryLite requests={RECOVERY_FIXTURES} />;
 }
 
 export const BRANCH_FIXTURES = [
@@ -224,12 +217,6 @@ const CARGO_ROLES: CargoRole[] = [
 ];
 
 export function CargosShellScreen() {
-  return (
-    <>
-      <DashboardHeader breadcrumb="Equipe / Cargos e permissões" title="Cargos e permissões" />
-      <main className={litePage.stack}>
-        <CargosLite enabled catalog={CARGO_CATALOG} routeCatalog={CARGO_ROUTES} roles={CARGO_ROLES} />
-      </main>
-    </>
-  );
+  // Cargos 1:1 (28/11/2026): o título e a moldura vêm do próprio componente.
+  return <CargosLite enabled catalog={CARGO_CATALOG} routeCatalog={CARGO_ROUTES} roles={CARGO_ROLES} />;
 }

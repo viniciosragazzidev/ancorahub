@@ -1,29 +1,25 @@
 "use client";
 
 /**
- * Recuperação de senha no visual Lite: os mesmos três números, a lista Lite (tabela no desktop, cartões no celular)
- * com busca e status, e as mesmas Server Actions de aprovar e rejeitar. Aprovar segue sem confirmação, como hoje;
- * rejeitar abre a confirmação Lite com a justificativa opcional; a justificativa salva abre no painel lateral.
+ * Recuperação de senha 1:1 (28/11/2026, artifact "Equipe", prancheta Recuperações): faixa de quatro números, tabela
+ * com busca, abas de status e paginação de 20, "Aprovar" e "Recusar" na linha e na gaveta do pedido, e uma linha curta
+ * dizendo que o link vai pelo WhatsApp ao aprovar. Recusar abre a confirmação com a justificativa opcional.
  *
- * Feedback (FEEDBACK.md, nível 1): aprovar e rejeitar mostram o envio no botão e confirmam na lista depois do
- * servidor, com a mensagem dele; a falha mostra a causa e "Tentar de novo". Sem toast.
+ * Mesmas Server Actions (approveResetAction, rejectResetAction). Feedback (FEEDBACK.md, nível 1): o botão mostra o
+ * envio e a lista confirma depois do servidor, com a mensagem dele; a falha mostra a causa e "Tentar de novo".
  */
 import { useMemo, useState } from "react";
-import { Check, Eye, Search, X } from "lucide-react";
 
-import { StatCard } from "@/components/dashboard/metric-card";
-import { LiteConfirmDialog, LiteFilterChips } from "@/components/lite/controls";
-import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
-import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
-import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import { PlConfirm, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { formatLiteDate } from "@/components/lite/format/date";
-import form from "@/components/lite/page/lite-form.module.css";
-import page from "@/components/lite/page/lite-page.module.css";
-import { dailyCounts } from "@/shared/trends";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ComercialPage, FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
+import { cn } from "@/lib/utils";
 
+import t from "../../_components/team-1a1.module.css";
+import x from "../../_components/equipe-sec-1a1.module.css";
 import { approveResetAction, rejectResetAction, type RecoveryActionState } from "../actions";
 import { ActionNote, BusyLabel, useActionStatus } from "./action-status-lite";
-import styles from "./recovery-lite.module.css";
 
 export type RecoveryLiteRequest = {
   id: string;
@@ -36,14 +32,15 @@ export type RecoveryLiteRequest = {
   userName: string;
 };
 
-const STATUS: Record<string, { label: string; tone?: "success" | "warning" | "danger" }> = {
-  requested: { label: "Pendente", tone: "warning" },
-  approved: { label: "Aprovada", tone: "success" },
-  rejected: { label: "Rejeitada", tone: "danger" },
-  completed: { label: "Concluída", tone: "success" },
+const STATUS: Record<string, { label: string; tone?: "good" | "warn" }> = {
+  requested: { label: "Pendente", tone: "warn" },
+  approved: { label: "Aprovada", tone: "good" },
+  rejected: { label: "Rejeitada" },
+  completed: { label: "Concluída", tone: "good" },
 };
-
 const DATE_TIME = { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" } as const;
+const PAGE_SIZE = 20;
+const COLUMNS = "minmax(0,2.2fr) 170px 120px 170px 240px";
 
 type StatusFilter = "all" | "requested" | "approved" | "rejected" | "completed";
 
@@ -54,12 +51,18 @@ function outcome(request: RecoveryLiteRequest) {
   return "Sem análise";
 }
 
+function StatusBadge({ status }: { status: string }) {
+  const info = STATUS[status];
+  return <span className={cn(cm.badge, info?.tone === "good" && cm.bGood, info?.tone === "warn" && cm.bWarn)}>{info?.label ?? status}</span>;
+}
+
 export function RecoveryLite({ requests }: { requests: RecoveryLiteRequest[] }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<RecoveryLiteRequest | null>(null);
   const [reason, setReason] = useState("");
-  const [details, setDetails] = useState<RecoveryLiteRequest | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const { status: feedback, run: runAction, show } = useActionStatus();
 
@@ -68,23 +71,22 @@ export function RecoveryLite({ requests }: { requests: RecoveryLiteRequest[] }) 
     return { all: requests.length, requested: by("requested"), approved: by("approved"), rejected: by("rejected"), completed: by("completed") };
   }, [requests]);
 
-  const trends = useMemo(() => ({
-    pending: dailyCounts(requests.filter((request) => request.status === "requested").map((request) => new Date(request.createdAt))),
-    resolved: dailyCounts(requests.filter((request) => request.status === "approved" || request.status === "rejected").map((request) => new Date(request.reviewedAt ?? request.createdAt))),
-    all: dailyCounts(requests.map((request) => new Date(request.createdAt))),
-  }), [requests]);
-
   const rows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("pt-BR");
     return requests
       .filter((request) => status === "all" || request.status === status)
-      .filter((request) => !needle || [request.userName, request.userEmail].some((value) => value.toLocaleLowerCase("pt-BR").includes(needle)));
+      .filter((request) => !needle || [request.userName, request.userEmail].some((value) => value.toLocaleLowerCase("pt-BR").includes(needle)))
+      // Mais recente primeiro: quem pediu agora é quem está esperando.
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [requests, status, query]);
-  const { pageRows, pagination } = useLitePages(rows, 10);
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const pageRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const opened = openId ? requests.find((request) => request.id === openId) ?? null : null;
 
-  const run = (id: string, action: typeof approveResetAction, data: FormData, request: RecoveryLiteRequest) => {
+  const run = (action: typeof approveResetAction, data: FormData, request: RecoveryLiteRequest) => {
     const approving = action === approveResetAction;
-    setPendingId(id);
+    setPendingId(request.id);
     void runAction("list", async () => {
       const result: RecoveryActionState = await action({}, data);
       if (result.error) return { ok: false as const, error: result.error };
@@ -102,7 +104,7 @@ export function RecoveryLite({ requests }: { requests: RecoveryLiteRequest[] }) 
   const approve = (request: RecoveryLiteRequest) => {
     const data = new FormData();
     data.set("requestId", request.id);
-    run(request.id, approveResetAction, data, request);
+    run(approveResetAction, data, request);
   };
 
   const confirmReject = () => {
@@ -110,125 +112,118 @@ export function RecoveryLite({ requests }: { requests: RecoveryLiteRequest[] }) 
     const data = new FormData();
     data.set("requestId", rejecting.id);
     if (reason) data.set("reason", reason);
-    run(rejecting.id, rejectResetAction, data, rejecting);
+    run(rejectResetAction, data, rejecting);
     setRejecting(null);
     setReason("");
   };
 
-  const columns: LiteColumn<RecoveryLiteRequest>[] = [
-    {
-      id: "person",
-      label: "Membro",
-      primary: true,
-      render: (request) => (
-        <span>
-          <span className={page.cellTitle}>{request.userName}</span>
-          <span className={page.cellSub}>{request.userEmail}</span>
-        </span>
-      ),
-    },
-    { id: "status", label: "Status", render: (request) => <span className={page.badge} data-tone={STATUS[request.status]?.tone}>{STATUS[request.status]?.label ?? request.status}</span> },
-    { id: "created", label: "Solicitada em", render: (request) => <span className={page.numeric}>{formatLiteDate(request.createdAt, DATE_TIME)}</span> },
-    {
-      id: "review",
-      label: "Análise",
-      render: (request) => (
-        <span className={styles.review}>
-          <span>
-            <span className={page.numeric}>{request.reviewedAt ? formatLiteDate(request.reviewedAt, DATE_TIME) : "Sem análise"}</span>
-          </span>
-          {request.directorNotes ? (
-            <button type="button" className={page.iconButton} aria-label={`Ver justificativa de ${request.userName}`} title="Ver justificativa" onClick={() => setDetails(request)}>
-              <Eye aria-hidden="true" size={18} />
-            </button>
-          ) : null}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      label: "Ações",
-      numeric: true,
-      render: (request) => request.status === "requested" ? (
-        <span className={styles.actions}>
-          <button type="button" className={page.primaryButton} disabled={pendingId === request.id} onClick={() => approve(request)}>
-            <BusyLabel busy={pendingId === request.id} label="Aprovando…"><Check aria-hidden="true" size={16} />Aprovar</BusyLabel>
-          </button>
-          <button type="button" className={page.iconButton} data-tone="danger" aria-label={`Rejeitar a solicitação de ${request.userName}`} title="Rejeitar" disabled={pendingId === request.id} onClick={() => setRejecting(request)}>
-            <X aria-hidden="true" size={18} />
-          </button>
-        </span>
-      ) : <span className={page.muted}>{outcome(request)}</span>,
-    },
-  ];
+  const actionsOf = (request: RecoveryLiteRequest) => request.status === "requested" ? (
+    <span className={x.rowActs} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+      <button type="button" className={cn(cm.pill, cm.quiet)} disabled={pendingId === request.id} onClick={() => approve(request)}>
+        <BusyLabel busy={pendingId === request.id} label="Aprovando…">Aprovar</BusyLabel>
+      </button>
+      <button type="button" className={cn(cm.pill, x.ghost)} aria-label={`Recusar a solicitação de ${request.userName}`} disabled={pendingId === request.id} onClick={() => setRejecting(request)}>Recusar</button>
+    </span>
+  ) : <span className={cn(cm.muted, x.right)} style={{ display: "block" }}>{outcome(request)}</span>;
 
   return (
-    <div className={`arc-venancor ${page.stack}`} data-skin="diretor">
-      <section className={page.group} aria-label="Resumo">
-        <div className={page.stats}>
-          <StatCard label="Pendentes" value={counts.requested} sublabel="aguardando análise" sparklineData={trends.pending} sparklineColor="var(--warning)" animated />
-          <StatCard label="Aprovadas" value={counts.approved} sublabel="link enviado ao membro" sparklineData={trends.resolved} sparklineColor="var(--chart-2)" animated animationDelay={0.06} />
-          <StatCard label="Rejeitadas" value={counts.rejected} sublabel="solicitações recusadas" sparklineData={trends.all} sparklineColor="var(--danger)" animated animationDelay={0.12} />
+    <ComercialPage title="Recuperação de senha" summary={`${counts.all.toLocaleString("pt-BR")} ${counts.all === 1 ? "pedido" : "pedidos"} · ${counts.requested.toLocaleString("pt-BR")} ${counts.requested === 1 ? "pendente" : "pendentes"}`}>
+      <StatStrip items={[
+        { label: "Pendentes", value: counts.requested, detail: "aguardando análise" },
+        { label: "Aprovadas", value: counts.approved, detail: "link enviado à pessoa" },
+        { label: "Rejeitadas", value: counts.rejected, detail: "pedidos recusados" },
+        { label: "Concluídas", value: counts.completed, detail: "senha redefinida" },
+      ]} />
+
+      <section className={cm.card} aria-label="Pedidos de recuperação">
+        <div className={cm.bar}>
+          <SearchField value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Buscar por nome ou e-mail" label="Buscar solicitações" />
+          <span className={x.barNote}>Ao aprovar, o link de acesso vai pelo WhatsApp da pessoa.</span>
         </div>
+        {feedback.list?.state === "busy" ? null : <div className={t.noteRow}><ActionNote status={feedback.list} /></div>}
+        <FilterTabs<StatusFilter> label="Status" value={status} onChange={(value) => { setStatus(value); setPage(1); }} items={[
+          { value: "all", label: "Todas", count: counts.all },
+          { value: "requested", label: "Pendentes", count: counts.requested },
+          { value: "approved", label: "Aprovadas", count: counts.approved },
+          { value: "rejected", label: "Rejeitadas", count: counts.rejected },
+          { value: "completed", label: "Concluídas", count: counts.completed },
+        ]} />
+        <div className={cm.desktopOnly}>
+          <ScrollArea orientation="horizontal">
+            <div className={t.tableMin} role="table" aria-label="Solicitações de recuperação de senha">
+              <div className={cn(cm.row, cm.th)} role="row" style={{ gridTemplateColumns: COLUMNS }}>
+                <span role="columnheader">Pessoa</span><span role="columnheader">Quando</span><span role="columnheader">Status</span><span role="columnheader">Análise</span><span role="columnheader" className={x.right}>Ações</span>
+              </div>
+              {pageRows.length ? pageRows.map((request) => (
+                <div key={request.id} className={cm.row} role="row" tabIndex={0} data-request={request.id} style={{ gridTemplateColumns: COLUMNS }} onClick={() => setOpenId(request.id)} onKeyDown={(event) => { if (event.key === "Enter" && event.target === event.currentTarget) setOpenId(request.id); }}>
+                  <span role="cell" style={{ minWidth: 0 }}><span className={cm.t1}>{request.userName}</span><span className={cm.sub}>{request.userEmail}</span></span>
+                  <span role="cell" className={cm.num}>{formatLiteDate(request.createdAt, DATE_TIME)}</span>
+                  <span role="cell"><StatusBadge status={request.status} /></span>
+                  <span role="cell" className={cn(cm.num, !request.reviewedAt && cm.muted)}>{request.reviewedAt ? formatLiteDate(request.reviewedAt, DATE_TIME) : "Sem análise"}</span>
+                  <span role="cell">{actionsOf(request)}</span>
+                </div>
+              )) : (
+                <div className={cm.empty}><p className={cm.emptyTitle}>{requests.length === 0 ? "Nenhum pedido até agora" : "Nenhum pedido encontrado"}</p><p className={cm.emptyText}>{requests.length === 0 ? "Quando alguém pedir para recuperar a senha, o pedido aparece aqui." : "Ajuste a busca ou o status."}</p></div>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+        <div className={cm.mobileOnly}>
+          {pageRows.map((request) => (
+            <div key={request.id} className={cm.mRow} role="button" tabIndex={0} onClick={() => setOpenId(request.id)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(request.id); }}>
+              <div className={cm.mBody}><span className={cm.t1}>{request.userName}</span><span className={cm.sub}>{formatLiteDate(request.createdAt, DATE_TIME)}</span></div>
+              <div className={cm.mEnd}><StatusBadge status={request.status} /></div>
+            </div>
+          ))}
+          {pageRows.length ? null : <div className={cm.empty}><p className={cm.emptyTitle}>Nenhum pedido encontrado</p></div>}
+        </div>
+        <ListFoot page={current} totalPages={totalPages} total={rows.length} pageSize={PAGE_SIZE} noun={rows.length === 1 ? "pedido" : "pedidos"} onPage={setPage} label="Páginas de pedidos" />
       </section>
 
-      <section className={page.group} aria-labelledby="recuperacoes-lista">
-        <h2 id="recuperacoes-lista" className={page.sectionTitle}>Solicitações recebidas</h2>
-        {feedback.list?.state === "busy" ? null : <ActionNote status={feedback.list} />}
-        <div className={page.toolbar}>
-          <label className={page.search}>
-            <Search aria-hidden="true" size={18} className={page.searchIcon} />
-            <input type="search" className={page.searchInput} aria-label="Buscar solicitações" placeholder="Buscar por nome ou e-mail" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </label>
-        </div>
-        <LiteFilterChips
-          label="Status"
-          scroll
-          active={[status]}
-          onToggle={(id) => setStatus(id as StatusFilter)}
-          chips={[
-            { id: "all", label: "Todas", count: counts.all },
-            { id: "requested", label: "Pendentes", count: counts.requested },
-            { id: "approved", label: "Aprovadas", count: counts.approved },
-            { id: "rejected", label: "Rejeitadas", count: counts.rejected },
-            { id: "completed", label: "Concluídas", count: counts.completed },
-          ]}
-        />
-        <LiteResponsiveData
-          caption="Solicitações de recuperação de senha"
-          columns={columns}
-          rows={pageRows}
-          rowKey={(request) => request.id}
-          empty={<p>{requests.length === 0 ? "Nenhuma solicitação de recuperação de senha até o momento." : "Nenhuma solicitação encontrada. Ajuste a busca ou o status."}</p>}
-        />
-        <LitePagination label="Páginas de solicitações" {...pagination} />
-      </section>
+      <PlSheet
+        open={opened !== null}
+        onOpenChange={(open) => { if (!open) setOpenId(null); }}
+        title={opened?.userName ?? ""}
+        description={opened?.userEmail}
+        badges={opened ? <StatusBadge status={opened.status} /> : null}
+        footer={opened?.status === "requested" ? (
+          <>
+            <button type="button" className={cn(cm.pill, cm.primary)} style={{ flex: 1 }} disabled={pendingId === opened.id} onClick={() => approve(opened)}>
+              <BusyLabel busy={pendingId === opened.id} label="Aprovando…">Aprovar</BusyLabel>
+            </button>
+            <button type="button" className={cn(cm.pill, cm.quiet)} disabled={pendingId === opened.id} onClick={() => setRejecting(opened)}>Recusar</button>
+          </>
+        ) : undefined}
+      >
+        {opened ? (
+          <>
+            <dl className={cn(cm.dl, cm.num)}>
+              <dt>Pedido em</dt><dd>{formatLiteDate(opened.createdAt, DATE_TIME)}</dd>
+              <dt>Status</dt><dd>{STATUS[opened.status]?.label ?? opened.status}</dd>
+              <dt>Análise</dt><dd>{opened.reviewedAt ? formatLiteDate(opened.reviewedAt, DATE_TIME) : "Sem análise"}</dd>
+              {opened.status === "rejected" ? <><dt>Justificativa</dt><dd>{opened.directorNotes ?? "Nenhuma justificativa fornecida."}</dd></> : null}
+            </dl>
+            <ActionNote status={feedback.list?.state === "busy" ? undefined : feedback.list} />
+            {opened.status === "requested" ? <p className={x.sheetNote}>Ao aprovar, o link de acesso único vai pelo WhatsApp da pessoa. Recusar pede uma justificativa opcional.</p> : null}
+          </>
+        ) : null}
+      </PlSheet>
 
-      <LiteConfirmDialog
+      <PlConfirm
         open={rejecting !== null}
-        title="Rejeitar solicitação"
-        tone="danger"
-        confirmLabel="Rejeitar solicitação"
-        onCancel={() => { setRejecting(null); setReason(""); }}
+        onOpenChange={(open) => { if (!open) { setRejecting(null); setReason(""); } }}
+        title="Recusar solicitação"
+        danger
+        confirmLabel="Recusar solicitação"
         onConfirm={confirmReject}
         description={(
-          <div className={form.field}>
-            <span>Rejeitar o pedido de {rejecting?.userEmail}? A justificativa é opcional.</span>
-            <label className={form.label} htmlFor="recuperacao-motivo">Justificativa (opcional)</label>
-            <textarea id="recuperacao-motivo" className={form.textarea} rows={3} placeholder="Ex.: procurar o RH presencialmente" value={reason} onChange={(event) => setReason(event.target.value)} />
-          </div>
+          <span className={x.field}>
+            <span>Recusar o pedido de {rejecting?.userEmail}? A justificativa é opcional.</span>
+            <label className={x.label} htmlFor="recuperacao-motivo">Justificativa (opcional)</label>
+            <textarea id="recuperacao-motivo" className={x.textarea} rows={3} placeholder="Ex.: procurar o RH presencialmente" value={reason} onChange={(event) => setReason(event.target.value)} />
+          </span>
         )}
       />
-
-      <LiteSidePanel open={details !== null} onOpenChange={(open) => { if (!open) setDetails(null); }} title="Detalhes da rejeição" description={details ? `${details.userName} (${details.userEmail})` : undefined}>
-        {details ? (
-          <div className={page.group}>
-            <span className={page.cellSub}>Justificativa do diretor</span>
-            <p className={styles.note}>{details.directorNotes ?? "Nenhuma justificativa fornecida."}</p>
-            {details.reviewedAt ? <span className={page.cellSub}>Analisada em {formatLiteDate(details.reviewedAt, DATE_TIME)}</span> : null}
-          </div>
-        ) : null}
-      </LiteSidePanel>
-    </div>
+    </ComercialPage>
   );
 }

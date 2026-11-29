@@ -44,7 +44,7 @@ type BranchAction = (previous: BranchActionState, formData: FormData) => Promise
 
 type BranchNote = { kind: "done"; label: string } | { kind: "error"; message: string; retry: () => void } | null;
 
-function useBranchAction() {
+export function useBranchAction() {
   const router = useRouter();
   const fire = useFeedback();
   const [pending, startTransition] = useTransition();
@@ -84,7 +84,7 @@ function useBranchAction() {
   return { pending, run, note };
 }
 
-function BranchForm({ branch, onDone }: { branch?: UnitLite; onDone: () => void }) {
+export function BranchForm({ branch, onDone }: { branch?: UnitLite; onDone: () => void }) {
   const { pending, run, note } = useBranchAction();
   return (
     <form
@@ -109,7 +109,7 @@ function BranchForm({ branch, onDone }: { branch?: UnitLite; onDone: () => void 
   );
 }
 
-function UnitSwitch({ branchId, label, enabled, action, readOnly, readOnlyText, compact = false }: { branchId: string; label: string; enabled: boolean; action: BranchAction; readOnly: boolean; readOnlyText: string; compact?: boolean }) {
+export function UnitSwitch({ branchId, label, enabled, action, readOnly, readOnlyText, compact = false }: { branchId: string; label: string; enabled: boolean; action: BranchAction; readOnly: boolean; readOnlyText: string; compact?: boolean }) {
   const { pending, run, note } = useBranchAction();
   if (readOnly) {
     return (

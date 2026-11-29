@@ -11,6 +11,18 @@
   --d-accent: #3b2dff;
   --d-border-subtle: rgb(16 16 40 / 0.08);
   --d-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Os mesmos tokens do kit do Comercial (comercial-1a1.module.css): a gaveta abre num portal fora da página e as
+     peças do kit dentro dela (selos, pílulas, lista de dados) precisam deles (28/11/2026). */
+  --c-surface: #ffffff;
+  --c-surface-muted: #f8f8f9;
+  --c-foreground: #0b0b12;
+  --c-text-secondary: #4b4b59;
+  --c-text-muted: #666674;
+  --c-border: rgb(16 16 40 / 0.08);
+  --c-action: oklch(62% 0.2 255);
+  --c-action-text: oklch(48% 0.2 258);
+  --c-success: #0f7a4d;
+  --c-warning: #a15c00;
   color: var(--foreground);
   letter-spacing: -0.01em;
   font-family: var(--font-inter, Inter), system-ui, sans-serif;

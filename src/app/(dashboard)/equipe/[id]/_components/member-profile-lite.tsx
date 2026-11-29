@@ -219,8 +219,10 @@ function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   );
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, now }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, now }: {
   profile: Profile;
+  /** Supervisor do corretor (tenant_memberships.supervisor_id); href só quando quem vê pode abrir o perfil dele. */
+  supervisor?: { name: string; href: string | null } | null;
   /** MEMBER_PROFILE_LEADS_LIMIT: acima disso a lista avisa que considera só os mais recentes. */
   leadsLimit: number;
   notes: SupervisorNote[];
@@ -254,8 +256,10 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
     ...(isBroker ? [{ value: "plantoes" as const, label: "Plantões", count: dutyDays.length }] : []),
     ...(showFeedbacks ? [{ value: "feedbacks" as const, label: "Feedbacks", count: notes.length }] : []),
   ];
+  const supervisorLabel = supervisor ? (supervisor.href ? <Link href={supervisor.href} className={page.cellLink}>{supervisor.name}</Link> : supervisor.name) : "Sem supervisor";
   const factList = (
     <dl className={styles.facts1a1}>
+      {isBroker ? <div><dt>Supervisor</dt><dd>{supervisorLabel}</dd></div> : null}
       <div><dt>Disponibilidade</dt><dd>{AVAILABILITY[member.availabilityStatus] ?? member.availabilityStatus}</dd></div>
       <div><dt>No time desde</dt><dd>{longDate.format(new Date(member.joinedAt))}</dd></div>
       {member.brokerCode ? <div><dt>Código</dt><dd className={page.numeric}>{member.brokerCode}</dd></div> : null}
@@ -269,7 +273,7 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   return (
     <ComercialPage
       title={member.name ?? "Pessoa"}
-      summary={<><span className={cn(cm.badge, active ? cm.bGood : statusLabel === "Pendente" ? cm.bWarn : undefined)}>{statusLabel}</span> {roleName} · {member.branchName ?? "Geral da empresa"} · {member.email}</>}
+      summary={<><span className={cn(cm.badge, active ? cm.bGood : statusLabel === "Pendente" ? cm.bWarn : undefined)}>{statusLabel}</span> {roleName} · {member.branchName ?? "Geral da empresa"}{isBroker ? <> · Supervisor: {supervisorLabel}</> : null} · {member.email}</>}
       actions={(
         <>
           <Link href="/equipe" className={cn(cm.pill, cm.quiet)}><ArrowLeft aria-hidden="true" size={16} />Equipe</Link>

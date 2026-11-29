@@ -32,6 +32,8 @@ import { getBrokerMetricTimeline } from "@/features/reports/metrics/team-metric-
 import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { MemberProfileLite } from "./_components/member-profile-lite";
+import { ManagerProfile1a1, OtherProfile1a1, SupervisorProfile1a1, type RoleProfileMember } from "./_components/member-role-profile-1a1";
+import { getManagerRoleProfile, getMemberAccess, getSupervisorName, getSupervisorRoleProfile } from "@/features/team/member-role-profile";
 import { OutOfTeamProfile } from "./_components/out-of-team-profile";
 import { BrokerLeadsExportButton } from "./_components/broker-leads-export-button";
 import { canExportBrokerLeads } from "@/features/team/broker-lead-export-access";
@@ -242,10 +244,43 @@ export default async function TeamMemberProfilePage({
   const whatsapp = isBroker ? await getMemberProfileWhatsAppStatus({ tenantId: context.tenantId, memberId: member.userId }).catch(() => null) : null;
 
   if (await isDirectorLitePageOnServer(context, "/equipe/[id]")) {
+    const now = new Date();
+    // Perfis por função (28/11/2026): quem não é corretor ganha a página da própria função.
+    if (!isBroker) {
+      const access = await getMemberAccess(context, member.userId);
+      const roleMember: RoleProfileMember = {
+        userId: member.userId,
+        name: member.name ?? member.email,
+        email: member.email,
+        role: member.role,
+        jobTitle: member.jobTitle,
+        branchName: member.branchName ?? null,
+        joinedAt: new Date(member.joinedAt).toISOString(),
+        status: member.membershipStatus !== "active" ? "disabled" : member.userStatus === "pending" ? "pending" : member.userStatus === "active" ? "active" : "disabled",
+        interactions: metrics.interactions,
+        tasks: { open: metrics.tasks.open, overdue: metrics.tasks.overdue, completed: metrics.tasks.completed, total: metrics.tasks.total },
+      };
+      // Só o diretor abre o perfil de quem não é corretor (o gestor só abre corretores da unidade).
+      const canOpenNonBroker = context.role === "director";
+      if (member.role === "supervisor") {
+        const data = await getSupervisorRoleProfile(context, member.userId, now);
+        return <SupervisorProfile1a1 member={roleMember} data={data} access={access} now={now.toISOString()} canOpenNonBroker={canOpenNonBroker} />;
+      }
+      if (member.role === "manager" && member.jobTitle === "manager") {
+        const data = await getManagerRoleProfile(context, member.branchId ?? null, now);
+        if (data) return <ManagerProfile1a1 member={roleMember} data={data} access={access} now={now.toISOString()} canOpenNonBroker={canOpenNonBroker} />;
+      }
+      return <OtherProfile1a1 member={roleMember} access={access} now={now.toISOString()} />;
+    }
+    const supervisorName = await getSupervisorName(context, member.supervisorId ?? null).catch(() => null);
+    const supervisor = member.supervisorId && supervisorName
+      ? { name: supervisorName, href: context.role === "director" ? `/equipe/${encodeURIComponent(member.supervisorId)}` : null }
+      : null;
     return (
       <>
         {/* Perfil 1:1 (28/11/2026): moldura própria (título, resumo e ações), sem a faixa de topo antiga. */}
         <MemberProfileLite
+          supervisor={supervisor}
           profile={profile}
           leadsLimit={MEMBER_PROFILE_LEADS_LIMIT}
           notes={supervisorNotes}

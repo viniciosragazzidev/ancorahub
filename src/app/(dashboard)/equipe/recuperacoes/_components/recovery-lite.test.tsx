@@ -27,20 +27,21 @@ const requests: RecoveryLiteRequest[] = [
   { ...base, id: "r3", userName: "Carla Dias", userEmail: "carla@x.com", status: "approved", createdAt: "2026-10-19T12:00:00.000Z", reviewedAt: "2026-10-19T12:30:00.000Z" },
 ];
 
-const table = () => document.querySelector('[data-lite="table"]') as HTMLElement;
+const table = () => screen.getByRole("table", { name: "Solicitações de recuperação de senha" });
+const bodyRows = () => within(table()).getAllByRole("row").slice(1);
 
 describe("RecoveryLite", () => {
   it("lista com data de Brasília, busca por e-mail e filtro por status", () => {
     render(<RecoveryLite requests={requests} />);
     expect(within(table()).getByText("24/10/2026, 22:30")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar solicitações" }), { target: { value: "bruno@" } });
-    expect(table().querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(bodyRows()).toHaveLength(1);
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar solicitações" }), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: /Pendentes/ }));
-    expect(table().querySelectorAll("tbody tr")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Pendentes/ }));
+    expect(bodyRows()).toHaveLength(1);
   });
 
-  it("aprova pela mesma Server Action, sem confirmação", async () => {
+  it("aprova na linha pela mesma Server Action, sem confirmação", async () => {
     render(<RecoveryLite requests={requests} />);
     await act(async () => { fireEvent.click(within(table()).getByRole("button", { name: /Aprovar/ })); });
     const data = (actions.approveResetAction.mock.calls[0] as unknown as [unknown, FormData])[1];
@@ -61,16 +62,17 @@ describe("RecoveryLite", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("rejeita com justificativa na confirmação Lite e mostra a justificativa salva", async () => {
+  it("recusa com justificativa na confirmação e a gaveta mostra a justificativa salva", async () => {
     render(<RecoveryLite requests={requests} />);
-    fireEvent.click(within(table()).getByRole("button", { name: "Rejeitar a solicitação de Ana Souza" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Rejeitar solicitação" });
+    fireEvent.click(within(table()).getByRole("button", { name: "Recusar a solicitação de Ana Souza" }));
+    const dialog = await screen.findByRole("dialog", { name: "Recusar solicitação" });
     fireEvent.change(within(dialog).getByLabelText("Justificativa (opcional)"), { target: { value: "Ir ao RH" } });
-    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Rejeitar solicitação" })); });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Recusar solicitação" })); });
     const data = (actions.rejectResetAction.mock.calls[0] as unknown as [unknown, FormData])[1];
     expect(data.get("requestId")).toBe("r1");
     expect(data.get("reason")).toBe("Ir ao RH");
-    fireEvent.click(within(table()).getByRole("button", { name: "Ver justificativa de Bruno Lima" }));
-    expect(screen.getByText("Procurar o RH")).toBeInTheDocument();
+    fireEvent.click(within(table()).getByText("Bruno Lima"));
+    const sheet = await screen.findByRole("dialog", { name: "Bruno Lima" });
+    expect(within(sheet).getByText("Procurar o RH")).toBeInTheDocument();
   });
 });
