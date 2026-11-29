@@ -65,7 +65,7 @@ describe("telas abertas ao gestor aplicam o recorte da unidade no servidor (28/1
   const read = (file: string) => readFileSync(path.join(process.cwd(), "src/app/(dashboard)", file), "utf8");
 
   it("cada área aberta tem o layout que barra endereços fora da lista", () => {
-    for (const area of ["vendas", "propostas", "negociacoes", "clientes", "documentos", "noc", "conversas", "leads/arquivados", "relatorios/(legado)"]) {
+    for (const area of ["vendas", "propostas", "negociacoes", "clientes", "documentos", "conversas", "leads/arquivados", "relatorios/(legado)"]) {
       expect(read(`${area}/layout.tsx`), area).toContain("redirectManagerOutsideAllowedRoutes()");
     }
     expect(read("leads/distribuicao/layout.tsx")).toContain("redirectManagerOutsideAllowedRoutes()");

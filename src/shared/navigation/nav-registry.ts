@@ -70,7 +70,6 @@ export const NAV_AREAS: readonly NavArea[] = [
     section: "Principal",
     tabs: [
       { id: "painel", label: "Painel", description: "Números do dia, da equipe e do funil", href: "/dashboard", permission: "acessar_dashboard", paths: ["/dashboard", "/relatorios"] },
-      { id: "ao-vivo", label: "Ao vivo", description: "Quem está atendendo agora e o que está parado", href: "/noc", permission: "acessar_dashboard", roles: ["director", "manager", "supervisor"] },
     ],
   },
   {

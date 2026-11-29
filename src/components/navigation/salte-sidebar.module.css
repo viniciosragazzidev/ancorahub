@@ -114,6 +114,11 @@
 .menuItem:hover { background: var(--surface-muted); color: var(--foreground); }
 .menuItem svg { width: 16px; height: 16px; flex: none; color: var(--text-secondary); }
 
+/* Grupo de uma página só (Início, Conversas): só o rail, sem painel (29/11/2026). */
+:global([data-slot="sidebar-wrapper"]):has(.root [data-solo]) { --sidebar-width: 80px !important; }
+.wrap[data-solo] .panel { display: none; }
+.superPop { display: flex; flex-direction: column; gap: 8px; width: 240px; padding: 8px; border-radius: var(--radius-panel); }
+
 /* Recolhido: só o rail (o painel some). */
 :global([data-collapsible="icon"]) .panel { display: none; }
 

@@ -31,6 +31,7 @@ function dashboardPages(dir = DASHBOARD_DIR, prefix = ""): string[] {
  * A new page must join an area in nav-registry or be listed here with a reason.
  */
 const OUTSIDE_AREAS: Record<string, string> = {
+  "/noc": "Ao vivo saiu em 29/11/2026: a rota só redireciona para o Painel",
   "/call-ancora": "Demonstração: item próprio no rodapé da barra lateral, fora das áreas",
   "/meu-financeiro": "Light do corretor (as próprias comissões)",
   "/agenda": "Light do corretor",

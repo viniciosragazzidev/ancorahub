@@ -89,7 +89,7 @@ describe("menu do gestor (10/11, modo de gestão do diretor desde 28/11)", () =>
   it("mostra as áreas do diretor só com o que é da unidade", () => {
     const areas = visibleNavAreas(userFor("manager"));
     expect(areas.map(({ area, tabs }) => [area.id, tabs.map((tab) => tab.id)])).toEqual([
-      ["inicio", ["painel", "ao-vivo"]],
+      ["inicio", ["painel"]],
       ["conversas", ["conversas"]],
       ["leads", ["leads", "arquivados", "tarefas", "ligacoes"]],
       ["distribuicao", ["resumo-unidade"]],

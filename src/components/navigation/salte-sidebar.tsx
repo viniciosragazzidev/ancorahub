@@ -21,6 +21,7 @@ import { AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, A
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NavPending } from "@/components/nav-pending";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { NAV_GROUPS, navRowTabs, type NavArea, type NavAreaId, type NavMatch, type NavAccessUser } from "@/shared/navigation/nav-registry";
 import { describeNavCount, formatNavCount, sumNavCounts, type NavCounts } from "@/shared/navigation/nav-counters";
@@ -115,6 +116,12 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
   const locationKey = location ? `${location.area.id}:${location.tab.id}` : null;
   const shownGroupId = picked && picked.from === locationKey ? picked.group : routeGroup?.id ?? groups[0]?.id ?? null;
   const shownGroup = groups.find((group) => group.id === shownGroupId) ?? null;
+  // Grupo com uma página só (Início, Conversas): sem painel, o rail basta (29/11/2026). No celular a gaveta segue igual.
+  const shownTabCount = shownGroup
+    ? shownGroup.areas.reduce((total, { area }) => total + navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null).length, 0)
+    : 0;
+  const solo = !props.isMobile && shownGroup !== null && shownTabCount <= 1;
+  const railExtras = !props.isMobile && (solo || props.collapsed);
 
   const navigate = (groupId: string) => {
     setPicked({ group: groupId, from: locationKey });
@@ -122,7 +129,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
   };
 
   return (
-    <div className={s.wrap}>
+    <div className={s.wrap} data-solo={solo ? "" : undefined}>
       <nav className={s.rail} aria-label="Áreas">
         <Link href={props.homeHref} className={s.logo} title={props.tenantName} onClick={props.onNavigate}>
           {props.logoUrl
@@ -191,7 +198,22 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
               <Sparkles aria-hidden="true" />
             </button>
           ) : null}
-          {props.collapsed && !props.isMobile ? (
+          {railExtras && props.callAncoraEnabled ? (
+            <Link href="/call-ancora" className={s.ib} aria-label="Call Âncora" title="Call Âncora" aria-current={props.callAncoraActive ? "page" : undefined} onClick={props.onNavigate}>
+              <PhoneCall aria-hidden="true" />
+            </Link>
+          ) : null}
+          {railExtras && props.superAdmin ? (
+            <Popover>
+              <PopoverTrigger render={<button type="button" className={s.ib} aria-label="Super-admin" title="Super-admin" />}>
+                <ShieldCheck aria-hidden="true" />
+              </PopoverTrigger>
+              <PopoverContent side="right" align="end" sideOffset={10} className={`arc-venancor ${s.superPop}`}>
+                {props.superAdmin}
+              </PopoverContent>
+            </Popover>
+          ) : null}
+          {props.collapsed && !props.isMobile && !solo ? (
             <button type="button" className={s.ib} aria-label="Abrir o menu completo" title="Abrir o menu completo (Ctrl+B)" onClick={props.onToggleCollapse}>
               <PanelIcon />
             </button>

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { ONDA78_SCREENS } from "./onda78-registry";
 import { ONDA9_SCREENS } from "./onda9-registry";
-import { AssistenteShellScreen, DocumentosShellScreen, DrillShellScreen, FerramentasShellScreen, IntegridadeShellScreen, NocShellScreen, PropostasShellScreen, TarefasShellScreen, VendaShellScreen, VendasShellScreen } from "./onda3-screens";
+import { AssistenteShellScreen, DocumentosShellScreen, DrillShellScreen, FerramentasShellScreen, IntegridadeShellScreen, PropostasShellScreen, TarefasShellScreen, VendaShellScreen, VendasShellScreen } from "./onda3-screens";
 import { CargosShellScreen, ConvidarShellScreen, EquipeShellScreen, MembroShellScreen, RecuperacoesShellScreen, UnidadeShellScreen, UnidadesShellScreen } from "./onda4-screens";
 
 export const ONDA3_SCREENS: Record<string, { path: string; render: () => ReactNode }> = {
@@ -22,8 +22,7 @@ export const ONDA3_SCREENS: Record<string, { path: string; render: () => ReactNo
   ferramentas: { path: "/ferramentas", render: () => <FerramentasShellScreen /> },
   drill: { path: "/relatorios/drill/stale-negotiations", render: () => <DrillShellScreen /> },
   integridade: { path: "/integridade", render: () => <IntegridadeShellScreen /> },
-  assistente: { path: "/assistente", render: () => <AssistenteShellScreen /> },
-  noc: { path: "/noc", render: () => <NocShellScreen /> },
+  assistente: { path: "/assistente", render: () => <AssistenteShellScreen /> },
   tarefas: { path: "/tarefas/dashboard", render: () => <TarefasShellScreen /> },
   ...ONDA78_SCREENS,
   ...ONDA9_SCREENS,
