@@ -1,0 +1,6 @@
+-- ## fila original x tipo, dia inteiro x ate19
+with d as (select l.*, (l.created_at at time zone 'America/Sao_Paulo')::time t, case when source_metadata ? 'formAnswers' then 'form' when source_metadata ? 'ctwaClid' then 'wa_ad' when source_metadata ? 'withoutReferral' then 'wa_noref' else coalesce(l.origem::text,'other') end kind,
+ (select e.to_queue_id from lead_distribution_events e where e.lead_id=l.id and e.action='queued' order by e.created_at limit 1) q0 from leads l where l.tenant_id='d47a4d41-4e45-450d-a0b8-a9e1be286903' and l.created_at >= '2026-11-09T03:00Z' and l.created_at < '2026-11-10T03:00Z')
+select q.name q0, kind, count(*) dia, count(*) filter (where t<'19:00') ate19 from d left join lead_queues q on q.id=d.q0 group by 1,2 order by 1,2
+-- ## leads distribuidos (ofertas aceitas) manha x tarde
+select count(distinct lead_id) filter (where (offered_at at time zone 'America/Sao_Paulo')::time < '13:30') manha, count(distinct lead_id) filter (where (offered_at at time zone 'America/Sao_Paulo')::time >= '13:30') tarde from lead_offers where tenant_id='d47a4d41-4e45-450d-a0b8-a9e1be286903' and offered_at >= '2026-11-09T03:00Z' and offered_at < '2026-11-10T03:00Z' and accepted_at is not null

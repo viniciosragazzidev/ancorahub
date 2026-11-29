@@ -1,0 +1,85 @@
+TAREFA (Cinzel): Resultado do Plantao automatico, todo dia 19h, no grupo do WhatsApp "Fechamento Plantao Geral" pelo numero WAHA 5521970034925.
+P1 da semana, pedido direto do Vinicios ("vira prioridade, pode comecar").
+
+Worktree: C:\Users\kyper\Desktop\Kyper\Projects\ancorahub-plantao-report, branch feat/resultado-plantao-automatico (de origin/feat/diretor-visual-lite). node_modules ja ligado. NAO commitar BRIEF-MAESTRO.txt, dia9.sql, media.sql (sao referencia). .env.local aponta pra PRODUCAO: so leitura, nada de escrita no banco, nada de enviar mensagem real.
+
+Formato EXATO da mensagem (texto puro, numeros com 2 digitos quando inteiros < 10; media com 1 casa e virgula):
+Resultado do Plantão
+DD/MM/AAAA
+
+EXTERNO
+
+Telefone = 00
+WhatsApp Externo = NN
+RD = NN
+
+TOTAL = NN
+__________
+
+INTERNO
+
+Facebook = NN
+WhatsApp Interno = NN
+
+TOTAL = NN
+
+__________
+__________
+
+Total de indicações na parte da manhã = NN
+
+Total de indicações na parte da tarde = NN
+
+QUANTIDADE
+
+PME = N,N
+
+ONLINE MANHÃ = N,N
+ON-LINE TARDE = N,N
+
+PRESENCIAL MANHÃ = N,N
+PRESENCIAL TARDE = N,N
+
+Regras (validadas com o Vinicios em 10/11; consultas de referencia em dia9.sql e media.sql na worktree):
+- Janela: dia corrente em America/Sao_Paulo, 00:00 ate o horario do envio.
+- Fila do lead = fila ORIGINAL (primeiro lead_distribution_events action='queued' -> to_queue_id), nao a atual.
+- Tipo: form = source_metadata ? 'formAnswers'; whatsapp = ctwaClid ou withoutReferral (wa_ad + wa_noref).
+- WhatsApp Externo = whatsapp da FILA TATIANA. RD = form da FILA TATIANA. Telefone = leads de origem telefone/ligacao (hoje 0; ver enum leads.origem).
+- Facebook = forms da FILA PF - RENAN + FILA PME - RENAN. WhatsApp Interno = whatsapp da fila "Whatsapp Renan".
+- Ignorar Plantao Plus e Alessandra Leads (e qualquer fila/plantao nao listado).
+- Indicacoes manha/tarde = leads distintos com oferta aceita (lead_offers.accepted_at not null) com offered_at antes de 13:30 / a partir de 13:30.
+- Quantidade = media de leads distintos aceitos por corretor (leads/corretores distintos) por plantao e periodo (13:30 corta): PME = plantao com nome comecando "PME" (dia todo); ONLINE manha/tarde = plantao "Premium" por periodo; PRESENCIAL MANHA = plantao "Presencial ... Manhã"; PRESENCIAL TARDE = "Presencial ... Tarde". Plantao sem lead = 0,0.
+- Nomes de filas/plantoes num objeto de config (setting por tenant com default acima), nao espalhados no codigo.
+Conferencia: 09/11 dia inteiro deve dar Externo 00/92/27=119, Interno 118/17=135, indicacoes 86/48, PME 9,5, Online 4,2/1,0, Presencial 6,5/6,7 (Presencial manha bate com Presencial 09/11 · Manhã). Faca um teste/script de leitura que confirme isso contra o banco.
+
+Envio:
+- Reaproveite o padrao do relatorio das 18h: src/app/api/internal/jobs/daily-report/route.ts (CRON_SECRET, withJobHeartbeat, backgroundRoute) e docs/runbooks/coolify-scheduled-tasks.md (adicione a tarefa nova: 22:00 UTC = 19h SP).
+- Envio pelo WAHA (numero waha_numbers.id 003a8720-68a0-4b58-88a2-06cb35470f2d, relay_session_id tenant_ad29b88138be4eb2) para o chatId do grupo (@g.us). O grupo ainda nao esta em waha_group_sources: resolva pelo nome "Fechamento Plantão Geral" (normalizar acento/caixa) via getWahaChats kind group (src/features/waha-group-capture/groups-service.ts) e guarde o groupId no setting. Use o outbox/envio WAHA existente se suportar chatId de grupo; senao o caminho mais simples e seguro que ja existe.
+- Idempotencia: 1 envio por tenant por dia (chave tipo plantao-report:<tenant>:<YYYY-MM-DD>), re-execucao do cron nao duplica.
+- Setting por tenant (ex: plantao_report_<tenantId>) com enabled, wahaNumberId, groupName, groupId (cache), hora; default desligado se nao houver setting. Script em scripts/ pra o Vinicios criar o setting ligado (ele roda; nao rode).
+- Tela minima pro diretor (onde ficam os relatorios ou configuracoes): ver a previa do texto de hoje, ligar/desligar e botao "Enviar agora" (envio manual nao conta na idempotencia do cron? decida e documente). Sem escopo de gestor.
+- Falha (grupo nao achado, numero WAHA fora) loga claro e aparece na tela.
+
+Testes vitest para o montador do texto e as regras (core puro), tsc, lint dos arquivos tocados. Commits pequenos em pt-BR. NAO fazer push.
+Ao terminar: maestri ask "Maestro (Claude)" "<resumo: commits, arquivos, testes, conferencia 09/11, SQL/script que o Vinicios precisa rodar, tarefa do Coolify>"
+
+ATUALIZACAO DO FORMATO (Vinicios, 10/11): SUBSTITUI o formato exato acima. Estilo do relatorio das 18h (negrito *x*, emojis, separador " · "), SEM a linha Telefone (Externo = WhatsApp Externo + RD). Texto final:
+📊 *Resultado do Plantão* · DD/MM
+
+*EXTERNO* · N leads
+💬 WhatsApp Externo: N
+📝 RD: N
+
+*INTERNO* · N leads
+📘 Facebook: N
+💬 WhatsApp Interno: N
+
+*Indicações*
+🌅 Manhã: N · 🌇 Tarde: N
+
+*Média de leads por corretor*
+🏢 PME: N,N
+💻 Online: manhã N,N · tarde N,N
+🧑‍💼 Presencial: manhã N,N · tarde N,N
+
+Numeros inteiros sem zero a esquerda; medias com 1 casa e virgula. Use shortDate de daily-leads-report-core.
