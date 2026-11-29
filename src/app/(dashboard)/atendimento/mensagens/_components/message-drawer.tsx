@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetSection, SheetSectionHeader, SheetSectionLabel, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteFreeMessageTemplateAction, saveFreeMessageTemplateAction } from "@/features/ai-qualification/actions";
@@ -340,7 +341,8 @@ function MetaTemplateBody({ message, onChanged, onClose, onUseInSituation, dutyR
   );
 }
 
-export function MessageDrawer({ target, onClose, onChanged, onUseInSituation, dutyReminderEnabled = false }: {
+export function MessageDrawer({ target, onClose, onChanged, onUseInSituation, dutyReminderEnabled = false, className }: {
+  className?: string;
   target: DrawerTarget;
   onClose: () => void;
   onChanged: () => void;
@@ -358,7 +360,7 @@ export function MessageDrawer({ target, onClose, onChanged, onUseInSituation, du
 
   return (
     <Sheet open={Boolean(target)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent className="data-[side=right]:w-[min(100vw-1rem,38rem)]">
+      <SheetContent className={cn("data-[side=right]:w-[min(100vw-1rem,38rem)]", className)}>
         {target ? (
           <>
             <SheetHeader>

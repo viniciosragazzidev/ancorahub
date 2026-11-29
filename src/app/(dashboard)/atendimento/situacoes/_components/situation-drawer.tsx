@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetSection, SheetSectionHeader, SheetSectionLabel, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -252,11 +253,11 @@ function GuidedBody({ situation, onDone }: { situation: SituationRow; onDone: ()
 
 const KIND_LABEL: Record<SituationRow["kind"], string> = { builtin: "Do sistema · resposta pronta", custom: "Da empresa · resposta pronta", guided: "Orientação para a IA" };
 
-export function SituationDrawer({ target, onClose, onDone }: { target: SituationTarget; onClose: () => void; onDone: () => void }) {
+export function SituationDrawer({ target, onClose, onDone, className }: { target: SituationTarget; onClose: () => void; onDone: () => void; className?: string }) {
   const situation = target?.mode === "view" ? target.situation : null;
   return (
     <Sheet open={Boolean(target)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent className="data-[side=right]:w-[min(100vw-1rem,38rem)]">
+      <SheetContent className={cn("data-[side=right]:w-[min(100vw-1rem,38rem)]", className)}>
         {target ? (
           <>
             <SheetHeader>

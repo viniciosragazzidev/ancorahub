@@ -20,7 +20,7 @@ vi.mock("../../qualificacao/_components/message-policies-panel", () => ({ Messag
 vi.mock("../../integrations/whatsapp/_components/template-builder-wizard", () => ({ TemplateBuilderWizard: () => <p>assistente de template</p> }));
 vi.mock("@/components/arc/switch/switch", () => ({
   Switch: ({ checked, onCheckedChange, ...props }: { checked: boolean; onCheckedChange: (value: boolean) => void } & Record<string, unknown>) => (
-    <button type="button" role="switch" aria-checked={checked} aria-label={props["aria-label"] as string} onClick={() => onCheckedChange(!checked)} />
+    <button type="button" role="switch" aria-checked={checked} aria-label={props["aria-label"] as string} disabled={Boolean(props.disabled)} onClick={() => onCheckedChange(!checked)} />
   ),
 }));
 
@@ -39,7 +39,7 @@ const situation = (id: string, kind: "builtin" | "custom" | "guided", title: str
 describe("atendimento Lite", () => {
   it("situações: chips de tipo filtram, o teste de frase usa a mesma ação e a linha abre o painel", async () => {
     render(<SituationsWorkspaceLite situations={[situation("s1", "builtin", "Fora de área"), situation("s2", "custom", "Atende em Niterói")]} learning={{ suggestions: [], coverage: { percent: 80, covered: 8, total: 10 }, autoActivate: false }} autoActivatedKeys={[]} canConfigure />);
-    const table = () => document.querySelector('[data-lite="table"]') as HTMLElement;
+    const table = () => screen.getByRole("table");
     expect(within(table()).getAllByRole("row")).toHaveLength(3);
     fireEvent.click(within(screen.getByRole("group", { name: "Filtrar por tipo" })).getByRole("button", { name: /Da empresa/ }));
     expect(within(table()).getAllByRole("row")).toHaveLength(2);
@@ -55,7 +55,9 @@ describe("atendimento Lite", () => {
 
   it("situações: sem permissão de configurar, a ativação automática fica travada", () => {
     render(<SituationsWorkspaceLite situations={[]} learning={{ suggestions: [], coverage: { percent: null, covered: 0, total: 0 }, autoActivate: true }} autoActivatedKeys={[]} canConfigure={false} />);
-    expect(screen.getByRole("checkbox", { name: /Ativar sugestões automaticamente/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Ajustes das situações" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ativação automática: ligada" }));
+    expect(screen.getByRole("switch", { name: "Ativar sugestões automaticamente" })).toBeDisabled();
     expect(screen.getByText(/Só o Diretor altera/)).toBeInTheDocument();
   });
 

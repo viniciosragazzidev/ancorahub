@@ -24,11 +24,12 @@ afterEach(() => {
 });
 
 describe("fluxos de WhatsApp Lite", () => {
-  it("modelo configurado não pode ser adicionado de novo e o novo fluxo usa a mesma ação", async () => {
+  it("modelo configurado não pode ser escolhido de novo e o novo fluxo usa a mesma ação", async () => {
     render(<WhatsappFlowsLite initialFlows={FLOWS} />);
-    expect(screen.queryByRole("button", { name: "Adicionar Lead Ads" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar Qualificação B2B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo fluxo" }));
     const panel = within(screen.getByRole("dialog"));
+    expect(panel.getByRole("button", { name: /Lead Ads/ })).toBeDisabled();
+    fireEvent.click(panel.getByRole("button", { name: /Qualificação B2B/ }));
     await act(async () => {
       fireEvent.click(panel.getByRole("button", { name: "Salvar fluxo" }));
     });
@@ -39,13 +40,15 @@ describe("fluxos de WhatsApp Lite", () => {
 
   it("pausa pela mesma ação e exclui só depois da confirmação Lite", async () => {
     render(<WhatsappFlowsLite initialFlows={FLOWS} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Ações de Fluxo Lead Ads" })[0]!);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Pausar" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Pausar" }));
     });
     expect(actions.updateWhatsappFlowAction).toHaveBeenCalledWith("f1", { status: "paused" });
     expect(screen.getByRole("status")).toHaveTextContent("Fluxo Lead Ads pausado");
     expect(fire).toHaveBeenCalledWith("confirm");
-    fireEvent.click(screen.getByRole("button", { name: "Excluir Fluxo Lead Ads" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Ações de Fluxo Lead Ads" })[0]!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
     expect(actions.deleteWhatsappFlowAction).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Excluir fluxo" }));
@@ -56,8 +59,9 @@ describe("fluxos de WhatsApp Lite", () => {
   it("falha ao criar fica no painel com a causa e Tentar de novo", async () => {
     actions.createWhatsappFlowAction.mockResolvedValueOnce({ success: false, error: "Já existe um fluxo com esse gatilho." } as never);
     render(<WhatsappFlowsLite initialFlows={FLOWS} />);
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar Qualificação B2B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo fluxo" }));
     const panel = within(screen.getByRole("dialog"));
+    fireEvent.click(panel.getByRole("button", { name: /Qualificação B2B/ }));
     await act(async () => {
       fireEvent.click(panel.getByRole("button", { name: "Salvar fluxo" }));
     });

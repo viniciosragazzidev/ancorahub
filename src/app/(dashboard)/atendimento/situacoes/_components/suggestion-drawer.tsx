@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import { SITUATION_ACTION_LABEL } from "@/features/attendance-situations/catalog";
 import type { SituationRow } from "@/features/attendance-situations/service";
@@ -144,10 +145,10 @@ function MergeBody({ suggestion, situations, onDone }: { suggestion: SuggestionR
 }
 
 /** Review of one AI suggestion: approve (as is or edited), merge into an existing situation, or dismiss. */
-export function SuggestionDrawer({ suggestion, situations, onClose, onDone }: { suggestion: SuggestionRow | null; situations: SituationRow[]; onClose: () => void; onDone: () => void }) {
+export function SuggestionDrawer({ suggestion, situations, onClose, onDone, className }: { suggestion: SuggestionRow | null; situations: SituationRow[]; onClose: () => void; onDone: () => void; className?: string }) {
   return (
     <Sheet open={Boolean(suggestion)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent className="data-[side=right]:w-[min(100vw-1rem,38rem)]">
+      <SheetContent className={cn("data-[side=right]:w-[min(100vw-1rem,38rem)]", className)}>
         {suggestion ? (
           <>
             <SheetHeader>

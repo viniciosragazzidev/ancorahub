@@ -1,24 +1,23 @@
 "use client";
 
 /**
- * Fluxos de WhatsApp no visual Lite. Mesmos modelos, campos de configuração e Server Actions (criar, pausar ou ativar,
- * excluir) com as mesmas mensagens. A configuração abre no painel lateral e excluir pede confirmação Lite no lugar do
- * confirm do navegador.
+ * Fluxos de WhatsApp no visual Lite: 1:1 com o artifact "Crescimento: ensinar a IA" (29/11/2026,
+ * https://claude.ai/artifact/9pw91oyCcjn9V48jtktM8f). Faixa de números e a tabela "Seus fluxos" no padrão de /equipe;
+ * pausar, ativar e excluir no ⋯ de cada linha; "Novo fluxo" abre a gaveta com os modelos e a configuração. Mesmos
+ * modelos, campos e Server Actions de antes; excluir pede confirmação Lite.
  *
- * Feedback (FEEDBACK.md, nível 1): criar, pausar ou ativar e excluir mostram o envio no botão e confirmam na lista
- * "Seus fluxos" depois do servidor; a falha mostra a causa e "Tentar de novo" (no painel, quando ele está aberto).
+ * Feedback (FEEDBACK.md, nível 1): criar, pausar ou ativar e excluir mostram o envio e confirmam no cabeçalho de "Seus
+ * fluxos" depois do servidor; a falha mostra a causa e "Tentar de novo" (na gaveta, quando ela está aberta).
  */
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { LiteConfirmDialog } from "@/components/lite/controls";
+import { LiteConfirmDialog, LiteMenu } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
-import form from "@/components/lite/page/lite-form.module.css";
-import page from "@/components/lite/page/lite-page.module.css";
-import sections from "@/components/lite/page/lite-sections.module.css";
+import { EnsinarBadge, EnsinarPlus, EnsinarStrip, EnsinarTable, ensinar as e, type EnsinarColumn } from "@/components/lite/ensinar/ensinar-1a1";
+import { formatLiteDate } from "@/components/lite/format/date";
 
 import { ActionNote, BusyLabel, useActionStatus } from "./action-status-lite";
-import styles from "./whatsapp-flows-lite.module.css";
 import { createWhatsappFlowAction, deleteWhatsappFlowAction, updateWhatsappFlowAction } from "../actions";
 
 type WhatsappFlow = { id: string; name: string; triggerType: string; status: string; configuration: unknown; createdAt: Date };
@@ -36,6 +35,7 @@ const TEMPLATE_NAME = new Map(FLOW_TEMPLATES.map((template) => [template.trigger
 export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow[] }) {
   const flows = initialFlows;
   const router = useRouter();
+  const [panelOpen, setPanelOpen] = useState(false);
   const [active, setActive] = useState<Template | null>(null);
   const [flowName, setFlowName] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
@@ -44,8 +44,15 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
   const [busyId, setBusyId] = useState<string | null>(null);
   const pending = status.flows?.state === "busy" || status.create?.state === "busy";
   const cancelRemove = useCallback(() => setRemoving(null), []);
+  const activeCount = flows.filter((flow) => flow.status === "active").length;
 
-  const open = (template: Template) => {
+  const openPanel = () => {
+    clear("create");
+    setActive(null);
+    setPanelOpen(true);
+  };
+
+  const pick = (template: Template) => {
     clear("create");
     setActive(template);
     setFlowName(`Fluxo ${template.name}`);
@@ -53,16 +60,21 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
   };
 
   const create = () => {
+    if (!active) {
+      invalid("create", "Escolha um modelo de fluxo.");
+      return;
+    }
     if (!flowName) {
       invalid("create", "Informe um nome para o fluxo.");
       return;
     }
-    const template = active!;
+    const template = active;
     const name = flowName;
     // O que acontece depois do servidor fica dentro da tarefa: o "Tentar de novo" refaz tudo.
     void run("create", async () => {
       const result = await createWhatsappFlowAction({ name, triggerType: template.triggerType, status: "active", configuration: config });
       if (!result.success) return { ok: false as const, error: result.error };
+      setPanelOpen(false);
       setActive(null);
       show("flows", { state: "done", label: `${name} criado e ativo` });
       router.refresh();
@@ -92,10 +104,10 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
   };
 
   const field = (key: string, label: string, placeholder?: string, type: "text" | "number" = "text") => (
-    <label className={form.field}>
-      <span className={form.label}>{label}</span>
+    <label className={e.fieldGroup}>
+      <span className={e.label}>{label}</span>
       <input
-        className={form.input}
+        className={e.field}
         type={type}
         placeholder={placeholder}
         value={type === "number" ? Number(config[key] ?? 3) : String(config[key] ?? "")}
@@ -104,87 +116,105 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
     </label>
   );
 
+  const menu = (flow: WhatsappFlow) => (
+    <LiteMenu triggerClassName={e.menuQuiet}
+      label={`Ações de ${flow.name}`}
+      items={[
+        { id: "toggle", label: busyId === flow.id && status.flows?.state === "busy" ? "Salvando…" : flow.status === "active" ? "Pausar" : "Ativar", onSelect: () => toggle(flow), disabled: pending },
+        { id: "remove", label: "Excluir", tone: "danger", onSelect: () => setRemoving(flow), disabled: pending },
+      ]}
+    />
+  );
+
+  const statusBadge = (flow: WhatsappFlow) => <EnsinarBadge tone={flow.status === "active" ? "ok" : undefined}>{flow.status === "active" ? "Ativo" : "Pausado"}</EnsinarBadge>;
+
+  const columns: EnsinarColumn<WhatsappFlow>[] = [
+    { id: "name", label: "Fluxo", render: (flow) => <span className={e.t}>{flow.name}</span> },
+    { id: "trigger", label: "Gatilho", render: (flow) => TEMPLATE_NAME.get(flow.triggerType) ?? flow.triggerType },
+    { id: "created", label: "Criado em", nowrap: true, render: (flow) => <span className={e.muted}>{formatLiteDate(flow.createdAt, { dateStyle: "short" }, "-")}</span> },
+    { id: "status", label: "Status", nowrap: true, render: statusBadge },
+    { id: "actions", label: "Ações", srOnlyLabel: true, width: 72, render: menu },
+  ];
+
   return (
-    <>
-      <div className={styles.grid}>
-        <section className={sections.group} aria-labelledby="flow-templates-title">
-          <div className={sections.row}>
-            <div className={sections.rowText}>
-              <h2 id="flow-templates-title" className={sections.rowTitle}>Modelos de fluxo</h2>
-              <p className={sections.rowDescription}>Escolha um modelo para ativar um novo fluxo na sua corretora.</p>
-            </div>
+    <div className={e.page}>
+      <EnsinarStrip
+        cells={[
+          { label: "Fluxos", value: flows.length.toLocaleString("pt-BR"), hint: `de ${FLOW_TEMPLATES.length} modelos` },
+          { label: "Ativos", value: activeCount.toLocaleString("pt-BR"), hint: "operando agora" },
+          { label: "Pausados", value: (flows.length - activeCount).toLocaleString("pt-BR"), hint: "não recebem leads" },
+        ]}
+      />
+      <section className={e.card} aria-labelledby="flows-title" aria-busy={pending}>
+        <div className={e.head}>
+          <div className={e.headText}>
+            <h2 id="flows-title" className={e.title}>Seus fluxos</h2>
+            <p className={e.desc}>Fluxos operando na sua corretora. Pausar, ativar e excluir ficam no ⋯ de cada linha.</p>
+            {status.flows?.state === "busy" ? null : <ActionNote status={status.flows} />}
           </div>
-          <ul className={sections.list}>
-            {FLOW_TEMPLATES.map((template) => {
-              const exists = flows.some((flow) => flow.triggerType === template.triggerType);
-              return (
-                <li key={template.triggerType} className={sections.item}>
-                  <span className={sections.rowText}>
-                    <span className={sections.rowTitle}>{template.name}</span>
-                    <span className={sections.rowDescription}>{template.description}</span>
-                  </span>
-                  {exists ? <span className={page.badge} data-tone="success">Configurado</span> : (
-                    <button type="button" className={page.button} onClick={() => open(template)} aria-label={`Adicionar ${template.name}`}>Adicionar</button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-        <section className={sections.group} aria-labelledby="flows-title" aria-busy={pending}>
-          <div className={sections.row}>
-            <div className={sections.rowText}>
-              <h2 id="flows-title" className={sections.rowTitle}>Seus fluxos</h2>
-              <p className={sections.rowDescription}>Fluxos operando na sua corretora.</p>
-              {status.flows?.state === "busy" ? null : <ActionNote status={status.flows} />}
-            </div>
-          </div>
-          {flows.length ? (
-            <ul className={sections.list}>
-              {flows.map((flow) => (
-                <li key={flow.id} className={sections.item}>
-                  <span className={sections.itemText}>
-                    <span className={sections.itemTitle}>{flow.name}</span>
-                    <span className={sections.itemSub}>Gatilho: {TEMPLATE_NAME.get(flow.triggerType) ?? flow.triggerType}</span>
-                  </span>
-                  <span className={sections.actions} style={{ alignItems: "center", gap: 8 }}>
-                    <span className={page.badge} data-tone={flow.status === "active" ? "success" : undefined}>{flow.status === "active" ? "Ativo" : "Pausado"}</span>
-                    <button type="button" className={page.button} disabled={pending} aria-busy={busyId === flow.id || undefined} onClick={() => toggle(flow)}><BusyLabel busy={busyId === flow.id && status.flows?.state === "busy"} label="Salvando…">{flow.status === "active" ? "Pausar" : "Ativar"}</BusyLabel></button>
-                    <button type="button" className={page.button} data-tone="danger" disabled={pending} onClick={() => setRemoving(flow)} aria-label={`Excluir ${flow.name}`}>Excluir</button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className={sections.empty}>
-              <p className={sections.emptyTitle}>Nenhum fluxo configurado</p>
-              <p>Adicione um modelo ao lado para começar.</p>
-            </div>
-          )}
-        </section>
-      </div>
-      <LiteSidePanel open={active !== null} onOpenChange={(value) => { if (!value) setActive(null); }} title={`Configurar fluxo: ${active?.name ?? ""}`} description="Ajuste os parâmetros do fluxo operacional.">
-        <div className={form.form}>
-          <label className={form.field}>
-            <span className={form.label}>Nome do fluxo</span>
-            <input className={form.input} value={flowName} onChange={(event) => setFlowName(event.target.value)} />
-          </label>
-          {active?.triggerType === "lead_ads" ? (
-            <>
-              {field("campaignFilter", "Filtro de campanha Meta Ads (opcional)", "Nome da campanha para filtrar")}
-              {field("formId", "ID do formulário Meta Ads (opcional)", "ID específico do formulário Meta")}
-            </>
-          ) : null}
-          {active?.triggerType === "site" ? field("webhookUrl", "URL de webhook externa (opcional)", "https://sua-url-site.com/api") : null}
-          {active?.triggerType === "region_interest" ? field("preferredRegions", "DDDs preferenciais (separados por vírgula)", "11, 21, 19") : null}
-          {active?.triggerType === "b2b_qualification" ? field("minVidas", "Mínimo de vidas (PME)", undefined, "number") : null}
-          <div className={form.actions}>
-            <button type="button" className={page.button} onClick={() => setActive(null)}>Cancelar</button>
-            <button type="button" className={page.primaryButton} disabled={pending} aria-busy={status.create?.state === "busy" || undefined} onClick={create}><BusyLabel busy={status.create?.state === "busy"} label="Salvando…">Salvar fluxo</BusyLabel></button>
-          </div>
-          {status.create?.state === "error" ? <ActionNote status={status.create} /> : null}
+          <button type="button" className={`${e.btn} ${e.primary}`} onClick={openPanel}>
+            <EnsinarPlus />
+            Novo fluxo
+          </button>
         </div>
+        <EnsinarTable
+          caption="Seus fluxos de WhatsApp"
+          columns={columns}
+          rows={flows}
+          rowKey={(flow) => flow.id}
+          mobile={(flow) => ({ title: flow.name, sub: TEMPLATE_NAME.get(flow.triggerType) ?? flow.triggerType, end: <>{statusBadge(flow)}{menu(flow)}</> })}
+          empty={{ title: "Nenhum fluxo configurado", text: "Toque em Novo fluxo e escolha um modelo para começar." }}
+        />
+      </section>
+
+      <LiteSidePanel open={panelOpen} onOpenChange={(value) => { setPanelOpen(value); if (!value) setActive(null); }} title="Novo fluxo" description="Escolha um modelo para ativar na sua corretora.">
+        <section className={e.block} style={{ gap: 8 }}>
+          <h3 className={e.blockTitle}>Modelos</h3>
+          {FLOW_TEMPLATES.map((template) => {
+            const exists = flows.some((flow) => flow.triggerType === template.triggerType);
+            return (
+              <button
+                key={template.triggerType}
+                type="button"
+                className={`${e.option} ${exists ? e.optionMuted : ""}`}
+                aria-pressed={active?.triggerType === template.triggerType}
+                disabled={exists}
+                onClick={() => pick(template)}
+              >
+                <span className={e.grow}>
+                  <span className={e.t}>{template.name}</span>
+                  <span className={e.s}>{exists ? "Já configurado" : template.description}</span>
+                </span>
+                {exists ? <EnsinarBadge tone="ok">Configurado</EnsinarBadge> : null}
+              </button>
+            );
+          })}
+        </section>
+        {active ? (
+          <section className={e.block}>
+            <h3 className={e.blockTitle}>Configurar</h3>
+            <label className={e.fieldGroup}>
+              <span className={e.label}>Nome do fluxo</span>
+              <input className={e.field} value={flowName} onChange={(event) => setFlowName(event.target.value)} />
+            </label>
+            {active.triggerType === "lead_ads" ? (
+              <>
+                {field("campaignFilter", "Filtro de campanha Meta Ads (opcional)", "Nome da campanha para filtrar")}
+                {field("formId", "ID do formulário Meta Ads (opcional)", "ID específico do formulário Meta")}
+              </>
+            ) : null}
+            {active.triggerType === "site" ? field("webhookUrl", "URL de webhook externa (opcional)", "https://sua-url-site.com/api") : null}
+            {active.triggerType === "region_interest" ? field("preferredRegions", "DDDs preferenciais (separados por vírgula)", "11, 21, 19") : null}
+            {active.triggerType === "b2b_qualification" ? field("minVidas", "Mínimo de vidas (PME)", undefined, "number") : null}
+          </section>
+        ) : null}
+        <div className={e.sheetActions}>
+          <button type="button" className={e.btn} onClick={() => { setPanelOpen(false); setActive(null); }}>Cancelar</button>
+          <button type="button" className={`${e.btn} ${e.primary}`} disabled={pending || !active} aria-busy={status.create?.state === "busy" || undefined} onClick={create}><BusyLabel busy={status.create?.state === "busy"} label="Salvando…">Salvar fluxo</BusyLabel></button>
+        </div>
+        {status.create?.state === "error" ? <ActionNote status={status.create} /> : null}
       </LiteSidePanel>
+
       <LiteConfirmDialog
         open={Boolean(removing)}
         title="Excluir este fluxo?"
@@ -198,7 +228,6 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
           if (target) remove(target);
         }}
       />
-    </>
+    </div>
   );
 }
-

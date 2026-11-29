@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 
 import { getBrokerQuotesImportAction, pauseBrokerQuotesImportAction, startBrokerQuotesImportAction } from "../actions";
@@ -27,7 +28,7 @@ function Line({ label, value }: { label: string; value: number | string }) {
 }
 
 /** Start, pause and follow the import of the PDFs brokers sent to leads (their quotes). */
-export function BrokerQuotesSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function BrokerQuotesSheet({ open, onOpenChange, className }: { open: boolean; onOpenChange: (open: boolean) => void; className?: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -54,7 +55,7 @@ export function BrokerQuotesSheet({ open, onOpenChange }: { open: boolean; onOpe
   const badge = state ? STATE_LABEL[state.status] : null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="data-[side=right]:w-[min(100vw-1rem,30rem)]">
+      <SheetContent className={cn("data-[side=right]:w-[min(100vw-1rem,30rem)]", className)}>
         <SheetHeader>
           <SheetTitle>Cotações enviadas aos leads</SheetTitle>
           <SheetDescription>
