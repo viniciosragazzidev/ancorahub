@@ -18,7 +18,7 @@ import {
   WhatsappShellScreen,
 } from "./onda6-config-screens";
 import { SettingsShellScreen } from "./onda6-settings-screens";
-import { IaShellScreen } from "./ia-screen";
+import { IaAlertasShellScreen, IaExecucoesShellScreen, IaPerguntasShellScreen, IaQualificacaoShellScreen, IaShellScreen } from "./ia-screen";
 
 export const ONDA6_SCREENS: Record<string, { path: string; render: () => ReactNode }> = {
   configuracoes: { path: "/settings", render: () => <SettingsShellScreen /> },
@@ -34,6 +34,10 @@ export const ONDA6_SCREENS: Record<string, { path: string; render: () => ReactNo
   mensagens: { path: "/atendimento/mensagens", render: () => <MensagensShellScreen /> },
   fluxo: { path: "/atendimento/fluxo", render: () => <FluxoShellScreen /> },
   ia: { path: "/ia", render: () => <IaShellScreen /> },
+  "ia-alertas": { path: "/ia/alertas", render: () => <IaAlertasShellScreen /> },
+  "ia-execucoes": { path: "/ia/execucoes", render: () => <IaExecucoesShellScreen /> },
+  "ia-perguntas": { path: "/ia/perguntas", render: () => <IaPerguntasShellScreen /> },
+  "ia-qualificacao": { path: "/qualificacao/leads", render: () => <IaQualificacaoShellScreen /> },
   qualificacao: { path: "/qualificacao", render: () => <QualificacaoShellScreen /> },
   turbo: { path: "/qualificacao/turbo", render: () => <TurboShellScreen /> },
   "fluxos-whatsapp": { path: "/fluxos-whatsapp", render: () => <FluxosWhatsappShellScreen /> },

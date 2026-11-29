@@ -4,7 +4,7 @@ import type { NavAccessUser } from "@/shared/navigation/nav-registry";
 
 import { aiAreaTabs, aiHubTabIds, AI_HUB_TAB_ID, buildAiHubSections, buildAiHubSummary } from "./ai-area-hub";
 
-const director: NavAccessUser = { roleKey: "director", jobTitle: null, permissions: ["acessar_qualificacao_ia", "acessar_ferramentas"] };
+const director: NavAccessUser = { roleKey: "director", jobTitle: null, permissions: ["acessar_qualificacao_ia", "acessar_ferramentas", "acessar_leads"] };
 
 describe("hub Atendimento IA", () => {
   it("toda aba da área que não está no topo aparece no hub, uma vez só", () => {
@@ -16,20 +16,20 @@ describe("hub Atendimento IA", () => {
     for (const id of hubIds) expect(aiAreaTabs().some((tab) => tab.id === id)).toBe(true);
   });
 
-  it("três seções na ordem Configurar, Ensinar, Acompanhar, com nome e endereço da aba", () => {
+  it("três seções na ordem Acompanhar, Configurar, Ensinar (29/11/2026), com nome e endereço da aba", () => {
     const sections = buildAiHubSections(director, {});
-    expect(sections.map((section) => section.title)).toEqual(["Configurar", "Ensinar", "Acompanhar"]);
-    expect(sections[0]!.rows.map((row) => row.label)).toEqual(["Prompt e comportamento", "Permissões", "Follow-up", "Fluxo de atendimento", "Fluxos de WhatsApp"]);
-    expect(sections[1]!.rows.map((row) => row.label)).toEqual(["Situações", "Mensagens", "Materiais das operadoras"]);
-    expect(sections[2]!.rows.map((row) => row.id)).toEqual(["leads-qualificacao", "recuperacao", "turbo", "alertas", "execucoes", "simulador", "conectividade"]);
-    expect(sections[2]!.rows.find((row) => row.id === "alertas")?.href).toBe("/ia/alertas");
+    expect(sections.map((section) => section.title)).toEqual(["Acompanhar", "Configurar", "Ensinar"]);
+    expect(sections[0]!.rows.map((row) => row.id)).toEqual(["leads-qualificacao", "perguntas-direcao", "alertas", "execucoes", "recuperacao", "turbo", "simulador", "conectividade"]);
+    expect(sections[0]!.rows.find((row) => row.id === "alertas")?.href).toBe("/ia/alertas");
+    expect(sections[1]!.rows.map((row) => row.label)).toEqual(["Prompt e comportamento", "Permissões", "Follow-up", "Fluxo de atendimento", "Fluxos de WhatsApp"]);
+    expect(sections[2]!.rows.map((row) => row.label)).toEqual(["Situações", "Mensagens", "Materiais das operadoras"]);
     for (const row of sections.flatMap((section) => section.rows)) expect(row.description).not.toContain("—");
   });
 
   it("mostra número só quando faz sentido", () => {
     const rows = buildAiHubSections(director, { activeAlerts: 3, activeQualifications: 1, failures24h: 0 }).flatMap((section) => section.rows);
     expect(rows.find((row) => row.id === "alertas")?.count).toBe("3 alertas");
-    expect(rows.find((row) => row.id === "leads-qualificacao")?.count).toBe("1 lead agora");
+    expect(rows.find((row) => row.id === "leads-qualificacao")?.count).toBe("1 agora");
     expect(rows.find((row) => row.id === "execucoes")?.count).toBeNull();
     expect(rows.find((row) => row.id === "simulador")?.count).toBeNull();
   });
@@ -50,5 +50,19 @@ describe("hub Atendimento IA", () => {
     expect(off[0]).toMatchObject({ value: "Pausada", tone: "warning" });
     expect(off[1]!.value).toBe("Indisponível");
     expect(off[2]!.tone).toBeUndefined();
+  });
+
+  it("linha de baixo dos números: críticos entre os alertas e o total de execuções (29/11/2026)", () => {
+    const summary = buildAiHubSummary({ enabled: true, activeQualifications: 8, activeAlerts: 3, failures24h: 26, criticalAlerts: 1, runs24h: 412 });
+    expect(summary.find((item) => item.id === "alerts")?.detail).toBe("1 crítico");
+    expect(summary.find((item) => item.id === "failures")?.detail).toBe("de 412 execuções");
+    const calm = buildAiHubSummary({ enabled: true, activeQualifications: 0, activeAlerts: 0, failures24h: 0 });
+    expect(calm.find((item) => item.id === "alerts")?.detail).toBe("tudo em dia");
+    expect(calm.find((item) => item.id === "failures")?.detail).toBeNull();
+  });
+
+  it("Perguntas para a direção mostra quantas estão abertas", () => {
+    const rows = buildAiHubSections(director, { openQuestions: 3 }).flatMap((section) => section.rows);
+    expect(rows.find((row) => row.id === "perguntas-direcao")?.count).toBe("3 abertas");
   });
 });
