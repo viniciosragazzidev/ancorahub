@@ -22,7 +22,7 @@ import { SystemGuideLite } from "@/features/guide/components/system-guide-lite";
 import { WebhookTutorialLite } from "@/app/(dashboard)/guia/webhook/webhook-tutorial-lite";
 import { WelcomeScreenLite } from "@/features/onboarding/components/welcome-screen-lite";
 import type { TenantOnboarding } from "@/features/onboarding/types/onboarding.types";
-import { MaterialsWorkspace } from "@/features/operator-catalog/components/materials-workspace";
+import { MaterialsWorkspaceLite } from "@/features/operator-catalog/components/materials-workspace-lite";
 import type { CarrierOverview, MaterialRow } from "@/features/operator-catalog/queries";
 import type { AreaInfo } from "@/features/operator-catalog/components/labels";
 import { LiteUrlSelect } from "@/components/lite/controls";
@@ -219,7 +219,7 @@ export function MateriaisShellScreen() {
     <>
       <DashboardHeader breadcrumb="Ferramentas" title="Materiais das operadoras" />
       <main className={litePage.stack}>
-        <MaterialsWorkspace
+        <MaterialsWorkspaceLite
           materials={MATERIALS}
           queue={{ draftPlans: [], pendingFacts: [], missingFacts: [], suggestions: [], divergences: [] }}
           carriers={CARRIERS}

@@ -1,0 +1,61 @@
+/*
+ * Gaveta das telas de "ensinar a IA" igual à gaveta do lead da /leads (artifact "Crescimento: ensinar a IA", 29/11/2026):
+ * 12px das bordas, cantos de 28px, fundo cinza claro e cada seção num cartão branco. Vale para as gavetas que usam o
+ * Sheet compartilhado (situação, sugestão, mensagem, importar materiais, áreas do catálogo). Especificidade alta de
+ * propósito: as regras do Sheet e da moldura do diretor vêm antes.
+ */
+.gaveta.gaveta.gaveta[data-side] {
+  inset: 12px 12px 12px auto;
+  width: min(440px, calc(100vw - 24px));
+  height: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 1.75rem;
+  background: var(--background, #f7f7f9);
+  box-shadow: var(--shadow-floating, 0 16px 48px rgb(16 16 40 / 0.12));
+  overflow: hidden;
+}
+.gaveta.gaveta.gaveta.wide[data-side] { width: min(640px, calc(100vw - 24px)); }
+
+.gaveta :global([data-slot="sheet-header"]) {
+  gap: 4px;
+  padding: 20px 68px 8px 20px;
+  border: 0;
+  background: transparent;
+}
+.gaveta :global([data-slot="sheet-title"]) { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.gaveta :global([data-slot="sheet-description"]) { max-width: none; font-size: 14px; color: var(--text-secondary, #4b4b59); }
+.gaveta :global([data-slot="sheet-body-content"]) { display: flex; flex-direction: column; gap: 12px; padding: 8px 20px 20px; }
+.gaveta :global([data-slot="sheet-body-content"]) > :global(.grid) { gap: 12px; }
+.gaveta :global([data-slot="sheet-section"]) {
+  border: 1px solid var(--border, rgb(16 16 40 / 0.08));
+  border-radius: 1.5rem;
+  background: var(--surface, #ffffff);
+}
+.gaveta :global([data-slot="sheet-section-header"]) { padding: 16px 18px 0; border: 0; }
+.gaveta :global([data-slot="sheet-section-label"]) {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--foreground, #0b0b12);
+}
+.gaveta :global([data-slot="sheet-footer"]) {
+  padding: 12px 20px 20px;
+  border: 0;
+  background: var(--background, #f7f7f9);
+}
+.gaveta :global([data-slot="sheet-close"][aria-label="Fechar painel"]) {
+  top: 10px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: var(--surface-muted, #f8f8f9);
+  color: var(--text-secondary, #4b4b59);
+}
+
+@keyframes gavetaIn { from { opacity: 0; transform: translateX(48px); } }
+.gaveta[data-open] { animation: gavetaIn 420ms var(--ease-enter, cubic-bezier(0.16, 1, 0.3, 1)) backwards; }
+:global(html[data-interface-motion="off"]) .gaveta[data-open] { animation: none; }
+@media (prefers-reduced-motion: reduce) { .gaveta[data-open] { animation: none; } }

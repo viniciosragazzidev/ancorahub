@@ -1,24 +1,23 @@
 "use client";
 
 /**
- * Fluxo de atendimento no visual Lite: as mesmas perguntas, ordem, textos e validação da tela atual, com a mesma
- * Server Action. Só quem pode editar (`canEdit`, como hoje) reordena, liga, desliga e salva; as alterações pendentes
- * aparecem numa barra flutuante com "Desfazer" e "Salvar fluxo".
+ * Fluxo de atendimento no visual Lite: 1:1 com o artifact "Crescimento: ensinar a IA" (29/11/2026,
+ * https://claude.ai/artifact/9pw91oyCcjn9V48jtktM8f). As mesmas perguntas, ordem, textos, validação e Server Action.
+ * A lista mostra a ordem, o texto em uso e os controles (subir, descer, ligar); o texto de cada pergunta é editado na
+ * gaveta da pergunta. Só quem pode editar (`canEdit`, como hoje) altera; as alterações pendentes ficam na barra
+ * flutuante com "Desfazer" e "Salvar fluxo".
  */
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { Switch } from "@/components/arc/switch/switch";
-import form from "@/components/lite/page/lite-form.module.css";
-import page from "@/components/lite/page/lite-page.module.css";
-import { toast } from "@/components/ui/sonner";
+import { LiteActionButton } from "@/components/lite/controls/action-button";
+import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import { EnsinarStrip, ensinar as e } from "@/components/lite/ensinar/ensinar-1a1";
 import type { QualificationFieldKey } from "@/features/qualification-engine/reply-composer";
 import { saveQualificationFlowAction } from "@/features/qualification-flow/actions";
 import { QUALIFICATION_FIELDS, questionTextProblem } from "@/features/qualification-flow/domain";
-
-import styles from "./flow-editor-lite.module.css";
-import { LiteHint } from "@/components/lite/page/lite-hint";
 
 type Row = { key: QualificationFieldKey; enabled: boolean; text: string };
 
@@ -32,11 +31,13 @@ function initialRows(enabledOrder: QualificationFieldKey[], texts: Partial<Recor
 export function FlowEditorLite({ enabledOrder, texts, canEdit }: { enabledOrder: QualificationFieldKey[]; texts: Partial<Record<QualificationFieldKey, string>>; canEdit: boolean }) {
   const router = useRouter();
   const [rows, setRows] = useState(() => initialRows(enabledOrder, texts));
-  const [saving, startSaving] = useTransition();
+  const [openKey, setOpenKey] = useState<QualificationFieldKey | null>(null);
   const savedSignature = useMemo(() => JSON.stringify(initialRows(enabledOrder, texts)), [enabledOrder, texts]);
   const dirty = JSON.stringify(rows) !== savedSignature;
   const enabledCount = rows.filter((row) => row.enabled).length;
+  const customCount = rows.filter((row) => row.text.trim()).length;
   const problems = rows.map((row) => (row.text.trim() ? questionTextProblem(row.key, row.text) : null));
+  const steps = rows.map((row, index) => (row.enabled ? rows.slice(0, index + 1).filter((item) => item.enabled).length : 0));
 
   function move(index: number, delta: -1 | 1) {
     setRows((current) => {
@@ -52,86 +53,125 @@ export function FlowEditorLite({ enabledOrder, texts, canEdit }: { enabledOrder:
     setRows((current) => current.map((row, position) => (position === index ? { ...row, ...patch } : row)));
   }
 
-  function save() {
+  async function save() {
     const problem = problems.find(Boolean);
-    if (problem) {
-      toast.error(problem);
-      return;
-    }
-    startSaving(async () => {
-      const result = await saveQualificationFlowAction({ order: rows.filter((row) => row.enabled).map((row) => row.key), texts: Object.fromEntries(rows.map((row) => [row.key, row.text])) });
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success("Fluxo salvo. Vale para as próximas conversas da IA.");
-      router.refresh();
-    });
+    if (problem) return { ok: false as const, message: problem };
+    const result = await saveQualificationFlowAction({ order: rows.filter((row) => row.enabled).map((row) => row.key), texts: Object.fromEntries(rows.map((row) => [row.key, row.text])) });
+    if (!result.success) return { ok: false as const, message: result.error };
+    router.refresh();
+    return { ok: true as const };
   }
 
-  const steps = rows.map((row, index) => (row.enabled ? rows.slice(0, index + 1).filter((item) => item.enabled).length : 0));
-  return (
+  const openIndex = openKey ? rows.findIndex((row) => row.key === openKey) : -1;
+  const openRow = openIndex >= 0 ? rows[openIndex]! : null;
+  const openField = openRow ? fieldByKey.get(openRow.key)! : null;
+  const openProblem = openIndex >= 0 ? problems[openIndex] : null;
+
+  const arrows = (index: number, label: string) => (
     <>
-      <section className={page.group} aria-labelledby="flow-title">
-        <header className={page.cardHead}>
-          <h2 id="flow-title" className={page.cardTitle}>Perguntas da qualificação<LiteHint text="A IA pergunta nesta ordem, uma por vez, e pula o que o cliente já respondeu. Texto vazio usa o texto do sistema, que se ajusta ao tipo de plano." /></h2>
-          <p className={page.cardDescription}>{enabledCount} ligadas</p>
-        </header>
-        <ol className={styles.list}>
+      <button type="button" className={`${e.icon} ${e.iconQuiet}`} aria-label={`Subir ${label}`} disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp aria-hidden="true" /></button>
+      <button type="button" className={`${e.icon} ${e.iconQuiet}`} aria-label={`Descer ${label}`} disabled={index === rows.length - 1} onClick={() => move(index, 1)}><ChevronDown aria-hidden="true" /></button>
+    </>
+  );
+
+  return (
+    <div className={e.page}>
+      <EnsinarStrip
+        cells={[
+          { label: "Perguntas ligadas", value: `${enabledCount} de ${rows.length}`, hint: "a IA pergunta nesta ordem" },
+          { label: "Com texto seu", value: customCount.toLocaleString("pt-BR"), hint: "as outras usam o texto do sistema" },
+          { label: "Desligadas", value: (rows.length - enabledCount).toLocaleString("pt-BR"), hint: "a IA não pergunta" },
+        ]}
+      />
+      <section className={e.card} aria-labelledby="flow-title">
+        <div className={e.head}>
+          <div className={e.headText}>
+            <h2 id="flow-title" className={e.title}>Perguntas da qualificação</h2>
+            <p className={e.desc}>Uma por vez, pulando o que o cliente já respondeu. Abra uma pergunta para {canEdit ? "mudar o texto" : "ver o texto"}.</p>
+          </div>
+        </div>
+        <ol className={e.steps}>
           {rows.map((row, index) => {
             const field = fieldByKey.get(row.key)!;
             const step = steps[index];
             const problem = problems[index];
+            const text = row.text.trim() || field.defaultText;
             return (
-              <li key={row.key} className={styles.row} data-off={row.enabled ? undefined : "true"}>
-                <div className={styles.label}>
-                  <span className={styles.step} aria-hidden="true">{row.enabled ? step : "-"}</span>
-                  <span className={styles.labelText}>
-                    <span className={page.cellTitle}>{field.label}</span>
-                    <span className={page.cellSub}>{row.enabled ? `${step}ª pergunta` : "Desligada"}</span>
-                  </span>
-                </div>
-                <div className={form.field}>
-                  <label className="sr-only" htmlFor={`flow-lite-${row.key}`}>Texto da pergunta {field.label}</label>
-                  <textarea
-                    id={`flow-lite-${row.key}`}
-                    className={form.textarea}
-                    style={{ minHeight: 72 }}
-                    value={row.text}
-                    placeholder={field.defaultText}
-                    disabled={!canEdit || !row.enabled}
-                    rows={2}
-                    maxLength={300}
-                    aria-invalid={Boolean(problem)}
-                    onChange={(event) => update(index, { text: event.target.value })}
-                  />
-                  <p className={form.hint} style={problem ? { color: "var(--danger)" } : undefined}>
-                    {problem ?? (row.text.trim() ? "Texto seu." : "Texto do sistema (deixe vazio para manter).")}
-                  </p>
-                </div>
+              <li key={row.key} className={e.step} data-off={row.enabled ? undefined : "true"}>
+                <span className={e.dot} aria-hidden="true">{row.enabled ? step : "-"}</span>
+                <button type="button" className={e.stepOpen} onClick={() => setOpenKey(row.key)} aria-label={`Abrir pergunta ${field.label}`}>
+                  <span className={e.t}>{field.label}</span>
+                  <span className={`${e.s} ${problem ? e.problem : ""}`}>{problem ?? (row.enabled ? `${text}${row.text.trim() ? " · texto seu" : ""}` : "Desligada")}</span>
+                </button>
                 {canEdit ? (
-                  <div className={styles.controls}>
-                    <button type="button" className={page.iconButton} aria-label={`Subir ${field.label}`} disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp aria-hidden="true" size={18} /></button>
-                    <button type="button" className={page.iconButton} aria-label={`Descer ${field.label}`} disabled={index === rows.length - 1} onClick={() => move(index, 1)}><ChevronDown aria-hidden="true" size={18} /></button>
-                    <span className={styles.switch}>
-                      <Switch aria-label={`${row.enabled ? "Desligar" : "Ligar"} ${field.label}`} checked={row.enabled} onCheckedChange={(checked) => update(index, { enabled: Boolean(checked) })} />
-                    </span>
-                  </div>
+                  <span className={e.ctrl}>
+                    <span className={`${e.ctrl} ${e.ctrlArrows}`}>{arrows(index, field.label)}</span>
+                    <Switch aria-label={`${row.enabled ? "Desligar" : "Ligar"} ${field.label}`} checked={row.enabled} onCheckedChange={(checked) => update(index, { enabled: Boolean(checked) })} />
+                  </span>
                 ) : null}
               </li>
             );
           })}
         </ol>
       </section>
+
+      <LiteSidePanel open={openRow !== null} onOpenChange={(open) => { if (!open) setOpenKey(null); }} title={openField?.label ?? "Pergunta"} description={openRow ? (openRow.enabled ? `${steps[openIndex]}ª pergunta` : "Desligada") : undefined}>
+        {openRow && openField ? (
+          <>
+            <section className={e.block}>
+              <h3 className={e.blockTitle}>Texto da pergunta</h3>
+              <label className="sr-only" htmlFor={`flow-text-${openRow.key}`}>Texto da pergunta {openField.label}</label>
+              <textarea
+                id={`flow-text-${openRow.key}`}
+                className={e.area}
+                value={openRow.text}
+                placeholder={openField.defaultText}
+                disabled={!canEdit || !openRow.enabled}
+                rows={3}
+                maxLength={300}
+                aria-invalid={Boolean(openProblem)}
+                onChange={(event) => update(openIndex, { text: event.target.value })}
+              />
+              <p className={`${e.note} ${openProblem ? e.problem : ""}`}>
+                {openProblem ?? (openRow.text.trim() ? `Texto seu. Deixe vazio para usar o do sistema: "${openField.defaultText}"` : "Texto do sistema. Escreva para trocar.")}
+              </p>
+            </section>
+            {canEdit ? (
+              <section className={e.block}>
+                <h3 className={e.blockTitle}>Ordem e uso</h3>
+                <div className={e.settingRow}>
+                  <span className={e.grow}>{openRow.enabled ? `${steps[openIndex]}ª de ${enabledCount} ligadas` : "Fora da ordem"}</span>
+                  {arrows(openIndex, openField.label)}
+                </div>
+                <div className={e.settingRow}>
+                  <span className={e.grow}>A IA faz esta pergunta</span>
+                  <Switch aria-label="Pergunta ligada" checked={openRow.enabled} onCheckedChange={(checked) => update(openIndex, { enabled: Boolean(checked) })} />
+                </div>
+              </section>
+            ) : null}
+            <p className={e.note} style={{ margin: "12px 4px 0" }}>{canEdit ? "As mudanças entram na barra \"Alterações não salvas\" e valem para as próximas conversas depois de Salvar fluxo." : "Só o Diretor altera o fluxo."}</p>
+            <div className={e.sheetActions}><button type="button" className={`${e.btn} ${e.primary}`} onClick={() => setOpenKey(null)}>Pronto</button></div>
+          </>
+        ) : null}
+      </LiteSidePanel>
+
       {canEdit && dirty ? (
-        <div role="region" aria-label="Alterações não salvas" className={styles.bar}>
-          <span className={styles.barText}>Alterações não salvas</span>
-          <span className={styles.barActions}>
-            <button type="button" className={page.button} disabled={saving} onClick={() => setRows(initialRows(enabledOrder, texts))}>Desfazer</button>
-            <button type="button" className={page.primaryButton} disabled={saving || enabledCount === 0} onClick={save}>{saving ? "Salvando..." : "Salvar fluxo"}</button>
-          </span>
+        <div role="region" aria-label="Alterações não salvas" className={e.bar}>
+          <span className={e.barText}>Alterações não salvas</span>
+          <button type="button" className={e.btn} onClick={() => setRows(initialRows(enabledOrder, texts))}>Desfazer</button>
+          <LiteActionButton
+            busyLabel="Salvando…"
+            doneLabel="Fluxo salvo"
+            keeps="O fluxo de antes continua valendo."
+            errorFallback="Não deu para salvar o fluxo agora."
+            disabled={enabledCount === 0}
+            buttonClassName={`${e.btn} ${e.primary}`}
+            onAction={save}
+          >
+            Salvar fluxo
+          </LiteActionButton>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

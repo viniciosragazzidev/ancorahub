@@ -1,21 +1,21 @@
 "use client";
 
 /**
- * Atendimento, Mensagens, no visual Lite. Mesma lista, filtros, contagens e ações da tela atual: sincronizar templates
- * da Meta, mensagem de cada situação (o mesmo painel de políticas, com o mesmo canManage de hoje), nova mensagem (texto
- * livre ou template da Meta) e o mesmo painel de detalhe da mensagem.
+ * Atendimento, Mensagens, no visual Lite: 1:1 com o artifact "Crescimento: ensinar a IA" (29/11/2026,
+ * https://claude.ai/artifact/9pw91oyCcjn9V48jtktM8f). Faixa de números e a tabela das mensagens no padrão de /equipe.
+ * Mesmas ações de hoje: sincronizar templates da Meta e mensagem de cada situação no menu ⋯, nova mensagem (texto
+ * livre, resposta da equipe ou template da Meta) na gaveta, e a mesma gaveta de detalhe, agora igual à do lead.
  */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
 
-import { LiteFilterChips, LiteMenu } from "@/components/lite/controls";
-import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
-import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
+import { LiteMenu } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import {
+  EnsinarBadge, EnsinarChevron, EnsinarPager, EnsinarPlus, EnsinarSearch, EnsinarSeg, EnsinarStrip, EnsinarTable, ensinar as e, ensinarGaveta, useEnsinarPages,
+  type EnsinarColumn,
+} from "@/components/lite/ensinar/ensinar-1a1";
 import compat from "@/components/lite/page/lite-compat.module.css";
-import page from "@/components/lite/page/lite-page.module.css";
-import sections from "@/components/lite/page/lite-sections.module.css";
 import { toast } from "@/components/ui/sonner";
 import type { MessageKind } from "@/features/message-library/catalog";
 import type { LibraryMessage } from "@/features/message-library/service";
@@ -23,7 +23,6 @@ import type { LibraryMessage } from "@/features/message-library/service";
 import { TemplateBuilderWizard } from "../../../integrations/whatsapp/_components/template-builder-wizard";
 import { MessagePoliciesPanel } from "../../../qualificacao/_components/message-policies-panel";
 import { MessageDrawer, type DrawerTarget } from "./message-drawer";
-import { LiteHint } from "@/components/lite/page/lite-hint";
 
 type KindFilter = "all" | MessageKind;
 
@@ -37,9 +36,26 @@ function channelLabels(message: LibraryMessage) {
   return message.validity.filter((item) => item.valid !== "never").map((item) => short[`${item.channel}:${item.valid}`] ?? item.label);
 }
 
+/** Selo curto do canal no celular: Meta quando sai pela Meta, Empresa quando só pelo WhatsApp da empresa. */
+function channelShort(message: LibraryMessage) {
+  const valid = message.validity.filter((item) => item.valid !== "never");
+  return valid.some((item) => item.channel === "meta") ? "Meta" : "Empresa";
+}
+
+function usageLabel(message: LibraryMessage) {
+  if (!message.usages.length) return null;
+  return message.usages.length === 1 ? message.usages[0]!.label : `${message.usages.length} lugares`;
+}
+
 function normalize(text: string) {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
+
+const NEW_OPTIONS = [
+  { id: "free", title: "Texto livre", sub: "WhatsApp da empresa a qualquer hora; Meta só na janela de 24h" },
+  { id: "team", title: "Resposta rápida (equipe)", sub: "Quem atende insere na conversa pelo botão ou digitando /" },
+  { id: "meta", title: "Template da Meta", sub: "Vai para aprovação da Meta; depois sai a qualquer hora" },
+] as const;
 
 export function MessagesWorkspaceLite({ messages, dutyReminderEnabled = false }: { messages: LibraryMessage[]; dutyReminderEnabled?: boolean }) {
   const router = useRouter();
@@ -58,11 +74,11 @@ export function MessagesWorkspaceLite({ messages, dutyReminderEnabled = false }:
     free_message: messages.filter((message) => message.kind === "free_message").length,
     quick_reply: messages.filter((message) => message.kind === "quick_reply").length,
     team_quick_reply: messages.filter((message) => message.kind === "team_quick_reply").length,
+    inUse: messages.filter((message) => message.usages.length).length,
   }), [messages]);
   const needle = normalize(query.trim());
   const rows = (filter === "all" ? messages : messages.filter((message) => message.kind === filter)).filter((message) => !needle || normalize(message.name).includes(needle) || normalize(message.teamQuickReply?.shortcut ?? "").includes(needle));
-  const pages = useLitePages(rows, 15);
-  const inUse = messages.filter((message) => message.usages.length).length;
+  const pages = useEnsinarPages(rows, 15);
 
   const refresh = () => router.refresh();
   const current = target?.mode === "view" ? messages.find((message) => message.id === target.message.id) : null;
@@ -75,58 +91,83 @@ export function MessagesWorkspaceLite({ messages, dutyReminderEnabled = false }:
     refresh();
   });
 
-  const columns: LiteColumn<LibraryMessage>[] = [
-    { id: "name", label: "Mensagem", primary: true, render: (message) => <span><span className={page.cellTitle}>{message.name}</span><span className={`${page.cellSub} ${page.clamp2}`} title={message.text || undefined}>{message.text || "Sem texto sincronizado"}</span></span> },
-    { id: "kind", label: "Tipo", nowrap: true, render: (message) => <span className={page.badge} data-tone={message.kind === "meta_template" ? "info" : undefined}>{message.kindLabel}</span> },
-    { id: "channel", label: "Canal", secondary: true, render: (message) => channelLabels(message).join(" · ") },
-    { id: "usages", label: "Em uso", render: (message) => (message.usages.length ? (message.usages.length === 1 ? message.usages[0]!.label : `${message.usages.length} lugares`) : <span className={page.muted}>Não usada</span>) },
-    { id: "status", label: "Status", nowrap: true, render: (message) => <span className={page.muted}>{message.status}</span> },
+  const choose = (id: (typeof NEW_OPTIONS)[number]["id"]) => {
+    setChooserOpen(false);
+    if (id === "free") setTarget({ mode: "new_free" });
+    else if (id === "team") setTarget({ mode: "new_team_quick_reply" });
+    else setWizardOpen(true);
+  };
+
+  const columns: EnsinarColumn<LibraryMessage>[] = [
+    { id: "name", label: "Mensagem", render: (message) => <span><span className={e.t}>{message.name}</span><span className={e.s} title={message.text || undefined}>{message.text || "Sem texto sincronizado"}</span></span> },
+    { id: "kind", label: "Tipo", nowrap: true, render: (message) => <EnsinarBadge tone={message.kind === "meta_template" ? "info" : undefined}>{message.kindLabel}</EnsinarBadge> },
+    { id: "channel", label: "Canal", render: (message) => channelLabels(message).join(" · ") },
+    { id: "usages", label: "Em uso", render: (message) => usageLabel(message) ?? <span className={e.muted}>Não usada</span> },
+    { id: "status", label: "Status", nowrap: true, render: (message) => <span className={e.muted}>{message.status}</span> },
   ];
 
   return (
-    <>
-      <section className={page.group} aria-labelledby="messages-title">
-        <header className={page.cardHead}>
-          <h2 id="messages-title" className={page.cardTitle}>Mensagens<LiteHint text="Tudo o que o sistema envia para clientes e para a equipe. Abra uma mensagem para ver onde ela vale, onde é usada e por qual canal sai." /></h2>
-          <p className={page.cardDescription}>{messages.length} mensagens · {inUse} em uso</p>
-        </header>
-        <div className={page.toolbar}>
-          <label className={page.search}>
-            <Search aria-hidden="true" size={18} className={page.searchIcon} />
-            <input className={page.searchInput} value={query} onChange={(event) => { setQuery(event.target.value); pages.reset(); }} placeholder="Buscar mensagem" aria-label="Buscar mensagem" />
-          </label>
-          <span className={page.toolbarEnd} style={{ display: "flex", gap: 8 }}>
+    <div className={e.page}>
+      <EnsinarStrip
+        cells={[
+          { label: "Mensagens", value: counts.all.toLocaleString("pt-BR"), hint: "tudo o que sai para clientes e equipe" },
+          { label: "Em uso", value: counts.inUse.toLocaleString("pt-BR"), hint: counts.all - counts.inUse > 0 ? `${counts.all - counts.inUse} sem uso` : "todas em uso" },
+          { label: "Templates Meta", value: counts.meta_template.toLocaleString("pt-BR"), hint: "aprovados ou em análise" },
+          { label: "Respostas da equipe", value: counts.team_quick_reply.toLocaleString("pt-BR"), hint: "atalho / na conversa" },
+        ]}
+      />
+
+      <section className={e.card} aria-labelledby="messages-title">
+        <div className={e.head}>
+          <div className={e.headText}>
+            <h2 id="messages-title" className={e.title}>Mensagens</h2>
+            <p className={e.desc}>Abra uma mensagem para ver onde vale, onde é usada e por qual canal sai.</p>
+          </div>
+          <div className={e.end}>
             <LiteMenu
               label="Configurações das mensagens"
               items={[
                 { id: "policies", label: "Mensagem de cada situação", onSelect: () => setPoliciesOpen(true) },
-                { id: "sync", label: syncing ? "Sincronizando templates…" : "Sincronizar templates da Meta", onSelect: sync },
+                { id: "sync", label: syncing ? "Sincronizando templates…" : "Sincronizar templates da Meta", onSelect: sync, disabled: syncing },
               ]}
             />
-            <button type="button" className={page.primaryButton} onClick={() => setChooserOpen(true)}>
-              <Plus aria-hidden="true" size={16} />
-              Nova mensagem
+            <button type="button" className={`${e.btn} ${e.primary}`} aria-label="Nova mensagem" onClick={() => setChooserOpen(true)}>
+              <EnsinarPlus />
+              <span className={e.btnLong}>Nova mensagem</span>
+              <span className={e.btnShort}>Nova</span>
             </button>
-          </span>
+          </div>
         </div>
-        <LiteFilterChips
-          scroll
-          label="Filtrar por tipo"
-          active={[filter]}
-          onToggle={(id) => { setFilter(id as KindFilter); pages.reset(); }}
-          chips={[
-            { id: "all", label: "Todas", count: counts.all },
-            { id: "meta_template", label: "Templates Meta", count: counts.meta_template },
-            { id: "free_message", label: "Textos livres", count: counts.free_message },
-            { id: "quick_reply", label: "Respostas da IA", count: counts.quick_reply },
-            { id: "team_quick_reply", label: "Respostas da equipe", count: counts.team_quick_reply },
-          ]}
+        <div className={e.tools}>
+          <EnsinarSearch label="Buscar mensagem" value={query} onChange={(value) => { setQuery(value); pages.reset(); }} />
+          <EnsinarSeg<KindFilter>
+            label="Filtrar por tipo"
+            value={filter}
+            onChange={(id) => { setFilter(id); pages.reset(); }}
+            options={[
+              { id: "all", label: "Todas", count: counts.all },
+              { id: "meta_template", label: "Templates Meta", short: "Templates", count: counts.meta_template },
+              { id: "free_message", label: "Textos livres", short: "Textos", count: counts.free_message },
+              { id: "quick_reply", label: "Respostas da IA", short: "IA", count: counts.quick_reply },
+              { id: "team_quick_reply", label: "Da equipe", short: "Equipe", count: counts.team_quick_reply },
+            ]}
+          />
+        </div>
+        <EnsinarTable
+          caption="Mensagens do atendimento"
+          columns={columns}
+          rows={pages.pageRows}
+          rowKey={(message) => message.id}
+          onOpen={(message) => setTarget({ mode: "view", message })}
+          openLabel={(message) => `Abrir mensagem ${message.name}`}
+          mobile={(message) => ({ title: message.name, sub: [message.kindLabel, usageLabel(message) ?? "Não usada"].join(" · "), end: <EnsinarBadge tone={channelShort(message) === "Meta" ? "info" : undefined}>{channelShort(message)}</EnsinarBadge> })}
+          empty={{ title: needle ? "Nenhuma mensagem encontrada" : "Nenhuma mensagem ainda", text: needle ? "Tente outra busca." : "Crie a primeira em Nova mensagem." }}
         />
-        <LiteResponsiveData caption="Mensagens do atendimento" columns={columns} rows={pages.pageRows} rowKey={(message) => message.id} onRowOpen={(message) => setTarget({ mode: "view", message })} empty={<p className={page.emptyText}>Nenhuma mensagem encontrada.</p>} />
-        <LitePagination {...pages.pagination} label="Páginas das mensagens" />
+        <EnsinarPager {...pages.pager} label="Páginas das mensagens" />
       </section>
 
       <MessageDrawer
+        className={ensinarGaveta}
         target={drawerTarget}
         dutyReminderEnabled={dutyReminderEnabled}
         onClose={() => setTarget(null)}
@@ -139,32 +180,17 @@ export function MessagesWorkspaceLite({ messages, dutyReminderEnabled = false }:
       />
 
       <LiteSidePanel open={chooserOpen} onOpenChange={setChooserOpen} title="Nova mensagem" description="Escolha o tipo de mensagem.">
-        <ul className={sections.list} style={{ border: "1px solid var(--border)", borderRadius: "calc(var(--radius-surface) - 8px)", overflow: "hidden" }}>
-          <li>
-            <button type="button" className={sections.itemButton} onClick={() => { setChooserOpen(false); setTarget({ mode: "new_free" }); }}>
-              <span className={sections.itemText}>
-                <span className={sections.rowTitle}>Texto livre</span>
-                <span className={sections.rowDescription}>WhatsApp da empresa a qualquer hora; Meta só na janela de 24h</span>
+        <section className={e.block} style={{ gap: 8 }}>
+          {NEW_OPTIONS.map((option) => (
+            <button key={option.id} type="button" className={e.option} onClick={() => choose(option.id)}>
+              <span className={e.grow}>
+                <span className={e.t}>{option.title}</span>
+                <span className={e.s}>{option.sub}</span>
               </span>
+              <EnsinarChevron />
             </button>
-          </li>
-          <li>
-            <button type="button" className={sections.itemButton} onClick={() => { setChooserOpen(false); setTarget({ mode: "new_team_quick_reply" }); }}>
-              <span className={sections.itemText}>
-                <span className={sections.rowTitle}>Resposta rápida (equipe)</span>
-                <span className={sections.rowDescription}>Quem atende insere na conversa pelo botão ou digitando /</span>
-              </span>
-            </button>
-          </li>
-          <li>
-            <button type="button" className={sections.itemButton} onClick={() => { setChooserOpen(false); setWizardOpen(true); }}>
-              <span className={sections.itemText}>
-                <span className={sections.rowTitle}>Template da Meta</span>
-                <span className={sections.rowDescription}>Vai para aprovação da Meta; depois sai a qualquer hora</span>
-              </span>
-            </button>
-          </li>
-        </ul>
+          ))}
+        </section>
       </LiteSidePanel>
 
       <LiteSidePanel open={policiesOpen} onOpenChange={setPoliciesOpen} title="Mensagem de cada situação" description="Qual template ou texto sai em cada momento do atendimento, com a contingência. Vale depois de salvar e publicar.">
@@ -179,6 +205,6 @@ export function MessagesWorkspaceLite({ messages, dutyReminderEnabled = false }:
       </LiteSidePanel>
 
       {wizardOpen ? <TemplateBuilderWizard open={wizardOpen} onClose={() => setWizardOpen(false)} onSuccess={() => { setWizardOpen(false); refresh(); }} /> : null}
-    </>
+    </div>
   );
 }

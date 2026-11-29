@@ -25,7 +25,7 @@ type UploadItem = { name: string; state: "waiting" | "sending" | "done" | "error
 
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 
-function UploadSheet({ open, onOpenChange, onFinished }: { open: boolean; onOpenChange: (open: boolean) => void; onFinished: () => void }) {
+export function UploadSheet({ open, onOpenChange, onFinished, className }: { open: boolean; onOpenChange: (open: boolean) => void; onFinished: () => void; className?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<UploadItem[]>([]);
   const [busy, setBusy] = useState(false);
@@ -53,7 +53,7 @@ function UploadSheet({ open, onOpenChange, onFinished }: { open: boolean; onOpen
 
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!busy) { onOpenChange(next); if (!next) setItems([]); } }}>
-      <SheetContent className="data-[side=right]:w-[min(100vw-1rem,36rem)]">
+      <SheetContent className={cn("data-[side=right]:w-[min(100vw-1rem,36rem)]", className)}>
         <SheetHeader>
           <SheetTitle>Importar materiais</SheetTitle>
           <SheetDescription>Tabelas, manuais, redes, promoções e cotações em PDF ou imagem. O sistema identifica a operadora, os planos e cada informação, e atualiza só o que mudou.</SheetDescription>
