@@ -185,7 +185,7 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           className={directorLiteEnabled
-            ? cn("!inset-y-0 !h-dvh !max-h-dvh !w-[min(86vw,18rem)] !rounded-none !border-y-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:!left-0 data-[side=left]:!border-l-0 data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:!right-0 data-[side=right]:!border-r-0 data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full", "director-mobile-sidebar")
+            ? cn("!inset-y-0 !h-dvh !max-h-dvh !w-[min(92vw,320px)] !rounded-none !border-y-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:!left-0 data-[side=left]:!border-l-0 data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:!right-0 data-[side=right]:!border-r-0 data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full", "director-mobile-sidebar")
             : "!inset-y-0 !h-dvh !max-h-dvh !w-[min(86vw,18rem)] !rounded-none !border-y-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:!left-0 data-[side=left]:!border-l-0 data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:!right-0 data-[side=right]:!border-r-0 data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full"}
           style={
             {
