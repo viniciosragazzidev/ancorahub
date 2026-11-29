@@ -13,6 +13,7 @@ import { isMetaCloudWhatsAppEnabled, samePhone } from "@/features/communication-
 import { formatMetaSourceChannelUnavailableMessage } from "@/features/communication-channels/meta-channel-routing-domain";
 import { isMediaKindSupported } from "@/features/conversations/media-kinds";
 import { buildConversationLeadScope } from "@/features/conversations/lead-scope";
+import { canSeeUnlinkedConversations } from "@/features/manager-scope/unit-scope";
 import { shouldCreateSyntheticCustomerConversation } from "@/features/communication-channels/conversation-classification";
 import { resolveTemplateTextBody } from "@/features/communication-channels/outbound-service";
 import { renderTemplatePreview } from "@/features/communication-channels/template-preview";
@@ -222,7 +223,9 @@ export default async function ConversationsPage({
     const directorIds = new Set((await db.select({ userId: schema.tenantMemberships.userId }).from(schema.tenantMemberships)
       .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.role, "director")))).map((row) => row.userId));
     const leadIds = leads.map((lead) => lead.id);
-    const scopeMessagesToLoadedLeads = Boolean(brokerId || repliedLast7Days || distributedLeadsTab);
+    // Gestor de unidade (28/11): só mensagens dos leads da unidade; nada do índice da empresa toda.
+    const unlinkedAllowed = canSeeUnlinkedConversations(context);
+    const scopeMessagesToLoadedLeads = Boolean(brokerId || repliedLast7Days || distributedLeadsTab) || !unlinkedAllowed;
     // With more than one official number, every message says which number
     // received or sent it (the reply goes out on the number the customer wrote to).
     const officialChannels = await db
@@ -377,7 +380,7 @@ export default async function ConversationsPage({
     // para a conversa que a pessoa clicou; antes, toda entrada e toda recarga traziam as 300
     // mensagens da conversa mais nova mesmo sem ninguém olhar para ela.
     const openThread = leadId?.startsWith("unassigned-")
-      ? { leadId: null, phone: leadId.slice("unassigned-".length) }
+      ? unlinkedAllowed ? { leadId: null, phone: leadId.slice("unassigned-".length) } : null
       : openLead
         ? { leadId: openLead.id, phone: openLead.telefone }
         : null;
@@ -655,7 +658,7 @@ export default async function ConversationsPage({
     }
 
     const unlinkedMessages = messageRows.filter((msg) => {
-      return shouldCreateSyntheticCustomerConversation(
+      return unlinkedAllowed && shouldCreateSyntheticCustomerConversation(
         msg,
         leadPhones,
         brokerPhones,
@@ -668,7 +671,7 @@ export default async function ConversationsPage({
     {
       const unlinkedIndexByPhone = new Map<string, MessageIndexRow[]>();
       for (const row of indexRows as MessageIndexRow[]) {
-        if (!row.phone || !shouldCreateSyntheticCustomerConversation(row, leadPhones, brokerPhones)) continue;
+        if (!unlinkedAllowed || !row.phone || !shouldCreateSyntheticCustomerConversation(row, leadPhones, brokerPhones)) continue;
         const key = row.phone.replace(/\D/g, "");
         unlinkedIndexByPhone.set(key, [...(unlinkedIndexByPhone.get(key) ?? []), row]);
         const currentPreview = unlinkedPreviewByPhone.get(key);

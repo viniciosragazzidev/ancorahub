@@ -48,7 +48,6 @@ import type { TenantContext } from "@/shared/auth/types";
 import { LightLeadsList, type LightLeadItem } from "@/features/broker-workspace/components/light-leads-list";
 import { isBrokerMyWalletEnabled } from "@/features/customers/broker-my-wallet-flag";
 import { stripLeadOriginForRole } from "@/features/leads/broker-visibility";
-import { isOutsideManagerScope, MANAGER_HOME_PATH } from "@/features/manager-scope/manager-routes";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getDatabase, schema } from "@/shared/db";
@@ -165,8 +164,7 @@ async function LeadsPageContent({
 }) {
   await connection();
   const context = await withPerfSpan("tenant_context.resolve", () => getRequiredTenantContext());
-  // Gestor na versão antiga (10/11): sem a lista geral de leads; os leads da unidade aparecem no perfil do corretor.
-  if (isOutsideManagerScope(context.role, context.jobTitle)) redirect(MANAGER_HOME_PATH);
+  // Gestor de unidade (28/11): abre a lista; buildLeadScopeWhere já recorta pela unidade da sessão.
   const postSaleEnabled = (context.role === "director" || context.role === "manager")
     && await getFeatureFlag(FEATURE_FLAGS.POST_SALE_AUDIT).catch(() => "false") === "true";
   // Mesma regra do useDirectorLitePage, no servidor: chave do diretor ligada e /leads fora do opt-out.

@@ -84,12 +84,13 @@ const director: NavAccessUser = {
 };
 
 describe("nav-registry", () => {
-  it("shows ERP only for server-resolved paths without widening the old manager menu", () => {
+  it("shows ERP only for server-resolved paths; the unit manager's Comercial comes from his own routes (28/11)", () => {
     const tab = NAV_AREAS.find((area) => area.id === "erp")!.tabs[0];
     const manager: NavAccessUser = { roleKey: "manager", jobTitle: "manager", permissions: ["erp_view_operations", "acessar_vendas"] };
     expect(canShowNavTab(tab, manager)).toBe(false);
     expect(canShowNavTab(tab, { ...manager, erpPaths: ["/implantacoes"] })).toBe(true);
-    expect(visibleNavAreas({ ...manager, erpPaths: ["/implantacoes"] }).some((row) => row.area.id === "comercial")).toBe(false);
+    const comercial = visibleNavAreas({ ...manager, erpPaths: ["/implantacoes"] }).find((row) => row.area.id === "comercial");
+    expect(comercial?.tabs.map((row) => row.id)).toEqual(["vendas", "propostas"]);
   });
   // Toda tela tem porta (26/11/2026, docs/research/deskcomm-interface-conversao.md, lote 3). Tela fixa precisa estar
   // escrita no cadastro (href, paths ou alsoAt), não basta casar pelo começo do endereço: era assim que /equipe/observacoes
@@ -241,12 +242,13 @@ describe("nav-registry", () => {
     expect(canShowNavTab(cargos, manager)).toBe(false);
   });
 
-  it("shows the post-sale workspace only to directors when enabled (gestor sem pós-venda desde 10/11)", () => {
+  it("shows the post-sale workspace to directors and unit managers when enabled (gestor de volta em 20/11)", () => {
     const team = NAV_AREAS.find((area) => area.id === "equipe")!;
     const postSale = team.tabs.find((tab) => tab.id === "pos-venda")!;
     expect(canShowNavTab(postSale, director)).toBe(false);
     expect(canShowNavTab(postSale, { ...director, postSaleAuditEnabled: true })).toBe(true);
-    expect(canShowNavTab(postSale, { ...director, roleKey: "manager", postSaleAuditEnabled: true })).toBe(false);
+    expect(canShowNavTab(postSale, { ...director, roleKey: "manager", jobTitle: "manager", postSaleAuditEnabled: true })).toBe(true);
+    expect(canShowNavTab(postSale, { ...director, roleKey: "manager", jobTitle: "manager", postSaleAuditEnabled: false })).toBe(false);
     expect(canShowNavTab(postSale, { ...director, roleKey: "broker", postSaleAuditEnabled: true })).toBe(false);
   });
 
