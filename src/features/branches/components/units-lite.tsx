@@ -11,7 +11,8 @@
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Pencil, Plus, Power, Search } from "lucide-react";
+import { Power } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Search } from "@/components/icons/lucide-marker";
 
 import { Switch } from "@/components/arc/switch/switch";
 import { StatCard } from "@/components/dashboard/metric-card";

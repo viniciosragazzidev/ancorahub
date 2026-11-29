@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Flag, Headset, Hourglass, Layers, Users } from "lucide-react";
+import { Headset, Hourglass, Layers } from "lucide-react";
+import { Flag, Users } from "@/components/icons/lucide-marker";
 
 import { DotsThreeVertical, PencilSimple, Trash } from "@/components/huge-icons";
 import { Badge } from "@/components/ui/badge";

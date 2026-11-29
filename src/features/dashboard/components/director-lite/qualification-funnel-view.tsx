@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { motion, type Transition } from "motion/react";
-import { Funnel, Info } from "lucide-react";
+import { Funnel } from "lucide-react";
+import { Info } from "@/components/icons/lucide-marker";
 
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { motionTokens as m } from "@/components/arc/motion-tokens";

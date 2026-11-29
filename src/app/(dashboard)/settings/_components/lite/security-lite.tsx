@@ -11,7 +11,8 @@
  * "Tentar de novo". Copiar é nível 0: o botão vira "Copiado" por um instante.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Fingerprint, KeyRound, Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { Fingerprint, KeyRound } from "lucide-react";
+import { Copy, Pencil, ShieldCheck, Trash2 } from "@/components/icons/lucide-marker";
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import { formatLiteDate } from "@/components/lite/format/date";

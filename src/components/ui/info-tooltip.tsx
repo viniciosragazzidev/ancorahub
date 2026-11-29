@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle } from "@/components/icons/lucide-marker";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DOMAIN_GLOSSARY } from "@/shared/glossary";
 import { cn } from "@/lib/utils";

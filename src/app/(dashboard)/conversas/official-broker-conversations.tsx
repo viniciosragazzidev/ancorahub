@@ -34,7 +34,8 @@ import {
   ShieldCheck,
   WhatsappLogo,
 } from "@/components/huge-icons";
-import { ExternalLink, FileText, Send, Sparkles, Users, Check, Zap } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { FileText, Send, Sparkles, Users, Check, Zap } from "@/components/icons/lucide-marker";
 import type { TemplateMessagePreview } from "@/features/communication-channels/template-preview";
 import { cn } from "@/lib/utils";
 import {

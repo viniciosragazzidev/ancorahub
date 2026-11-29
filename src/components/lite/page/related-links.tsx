@@ -3,7 +3,7 @@
  * descrição curta e os mesmos links, cada um com alvo de 44px.
  */
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons/lucide-marker";
 
 import styles from "./related-links.module.css";
 

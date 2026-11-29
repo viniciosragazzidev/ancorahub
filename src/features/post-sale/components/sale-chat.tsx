@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { FileText, Paperclip } from "lucide-react";
+import { Paperclip } from "lucide-react";
+import { FileText } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/arc/button/button";
 import { motionTokens } from "@/components/arc/motion-tokens";

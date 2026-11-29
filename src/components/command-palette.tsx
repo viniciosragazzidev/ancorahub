@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Sparkles, Command as CommandIcon, ArrowRight, ShieldCheck } from "lucide-react";
+import { Command as CommandIcon } from "lucide-react";
+import { Search, Sparkles, ArrowRight, ShieldCheck } from "@/components/icons/lucide-marker";
 import { Dialog, DialogPopup, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";

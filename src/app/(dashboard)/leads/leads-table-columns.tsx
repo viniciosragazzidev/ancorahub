@@ -3,18 +3,8 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import {
-  Calendar,
-  Flag,
-  Layers,
-  MoreHorizontal,
-  Phone,
-  ShieldCheck,
-  Sparkles,
-  User,
-  UserRound,
-  Users,
-} from "lucide-react";
+import { Layers } from "lucide-react";
+import { Calendar, Flag, MoreHorizontal, Phone, ShieldCheck, Sparkles, User, UserRound, Users } from "@/components/icons/lucide-marker";
 
 import { BrokerProfileLink } from "@/components/broker-profile-link";
 import { Badge } from "@/components/ui/badge";

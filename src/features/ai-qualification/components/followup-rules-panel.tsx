@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, Plus, Trash2, CheckCircle, Sliders, RefreshCw } from "lucide-react";
+import { Clock, Plus, Trash2, CheckCircle, Sliders, RefreshCw } from "@/components/icons/lucide-marker";
 import { toast } from "@/components/ui/sonner";
 
 import { Button } from "@/components/ui/button";

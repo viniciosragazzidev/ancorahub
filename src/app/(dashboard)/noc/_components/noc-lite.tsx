@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronRight, CircleCheck, Info, Search, Zap } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleCheck, Info, Search, Zap } from "@/components/icons/lucide-marker";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { StatCard } from "@/components/dashboard/metric-card";

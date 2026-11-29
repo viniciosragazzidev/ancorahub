@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Trophy } from "lucide-react";
+import { ChevronRight, Trophy } from "@/components/icons/lucide-marker";
 
 import type { BrokerJourneyData } from "@/features/engagement/journey-types";
 

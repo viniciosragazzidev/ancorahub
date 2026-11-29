@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Activity, Calendar, UserRound } from "lucide-react";
+import { Activity, Calendar, UserRound } from "@/components/icons/lucide-marker";
 import { toast } from "@/components/ui/sonner";
 import type { ColumnDef } from "@tanstack/react-table";
 import { PlatformAdminHeader } from "@/components/platform-admin-header";

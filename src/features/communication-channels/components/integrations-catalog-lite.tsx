@@ -7,7 +7,8 @@
  */
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Globe, Link2, MessageCircle, Plug, type LucideIcon } from "lucide-react";
+import { Globe, Plug, type LucideIcon } from "lucide-react";
+import { ArrowRight, Link2, MessageCircle } from "@/components/icons/lucide-marker";
 
 import page from "@/components/lite/page/lite-page.module.css";
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { RefObject } from "react";
 
 import { startLiteTour } from "@/components/chat/tour/lite-tour";
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut } from "@/components/icons/lucide-marker";
 
 import { Avatar } from "@/components/arc/avatar/avatar";
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";

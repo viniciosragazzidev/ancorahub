@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { useEffect } from "react"
-import { LayoutDashboard, RotateCcw } from "lucide-react"
+import { LayoutDashboard } from "lucide-react";
+import { RotateCcw } from "@/components/icons/lucide-marker";
 
 import { useArcScopeEnabled } from "@/components/arc/arc-scope-context"
 import { MascotSlot, useMascotPlacement } from "@/components/mascot/mascot-slot"

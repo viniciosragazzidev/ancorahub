@@ -11,7 +11,8 @@ import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type D
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowLeft, GripVertical } from "lucide-react";
+import { GripVertical } from "lucide-react";
+import { ArrowLeft } from "@/components/icons/lucide-marker";
 
 import styles from "./kanban.module.css";
 

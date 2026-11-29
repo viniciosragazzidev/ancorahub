@@ -12,7 +12,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { CheckCircle2, Link2, Plus, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Link2, Plus, ShieldCheck } from "@/components/icons/lucide-marker";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

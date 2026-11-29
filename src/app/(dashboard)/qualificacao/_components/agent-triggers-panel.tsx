@@ -18,7 +18,7 @@ import {
   Clock,
   ShieldCheck,
 } from "@/components/huge-icons";
-import { Pencil, Trash2, Zap, User, MapPin, ShieldAlert, Activity, Lock } from "lucide-react";
+import { Pencil, Trash2, Zap, User, MapPin, ShieldAlert, Activity, Lock } from "@/components/icons/lucide-marker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

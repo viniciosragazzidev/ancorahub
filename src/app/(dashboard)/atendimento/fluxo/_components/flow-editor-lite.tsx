@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "@/components/icons/lucide-marker";
 
 import { Switch } from "@/components/arc/switch/switch";
 import form from "@/components/lite/page/lite-form.module.css";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons/lucide-marker";
 
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";

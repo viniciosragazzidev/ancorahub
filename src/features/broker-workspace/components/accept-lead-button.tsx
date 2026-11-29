@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { X } from "@/components/icons/lucide-marker";
 import { motionTokens } from "@/components/arc/motion-tokens";
 import { flyLeadArc } from "@/components/lite/motion/lead-arc";
 import { LiteSuccess } from "@/components/lite/motion/success";

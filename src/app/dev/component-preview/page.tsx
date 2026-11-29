@@ -2,14 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
-import {
-  Link2,
-  BarChart3,
-  Users,
-  LayoutDashboard,
-  Settings,
-  Inbox,
-} from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
+import { Link2, BarChart3, Users, Settings, Inbox } from "@/components/icons/lucide-marker";
 
 import { DsFilledDarkCta } from "@/components/ui/ds-filled-dark-cta";
 import { DsOutlinedActionButton } from "@/components/ui/ds-outlined-action-button";

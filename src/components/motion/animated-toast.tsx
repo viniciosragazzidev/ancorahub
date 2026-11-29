@@ -1,7 +1,7 @@
 "use client";
 
 import React, { ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons/lucide-marker";
 import { transitions } from "@/lib/motion";
 import { motion } from "motion/react";
 import { useMotionAllowed } from "@/components/motion/use-motion-allowed";

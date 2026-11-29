@@ -5,7 +5,7 @@
  * Cada um tem a função de hoje; só muda o visual. Textos em pt-BR, sem travessão.
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons/lucide-marker";
 
 import styles from "./controls.module.css";
 

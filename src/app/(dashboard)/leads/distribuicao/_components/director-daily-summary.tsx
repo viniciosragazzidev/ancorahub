@@ -11,7 +11,8 @@ import "@/components/arc/venancor-scope.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, BadgeCheck, CircleSlash, Headset, Inbox, Search, TrendingUp, Users } from "lucide-react";
+import { BadgeCheck, CircleSlash, Headset } from "lucide-react";
+import { ArrowRight, Inbox, Search, TrendingUp, Users } from "@/components/icons/lucide-marker";
 
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { AvailabilityToggle } from "@/components/availability-toggle";

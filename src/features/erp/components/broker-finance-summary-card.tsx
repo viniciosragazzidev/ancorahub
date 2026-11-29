@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Wallet } from "lucide-react";
+import { ChevronRight, Wallet } from "@/components/icons/lucide-marker";
 
 import { formatBrokerCents, type BrokerFinanceSummary } from "../broker-finance-core";
 import styles from "./broker-finance.module.css";

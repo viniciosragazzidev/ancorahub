@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { FileText, Lightning, MoreHorizontalIcon, Plus } from "@/components/huge-icons";
-import { Archive, ChevronDown as CaretDownIcon } from "lucide-react";
+import { Archive } from "lucide-react";
+import { ChevronDown as CaretDownIcon, Plus as LitePlus, Zap } from "@/components/icons/lucide-marker";
+
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,7 +23,7 @@ import type { TenantRole } from "@/shared/db/schema";
 
 import { useDirectorLitePage } from "@/components/arc/use-director-lite-page";
 import { LiteMenu, type LiteMenuItem } from "@/components/lite/controls";
-import { Plus as LitePlus, Zap } from "lucide-react";
+
 
 import { BulkLeadImportDialog } from "./bulk-lead-import-dialog";
 import liteStyles from "./leads-header-actions.module.css";

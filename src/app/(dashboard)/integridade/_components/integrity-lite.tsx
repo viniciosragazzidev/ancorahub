@@ -5,7 +5,7 @@
  * lista paginada no lugar da área de rolagem, e a saúde do sistema com o atalho para configurações.
  */
 import Link from "next/link";
-import { ArrowRight, CircleCheck, FileText, ShieldAlert } from "lucide-react";
+import { ArrowRight, CircleCheck, FileText, ShieldAlert } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";

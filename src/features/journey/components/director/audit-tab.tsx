@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "@/components/icons/lucide-marker";
 
 import { DsDialog, DsDialogDescription, DsDialogFooter, DsDialogHeader, DsDialogPopup, DsDialogTitle } from "@/components/ui/ds-dialog";
 import { DsEmptyState } from "@/components/ui/ds-empty-state";

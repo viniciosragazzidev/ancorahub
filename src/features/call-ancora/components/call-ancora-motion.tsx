@@ -3,7 +3,7 @@
 import { useId, useMemo, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode-generator";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "@/components/icons/lucide-marker";
 
 import { motionTokens } from "@/components/arc/motion-tokens";
 import { easeEnter, easeStandard, reducedFade } from "@/components/lite/motion/shared";

@@ -10,7 +10,8 @@ import { Button } from "@/components/arc/button/button";
 import { InterfaceMotionProvider } from "@/components/motion/interface-motion-provider";
 import { DatePicker } from "@/components/arc/date-picker/date-picker";
 import { Dialog, DialogPopup, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { MessageCircle, Phone, ClipboardList } from "lucide-react";
+import { ClipboardList } from "lucide-react";
+import { MessageCircle, Phone } from "@/components/icons/lucide-marker";
 import social from "@/features/broker-workspace/chat/lead-social.module.css";
 import "@/components/arc/venancor-scope.css";
 

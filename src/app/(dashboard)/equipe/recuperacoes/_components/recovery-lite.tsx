@@ -9,7 +9,7 @@
  * servidor, com a mensagem dele; a falha mostra a causa e "Tentar de novo". Sem toast.
  */
 import { useMemo, useState } from "react";
-import { Check, Eye, Search, X } from "lucide-react";
+import { Check, Eye, Search, X } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteConfirmDialog, LiteFilterChips } from "@/components/lite/controls";

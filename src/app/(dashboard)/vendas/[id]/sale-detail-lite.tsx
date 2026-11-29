@@ -10,7 +10,8 @@
  */
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CheckCircle2, FileText, Undo2, Users } from "lucide-react";
+import { Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, Users } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

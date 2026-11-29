@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { Sparkles, ArrowRight, Info, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Sparkles, ArrowRight, Info, AlertTriangle, CheckCircle2 } from "@/components/icons/lucide-marker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {

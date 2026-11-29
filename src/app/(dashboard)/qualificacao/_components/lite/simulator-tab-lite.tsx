@@ -5,7 +5,7 @@
  * simulador com bolhas de conversa e o inspetor da memória extraída. A conversa e a memória vêm do hub.
  */
 import { useState, type FormEvent } from "react";
-import { Send } from "lucide-react";
+import { Send } from "@/components/icons/lucide-marker";
 
 import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";

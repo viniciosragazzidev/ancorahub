@@ -3,7 +3,7 @@
  * h1 repetido: uma linha de apoio, o atalho para a operação e os números em cartões de borda fina.
  */
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import page from "@/components/lite/page/lite-page.module.css";

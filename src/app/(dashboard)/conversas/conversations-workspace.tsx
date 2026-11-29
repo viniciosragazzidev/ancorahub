@@ -91,7 +91,8 @@ import {
 } from "@/components/huge-icons";
 import { EmptyState } from "@/components/empty-state";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
-import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal } from "lucide-react";
+import { PanelRightClose, PanelRightOpen, Bot } from "lucide-react";
+import { Sparkles, RefreshCw, ChevronDown, UserCheck, MoreHorizontal } from "@/components/icons/lucide-marker";
 import { startAutoSaleFromConversationAction } from "@/features/auto-sale/actions";
 import { isAutoSaleTemperature } from "@/features/auto-sale/eligibility";
 import {

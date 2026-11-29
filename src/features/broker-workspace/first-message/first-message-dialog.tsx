@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons/lucide-marker";
 
 import { pollWhatsAppConnection, startWhatsAppConnection } from "@/app/(dashboard)/settings/whatsapp-actions";
 import { PairingQrPanel } from "@/components/whatsapp/whatsapp-pairing-panel";

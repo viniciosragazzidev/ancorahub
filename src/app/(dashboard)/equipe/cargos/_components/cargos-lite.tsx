@@ -11,7 +11,7 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, TriangleAlert, Users } from "lucide-react";
+import { Plus, Search, TriangleAlert, Users } from "@/components/icons/lucide-marker";
 
 import { Switch } from "@/components/arc/switch/switch";
 import { LiteFilterChips, LiteSelect } from "@/components/lite/controls";

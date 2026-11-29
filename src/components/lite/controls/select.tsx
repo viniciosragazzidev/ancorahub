@@ -6,7 +6,7 @@
  * dentro de um painel que já é uma folha). Teclado: setas, Home, End, Enter escolhe, Esc fecha e devolve o foco.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "@/components/icons/lucide-marker";
 
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
 

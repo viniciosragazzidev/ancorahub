@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/components/icons/lucide-marker";
 import { toast } from "@/components/ui/sonner";
 
 import { Button } from "@/components/ui/button";

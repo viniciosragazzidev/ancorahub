@@ -2,16 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  Bell,
-  Bot,
-  CircleHelp,
-  Download,
-  LogOut,
-  Search,
-  Settings2,
-  UserRound,
-} from "lucide-react";
+import { Bot } from "lucide-react";
+import { CircleHelp, Bell, Download, LogOut, Search, Settings2, UserRound } from "@/components/icons/lucide-marker";
+
 
 import { Avatar } from "@/components/arc/avatar/avatar";
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";

@@ -5,7 +5,8 @@ import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, Flag, Hash, Users } from "lucide-react";
+import { Hash } from "lucide-react";
+import { Building2, Flag, Users } from "@/components/icons/lucide-marker";
 import { ArrowSquareOut, Buildings, PencilSimple, Plus, Power } from "@/components/huge-icons";
 import { toast } from "@/components/ui/sonner";
 

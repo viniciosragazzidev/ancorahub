@@ -2,22 +2,8 @@
 
 import { useInterfaceReducedMotion as useReducedMotion } from "@/components/motion/interface-motion-provider";
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  FileArchive,
-  FileAudio,
-  FileCode2,
-  FileIcon,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  FileVideo,
-  Loader2,
-  RotateCcw,
-  UploadCloud,
-  X,
-} from "lucide-react";
+import { FileArchive, FileAudio, FileCode2, FileIcon, FileImage, FileSpreadsheet, FileVideo, Loader2, UploadCloud } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileText, RotateCcw, X } from "@/components/icons/lucide-marker";
 import { AnimatePresence, motion } from "motion/react";
 import { createElement, useCallback, useId, useRef, useState } from "react";
 import { transitions } from "@/lib/motion";

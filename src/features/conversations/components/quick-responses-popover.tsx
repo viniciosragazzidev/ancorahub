@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, FileText, Calendar, ShieldCheck, HeartHandshake } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
+import { Sparkles, FileText, Calendar, ShieldCheck } from "@/components/icons/lucide-marker";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

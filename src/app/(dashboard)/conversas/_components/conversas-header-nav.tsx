@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDirectorLitePage } from "@/components/arc/use-director-lite-page";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons/lucide-marker";
 import { BulkQualificationDialog } from "@/features/ai-qualification/components/bulk-qualification-dialog";
 
 export function ConversationsBulkQualificationAction({ compact = false }: { compact?: boolean } = {}) {

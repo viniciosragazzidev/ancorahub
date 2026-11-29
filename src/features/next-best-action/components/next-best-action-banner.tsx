@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight } from "@/components/icons/lucide-marker";
 import { Button } from "@/components/ui/button";
 import type { NextBestAction } from "../types";
 import { trackNBAClicked } from "../analytics";

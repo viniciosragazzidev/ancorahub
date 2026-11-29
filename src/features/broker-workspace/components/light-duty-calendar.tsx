@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CalendarDays, Clock3, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, MapPin } from "@/components/icons/lucide-marker";
 
 import { Badge } from "@/components/arc/badge/badge";
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";

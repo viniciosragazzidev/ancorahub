@@ -11,7 +11,7 @@
  */
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Send, Settings } from "lucide-react";
+import { Send, Settings } from "@/components/icons/lucide-marker";
 
 import { Switch } from "@/components/arc/switch/switch";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

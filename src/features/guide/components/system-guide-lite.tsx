@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Search } from "@/components/icons/lucide-marker";
 
 import { LiteFilterChips } from "@/components/lite/controls";
 import page from "@/components/lite/page/lite-page.module.css";

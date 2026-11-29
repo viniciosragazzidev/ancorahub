@@ -3,7 +3,8 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState, useTransition } from "react";
 
-import { Info, Lightbulb, ShieldCheck, TextQuote } from "lucide-react";
+import { TextQuote } from "lucide-react";
+import { Info, Lightbulb, ShieldCheck } from "@/components/icons/lucide-marker";
 import { Check, MoreHorizontalIcon, X } from "@/components/huge-icons";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";

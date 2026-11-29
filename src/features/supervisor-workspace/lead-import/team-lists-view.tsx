@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons/lucide-marker";
 
 import { Badge } from "@/components/arc/badge/badge";
 import { PeoplePage } from "@/components/light/people-list/people-list";

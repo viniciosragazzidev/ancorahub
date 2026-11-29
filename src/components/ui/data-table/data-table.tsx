@@ -13,7 +13,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons/lucide-marker";
 
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";

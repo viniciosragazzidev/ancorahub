@@ -14,7 +14,8 @@ import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useT
 import { isOutdatedDeploymentError } from "@/shared/http/outdated-deployment";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ExternalLink, RefreshCw, Search, Trash2, XCircle } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { CheckCircle2, RefreshCw, Search, Trash2, XCircle } from "@/components/icons/lucide-marker";
 
 import { LiteBulkBar, LiteConfirmDialog, LiteFilterChips, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

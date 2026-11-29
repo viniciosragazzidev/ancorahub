@@ -1,18 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Plus,
-  ArrowUp,
-  ArrowDown,
-  Trash2,
-  Edit3,
-  ShieldAlert,
-  CheckCircle2,
-  Sliders,
-  Zap,
-  Tag,
-} from "lucide-react";
+import { Edit3 } from "lucide-react";
+import { Plus, ArrowUp, ArrowDown, Trash2, ShieldAlert, CheckCircle2, Sliders, Zap, Tag } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";

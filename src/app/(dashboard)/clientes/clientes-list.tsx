@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Calendar, Phone, User, UserRound } from "lucide-react";
+import { Calendar, Phone, User, UserRound } from "@/components/icons/lucide-marker";
 import { ArrowRight, MagnifyingGlass, UserList } from "@/components/huge-icons";
 
 import { Badge } from "@/components/ui/badge";

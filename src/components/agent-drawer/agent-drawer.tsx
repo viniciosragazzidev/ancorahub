@@ -8,19 +8,8 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls,
   type UIMessage,
 } from "ai";
-import {
-  X,
-  Maximize2,
-  Minimize2,
-  Paperclip,
-  ArrowUp,
-  Sparkles,
-  ChevronDown,
-  RotateCcw,
-  History,
-  Bot,
-  User,
-} from "lucide-react";
+import { Maximize2, Minimize2, Paperclip, History, Bot } from "lucide-react";
+import { X, ArrowUp, Sparkles, ChevronDown, RotateCcw, User } from "@/components/icons/lucide-marker";
 import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

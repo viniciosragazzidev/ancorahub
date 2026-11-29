@@ -7,7 +7,8 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, ArrowRight, Info, SearchX, Table2 } from "lucide-react";
+import { SearchX, Table2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Info } from "@/components/icons/lucide-marker";
 
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import type { SimpleLeadQualityReportData } from "@/features/reports/metrics/lead-quality-service";

@@ -1,7 +1,8 @@
 "use client";
 
 import type { Column } from "@tanstack/react-table";
-import { Check, PlusCircle, XCircle } from "lucide-react";
+import { PlusCircle } from "lucide-react";
+import { Check, XCircle } from "@/components/icons/lucide-marker";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";

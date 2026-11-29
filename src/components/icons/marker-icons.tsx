@@ -48,6 +48,14 @@ function base({ size = 24, strokeWidth: _stroke, weight: _weight, plain = false,
   };
 }
 
+export function ActivityIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M2.5 12h4l3-7.5 5 15 3-7.5h4"/></svg>;
+}
+
+export function ArrowDownIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></svg>;
+}
+
 export function ArrowLeftIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>;
 }
@@ -58,6 +66,10 @@ export function ArrowRightIcon(props: MarkerIconProps) {
 
 export function ArrowUpRightIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M6 18 18 6"/><path d="M7.5 6H18v10.5"/></svg>;
+}
+
+export function ArrowUpIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>;
 }
 
 export function BanknoteIcon(props: MarkerIconProps) {
@@ -96,6 +108,18 @@ export function ChevronDownIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="m6 9 6 6 6-6"/></svg>;
 }
 
+export function ChevronLeftIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="m15 18-6-6 6-6"/></svg>;
+}
+
+export function ChevronRightIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="m9 18 6-6-6-6"/></svg>;
+}
+
+export function ChevronUpIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="m18 15-6-6-6 6"/></svg>;
+}
+
 export function ClockIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="12" r="9.75"/><path d="M12 7v5l3 3"/></svg>;
 }
@@ -112,20 +136,44 @@ export function DownloadIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M3 15L3 18A3 3 0 0 0 6 21L18 21A3 3 0 0 0 21 18L21 15"/><path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/></svg>;
 }
 
+export function EyeIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.5"/></svg>;
+}
+
 export function FileTextIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M10.129 2.5L12.757 2.5A3 3 0 0 1 14.879 3.379L18.621 7.121A3 3 0 0 1 19.5 9.243L19.5 18.5A3 3 0 0 1 16.5 21.5L7.5 21.5A3 3 0 0 1 4.5 18.5L4.5 5.5A3 3 0 0 1 7.5 2.5Z"/><path d="M13.5 2.5v4a1.5 1.5 0 0 0 1.5 1.5h4.5"/><path d="M9 12.5h6"/><path d="M9 17h4"/></svg>;
+}
+
+export function FlagIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M5 21.5V3.5"/><path d="M5 4h12.5L15 8.5l2.5 4.5H5"/></svg>;
 }
 
 export function GearIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.28 5.28l2.12 2.12M16.6 16.6l2.12 2.12M5.28 18.72l2.12-2.12M16.6 7.4l2.12-2.12"/></svg>;
 }
 
+export function HelpCircleIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="12" r="9.75"/><path d="M9.5 9.25a2.5 2.5 0 0 1 4.9.75c0 1.5-2.4 2.25-2.4 2.25"/><path d="M12 16.75h.01"/></svg>;
+}
+
 export function HouseIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M7.2 6.35L10.2 4.1A3 3 0 0 1 13.8 4.1L19.8 8.6A3 3 0 0 1 21 11L21 18A3 3 0 0 1 18 21L6 21A3 3 0 0 1 3 18L3 11A3 3 0 0 1 4.2 8.6Z"/><path d="M9.5 21L9.5 16A1.5 1.5 0 0 1 11 14.5L13 14.5A1.5 1.5 0 0 1 14.5 16L14.5 21"/></svg>;
 }
 
+export function InboxIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M12 4L18.5 4A3 3 0 0 1 21.5 7L21.5 17A3 3 0 0 1 18.5 20L5.5 20A3 3 0 0 1 2.5 17L2.5 7A3 3 0 0 1 5.5 4Z"/><path d="M2.5 12.5h5l2.5 2.5h4l2.5-2.5h5"/></svg>;
+}
+
+export function InfoIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="12" r="9.75"/><path d="M12 16.5V12"/><path d="M12 7.5h.01"/></svg>;
+}
+
 export function LightbulbIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M9.5 15.5 7.034 11.867A6 6 0 1 1 16.966 11.867L14.5 15.5Z"/><path d="M10 20h4"/></svg>;
+}
+
+export function LinkIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>;
 }
 
 export function ListChecksIcon(props: MarkerIconProps) {
@@ -140,8 +188,20 @@ export function MagnifierIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><circle cx="10.5" cy="10.5" r="7.5"/><path d="m21 21-5.2-5.2"/></svg>;
 }
 
+export function MailIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M12 4.5L18.5 4.5A3 3 0 0 1 21.5 7.5L21.5 16.5A3 3 0 0 1 18.5 19.5L5.5 19.5A3 3 0 0 1 2.5 16.5L2.5 7.5A3 3 0 0 1 5.5 4.5Z"/><path d="m2.5 7.5 9.5 6 9.5-6"/></svg>;
+}
+
+export function MapPinIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M19.5 10c0 5-5.5 10.5-7.5 11.5C10 20.5 4.5 15 4.5 10a7.5 7.5 0 0 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>;
+}
+
 export function MegaphoneIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M7.081 8.5L9.661 8.5A1.5 1.5 0 0 0 10.306 8.354L18.355 4.521A1.5 1.5 0 0 1 20.5 5.876L20.5 16.124A1.5 1.5 0 0 1 18.355 17.479L10.306 13.646A1.5 1.5 0 0 0 9.661 13.5L4.5 13.5A1.5 1.5 0 0 1 3 12L3 10A1.5 1.5 0 0 1 4.5 8.5Z"/><path d="M5 13.5L6.246 19.314A1.5 1.5 0 0 0 7.713 20.5L9.145 20.5A1.5 1.5 0 0 0 10.611 18.686L9.5 13.5"/></svg>;
+}
+
+export function MenuIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>;
 }
 
 export function MessageSquareIcon(props: MarkerIconProps) {
@@ -156,6 +216,10 @@ export function PhoneIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M8.5 3.5H6A2.5 2.5 0 0 0 3.5 6c0 7.73 6.77 14.5 14.5 14.5a2.5 2.5 0 0 0 2.5-2.5v-2.5l-4.5-1.5-2 2a11 11 0 0 1-5.5-5.5l2-2Z"/></svg>;
 }
 
+export function PlayIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M6.75 12L6.75 17.259A1.5 1.5 0 0 0 9.059 18.523L17.276 13.263A1.5 1.5 0 0 0 17.276 10.737L9.059 5.477A1.5 1.5 0 0 0 6.75 6.741Z"/></svg>;
+}
+
 export function PlusIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M5 12h14M12 5v14"/></svg>;
 }
@@ -166,6 +230,18 @@ export function PresentationIcon(props: MarkerIconProps) {
 
 export function RefreshIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M18 2.5V6h-3.5"/></svg>;
+}
+
+export function RotateCcwIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M6 2.5V6h3.5"/></svg>;
+}
+
+export function SendIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M12.047 6.482L6.272 8.727A1.5 1.5 0 0 0 6.182 11.485L10.006 13.269A1.5 1.5 0 0 1 10.731 13.994L12.515 17.818A1.5 1.5 0 0 0 15.273 17.728L19.764 6.177A1.5 1.5 0 0 0 17.823 4.236Z"/></svg>;
+}
+
+export function ShieldAlertIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M19.75 12.5c0 5-3.4 7.4-7.4 8.8a1 1 0 0 1-.7 0C7.65 19.9 4.25 17.5 4.25 12.5V6.25A1.25 1.25 0 0 1 5.5 5c2 0 4.4-1.15 6.05-2.6a.75.75 0 0 1 .9 0C14.1 3.85 16.5 5 18.5 5a1.25 1.25 0 0 1 1.25 1.25z"/><path d="M12 8v4"/><path d="M12 16.5h.01"/></svg>;
 }
 
 export function ShieldCheckIcon(props: MarkerIconProps) {
@@ -192,6 +268,10 @@ export function SquaresFourIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M6.375 3L8.25 3A1.5 1.5 0 0 1 9.75 4.5L9.75 8.25A1.5 1.5 0 0 1 8.25 9.75L4.5 9.75A1.5 1.5 0 0 1 3 8.25L3 4.5A1.5 1.5 0 0 1 4.5 3Z"/><path d="M17.625 3L19.5 3A1.5 1.5 0 0 1 21 4.5L21 8.25A1.5 1.5 0 0 1 19.5 9.75L15.75 9.75A1.5 1.5 0 0 1 14.25 8.25L14.25 4.5A1.5 1.5 0 0 1 15.75 3Z"/><path d="M6.375 14.25L8.25 14.25A1.5 1.5 0 0 1 9.75 15.75L9.75 19.5A1.5 1.5 0 0 1 8.25 21L4.5 21A1.5 1.5 0 0 1 3 19.5L3 15.75A1.5 1.5 0 0 1 4.5 14.25Z"/><path d="M17.625 14.25L19.5 14.25A1.5 1.5 0 0 1 21 15.75L21 19.5A1.5 1.5 0 0 1 19.5 21L15.75 21A1.5 1.5 0 0 1 14.25 19.5L14.25 15.75A1.5 1.5 0 0 1 15.75 14.25Z"/></svg>;
 }
 
+export function TagIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M8.129 3L10.257 3A3 3 0 0 1 12.379 3.879L18.439 9.939A3.621 3.621 0 0 1 18.439 15.061L15.061 18.439A3.621 3.621 0 0 1 9.939 18.439L3.879 12.379A3 3 0 0 1 3 10.257L3 6A3 3 0 0 1 6 3Z"/><path d="M7.5 7.5h.01"/></svg>;
+}
+
 export function TargetIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="12" r="9.75"/><circle cx="12" cy="12" r="5.25"/><path d="M12 12h.01"/></svg>;
 }
@@ -204,8 +284,24 @@ export function TrendUpIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="m21.5 7-8 8-4.5-4.5-6.5 6.5"/><path d="M15.5 7h6v6"/></svg>;
 }
 
+export function TrophyIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M7 3.5h10v6a5 5 0 0 1-10 0Z"/><path d="M17 5.5h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M7 5.5H5.5a2.5 2.5 0 0 0 0 5H7"/><path d="M12 14.5V21"/><path d="M8 21h8"/></svg>;
+}
+
+export function UserCheckIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><circle cx="8.5" cy="7" r="3.5"/><path d="M2.5 21v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1"/><path d="m16 10.5 2 2 3.5-3.5"/></svg>;
+}
+
 export function UserCircleIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="12" r="9.75"/><circle cx="12" cy="9.6" r="2.75"/><path d="M6.73 20.2a6 6 0 0 1 10.54 0"/></svg>;
+}
+
+export function UserPlusIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><circle cx="8.5" cy="7" r="3.5"/><path d="M2.5 21v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1"/><path d="M19 8v5M16.5 10.5h5"/></svg>;
+}
+
+export function UserIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><circle cx="12" cy="7" r="3.75"/><path d="M4.5 21.25v-1a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v1"/></svg>;
 }
 
 export function UsersIcon(props: MarkerIconProps) {
@@ -230,4 +326,8 @@ export function XCircleIcon(props: MarkerIconProps) {
 
 export function XIcon(props: MarkerIconProps) {
   return <svg {...base(props)} strokeWidth={2.5}><path d="M18 6 6 18M6 6l12 12"/></svg>;
+}
+
+export function ZapIcon(props: MarkerIconProps) {
+  return <svg {...base(props)} strokeWidth={2.5}><path d="M13.5 2.5 4.5 13.5h7l-1 8 9-11h-7Z"/></svg>;
 }

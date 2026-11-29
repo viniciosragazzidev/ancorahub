@@ -2,7 +2,8 @@ import { count, desc, eq, and, inArray, isNull, or } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
-import { Activity, History, Workflow, Inbox as InboxIcon, ShieldCheck, Phone, Route, ListOrdered, Timer, Sparkles, Cpu, AlertTriangle, Clock3, Snowflake } from "lucide-react";
+import { History, Workflow, Route, ListOrdered, Timer, Cpu, Snowflake } from "lucide-react";
+import { Activity, Inbox as InboxIcon, ShieldCheck, Phone, Sparkles, AlertTriangle, Clock3 } from "@/components/icons/lucide-marker";
 import { DistributionInbox } from "./_components/distribution-inbox";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getFeatureFlag, getSystemSetting, FEATURE_FLAGS } from "@/features/system-settings/queries";

@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/icons/lucide-marker";
 import { cn } from "@/utils/core/cn";
 
 export interface DsTrendStatCardProps

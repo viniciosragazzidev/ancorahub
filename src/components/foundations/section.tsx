@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons/lucide-marker";
 import { cn } from "@/lib/utils";
 
 export interface SectionProps extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {

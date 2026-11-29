@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, Building2, Mail, MessageCircle, Phone, UserRound } from "lucide-react";
+import { ArrowRight, Building2, Mail, MessageCircle, Phone, UserRound } from "@/components/icons/lucide-marker";
 
 import { formatLiteDate } from "@/components/lite/format/date";
 import page from "@/components/lite/page/lite-page.module.css";

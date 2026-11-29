@@ -3,7 +3,7 @@
  * alterações ficam na Central de Distribuição) e o atalho para o WhatsApp pessoal.
  */
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons/lucide-marker";
 
 import { formatLiteDate } from "@/components/lite/format/date";
 import page from "@/components/lite/page/lite-page.module.css";

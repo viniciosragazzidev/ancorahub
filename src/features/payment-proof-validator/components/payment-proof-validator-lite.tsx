@@ -5,7 +5,8 @@
  * as mesmas regras e o mesmo veredito. Arquivos em linhas de 44px, resultado com status em texto e ícone.
  */
 import { useRef, useState } from "react";
-import { CheckCircle2, FileUp, MinusCircle, ShieldCheck, TriangleAlert, XCircle } from "lucide-react";
+import { FileUp, MinusCircle } from "lucide-react";
+import { CheckCircle2, ShieldCheck, TriangleAlert, XCircle } from "@/components/icons/lucide-marker";
 
 import page from "@/components/lite/page/lite-page.module.css";
 import { validatePaymentProof } from "../rules";

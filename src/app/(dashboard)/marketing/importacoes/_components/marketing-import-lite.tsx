@@ -8,7 +8,8 @@
  * é a confirmação (sem toast repetindo os números) e a falha fica no painel, com a causa e "Tentar de novo".
  */
 import { useRef, useState, type DragEvent } from "react";
-import { CheckCircle2, Clock, FileDown, Plus, XCircle } from "lucide-react";
+import { FileDown } from "lucide-react";
+import { CheckCircle2, Clock, Plus, XCircle } from "@/components/icons/lucide-marker";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

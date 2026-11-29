@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowRight, Building2, Calendar, Flag, Search, ShieldCheck, User, UserRound, Wallet } from "lucide-react";
+import { ArrowRight, Building2, Calendar, Flag, Search, ShieldCheck, User, UserRound, Wallet } from "@/components/icons/lucide-marker";
 import { toast } from "@/components/ui/sonner";
 import { FileArrowDown } from "@/components/huge-icons";
 

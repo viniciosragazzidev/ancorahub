@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, Copy, MessageCircle, Search } from "lucide-react";
+import { ArrowRight, Copy, MessageCircle, Search } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteUrlSelect } from "@/components/lite/controls";

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Check, Clock3, Headphones, Heart, Pause, Phone, PhoneCall, PhoneOff, Play, Radio, ScanLine, Smartphone, Sparkles, Users, X } from "lucide-react";
+import { Headphones, Heart, Pause, PhoneCall, PhoneOff, Radio, ScanLine } from "lucide-react";
+import { ArrowRight, Check, Clock3, Phone, Play, Smartphone, Sparkles, Users, X } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/arc/button/button";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";

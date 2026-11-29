@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/sonner";
 import { useSuccessOverlay } from "@/components/motion/success-overlay";
 import { SaleCelebration, saleCelebrationStats, type SaleCelebrationStat } from "@/components/lite/celebration/sale-celebration";
 import { LiteSuccess } from "@/components/lite/motion";
-import { AlertCircle, Info, Sparkles, XIcon } from "lucide-react";
+import { AlertCircle, Info, Sparkles, XIcon } from "@/components/icons/lucide-marker";
 import { actionErrorMessage, normalizeActionError } from "@/lib/feedback/action-error";
 import { useFeedback } from "@/lib/feedback/use-feedback";
 import { Button } from "@/components/arc/button/button";

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { X } from "@/components/icons/lucide-marker";
 import { cn } from "@/utils/core/cn";
 import { useArcScopeProps } from "@/components/arc/arc-scope-context";
 

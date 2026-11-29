@@ -3,7 +3,8 @@
 /** "Qualidade dos leads" (LeadQualityCenter + LeadQualitySimple) in the director Lite look. */
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarRange, Clock3, Download, Info, Megaphone } from "lucide-react";
+import { CalendarRange } from "lucide-react";
+import { Clock3, Download, Info, Megaphone } from "@/components/icons/lucide-marker";
 
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { motionTokens as m } from "@/components/arc/motion-tokens";

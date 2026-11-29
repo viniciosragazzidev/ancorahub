@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Hourglass, MessageCircle, Snowflake, Timer, Unplug } from "lucide-react";
+import { Hourglass, Snowflake, Timer, Unplug } from "lucide-react";
+import { AlertTriangle, CheckCircle2, MessageCircle } from "@/components/icons/lucide-marker";
 
 import { LiteAttention, LiteNumber, LiteProgress, LiteSwap } from "@/components/lite/motion";
 import { formatAbsoluteTime, formatAgo, formatCountdown } from "@/components/lite/status/format";

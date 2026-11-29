@@ -6,7 +6,8 @@
  * drawer, seleciona para o lote e abre o WhatsApp. Cartões não mudam de etapa por arrastar, como hoje.
  */
 import { useId, useMemo } from "react";
-import { Calculator, MessageCircle } from "lucide-react";
+import { Calculator } from "lucide-react";
+import { MessageCircle } from "@/components/icons/lucide-marker";
 
 import { BrokerProfileLink } from "@/components/broker-profile-link";
 import { LiteKanban } from "@/components/lite/data/kanban";

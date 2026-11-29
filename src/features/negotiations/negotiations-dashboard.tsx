@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons/lucide-marker";
 
 import { ArcScopeProvider } from "@/components/arc/arc-scope-context";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";

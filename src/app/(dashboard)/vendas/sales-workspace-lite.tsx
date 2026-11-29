@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronRight, Download, Search } from "lucide-react";
+import { ArrowRight, ChevronRight, Download, Search } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteBulkBar, LiteUrlSelect } from "@/components/lite/controls";

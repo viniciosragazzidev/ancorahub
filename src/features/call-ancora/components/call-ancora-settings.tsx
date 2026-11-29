@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Settings2 } from "lucide-react";
+import { Settings2 } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/arc/button/button";
 import { LiteActionButton, type LiteActionOutcome } from "@/components/lite/controls/action-button";

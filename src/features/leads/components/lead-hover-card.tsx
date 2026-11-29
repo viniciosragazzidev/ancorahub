@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarClock, Phone, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock } from "lucide-react";
+import { Phone, ShieldCheck, Users } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/ui/button";
 import { DsStatusBadge, type DsStatusBadgeStatus } from "@/components/ui/ds-status-badge";

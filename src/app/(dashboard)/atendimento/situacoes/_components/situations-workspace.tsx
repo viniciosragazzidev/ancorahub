@@ -1,7 +1,8 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Clock, Flag, Hash, MessageCircleQuestionMark, Signpost, Tag } from "lucide-react";
+import { Hash, MessageCircleQuestionMark, Signpost } from "lucide-react";
+import { Clock, Flag, Tag } from "@/components/icons/lucide-marker";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 

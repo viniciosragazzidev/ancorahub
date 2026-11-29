@@ -5,32 +5,9 @@ import { useState, useEffect } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
-import {
-  Sparkles,
-  Power,
-  Phone,
-  RotateCcw,
-  SlidersHorizontal,
-  Plus,
-  Trash2,
-  MessageSquare,
-  Bot,
-  Send,
-  ShieldCheck,
-  Layers,
-  RefreshCw,
-  Activity,
-  AlertTriangle,
-  UserCheck,
-  ArrowRightLeft,
-  DollarSign,
-  Clock,
-  ShieldAlert,
-  HelpCircle,
-  FileText,
-  Lock,
-  Zap,
-} from "lucide-react";
+import { Power, Bot, Layers, ArrowRightLeft, DollarSign } from "lucide-react";
+import { HelpCircle, Sparkles, Phone, RotateCcw, SlidersHorizontal, Plus, Trash2, MessageSquare, Send, ShieldCheck, RefreshCw, Activity, AlertTriangle, UserCheck, Clock, ShieldAlert, FileText, Lock, Zap } from "@/components/icons/lucide-marker";
+
 
 import { DashboardHeader } from "@/components/dashboard-header";
 import { BulkQualificationDialog } from "@/features/ai-qualification/components/bulk-qualification-dialog";

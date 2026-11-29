@@ -2,21 +2,8 @@
 
 import { useInterfaceReducedMotion as useReducedMotion } from "@/components/motion/interface-motion-provider";
 
-import {
-  AlertCircle,
-  Check,
-  ExternalLink,
-  FileImage,
-  Link as LinkIcon,
-  LoaderCircle,
-  Mic,
-  Paperclip,
-  Pause,
-  Play,
-  RotateCcw,
-  Upload,
-  X,
-} from "lucide-react";
+import { ExternalLink, FileImage, LoaderCircle, Mic, Paperclip, Pause, Upload } from "lucide-react";
+import { AlertCircle, Check, Link as LinkIcon, Play, RotateCcw, X } from "@/components/icons/lucide-marker";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import {
   useCallback,

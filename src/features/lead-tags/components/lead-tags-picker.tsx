@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Check, Settings2, Tag } from "lucide-react";
+import { Check, Settings2, Tag } from "@/components/icons/lucide-marker";
 import { toast } from "@/components/ui/sonner";
 
 import { Button } from "@/components/ui/button";

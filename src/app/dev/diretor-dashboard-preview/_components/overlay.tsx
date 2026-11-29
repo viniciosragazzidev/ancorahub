@@ -8,7 +8,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, X } from "@/components/icons/lucide-marker";
 
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
 import { motionTokens as m } from "@/components/arc/motion-tokens";

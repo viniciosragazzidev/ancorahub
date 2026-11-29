@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis } from "@/components/icons/lucide-marker";
 
 import { cn } from "@/lib/utils";
 import { LightAvailabilityPill, type LightAvailability } from "@/components/light-top-nav";

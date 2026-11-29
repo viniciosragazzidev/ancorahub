@@ -11,7 +11,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CircleHelp, Copy, FlaskConical, Plus } from "lucide-react";
+import { FlaskConical } from "lucide-react";
+import { CircleHelp, Check, Copy, Plus } from "@/components/icons/lucide-marker";
+
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

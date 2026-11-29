@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, BarChart3, ChevronRight, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
+import { ArrowLeft, BarChart3, ChevronRight } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/arc/button/button";
 

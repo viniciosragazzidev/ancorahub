@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Sparkles, CheckCircle2, RefreshCw, Layers, Sliders, Play, Info, Check } from "lucide-react";
+import { Layers } from "lucide-react";
+import { Sparkles, CheckCircle2, RefreshCw, Sliders, Play, Info, Check } from "@/components/icons/lucide-marker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

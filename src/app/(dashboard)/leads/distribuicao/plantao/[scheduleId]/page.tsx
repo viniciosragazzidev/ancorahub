@@ -1,7 +1,8 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, Clock3, Download, FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
+import { CheckCircle2, Clock3, Download } from "@/components/icons/lucide-marker";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { ArrowLeft, UserList, Users, WhatsappLogo } from "@/components/huge-icons";
 import { readMetaLeadDisplayDetails } from "@/features/leads/meta-lead-display";

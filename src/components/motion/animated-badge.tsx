@@ -1,15 +1,8 @@
 "use client";
 import { useMotionAllowed } from "@/components/motion/use-motion-allowed";
 
-import {
-  AlertTriangle,
-  Check,
-  Circle,
-  Info,
-  LoaderCircle,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Circle, LoaderCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, Info, X } from "@/components/icons/lucide-marker";
 import {
   AnimatePresence,
   motion,

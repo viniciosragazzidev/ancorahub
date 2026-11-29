@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download } from "@/components/icons/lucide-marker";
 
 import { Button } from "@/components/arc/button/button";
 import { LiteMenu } from "@/components/lite/controls";

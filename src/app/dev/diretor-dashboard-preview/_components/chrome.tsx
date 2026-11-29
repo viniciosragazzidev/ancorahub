@@ -8,10 +8,9 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  Bell, Bot, CircleDollarSign, CircleHelp, Eye, HeartHandshake, LayoutGrid, Lightbulb, Megaphone, Menu, MessageCircle,
-  MessagesSquare, MessageSquareText, PanelLeftClose, PanelLeftOpen, Presentation, Search, SlidersHorizontal, Sparkles, Users, Wrench, X,
-} from "lucide-react";
+import { Bot, HeartHandshake, PanelLeftClose, PanelLeftOpen, Wrench } from "lucide-react";
+import { CircleDollarSign, CircleHelp, Menu, MessagesSquare, Bell, Eye, LayoutGrid, Lightbulb, Megaphone, MessageCircle, MessageSquareText, Presentation, Search, SlidersHorizontal, Sparkles, Users, X } from "@/components/icons/lucide-marker";
+
 
 import { motionTokens as m } from "@/components/arc/motion-tokens";
 

@@ -3,7 +3,7 @@
  * filtrada) e as mesmas cinco etapas do funil. Grupos com divisórias, sem cartão dentro de cartão.
  */
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons/lucide-marker";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import page from "@/components/lite/page/lite-page.module.css";

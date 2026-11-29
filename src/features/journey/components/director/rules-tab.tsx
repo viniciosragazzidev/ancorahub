@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "@/components/icons/lucide-marker";
 
 import { DsEmptyState } from "@/components/ui/ds-empty-state";
 import { DsInputField } from "@/components/ui/ds-input-field";

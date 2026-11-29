@@ -2,16 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  FolderOpen,
-  SearchX,
-  FilterX,
-  ShieldAlert,
-  Sparkles,
-  Plus,
-  ArrowRight,
-  type LucideIcon,
-} from "lucide-react";
+import { FolderOpen, SearchX, FilterX, type LucideIcon } from "lucide-react";
+import { ShieldAlert, Sparkles, Plus, ArrowRight } from "@/components/icons/lucide-marker";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

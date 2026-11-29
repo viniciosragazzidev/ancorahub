@@ -1,15 +1,6 @@
 import Link from "next/link";
-import {
-  Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  BadgeCheck,
-  Clock3,
-  ContactRound,
-  MapPin,
-  Megaphone,
-  UsersRound,
-} from "lucide-react";
+import { ArrowDownRight, BadgeCheck, ContactRound, UsersRound } from "lucide-react";
+import { Activity, ArrowUpRight, Clock3, MapPin, Megaphone } from "@/components/icons/lucide-marker";
 
 import { DashboardHeader } from "@/components/dashboard-header";
 import { PeriodSelect } from "@/components/period-select";

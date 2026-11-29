@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CheckCircle2, PauseCircle } from "lucide-react";
+import { PauseCircle } from "lucide-react";
+import { CheckCircle2 } from "@/components/icons/lucide-marker";
 
 import { motionTokens } from "@/components/arc/motion-tokens";
 import { LiteSuccess } from "@/components/lite/motion/success";

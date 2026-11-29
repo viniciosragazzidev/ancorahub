@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, Check, Copy } from "lucide-react";
+import { ArrowLeft, Check, Copy } from "@/components/icons/lucide-marker";
 
 import page from "@/components/lite/page/lite-page.module.css";
 import { CURL_CODE, optionalFields, PAYLOAD_CODE, QUICK_START_CODE, requiredFields, responseCodes, steps } from "./webhook-tutorial";

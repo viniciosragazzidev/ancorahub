@@ -10,7 +10,7 @@
  */
 import { useEffect, useId, useRef, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "@/components/icons/lucide-marker";
 
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
 import { LiteFilterChips, LiteSelect, useLitePhone } from "@/components/lite/controls";

@@ -9,7 +9,8 @@
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
+import { Check, Copy } from "@/components/icons/lucide-marker";
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import { actionErrorMessage, normalizeActionError } from "@/lib/feedback/action-error";

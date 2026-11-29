@@ -3,20 +3,8 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  Accessibility,
-  Bell,
-  Building2,
-  CalendarClock,
-  ChevronRight,
-  MessageCircle,
-  Puzzle,
-  ShieldCheck,
-  Smartphone,
-  Trophy,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { Accessibility, CalendarClock, Puzzle, type LucideIcon } from "lucide-react";
+import { Bell, Building2, ChevronRight, MessageCircle, ShieldCheck, Smartphone, Trophy, User } from "@/components/icons/lucide-marker";
 
 import styles from "./light-settings.module.css";
 

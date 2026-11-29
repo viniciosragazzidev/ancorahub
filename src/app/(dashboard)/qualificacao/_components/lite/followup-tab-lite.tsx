@@ -5,7 +5,7 @@
  * desligada, como hoje) e as mesmas ações de salvar e remover. Remover pede confirmação Lite.
  */
 import { useCallback, useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/components/icons/lucide-marker";
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import form from "@/components/lite/page/lite-form.module.css";

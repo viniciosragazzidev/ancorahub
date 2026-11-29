@@ -6,7 +6,8 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Building2, Lock, Mail, MessageCircle, Phone, Share2, UserPlus } from "lucide-react";
+import { Share2 } from "lucide-react";
+import { Building2, Lock, Mail, MessageCircle, Phone, UserPlus } from "@/components/icons/lucide-marker";
 
 import { BrokerProfileLink } from "@/components/broker-profile-link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
