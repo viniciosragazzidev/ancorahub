@@ -22,6 +22,7 @@ import {
   type ChecklistFormState,
   type ChecklistTemplateWithItems,
 } from "@/features/leads/checklist-actions";
+import { StatusDot } from "@/components/lite/vivo";
 
 type AnswerType = "boolean" | "rating" | "text" | "select";
 type ItemInput = { id: string; question: string; answerType: AnswerType; options: string[]; required: boolean };
@@ -127,7 +128,7 @@ export function FeedbackTemplatesLite({ initialTemplates }: { initialTemplates: 
                     {template.description ? <span className={sections.rowDescription}>{template.description}</span> : null}
                   </span>
                   <span className={sections.actions} style={{ alignItems: "center", gap: 8 }}>
-                    <span className={page.badge} data-tone={template.active ? "success" : undefined}>{template.active ? "Ativo" : "Inativo"}</span>
+                    <StatusDot tone={template.active ? "success" : "neutral"}>{template.active ? "Ativo" : "Inativo"}</StatusDot>
                     <button type="button" className={page.button} disabled={rowPending} onClick={() => toggle(template)}>{template.active ? "Desativar" : "Ativar"}</button>
                     <button type="button" className={page.iconButton} aria-label={`Excluir ${template.name}`} disabled={rowPending} onClick={() => setRemoving(template)}>
                       <Trash2 aria-hidden="true" size={18} />

@@ -26,6 +26,7 @@ import styles from "@/components/lite/page/lite-sections.module.css";
 
 import { ActionNote, BusyLabel, useActionStatus } from "./action-status-lite";
 import { TeamTwoFactorLite } from "./team-two-factor-lite";
+import { StatusDot } from "@/components/lite/vivo";
 
 function getSecretFromUri(uri: string | null) {
   if (!uri) return null;
@@ -119,7 +120,7 @@ function TwoFactorLite({ initialEnabled, email }: { initialEnabled: boolean; ema
           <h3 id="two-factor-title" className={styles.rowTitle}>Autenticação em duas etapas</h3>
           <p className={styles.rowDescription}>Proteja o acesso de {email} com um aplicativo autenticador.</p>
         </div>
-        <span className={page.badge} data-tone={enabled ? "success" : undefined}>{enabled ? "Ativo" : "Não configurado"}</span>
+        <StatusDot tone={enabled ? "success" : "neutral"}>{enabled ? "Ativo" : "Não configurado"}</StatusDot>
       </div>
       {status.twoFactor && !busy ? <div className={styles.formBody}><ActionNote status={status.twoFactor} /></div> : null}
       {!enabled ? (

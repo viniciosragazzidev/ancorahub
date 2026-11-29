@@ -17,6 +17,7 @@ import { WhatsAppTestMessageCard } from "@/features/communication-channels/compo
 
 import { WhatsAppHeadingLite } from "../integrations/whatsapp/whatsapp-heading-lite";
 import liteStyles from "../integrations/whatsapp/whatsapp-lite.module.css";
+import { StatusDot } from "@/components/lite/vivo";
 
 export type WhatsAppChannel = {
   id: string;
@@ -82,7 +83,7 @@ export function WhatsAppPageLite({ official }: { official: WhatsAppOfficialSetup
                 <h2 id="official-number-title" className={sections.rowTitle}>Número oficial</h2>
                 <p className={sections.rowDescription}>Canal corporativo da Meta para atendimento comercial e mensagens oficiais.</p>
               </div>
-              <span className={page.badge} data-tone={officialReady ? "success" : "warning"}>{officialReady ? "Pronto" : "Configuração pendente"}</span>
+              <StatusDot tone={officialReady ? "success" : "warning"}>{officialReady ? "Pronto" : "Configuração pendente"}</StatusDot>
             </div>
             <div className={sections.formBody}>
               <dl className={liteStyles.facts}>

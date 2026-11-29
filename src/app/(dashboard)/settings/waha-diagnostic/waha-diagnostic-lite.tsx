@@ -11,6 +11,7 @@ import page from "@/components/lite/page/lite-page.module.css";
 import sections from "@/components/lite/page/lite-sections.module.css";
 
 import { diagnoseWahaConnection } from "../whatsapp-actions";
+import { StatusDot } from "@/components/lite/vivo";
 
 type DiagnosticResult = { ok: boolean; step?: string; kind?: string; base?: string; error?: string; status?: string; timestamp?: string };
 
@@ -61,7 +62,7 @@ export function WahaDiagnosticLite({ initialResult = null }: { initialResult?: D
             <>
               <div className={sections.row} aria-live="polite">
                 <p className={sections.rowTitle}>Resultado</p>
-                <span className={page.badge} data-tone={result.ok ? "success" : "danger"}>{result.ok ? "Conectividade ok" : "Falha na conectividade"}</span>
+                <StatusDot tone={result.ok ? "success" : "danger"}>{result.ok ? "Conectividade ok" : "Falha na conectividade"}</StatusDot>
               </div>
               <dl className={sections.list} style={{ margin: 0 }}>
                 {rows.filter(([, value]) => value).map(([label, value, mono]) => (

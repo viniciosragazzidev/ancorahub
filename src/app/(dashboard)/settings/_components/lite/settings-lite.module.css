@@ -53,6 +53,7 @@
 }
 
 .navText {
+  flex: 1;
   display: grid;
   gap: 2px;
   min-width: 0;

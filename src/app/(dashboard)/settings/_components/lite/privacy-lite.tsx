@@ -24,6 +24,7 @@ import {
   type MediaRetentionOption,
 } from "@/features/leads/lgpd/media-retention";
 import { previewMediaRetentionAction, saveDpoAction, saveMediaRetentionAction } from "@/features/leads/lgpd/privacy-actions";
+import { StatusDot } from "@/components/lite/vivo";
 
 export function DpoLite({ initial }: { initial: DataProtectionOfficer | null }) {
   const [saved, setSaved] = useState(initial);
@@ -42,7 +43,7 @@ export function DpoLite({ initial }: { initial: DataProtectionOfficer | null }) 
           <h3 id="dpo-title" className={styles.rowTitle}>Encarregado de dados</h3>
           <p className={styles.rowDescription}>Quem responde pelos dados pessoais na corretora. Nome e e-mail aparecem no formulário público e nos termos.</p>
         </div>
-        <span className={page.badge} data-tone={saved ? "success" : undefined}>{saved ? "Cadastrado" : "Sem cadastro"}</span>
+        <StatusDot tone={saved ? "success" : "neutral"}>{saved ? "Cadastrado" : "Sem cadastro"}</StatusDot>
       </div>
       <div className={styles.formBody}>
         <div className={styles.fields}>

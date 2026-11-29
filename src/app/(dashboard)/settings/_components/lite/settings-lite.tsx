@@ -9,9 +9,40 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Accessibility, Bell, Building2, Circle, ChevronLeft, Clock, Hash, ListChecks, Lock, MapPin, MessageCircle, Mic, Phone,
+  Plug, Puzzle, ShieldCheck, SlidersHorizontal, Tag, Timer, Trophy, UserRound, WalletCards, type LucideIcon,
+} from "lucide-react";
+
+import { IconTile, RowChevron, type VivoTone } from "@/components/lite/vivo";
 
 import styles from "./settings-lite.module.css";
+
+/** Um tile de uma cor de categoria por seção (Ajustes vivo, 29/11/2026); seção nova cai no neutro. */
+const SECTION_TILE: Record<string, { tone: VivoTone; icon: LucideIcon }> = {
+  conta: { tone: "blue", icon: UserRound },
+  empresa: { tone: "violet", icon: Building2 },
+  unidade: { tone: "teal", icon: MapPin },
+  disponibilidade: { tone: "amber", icon: Clock },
+  atendimento: { tone: "pink", icon: MessageCircle },
+  whatsapp: { tone: "live", icon: MessageCircle },
+  integracoes: { tone: "orange", icon: Plug },
+  seguranca: { tone: "violet", icon: Lock },
+  extensao: { tone: "blue", icon: Puzzle },
+  "voz-sasa": { tone: "pink", icon: Mic },
+  propostas: { tone: "amber", icon: WalletCards },
+  "sequencia-pos-venda": { tone: "teal", icon: ListChecks },
+  recursos: { tone: "teal", icon: SlidersHorizontal },
+  etiquetas: { tone: "pink", icon: Tag },
+  lgpd: { tone: "violet", icon: ShieldCheck },
+  "numeros-internos": { tone: "orange", icon: Hash },
+  "sem-resposta": { tone: "amber", icon: Timer },
+  notificacoes: { tone: "orange", icon: Bell },
+  acessibilidade: { tone: "blue", icon: Accessibility },
+  placar: { tone: "amber", icon: Trophy },
+  telefone: { tone: "teal", icon: Phone },
+};
+const FALLBACK_TILE = { tone: "neutral" as VivoTone, icon: Circle };
 
 export type SettingsLiteSection = {
   id: string;
@@ -77,14 +108,17 @@ export function SettingsLite({ sections, links = [] }: { sections: SettingsLiteS
         <ul className={styles.navList}>
           {sections.map((section) => {
             const current = section.id === activeId;
+            const tile = SECTION_TILE[section.id] ?? FALLBACK_TILE;
+            const TileIcon = tile.icon;
             return (
               <li key={section.id}>
                 <button type="button" className={styles.navItem} aria-current={current ? "page" : undefined} onClick={() => select(section.id)}>
+                  <IconTile tone={tile.tone}><TileIcon aria-hidden="true" /></IconTile>
                   <span className={styles.navText}>
                     <span className={styles.navTitle}>{section.title}</span>
                     <span className={styles.navDescription}>{section.description}</span>
                   </span>
-                  <ChevronRight aria-hidden="true" size={18} className={styles.navChevron} />
+                  <RowChevron className={styles.navChevron} />
                 </button>
               </li>
             );

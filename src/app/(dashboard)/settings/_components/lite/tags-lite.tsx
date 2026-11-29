@@ -11,7 +11,7 @@
  * mostra a causa, o que continua valendo e "Tentar de novo".
  */
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Hash, Plus, Tag, Unlink } from "lucide-react";
 
 import { LiteActionButton, LiteConfirmDialog, LiteMenu, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
@@ -19,6 +19,7 @@ import { LiteSidePanel } from "@/components/lite/data/side-panel";
 import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";
 import styles from "@/components/lite/page/lite-sections.module.css";
+import { StatStrip } from "@/features/comercial-lite/comercial-kit";
 import { QueueColorDot } from "@/features/lead-distribution/queue-color-tag";
 import { QUEUE_COLOR_SWATCHES } from "@/features/lead-distribution/queue-color";
 import { createLeadTagAction, deleteLeadTagAction, mergeLeadTagsAction, updateLeadTagAction } from "@/features/lead-tags/actions";
@@ -117,7 +118,14 @@ export function TagsLite({ initialTags }: { initialTags: LeadTagWithUsage[] }) {
   const confirmSource = confirm?.mode === "merge" ? find(confirm.sourceId) : confirm?.mode === "delete" ? find(confirm.tagId) : undefined;
   const confirmTarget = confirm?.mode === "merge" ? find(confirm.targetId) : undefined;
 
+  const emUso = tags.filter((tag) => tag.leadCount > 0).length;
   return (
+    <>
+    <StatStrip vivo label="Resumo das etiquetas" items={[
+      { label: "Etiquetas", value: tags.length, detail: "cadastradas", tone: "pink", icon: <Tag aria-hidden="true" /> },
+      { label: "Em uso", value: emUso, detail: "com pelo menos 1 lead", tone: "violet", icon: <Hash aria-hidden="true" /> },
+      { label: "Sem uso", value: tags.length - emUso, detail: "candidatas a juntar ou excluir", tone: "amber", icon: <Unlink aria-hidden="true" /> },
+    ]} />
     <section className={styles.group} aria-labelledby="tags-title">
       <div className={styles.row}>
         <div className={styles.rowText}>
@@ -180,6 +188,7 @@ export function TagsLite({ initialTags }: { initialTags: LeadTagWithUsage[] }) {
           : describeLeadTagDelete({ name: confirmSource.name, leadCount: confirmSource.leadCount })) : undefined}
         confirmLabel={confirm?.mode === "merge" ? "Juntar" : "Excluir"}
         tone={confirm?.mode === "merge" ? "primary" : "danger"}
+        hold={confirm?.mode === "delete"}
         onConfirm={() => {
           if (confirm?.mode === "merge") merge(confirm.sourceId, confirm.targetId);
           else if (confirm?.mode === "delete") remove(confirm.tagId);
@@ -187,6 +196,7 @@ export function TagsLite({ initialTags }: { initialTags: LeadTagWithUsage[] }) {
         onCancel={() => setConfirm(null)}
       />
     </section>
+    </>
   );
 }
 

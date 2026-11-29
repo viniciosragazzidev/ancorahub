@@ -19,6 +19,7 @@ import { updateTwoFactorPolicyAction, type TwoFactorPolicyActionState } from "@/
 import { MAX_TWO_FACTOR_GRACE_DAYS, MIN_TWO_FACTOR_GRACE_DAYS, type TwoFactorPolicy, type TwoFactorPolicyScope } from "@/features/security/two-factor-policy";
 
 import { ActionNote, BusyLabel, useActionStatus } from "./action-status-lite";
+import { StatusDot } from "@/components/lite/vivo";
 
 const SCOPE_OPTIONS: { value: TwoFactorPolicyScope; label: string }[] = [
   { value: "off", label: "Não exigir" },
@@ -61,7 +62,7 @@ export function TeamTwoFactorLite({ policy: initialPolicy }: { policy: TwoFactor
           <h3 id="team-two-factor-title" className={styles.rowTitle}>Exigir verificação em duas etapas da equipe</h3>
           <p className={styles.rowDescription}>A corretora lida com CPF e dados de saúde. Chave de acesso também vale como segundo fator.</p>
         </div>
-        <span className={page.badge} data-tone={active ? "success" : undefined}>{active ? "Exigido" : "Opcional"}</span>
+        <StatusDot tone={active ? "success" : "neutral"}>{active ? "Exigido" : "Opcional"}</StatusDot>
       </div>
       <div className={styles.formBody}>
         <div className={styles.fields}>

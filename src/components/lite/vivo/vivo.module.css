@@ -235,6 +235,11 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
   .vstat + .vstat { border-left: 0; }
   .strip > .vstat:nth-child(even) { border-left: 1px solid var(--vivo-line); }
   .strip > .vstat:nth-child(n + 3) { border-top: 1px solid var(--vivo-line); }
+  /* Faixa de 3 números: uma linha só no celular, sem célula sozinha na segunda linha (Ajustes vivo, 29/11/2026). */
+  .strip:has(> .vstat:nth-child(3):last-child) { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+  .strip:has(> .vstat:nth-child(3):last-child) > .vstat { padding: 14px 12px; }
+  .strip:has(> .vstat:nth-child(3):last-child) > .vstat:nth-child(n + 2) { border-left: 1px solid var(--vivo-line); }
+  .strip:has(> .vstat:nth-child(3):last-child) > .vstat:nth-child(n + 3) { border-top: 0; }
   .vstatHead { flex-direction: column; align-items: flex-start; gap: 8px; }
   .vstatHead .tile { width: 28px; height: 28px; border-radius: 9px; }
   .vstatHead .tile svg { width: 14px; height: 14px; }

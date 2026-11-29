@@ -5,6 +5,7 @@ import { desconectarExtensaoAction } from "@/features/browser-extension/conexao-
 
 import { ExtensionConnectLite, ExtensionHelpLite } from "./extension-lite-parts";
 import styles from "@/components/lite/page/lite-sections.module.css";
+import { StatusDot } from "@/components/lite/vivo";
 
 export type ExtensionLiteData = { enabled: boolean; minimumVersion: string; extensionVersion: string; canConfigure: boolean; conectada: boolean };
 
@@ -30,7 +31,7 @@ export function ExtensionLiteView({ data }: { data: ExtensionLiteData }) {
           <form action={updateExtensionSettingsAction} className={styles.badges} style={{ alignItems: "center" }}>
             <input type="hidden" name="enabled" value={data.enabled ? "false" : "true"} />
             <button type="submit" className={page.button}>{data.enabled ? "Desativar para a empresa" : "Habilitar para a empresa"}</button>
-            <span className={page.badge} data-tone={data.enabled ? "success" : undefined}>{data.enabled ? "Ativa para a empresa" : "Desativada pela empresa"}</span>
+            <StatusDot tone={data.enabled ? "success" : "neutral"}>{data.enabled ? "Ativa para a empresa" : "Desativada pela empresa"}</StatusDot>
           </form>
         ) : (
           <p className={styles.note}>A disponibilidade é definida pelo Diretor. Quando habilitada, você pode instalar e conectar o seu navegador nesta tela.</p>

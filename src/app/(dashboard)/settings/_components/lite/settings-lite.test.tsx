@@ -117,8 +117,13 @@ describe("/settings Lite", () => {
     fireEvent.click(screen.getByRole("button", { name: "Revogar integração" }));
     expect(actions.revokeIntegrationAction).not.toHaveBeenCalled();
     const dialog = screen.getByRole("alertdialog", { name: "Revogar esta integração?" });
+    const confirm = within(dialog).getByRole("button", { name: "Revogar integração" });
+    // Um clique só não revoga: é preciso segurar 1 s (aqui, Enter pressionado), Ajustes vivo 29/11/2026.
+    fireEvent.click(confirm);
+    expect(actions.revokeIntegrationAction).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Revogar integração" }));
+      fireEvent.keyDown(confirm, { key: "Enter" });
+      await new Promise((resolve) => setTimeout(resolve, 1100));
     });
     expect(actions.revokeIntegrationAction).toHaveBeenCalledOnce();
     expect(screen.getByRole("status")).toHaveTextContent("Integração revogada");

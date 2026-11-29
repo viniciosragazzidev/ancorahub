@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { WhatsappLogo } from "@/components/huge-icons";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DsStatusBadge, type DsStatusBadgeStatus } from "@/components/ui/ds-status-badge";
+import { HoldConfirmButton, StatusDot, type StatusTone } from "@/components/lite/vivo";
 import { toast } from "@/components/ui/sonner";
 import { PairingQrPanel, PairingStepper } from "@/components/whatsapp/whatsapp-pairing-panel";
 import {
@@ -52,11 +52,11 @@ const DIRECTORATE_TEXTS = {
 
 export type ChannelCardTexts = typeof DIRECTORATE_TEXTS;
 
-const STATUS_BADGE: Record<WahaUiStatus, { status: DsStatusBadgeStatus; label: string }> = {
+const STATUS_BADGE: Record<WahaUiStatus, { status: StatusTone; label: string }> = {
   ready: { status: "success", label: "Conectado" },
   initializing: { status: "info", label: "Pareando" },
-  error: { status: "destructive", label: "Falhou" },
-  disconnected: { status: "secondary", label: "Desconectado" },
+  error: { status: "danger", label: "Falhou" },
+  disconnected: { status: "neutral", label: "Desconectado" },
 };
 
 export function TenantChannelCard({
@@ -200,7 +200,7 @@ export function TenantChannelCard({
               <CardDescription className="mt-1 max-w-2xl leading-5">{texts.description}</CardDescription>
             </div>
           </div>
-          <DsStatusBadge status={badge.status} label={badge.label} />
+          <StatusDot tone={badge.status}>{badge.label}</StatusDot>
         </div>
       </CardHeader>
 
@@ -215,9 +215,10 @@ export function TenantChannelCard({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted-foreground">Desconectar e sair do WhatsApp neste número?</span>
                 <Button size="sm" variant="outline" disabled={isPending} onClick={() => setConfirmingDisconnect(false)}>Cancelar</Button>
-                <Button size="sm" variant="destructive" disabled={isPending} onClick={disconnect}>
+                <HoldConfirmButton className={buttonVariants({ size: "sm", variant: "destructive" })} tone="danger" disabled={isPending} onConfirm={disconnect}>
                   {isPending ? "Desconectando…" : "Desconectar"}
-                </Button>
+                </HoldConfirmButton>
+                <span className="text-xs text-muted-foreground">Segure por 1 segundo.</span>
               </div>
             ) : (
               <Button size="sm" variant="outline" onClick={() => setConfirmingDisconnect(true)}>Desconectar</Button>

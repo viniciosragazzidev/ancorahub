@@ -18,6 +18,9 @@ import { pedirReconexaoAction } from "@/features/whatsapp-equipe/actions";
 import { faixaWhatsAppEquipe, semWhatsApp, SITUACAO_VIEW, type LinhaWhatsAppEquipe } from "@/features/whatsapp-equipe/situacao";
 
 import styles from "./whatsapp-lite.module.css";
+import { LivePill, StatusDot } from "@/components/lite/vivo";
+import { StatStrip } from "@/features/comercial-lite/comercial-kit";
+import { MessageCircle, TriangleAlert, QrCode, UserRound } from "lucide-react";
 
 export type TeamWhatsAppServices = { pedirReconexao: (corretorId: string) => Promise<{ success: true } | { success: false; error: string }> };
 
@@ -33,7 +36,7 @@ function hora(value: string) {
 
 function Situacao({ linha }: { linha: LinhaWhatsAppEquipe }) {
   const view = SITUACAO_VIEW[linha.situacao];
-  return <span className={page.badge} data-tone={view.tone}>{view.label}</span>;
+  return <StatusDot tone={view.tone ?? "neutral"}>{view.label}</StatusDot>;
 }
 
 export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: LinhaWhatsAppEquipe[]; services?: TeamWhatsAppServices }) {
@@ -78,12 +81,19 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
   ];
 
   const ultima = open?.tentativas.at(-1) ?? null;
+  const contar = (situacao: LinhaWhatsAppEquipe["situacao"]) => rows.filter((row) => row.situacao === situacao).length;
 
   return (
     <>
+      <StatStrip vivo label="Situação do WhatsApp da equipe" items={[
+        { label: "Conectados", value: contar("conectado"), unit: `de ${rows.length}`, detail: "registrando conversas", tone: "live", icon: <MessageCircle aria-hidden="true" /> },
+        { label: "Caíram", value: contar("caiu"), detail: "o vigia tenta religar", tone: "orange", icon: <TriangleAlert aria-hidden="true" /> },
+        { label: "Esperando o QR", value: contar("qr"), detail: "precisa do celular", tone: "amber", icon: <QrCode aria-hidden="true" /> },
+        { label: "Nunca conectaram", value: contar("nunca"), detail: "sem tentativa do vigia", tone: "violet", icon: <UserRound aria-hidden="true" /> },
+      ]} />
       <section className={page.group} aria-labelledby="whatsapp-equipe-title">
         <header className={page.cardHead}>
-          <h2 id="whatsapp-equipe-title" className={page.cardTitle}>WhatsApp da equipe</h2>
+          <h2 id="whatsapp-equipe-title" className={page.cardTitle}>WhatsApp da equipe <LivePill label="Ao vivo" /></h2>
           <p className={page.cardDescription}>O WhatsApp de cada corretor ativo, com quem caiu primeiro. O vigia tenta religar sozinho quem já conectou antes.</p>
         </header>
         {faixa.mostrar ? <p role="status" className={styles.teamAlert}><span className={page.badge} data-tone="warning">{faixa.texto}</span></p> : null}

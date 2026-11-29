@@ -6,10 +6,13 @@
  * "Ajustar" só aparece no que o diretor já pode mudar, levando à seção certa. Nunca mostra valor salvo nem chave.
  */
 import Link from "next/link";
+import { Ban, Radio, Wrench } from "lucide-react";
 
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
 import page from "@/components/lite/page/lite-page.module.css";
 import styles from "@/components/lite/page/lite-sections.module.css";
+import { StatusDot } from "@/components/lite/vivo";
+import { StatStrip } from "@/features/comercial-lite/comercial-kit";
 import { resourceStateLabel, resourceSupportHint, type ResourceEntry, type ResourceGroup } from "@/features/system-settings/resource-catalog";
 
 function columnsFor(group: ResourceGroup): LiteColumn<ResourceEntry>[] {
@@ -37,7 +40,7 @@ function columnsFor(group: ResourceGroup): LiteColumn<ResourceEntry>[] {
         const hint = resourceSupportHint(item);
         return (
           <span>
-            <span className={page.badge} data-tone={item.enabled ? "success" : undefined}>{resourceStateLabel(item.enabled)}</span>
+            <StatusDot tone={item.enabled ? "success" : "neutral"}>{resourceStateLabel(item.enabled)}</StatusDot>
             {hint ? <span className={page.cellSub}>{hint}</span> : null}
           </span>
         );
@@ -60,8 +63,15 @@ export function ResourcesLite({ groups }: { groups: ResourceGroup[] }) {
       </div>
     );
   }
+  const items = groups.flatMap((group) => group.items);
+  const ligados = items.filter((item) => item.enabled).length;
   return (
     <>
+      <StatStrip vivo label="Resumo dos recursos" items={[
+        { label: "Ligados", value: ligados, unit: `de ${items.length}`, detail: "recursos em uso na corretora", tone: "blue", icon: <Radio aria-hidden="true" /> },
+        { label: "Desligados", value: items.length - ligados, detail: "esperando alguém ligar", tone: "violet", icon: <Ban aria-hidden="true" /> },
+        { label: "Você ajusta", value: items.filter((item) => item.adjustHref).length, detail: "com o botão Ajustar", tone: "teal", icon: <Wrench aria-hidden="true" /> },
+      ]} />
       {groups.map((group) => {
         const on = group.items.filter((item) => item.enabled).length;
         return (

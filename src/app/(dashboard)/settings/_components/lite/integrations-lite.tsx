@@ -11,10 +11,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CircleHelp, Copy, FlaskConical, Plus } from "lucide-react";
+import { Check, CircleHelp, Copy, FlaskConical, Plug, Plus, Power, Radio } from "lucide-react";
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import { LivePill, StatusDot } from "@/components/lite/vivo";
+import { StatStrip } from "@/features/comercial-lite/comercial-kit";
 import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";
 
@@ -200,8 +202,15 @@ export function IntegrationsLite({ integrations, branches }: { integrations: Int
     window.setTimeout(() => setCopied(false), 1400);
   }
 
+  const ativas = list.filter((item) => item.status === "active" && !item.id.startsWith("temp-")).length;
+  const fontes = list.filter((item) => !item.id.startsWith("temp-")).length;
   return (
     <>
+      <StatStrip vivo label="Resumo das fontes de captura" items={[
+        { label: "Fontes", value: fontes, detail: "webhooks e pixels", tone: "orange", icon: <Plug aria-hidden="true" /> },
+        { label: "Ativas", value: ativas, detail: "recebendo leads", tone: "teal", icon: <Radio aria-hidden="true" /> },
+        { label: "Inativas", value: fontes - ativas, detail: "pausadas ou sem uso", tone: "amber", icon: <Power aria-hidden="true" /> },
+      ]} />
       <div className={styles.group}>
         <div className={styles.row}>
           <div className={styles.rowText}>
@@ -239,8 +248,11 @@ export function IntegrationsLite({ integrations, branches }: { integrations: Int
                       <span className={styles.itemSub}>{SOURCE_LABEL[item.source] ?? item.source} · {item.branchName ?? "Primeira filial ativa"}</span>
                       {nowMinute !== null && !item.id.startsWith("temp-") ? <span className={styles.itemSub}>{formatLastReceived(item.lastReceivedAt ? new Date(item.lastReceivedAt) : null, new Date(nowMinute * 60_000))}</span> : null}
                     </span>
-                    {item.id.startsWith("temp-") ? <span className={page.badge}>Sincronizando</span> : (
-                      <span className={page.badge} data-tone={item.status === "active" ? "success" : undefined}>{item.status === "active" ? "Ativo" : "Inativo"}</span>
+                    {item.id.startsWith("temp-") ? <StatusDot>Sincronizando</StatusDot> : (
+                      <span className={styles.badges}>
+                        {nowMinute !== null && item.lastReceivedAt && nowMinute * 60_000 - new Date(item.lastReceivedAt).getTime() < 10 * 60_000 ? <LivePill label="Recebendo" /> : null}
+                        <StatusDot tone={item.status === "active" ? "success" : "neutral"}>{item.status === "active" ? "Ativo" : "Inativo"}</StatusDot>
+                      </span>
                     )}
                   </button>
                 </li>
@@ -377,6 +389,7 @@ export function IntegrationsLite({ integrations, branches }: { integrations: Int
         description={selected ? `"${selected.name}" deixa de receber leads e o token para de funcionar.` : undefined}
         confirmLabel="Revogar integração"
         tone="danger"
+        hold
         onCancel={cancelRevoke}
         onConfirm={() => {
           setConfirmRevoke(false);

@@ -9,6 +9,7 @@ import { formatLiteDate } from "@/components/lite/format/date";
 import page from "@/components/lite/page/lite-page.module.css";
 
 import styles from "@/components/lite/page/lite-sections.module.css";
+import { StatusDot } from "@/components/lite/vivo";
 
 type BranchInfo = { id: string; name: string; status: "active" | "inactive"; acceptingLeads: boolean; autoDistribute: boolean; createdAt: Date };
 
@@ -41,7 +42,7 @@ export function UnitLite({ branch }: { branch: BranchInfo | null }) {
           <p className={styles.rowTitle}>{branch.name}</p>
           <p className={styles.rowDescription}>Criada em {formatLiteDate(branch.createdAt, { day: "numeric", month: "long", year: "numeric" })}</p>
         </div>
-        <span className={page.badge} data-tone={active ? "success" : undefined}>{active ? "Ativa" : "Inativa"}</span>
+        <StatusDot tone={active ? "success" : "neutral"}>{active ? "Ativa" : "Inativa"}</StatusDot>
       </div>
       <div className={styles.row}>
         <div className={styles.rowText}>
@@ -49,8 +50,8 @@ export function UnitLite({ branch }: { branch: BranchInfo | null }) {
           <p className={styles.rowDescription}>Esta tela mostra o estado da unidade; todas as alterações de recebimento e distribuição ficam na Central de Distribuição.</p>
         </div>
         <div className={styles.badges}>
-          <span className={page.badge} data-tone={branch.acceptingLeads ? "success" : undefined}>{branch.acceptingLeads ? "Recebendo leads" : "Recebimento pausado"}</span>
-          <span className={page.badge} data-tone={branch.autoDistribute ? "success" : undefined}>{branch.autoDistribute ? "Auto-distribuição ativa" : "Auto-distribuição pausada"}</span>
+          <StatusDot tone={branch.acceptingLeads ? "success" : "neutral"}>{branch.acceptingLeads ? "Recebendo leads" : "Recebimento pausado"}</StatusDot>
+          <StatusDot tone={branch.autoDistribute ? "success" : "neutral"}>{branch.autoDistribute ? "Auto-distribuição ativa" : "Auto-distribuição pausada"}</StatusDot>
         </div>
       </div>
       <div className={styles.footer}>
