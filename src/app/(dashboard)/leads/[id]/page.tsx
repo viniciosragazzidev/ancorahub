@@ -59,6 +59,7 @@ import { listLeadObservations } from "@/features/leads/lead-observations";
 import { importedFirstContactDueAt, importedFirstContactHours, isTeamListLead } from "@/features/broker-workspace/imported-first-contact";
 import { StartQualificationButton } from "@/app/(dashboard)/leads/_components/qualifying-lead-actions";
 import { AiConversationInsightCard } from "@/features/conversation-intelligence";
+import { AiInsightLite } from "./ai-insight-lite";
 import type { AiAutoMove } from "@/features/conversation-intelligence/ai-move";
 import { buildLeadConversationScript } from "@/features/broker-workspace/chat/lead-script";
 import { isOutboundMessage } from "@/features/broker-workspace/chat/intelligence";
@@ -805,6 +806,63 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
             whatsappHref={canSeePersonalData ? buildWhatsAppUrl(lead.telefone, "") : null}
             backHref={unitManager ? "/equipe" : "/leads"}
             backLabel={unitManager ? "Equipe" : "Leads"}
+            tabsData={{
+              tasks: tasks.map((task) => ({ id: task.id, title: task.title, description: task.description, priority: task.priority, assigneeName: task.assigneeName ?? null, dueAt: task.dueAt?.toISOString() ?? null, completedAt: task.completedAt?.toISOString() ?? null })),
+              assignees: brokers,
+              documents: { leadId: lead.id, requirements, documents: leadDocs, checklist, beneficiaries: beneficiaries.map((beneficiary) => ({ id: beneficiary.id, name: beneficiary.name, isHolder: beneficiary.isHolder })) },
+              quotes: commercialValuesEnabled && !shouldMask ? {
+                leadId: lead.id,
+                leadName: lead.nome,
+                leadPhone: canSeePersonalData ? lead.telefone : null,
+                beneficiaryCount: commercialValues.livesCount ?? null,
+                plans: quotePlans,
+                monthlyValue: commercialValues.monthlyValue == null ? null : String(commercialValues.monthlyValue),
+                livesCount: commercialValues.livesCount ?? null,
+                commercialValueSource: commercialValues.source ?? null,
+                canDeleteQuotes: context.role !== "broker",
+              } : null,
+              people: { people: beneficiaries, consent: Boolean(lead.consentimentoLgpd) },
+            }}
+            menuGroups={[
+              {
+                id: "etapa",
+                label: "Etapa",
+                content: (lead.corretorId ? (context.userId === lead.corretorId && lead.status !== "distributed") : (context.role !== "broker"))
+                  || (lead.status === "awaiting_reply" && canKeepStage)
+                  || canDirectorMarkLeadInService({ role: context.role, corretorId: lead.corretorId, status: lead.status })
+                  || showClosingNoticesRecoveryAction ? (
+                  <>
+                    {(lead.corretorId ? (context.userId === lead.corretorId && lead.status !== "distributed") : (context.role !== "broker")) ? (
+                      <LeadStatusSelector
+                        leadId={lead.id}
+                        currentStatus={lead.status}
+                        role={context.role}
+                        isOwner={context.userId === lead.corretorId}
+                        isSameBranch={context.branchId === lead.branchId}
+                        qualificationDetails={lead.qualificationDetails}
+                        documents={leadDocs.map((document) => ({ id: document.id, filename: document.filename, status: document.status }))}
+                        carriers={carriers}
+                      />
+                    ) : null}
+                    {lead.status === "awaiting_reply" && canKeepStage ? <KeepStageButton leadId={lead.id} previousLabel={awaitingPreviousLabel} size="xs" /> : null}
+                    {canDirectorMarkLeadInService({ role: context.role, corretorId: lead.corretorId, status: lead.status }) ? <MarkLeadInServiceButton leadId={lead.id} brokerName={lead.corretorNome} /> : null}
+                    {showClosingNoticesRecoveryAction ? (
+                      <SendClosingNoticesRecoveryButton leadId={lead.id} brokerName={lead.corretorNome} summary={closingNoticesSummary} allRegistered={closingNoticesAllRegistered} allSent={closingNoticesAllSent} />
+                    ) : null}
+                  </>
+                ) : null,
+              },
+              {
+                id: "qualificacao",
+                label: "Qualificação",
+                content: lead.status !== "distributed" && lead.qualificationState !== "QUALIFIED" && (!lead.qualificationStatus || ["pending", "qualifying"].includes(lead.qualificationStatus))
+                  ? <StartQualificationButton leadId={lead.id} leadName={lead.nome} variant="outline" size="xs" />
+                  : null,
+              },
+              { id: "venda", label: "Venda", content: canRegisterSaleForBroker ? <RegisterSaleButton leadId={lead.id} documents={saleDocuments} carriers={carriers} size="xs" /> : null },
+              { id: "lgpd", label: "Dados e LGPD", content: context.role === "director" ? <LeadDataSubjectMenu leadId={lead.id} anonymized={isLeadAnonymized(lead)} /> : null },
+              { id: "excluir", label: "Excluir", danger: true, content: context.role === "director" ? <DeleteLeadControl leadId={lead.id} leadName={lead.nome} /> : null },
+            ].filter((group) => group.content)}
             lead={{
               id: lead.id,
               nome: lead.nome,
@@ -915,7 +973,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
                 />
               ) : null,
               insight: (
-                <AiConversationInsightCard
+                <AiInsightLite
                   leadId={lead.id}
                   assessment={(qualificationDetails as any).aiIntelligence}
                   policyResult={(qualificationDetails as any).aiPolicyResult}

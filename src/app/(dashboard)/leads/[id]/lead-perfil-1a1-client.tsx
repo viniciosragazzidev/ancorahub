@@ -51,6 +51,9 @@ const ChatIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const UserIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6" /></svg>;
 const CloseIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
+/** Um grupo do ⋯ (28/11/2026): título curto e as ações de hoje, cada uma com o seu diálogo. */
+export type MenuGroup = { id: string; label: string; danger?: boolean; content: ReactNode };
+
 export type PrimaryAction =
   | { kind: "link"; label: string; href: string }
   | { kind: "sheet"; label: string }
@@ -60,9 +63,11 @@ export type PrimaryAction =
  * Ações do topo: a primária (abrir conversa ou atribuir), o ⋯ com as ações de hoje e a gaveta com a supervisão
  * (atribuir, redistribuir e prazo do 1º contato).
  */
-export function HeaderActions({ primary, menu, sheet, sheetItemLabel, quick }: {
+export function HeaderActions({ primary, menu, groups = [], sheet, sheetItemLabel, quick }: {
   primary: PrimaryAction;
-  menu: ReactNode;
+  /** Lista solta (prévias antigas). No perfil, as ações chegam em `groups`. */
+  menu?: ReactNode;
+  groups?: MenuGroup[];
   /** Conteúdo da gaveta de atribuir (a supervisão). Sem ele, nada de gaveta. */
   sheet: { title: string; description?: string; content: ReactNode } | null;
   /** Item do ⋯ que abre a gaveta quando ela não é a ação primária. */
@@ -79,7 +84,7 @@ export function HeaderActions({ primary, menu, sheet, sheetItemLabel, quick }: {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [sheetOpen]);
-  const hasMenu = Boolean(menu) || Boolean(sheet && sheetItemLabel);
+  const hasMenu = Boolean(menu) || groups.length > 0 || Boolean(sheet && sheetItemLabel);
   return (
     <div className={styles.actions} id="lead-actions">
       <div className={styles.quick}>{quick}</div>
@@ -90,11 +95,19 @@ export function HeaderActions({ primary, menu, sheet, sheetItemLabel, quick }: {
           <button type="button" className={styles.iconbtn} aria-label="Mais ações" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><DotsIcon /></button>
           {/* Fica montado e só some: os diálogos das ações (excluir, status, venda) continuam abertos ao fechar o menu. */}
           <div className={styles.menu} role="menu" hidden={!menuOpen}>
-            <p className={styles.menuTitle}>Ações do lead</p>
-            <div className={styles.menuBody}>
-              {sheet && sheetItemLabel ? <button type="button" className={cn(styles.pill, styles.pillQuiet)} onClick={() => { setMenuOpen(false); setSheetOpen(true); }}>{sheetItemLabel}</button> : null}
-              {menu}
-            </div>
+            {sheet && sheetItemLabel ? (
+              <div className={styles.menuGroup}>
+                <p className={styles.menuGroupTitle}>Atribuição</p>
+                <button type="button" className={styles.menuItem} role="menuitem" onClick={() => { setMenuOpen(false); setSheetOpen(true); }}>{sheetItemLabel}</button>
+              </div>
+            ) : null}
+            {groups.map((group) => (
+              <div key={group.id} className={styles.menuGroup} data-danger={group.danger ? "true" : undefined}>
+                <p className={styles.menuGroupTitle}>{group.label}</p>
+                <div className={styles.menuGroupItems}>{group.content}</div>
+              </div>
+            ))}
+            {menu ? <div className={styles.menuBody}>{menu}</div> : null}
           </div>
         </div>
       ) : null}
