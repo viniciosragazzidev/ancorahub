@@ -36,7 +36,7 @@ export function ComercialViews() {
   );
 }
 
-/** Moldura da página: título, resumo e ações em cima, as abas da área e o conteúdo. */
+/** Moldura da página: título, resumo e ações em cima e o conteúdo (as abas da área ficam no menu lateral). */
 export function ComercialPage({ title, summary, actions, children }: { title: string; summary?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <main className={cn("arc-venancor", s.gx, s.main)} data-skin="diretor">
@@ -47,7 +47,7 @@ export function ComercialPage({ title, summary, actions, children }: { title: st
         </div>
         {actions ? <div className={s.headActions}>{actions}</div> : null}
       </div>
-      <ComercialViews />
+      {/* As abas da área saíram da página (28/11/2026): o menu lateral já lista as mesmas telas. */}
       {children}
     </main>
   );

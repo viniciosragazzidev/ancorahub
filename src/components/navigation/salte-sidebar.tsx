@@ -21,6 +21,7 @@ import { AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, A
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NavPending } from "@/components/nav-pending";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { NAV_GROUPS, navRowTabs, type NavArea, type NavAreaId, type NavMatch, type NavAccessUser } from "@/shared/navigation/nav-registry";
 import { describeNavCount, formatNavCount, sumNavCounts, type NavCounts } from "@/shared/navigation/nav-counters";
 
@@ -125,7 +126,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
       <nav className={s.rail} aria-label="Áreas">
         <Link href={props.homeHref} className={s.logo} title={props.tenantName} onClick={props.onNavigate}>
           {props.logoUrl
-            ? <img src={props.logoUrl} alt={props.tenantName} data-fit="contain" />
+            ? <img src={props.logoUrl} alt={props.tenantName} data-fit="mark" />
             : <img src="/mascote/2026-11-18/sasa-logo-azul.webp" alt={props.tenantName} />}
         </Link>
         {props.quickActions.length ? (
@@ -236,12 +237,13 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
             </button>
           ) : null}
         </div>
-        <div className={s.scroll}>
+        <ScrollArea className={s.scroll} type="hover">
+          <div className={s.scrollInner}>
           {shownGroup?.areas.map(({ area }) => {
             const tabs = navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null);
             const count = formatNavCount(counts[area.id]);
             return (
-              <div key={area.id}>
+              <div key={area.id} className={s.group}>
                 <p className={s.sec}>
                   <span>{area.label}</span>
                   {count ? <span className={s.ct} aria-label={describeNavCount(area.id, counts[area.id]) ?? undefined}>{count}</span> : null}
@@ -259,7 +261,8 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
               </div>
             );
           })}
-        </div>
+          </div>
+        </ScrollArea>
         {props.showDutyArea || props.callAncoraEnabled || props.superAdmin ? (
           <div className={s.pf}>
             {props.superAdmin ? <div className={s.pfSuper}>{props.superAdmin}</div> : null}

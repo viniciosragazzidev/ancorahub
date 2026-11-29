@@ -82,14 +82,15 @@
 :root.dark [data-slot="sidebar-wrapper"]:has(> .arc-venancor[data-skin="diretor"]) { background: #111111; }
 
 @media (min-width: 768px) {
+  /* Conteúdo encostado no menu, como a Salte (28/11/2026): sem a caixa arredondada com margem; a linha do painel separa. */
   [data-slot="app-scroll-frame"][data-skin="diretor"].arc-venancor {
-    height: calc(var(--app-dvh, 100dvh) - 16px);
+    height: var(--app-dvh, 100dvh);
     min-height: 0;
-    margin: 8px 8px 8px 0;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
     background: var(--surface);
-    box-shadow: var(--ac-shadow-frame);
+    box-shadow: none;
   }
 }
 .arc-venancor[data-skin="diretor"] .app-shell-canvas,

@@ -139,7 +139,7 @@ function DirectorDashboardHeader({
       />
       <DirectorMoreSheet open={moreOpen} onOpenChange={setMoreOpen} />
     </div>
-    <AreaTabs />
+    {/* No Lite as abas da área ficam no menu lateral (28/11/2026); a fileira repetida saiu. */}
     </>
   );
 }

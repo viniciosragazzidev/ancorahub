@@ -252,5 +252,5 @@ html[data-drag-scrolling="true"], html[data-drag-scrolling="true"] * { cursor: g
   html[data-gestao-zoom] .h-app { height: calc(var(--app-dvh, 100dvh) / 0.8); }
   html[data-gestao-zoom] .min-h-app { min-height: calc(var(--app-dvh, 100dvh) / 0.8); }
   html[data-gestao-zoom] .max-h-app { max-height: calc(var(--app-dvh, 100dvh) / 0.8); }
-  html[data-gestao-zoom] [data-slot="app-scroll-frame"][data-skin="diretor"].arc-venancor { height: calc(var(--app-dvh, 100dvh) / 0.8 - 16px); }
+  html[data-gestao-zoom] [data-slot="app-scroll-frame"][data-skin="diretor"].arc-venancor { height: calc(var(--app-dvh, 100dvh) / 0.8); }
 }

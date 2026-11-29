@@ -351,9 +351,10 @@
 .arc-venancor[data-skin="diretor"] .director-light-app-header > div {
   box-sizing: border-box;
   width: min(100%, 1328px);
-  min-height: 63px;
-  height: 63px;
-  margin-inline: auto;
+  /* Barra de 56px alinhada ao topo do menu (nome da empresa) e à esquerda (28/11/2026). */
+  min-height: 56px;
+  height: 56px;
+  margin-inline: 0;
   padding: 0 clamp(16px, 4vw, 32px);
   gap: 8px;
 }
@@ -1048,9 +1049,12 @@
   width: 100%;
   max-width: 1328px;
   min-width: 0;
-  margin-inline: auto;
+  /* Alinhado à esquerda, logo depois do menu, como a Salte (28/11/2026). */
+  margin-inline: 0;
   padding: 24px clamp(16px, 4vw, 32px) 96px;
 }
+/* Página com título próprio (sem a barra de topo): o título fica na altura do nome da empresa no menu. */
+[data-slot="app-scroll-frame"][data-skin="diretor"] [data-slot="app-content"] main:not(main main):has(h1) { padding-top: 12px; }
 
 /* Contador do menu (25/11/2026): número neutro que pede ação; some no zero e no menu recolhido. */
 .arc-venancor[data-skin="diretor"] :is(.director-sidebar, .director-mobile-sidebar) [data-slot="sidebar-nav-count"] {

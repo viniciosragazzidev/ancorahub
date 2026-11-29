@@ -83,7 +83,8 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Página */
-.page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 32px 120px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+/* Alinhado à esquerda, logo depois do menu, com o título na altura do nome da empresa (28/11/2026). */
+.page { width: 100%; max-width: 1240px; margin: 0 !important; padding: 12px 32px 120px !important; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .page > * { flex-shrink: 0; }
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; position: relative; z-index: 10; animation-delay: 40ms; }
 .topText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

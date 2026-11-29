@@ -9,7 +9,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { useNavFlags, useNavUser } from "@/components/navigation/nav-access";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { navRowTabs, resolveNavLocation } from "@/shared/navigation/nav-registry";
 
 import s from "./resumo-1a1.module.css";
@@ -24,25 +23,20 @@ export function DistributionHead1a1({ available, waiting }: { available: number;
     ? navRowTabs(location.area, { ...user, negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, erpPaths }, location.tab.id)
     : [];
   const n = (value: number) => value.toLocaleString("pt-BR");
+  // Sem as abas, o título diz em qual parte da distribuição a pessoa está (o Resumo segue como "Distribuição").
+  const tab = location && tabs.find((item) => item.id === location.tab.id);
+  const title = tab && tab.id !== "hoje" ? tab.label : "Distribuição";
 
   return (
     <header className={s.head}>
       <div className={s.headText}>
-        <h1 className={s.title}>Distribuição</h1>
+        <h1 className={s.title}>{title}</h1>
         <p className={s.summary}>
           <span className={s.summaryLong}>{n(available)} {available === 1 ? "corretor disponível" : "corretores disponíveis"} · {n(waiting)} {waiting === 1 ? "lead aguardando" : "leads aguardando"}</span>
           <span className={s.summaryShort}>{n(available)} {available === 1 ? "disponível" : "disponíveis"} · {n(waiting)} aguardando</span>
         </p>
       </div>
-      {tabs.length > 1 && location ? (
-        <ScrollArea orientation="horizontal" className={s.views}>
-          <nav className={s.viewsRow} aria-label="Seções da distribuição">
-            {tabs.map((tab) => (
-              <Link key={tab.id} href={tab.href} className={s.viewbtn} aria-current={tab.id === location.tab.id ? "page" : undefined}>{tab.label}</Link>
-            ))}
-          </nav>
-        </ScrollArea>
-      ) : null}
+      {/* As abas da distribuição saíram (28/11/2026): o menu lateral já lista Resumo, Entradas e regras, Filas, Plantões e Saúde. */}
     </header>
   );
 }

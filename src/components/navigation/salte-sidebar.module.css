@@ -18,16 +18,18 @@
 /* ------------------------------------------------------------------ rail */
 .rail {
   width: 80px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 16px 0; background: var(--surface-muted, #f8f8f9); overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  padding: 12px 0 16px; background: var(--surface-muted, #f8f8f9); overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  /* Linha de 1px que separa o rail do painel, de cima a baixo (28/11/2026, como a Salte). */
+  border-right: 1px solid rgb(16 16 40 / 0.05);
 }
 .rail::-webkit-scrollbar { display: none; }
+/* Só a marca, sem caixa (28/11/2026): a logo larga da empresa mostra o símbolo do começo dela. */
 .logo {
-  width: 36px; height: 36px; flex: none; border-radius: 12px; overflow: hidden; margin-bottom: 4px;
-  display: grid; place-items: center; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border);
+  width: 32px; height: 32px; flex: none; margin: 12px 0 4px; overflow: hidden; display: flex; align-items: center; justify-content: flex-start;
 }
-.logo img { width: 100%; height: 100%; object-fit: cover; }
-.logo img[data-fit="contain"] { width: 24px; height: 24px; object-fit: contain; }
-.plusWrap { position: relative; margin: 8px 0 16px; }
+.logo img { width: 100%; height: 100%; object-fit: contain; }
+.logo img[data-fit="mark"] { width: auto; max-width: none; height: 32px; object-fit: contain; object-position: left center; }
+.plusWrap { position: relative; margin: 12px 0 16px; }
 .plus {
   width: 36px; height: 36px; border-radius: 9999px; border: 0; background: var(--chat-action, oklch(62% 0.2 255)); color: #fff;
   display: grid; place-items: center; cursor: pointer;
@@ -43,7 +45,7 @@
 .ri .ic svg { width: 20px; height: 20px; }
 .ri:hover .ic { background: color-mix(in oklab, var(--surface) 70%, transparent); }
 .ri .lb { white-space: nowrap; font-size: 11px; font-weight: 500; line-height: 14px; }
-.ri[aria-current="page"] .ic { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); color: var(--chat-action-text, oklch(48% 0.2 258)); }
+.ri[aria-current="page"] .ic { background: var(--surface); box-shadow: inset 0 0 0 1px rgb(16 16 40 / 0.05); color: var(--chat-action-text, oklch(48% 0.2 258)); }
 .ri[aria-current="page"] .lb { color: var(--chat-action-text, oklch(48% 0.2 258)); font-weight: 500; }
 .ri[aria-current="page"]::before {
   content: ""; position: absolute; left: 0; top: 16px; width: 3px; height: 24px; border-radius: 0 3px 3px 0;
@@ -68,24 +70,32 @@
 .avBtn:hover { background: color-mix(in oklab, var(--surface) 70%, transparent); }
 
 /* ------------------------------------------------------------------ painel */
-.panel { width: 224px; flex: none; min-width: 0; display: flex; flex-direction: column; background: #ffffff; border-left: 1px solid rgb(16 16 40 / 0.07); border-right: 1px solid rgb(16 16 40 / 0.07); }
+.panel { width: 224px; flex: none; min-width: 0; display: flex; flex-direction: column; background: #ffffff; border-right: 1px solid rgb(16 16 40 / 0.05); }
 .ph { display: flex; align-items: center; gap: 8px; height: 56px; flex: none; padding: 0 8px 0 12px; }
 .tenant { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
 .tenant > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tav { width: 24px; height: 24px; flex: none; border-radius: 9999px; background: var(--surface-muted); display: grid; place-items: center; font-size: 12px; color: var(--text-secondary); }
-.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; scrollbar-width: thin; }
-.sec { margin: 16px 12px 4px; font-size: 12px; color: var(--text-muted); font-weight: 400; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sec:first-child { margin-top: 4px; }
+/* Rolagem do painel no ScrollArea do shadcn (barra fina, só no hover). */
+.scroll { flex: 1; min-height: 0; }
+.scrollInner { padding-bottom: 12px; display: flex; flex-direction: column; gap: 2px; }
+/* Título da seção alinhado com o texto dos itens (8 de margem + 10 de respiro + 16 do ícone + 10 de vão = 44). */
+.sec { margin: 16px 8px 4px 18px; min-height: 20px; font-size: 12px; color: var(--text-muted); font-weight: 400; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.group:first-child .sec { margin-top: 4px; }
 .it {
   display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 8px; padding: 0 10px; border-radius: 10px;
   font-size: 14px; color: var(--text-secondary); text-decoration: none; transition: background-color 160ms, color 160ms;
 }
-.it svg { width: 16px; height: 16px; flex: none; }
+.it svg { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
 .it > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .it:hover { background: var(--surface-muted, #f8f8f9); color: var(--foreground); }
 .it[aria-current="page"] { background: var(--surface-muted, #f8f8f9); color: var(--foreground); font-weight: 500; }
-.ct { margin-left: auto; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.pf { flex: none; padding: 8px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+.it[aria-current="page"] svg { color: var(--foreground); }
+/* Contagem da área num selo discreto (cinza), nunca laranja. */
+.ct {
+  margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9999px; display: inline-grid; place-items: center;
+  background: var(--surface-muted, #f8f8f9); color: var(--text-secondary) !important; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.pf { flex: none; padding: 8px 0; border-top: 1px solid rgb(16 16 40 / 0.05); display: flex; flex-direction: column; gap: 2px; }
 .duty { color: var(--success); }
 .duty i { width: 8px; height: 8px; flex: none; border-radius: 9999px; background: var(--success); }
 .pf .it { width: calc(100% - 16px); border: 0; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
