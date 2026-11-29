@@ -69,6 +69,24 @@ Os tokens valem **abaixo da classe `.arc-venancor`** (não no `:root`), para nã
 
 **Status** (Venancor): `--success #0f7a4d`, `--warning #a15c00`, `--danger #d4263a`. Status só significa status.
 
+**Paleta de categorias** (29/11/2026, plano "Rotas mais vivas", aprovada pelo usuário): seis tons para dar cor a cada
+categoria de informação, só em ícone dentro de tile, linha e área de gráfico e selo de variação. Continua valendo
+"uma cor cromática por componente": cada cartão escolhe um tom. Nunca em texto corrido, botão ou fundo de página.
+
+| Tom | Cheia (`--cat-*`) | Fundo (`--cat-*-soft`) | Tinta (`--cat-*-ink`, texto e ícone) |
+|---|---|---|---|
+| Azul | `oklch(60% .19 255)` | `/ .12` | `oklch(47% .19 258)` |
+| Violeta | `oklch(58% .2 292)` | `/ .12` | `oklch(46% .2 292)` |
+| Verde-água | `oklch(64% .12 188)` | `/ .12` | `oklch(45% .1 190)` |
+| Âmbar | `oklch(75% .15 72)` | `/ .14` | `oklch(50% .12 62)` |
+| Rosa | `oklch(64% .2 355)` | `/ .12` | `oklch(49% .19 355)` |
+| Laranja | `oklch(67% .18 45)` | `/ .12` | `oklch(51% .17 42)` |
+
+Também liberados em 29/11/2026: o hachurado (`--hatch`) e a matriz de pontos como estilos de gráfico; a pílula
+"Ao vivo" com o ponto pulsando (some com reduced-motion e com o kill-switch); degradê só na capa do perfil do membro
+e no cartão de resumo da IA. As peças moram em `src/components/lite/vivo` (LiveStatCard, IconTile, ProgressRing,
+LivePill, AvatarStack, DotMatrixChart, ChevronLink, SegmentedIndicator); página nova usa essas peças, sem recriar.
+
 **Temperatura do lead** (anel no avatar de iniciais): quente `oklch(64% .2 30)`, morno `oklch(75% .16 75)`, frio `oklch(68% .12 235)`.
 
 **Mascotes** (cor por matiz `h`): topo `oklch(86% .1 h)`, base `oklch(66% .17 h)`, fundo `oklch(54% .18 h)`. Matizes em uso: Leads 212, Plantão 28, Agenda 150, Cotação 268, Desempenho 330, Insights 200. Âncora usa o logo (gradiente `oklch(70% .17 250) → oklch(55% .21 258)`, âncora branca).
@@ -260,6 +278,7 @@ O modo Diretor segue este design system quando a flag por empresa `feature_direc
 Em 2026-10-09 a pele do Lite chegou a ser aplicada ao modo normal e foi desfeita a pedido do Vinicios no mesmo dia. O histórico dessa tentativa está nos commits `3fdd31a0` a `c78cb73b` da branch `feat/diretor-visual-lite`.
 
 ## 11. Histórico
+- 2026-11-29 · Rotas mais vivas: paleta de categorias (`--cat-*`), `--hatch`, matriz de pontos, pílula ao vivo pulsando e degradê em dois lugares; peças em `src/components/lite/vivo`; primeiro uso no Painel (`/dashboard`).
 - 2026-11-11 · Cotação com o catálogo real: bloco `custom` (cartões de plano da tela), trilha de progresso por etapa no composer, mascote trabalhando com frase em respostas locais e digitadas, `closePassedQuestions` para fluxos guiados.
 - 2026-10-24 · escopo do modo Diretor reaberto por decisão DEC-149, atrás da flag por empresa `feature_director_lite_style`.
 - 2026-10-09 · v1.2 · aplicação no modo normal desfeita a pedido do Vinicios; vale só para o Lite.
