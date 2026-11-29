@@ -2,7 +2,12 @@
  * Telas do Atendimento IA na moldura real (?tela=ia, ia-alertas, ia-execucoes, ia-perguntas, ia-qualificacao), com
  * dados de exemplo do artifact "Crescimento: IA acompanhar" (29/11/2026). Só desenvolvimento, montado no servidor.
  */
+import Link from "next/link";
+import { FlaskConical } from "lucide-react";
+
 import { AiHubView } from "@/app/(dashboard)/ia/_components/ai-hub-view";
+import cm from "@/features/comercial-lite/comercial-1a1.module.css";
+import { cn } from "@/lib/utils";
 import { AlertsWorkspace } from "@/app/(dashboard)/ia/alertas/_components/alerts-workspace";
 import { RunsWorkspace } from "@/app/(dashboard)/ia/execucoes/_components/runs-workspace";
 import { DirectionQuestionsWorkspace } from "@/app/(dashboard)/ia/perguntas/_components/direction-questions-workspace";
@@ -20,17 +25,21 @@ export function IaShellScreen() {
   const summary = buildAiHubSummary({ enabled: true, activeQualifications: 8, activeAlerts: 1, failures24h: 26, criticalAlerts: 1, runs24h: 412 });
   const sections = buildAiHubSections(DIRECTOR, { activeQualifications: 8, activeAlerts: 1, failures24h: 26, openQuestions: 3 });
   return (
-    <ComercialPage title="Atendimento IA" summary="IA ligada · 8 leads em qualificação agora">
+    <ComercialPage
+      title="Atendimento IA"
+      summary="IA ligada · 8 leads em qualificação agora"
+      actions={<Link href="/qualificacao?tab=simulator" className={cn(cm.pill, cm.quiet)}><FlaskConical aria-hidden="true" />Testar no simulador</Link>}
+    >
       <AiHubView summary={summary} sections={sections} />
     </ComercialPage>
   );
 }
 
 const ALERTS: AlertRow[] = [
-  { id: "a1", alertType: "lead_sem_corretor", level: "critical", status: "active", message: "3 leads quentes da Fila Tatiana estão há mais de 15 minutos sem corretor.", suggestedAction: "Abra a distribuição e veja se há corretor em plantão nessa fila. Se não houver, atribua os leads à mão.", createdAt: "2026-11-29T17:32:00.000Z", resolvedAt: null, live: true, href: "/distribuicao" },
-  { id: "a2", alertType: "ai_failures", level: "warning", status: "active", message: "A IA falhou 5 vezes seguidas na última hora ao responder leads do WhatsApp oficial.", suggestedAction: null, createdAt: "2026-11-29T16:05:00.000Z", resolvedAt: null, live: false, href: "/ia/execucoes?falhas=1" },
-  { id: "a3", alertType: "template", level: "info", status: "active", message: "O segundo lembrete usa um modelo que a Meta ainda não aprovou. Ele sai como texto livre só dentro da janela de 24 h.", suggestedAction: null, createdAt: "2026-11-28T21:40:00.000Z", resolvedAt: null, live: false, href: null },
-  { id: "a4", alertType: "ai_failures", level: "warning", status: "resolved", message: "A IA falhou 3 vezes seguidas.", suggestedAction: null, createdAt: "2026-11-27T12:00:00.000Z", resolvedAt: "2026-11-27T13:00:00.000Z", live: false, href: null },
+  { id: "a1", alertType: "queue_no_broker", level: "critical", status: "active", message: "3 leads quentes da Fila Tatiana estão há mais de 15 minutos sem corretor.", suggestedAction: "Abra a distribuição e veja se há corretor em plantão nessa fila. Se não houver, atribua os leads à mão.", createdAt: "2026-11-29T17:32:00.000Z", resolvedAt: null, live: true, href: "/distribuicao" },
+  { id: "a2", alertType: "ai_send_failed", level: "warning", status: "active", message: "A IA falhou 5 vezes seguidas na última hora ao responder leads do WhatsApp oficial.", suggestedAction: null, createdAt: "2026-11-29T16:05:00.000Z", resolvedAt: null, live: false, href: "/ia/execucoes?falhas=1" },
+  { id: "a3", alertType: "whatsapp_latency_spike", level: "info", status: "active", message: "As mensagens do WhatsApp estão levando mais de 2 minutos para sair.", suggestedAction: null, createdAt: "2026-11-28T21:40:00.000Z", resolvedAt: null, live: false, href: null },
+  { id: "a4", alertType: "ai_send_failed", level: "warning", status: "resolved", message: "A IA falhou 3 vezes seguidas.", suggestedAction: null, createdAt: "2026-11-27T12:00:00.000Z", resolvedAt: "2026-11-27T13:00:00.000Z", live: false, href: null },
 ];
 
 export function IaAlertasShellScreen() {

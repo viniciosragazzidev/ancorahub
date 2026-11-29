@@ -31,7 +31,7 @@ a.stat:hover { background: #fafafb; }
 .tool:focus-visible { outline: 2px solid color-mix(in oklab, #3b2dff 72%, transparent); outline-offset: -2px; }
 .ti { width: 40px; height: 40px; border-radius: 9999px; background: var(--c-surface-muted); display: grid; place-items: center; color: var(--c-text-secondary); }
 .ti svg { width: 18px; height: 18px; }
-.tn { display: block; font-size: 14px; font-weight: 500; }
+.tn { display: block; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td { display: block; margin-top: 2px; font-size: 12px; color: var(--c-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .te { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--c-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .te svg { width: 16px; height: 16px; color: var(--c-text-muted); }
