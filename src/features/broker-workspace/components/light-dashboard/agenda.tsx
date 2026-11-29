@@ -1,5 +1,7 @@
 "use client";
 
+import { feedbackOnResult } from "@/components/chat/chat-feedback";
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,12 +37,14 @@ export function Agenda({ items, maxItems = MAX_ITEMS, interactive = false, headi
     setBusyId(id);
     try {
       const result = await runChatServerAction(name, payload);
+      feedbackOnResult(name, result, fireFeedback);
       setNotice({ message: result.message, undo: result.ok ? result.undo?.action : undefined });
       if (result.ok) {
         setReschedulingId(null);
         router.refresh();
       }
     } catch {
+      feedbackOnResult(name, "failed", fireFeedback);
       setNotice({ message: "Não consegui atualizar este retorno. Tente de novo." });
     } finally {
       setBusyId(null);

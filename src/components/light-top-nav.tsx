@@ -6,6 +6,7 @@ import { CheckCircle2, PauseCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateBrokerAvailabilityAction } from "@/features/leads/availability-action";
 import { toast } from "@/components/ui/sonner";
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 
 export type LightAvailability = "available" | "paused" | "offline";
 
@@ -20,7 +21,10 @@ export function useLightAvailability(initial: LightAvailability = "available") {
       try {
         await updateBrokerAvailabilityAction(next);
         setAvailability(next);
+        // Nível 1 ocasional (FEEDBACK.md): a pílula muda de estado, com som e vibração de confirmação.
+        fireFeedback("confirm", { sound: true });
       } catch {
+        fireFeedback("error");
         toast.error("Não foi possível alterar a disponibilidade.");
       }
     });

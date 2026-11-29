@@ -42,6 +42,8 @@ import { HomeQuickActions, homeQuickActions } from "./home-quick-actions";
 import { QuickRegisterSaleSheet } from "@/features/broker-workspace/components/quick-register-sale";
 import { RisePulse, useRisePulseKey } from "@/components/light/rise-pulse";
 import { LitePress } from "@/components/lite/motion";
+import { fireFeedbackOnce } from "@/lib/feedback/use-feedback";
+import { saoPauloDayKey } from "@/components/motion/first-time-today/first-time-today-core";
 import { useInterfaceMotionEnabled } from "@/components/motion/interface-motion-provider";
 import { useFirstTimeToday } from "@/components/motion/first-time-today/use-first-time-today";
 import { offerHaloClass, useOfferPendingAttributes } from "@/features/broker-workspace/components/accept-lead-style";
@@ -429,14 +431,7 @@ export function ChatHome({
                   <span className={home.cardPreview}>{summary.duty.detail}</span>
                 </Link></LitePress>
               ) : null}
-              {summary.goal ? (
-                <LitePress kind="card"><Link href={isSupervisor ? "/equipe/desempenho" : "/desempenho"} className={home.card}>
-                  <AssistantAvatar shape="nuvem" hue={330} size={40} />
-                  <span className={home.cardName}>{summary.goal.name}</span>
-                  <span className={home.goalTrack} aria-hidden="true"><GoalFill percentage={summary.goal.percentage} /></span>
-                  <span className={home.cardPreview}>{summary.goal.currentValue} de {summary.goal.targetValue} · {summary.goal.percentage}%</span>
-                </Link></LitePress>
-              ) : null}
+              {summary.goal ? <GoalCard goal={summary.goal} href={isSupervisor ? "/equipe/desempenho" : "/desempenho"} /> : null}
             </div>
           ) : null}
         </motion.div>
@@ -475,13 +470,42 @@ export function ChatHome({
  * só se preenche na primeira abertura do dia (docs/ux/motion-frequencia.md).
  * Nas outras já aparece cheia até o valor, sem animação.
  */
-export function GoalFill({ percentage }: { percentage: number }) {
+/**
+ * Meta do dia batida (FEEDBACK.md, nível 2): na primeira vez do dia em que a Home abre com a meta em
+ * 100%, o mascote do Desempenho comemora e toca o som de marco. A barra fica verde e o texto diz que bateu.
+ */
+export function useGoalMilestone(hit: boolean) {
+  const first = useFirstTimeToday("meta-batida", hit);
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    if (!first) return;
+    setCelebrate(fireFeedbackOnce(`meta-batida:${saoPauloDayKey(new Date())}`, "milestone", { budgetKey: "meta-do-dia" }).celebrate);
+  }, [first]);
+  return celebrate;
+}
+
+function GoalCard({ goal, href }: { goal: NonNullable<HomeSummary["goal"]>; href: string }) {
+  const hit = goal.percentage >= 100;
+  const celebrate = useGoalMilestone(hit);
+  return (
+    <LitePress kind="card"><Link href={href} className={home.card}>
+      <AssistantAvatar shape="nuvem" hue={330} size={40} mood={celebrate ? "cheer" : "idle"} />
+      <span className={home.cardName}>{goal.name}</span>
+      <span className={home.goalTrack} aria-hidden="true"><GoalFill percentage={goal.percentage} done={hit} /></span>
+      <span className={home.cardPreview}>{hit ? "Meta do dia batida. " : ""}{goal.currentValue} de {goal.targetValue} · {goal.percentage}%</span>
+    </Link></LitePress>
+  );
+}
+
+export function GoalFill({ percentage, done = false }: { percentage: number; /** Meta batida: a barra fica no verde de status. */ done?: boolean }) {
   const animate = useFirstTimeToday("meta-do-dia", useInterfaceMotionEnabled());
   return (
     <motion.span
       key={animate ? "primeira-vez" : "estatico"}
       className={home.goalFill}
       data-animate={animate ? "primeira-vez" : undefined}
+      data-done={done || undefined}
+      style={done ? { background: "var(--success)" } : undefined}
       initial={animate ? { scaleX: 0 } : false}
       animate={{ scaleX: Math.min(1, percentage / 100) }}
       transition={animate ? { duration: motionTokens.duration.considered, ease: motionTokens.ease.enter, delay: motionTokens.duration.instant } : { duration: 0 }}

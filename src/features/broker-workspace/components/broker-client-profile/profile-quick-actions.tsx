@@ -1,5 +1,6 @@
 "use client";
 
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -65,6 +66,7 @@ export function ProfileQuickActions({ client, canAct, readOnlyReason }: {
       const result = await addLeadNoteAction({}, form);
       if (result.error) {
         // O texto digitado fica no campo para tentar de novo.
+        fireFeedback("error");
         setError(result.error);
         return;
       }
@@ -92,12 +94,14 @@ export function ProfileQuickActions({ client, canAct, readOnlyReason }: {
       if (returnNote.trim()) form.set("description", returnNote.trim());
       const result = await createLeadTaskAction({}, form);
       if (result.error) {
+        fireFeedback("error");
         setError(result.error);
         return;
       }
       setReturnDate("");
       setReturnNote("");
       setSheet(null);
+      fireFeedback("confirm");
       setFeedback("Retorno agendado. Aparece na Agenda e no resumo");
       router.refresh();
     });

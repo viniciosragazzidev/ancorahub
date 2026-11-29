@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/sonner";
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { useSuccessOverlay } from "@/components/motion/success-overlay";
 import { AlertCircle, Info, Sparkles, XIcon } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
@@ -271,7 +272,10 @@ export function RegisterSaleWizard({
           return;
         }
         toast.success("Venda registrada. O ciclo de renovação já foi agendado.");
-        if (showSuccessOverlay) celebrate("Venda registrada", { mascot: "lead_converted" });
+        // Nível 3 (FEEDBACK.md): som de marco, vibração e o momento com o mascote, salvo com
+        // Comemorações desligadas ou o limite do dia gasto (aí fica a confirmação no próprio lugar).
+        const plan = fireFeedback("celebrate", { budgetKey: "venda" });
+        if (showSuccessOverlay || plan.celebrate) celebrate("Venda registrada", { mascot: "lead_converted" });
         onOpenChange(false);
         onRegistered?.();
         router.refresh();

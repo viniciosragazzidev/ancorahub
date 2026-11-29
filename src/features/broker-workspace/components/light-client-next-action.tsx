@@ -1,5 +1,6 @@
 "use client";
 
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -62,6 +63,7 @@ export function LightNextActionPanel({ clientId, leadId, nextAction }: { clientI
         : await agendarRetornoAction({ leadId, clientId, dueAt, note: draftNote || null });
       if (!result.ok) {
         // Erro mantém data e observação digitadas.
+        fireFeedback("error");
         setError(result.error);
         return;
       }
@@ -69,6 +71,7 @@ export function LightNextActionPanel({ clientId, leadId, nextAction }: { clientI
       setSheet(null);
       setDraftDate("");
       setDraftNote("");
+      fireFeedback("confirm");
       setFeedback(sheet === "reagendar" ? "Retorno reagendado." : repeated ? "Este retorno já estava agendado." : "Retorno agendado.");
       router.refresh();
     });
@@ -81,9 +84,11 @@ export function LightNextActionPanel({ clientId, leadId, nextAction }: { clientI
     startTransition(async () => {
       const result = await setLeadTaskDoneAction(nextAction.taskId!, "done");
       if (result.error) {
+        fireFeedback("error");
         setError(result.error);
         return;
       }
+      fireFeedback("confirm");
       setFeedback("Retorno concluído.");
       router.refresh();
     });

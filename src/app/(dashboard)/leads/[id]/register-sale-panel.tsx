@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/sonner";
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { useSuccessOverlay } from "@/components/motion/success-overlay";
 
 import {
@@ -323,7 +324,8 @@ export function RegisterSalePanel({
       }
 
       toast.success("Venda registrada com ciclo de vida e lembretes de renovação agendados!");
-      celebrateSuccess("Venda registrada", { mascot: "lead_converted" });
+      // Nível 3 (FEEDBACK.md): o momento só aparece se Comemorações estiver ligado e houver vaga no dia.
+      if (fireFeedback("celebrate", { budgetKey: "venda" }).celebrate) celebrateSuccess("Venda registrada", { mascot: "lead_converted" });
       onOpenChange(false);
       onRegistered?.();
       setTimeout(() => router.refresh(), 0);

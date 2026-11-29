@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "@/components/ui/sonner";
+import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/arc/button/button";
@@ -156,9 +157,13 @@ export function OnboardingWizard({ invitation, profile }: Props) {
 
       const result = await completeOnboardingAction({ success: false }, formData);
       if (!result.success) {
+        fireFeedback("error");
         toast.error("Erro na ativação", { description: result.error });
         return;
       }
+      // Conta ativada: acontece uma vez na vida do corretor, então é nível 3 (FEEDBACK.md). A tela
+      // troca logo em seguida, por isso ficam o som de marco e a vibração.
+      fireFeedback("celebrate", { budgetKey: "primeiro-acesso" });
 
       // This e-mail already has a login active in another company: its current
       // password stays (the one typed here was not applied).

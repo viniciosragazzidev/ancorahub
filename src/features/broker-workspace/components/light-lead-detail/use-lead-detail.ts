@@ -230,13 +230,16 @@ export function useLeadDetail({
         try {
           const res = await declineLeadAction(lead.id, declineReason);
           if (!res.success) {
+            fire("error");
             toast.error("Não deu para devolver o lead agora. Tente de novo em instantes.");
             return;
           }
 
+          fire("tap");
           toast.info("Lead devolvido. Outro corretor assumirá o atendimento.");
           router.push("/minha-fila");
         } catch {
+          fire("error");
           toast.error("Não deu para devolver o lead agora. Tente de novo em instantes.");
         }
       });
@@ -314,6 +317,7 @@ export function useLeadDetail({
       startUpdateTransition(async () => {
         const outcome = await change;
         if (!outcome.ok) {
+          fire("error");
           toast.error(outcome.value ? stepErrorMessage(outcome.value.error) : STEP_ERROR_GENERIC);
           return;
         }
@@ -326,12 +330,14 @@ export function useLeadDetail({
             const reminder = await quickReminderAction({}, reminderForm);
             if (!reminder.success) throw new Error("reminder");
           } catch {
+            fire("warning");
             toast.warning("Etapa atualizada, mas não deu para marcar o acompanhamento.", {
               description: "Tente de novo em instantes ou marque o retorno pela ficha do lead.",
             });
             return;
           }
         }
+        fire("confirm");
         toast.success(followupWhen ? "Etapa e acompanhamento registrados." : "Etapa atualizada.");
       });
     }
@@ -402,6 +408,7 @@ export function useLeadDetail({
           });
 
           if (res.error) {
+            fire("error");
             toast.error("O documento não subiu. Confira sua internet e o tamanho do arquivo e tente de novo.");
             return;
           }
@@ -413,6 +420,7 @@ export function useLeadDetail({
 
           const statusRes = await changeLeadStatusAction({}, statusFormData);
           if (!statusRes.success) {
+            fire("error");
             toast.error("Não deu para enviar a venda para conferência. Seus documentos estão salvos; tente de novo.");
             return;
           }
@@ -422,6 +430,7 @@ export function useLeadDetail({
           setDocObservation("");
           setLeadStatus("documentation_pending");
 
+          fire("confirm");
           toast.success(isSaleClosing ? "Documento de venda enviado!" : "Documento enviado!", {
             description: isSaleClosing
               ? "Solicitação de venda enviada. Aguardando aprovação do supervisor."
@@ -429,6 +438,7 @@ export function useLeadDetail({
             duration: 8000,
           });
         } catch {
+          fire("error");
           toast.error("O documento não subiu. Confira sua internet e o tamanho do arquivo e tente de novo.");
         }
       });
