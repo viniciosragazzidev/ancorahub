@@ -16,17 +16,18 @@ function renderProfile(overrides: Partial<Parameters<typeof MemberProfileLite>[0
 }
 
 describe("MemberProfileLite", () => {
-  it("identidade, números e o link de volta à equipe", () => {
+  it("identidade, números e o link de volta à Equipe", () => {
     renderProfile();
     expect(screen.getByRole("heading", { name: "Maximiliano Cavalcanti Rocha" })).toBeInTheDocument();
     expect(screen.getByText("Disponível")).toBeInTheDocument();
     expect(screen.getByText("COR-0142")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Voltar à equipe/ })).toHaveAttribute("href", "/equipe");
+    expect(screen.getByRole("link", { name: /^Equipe$/ })).toHaveAttribute("href", "/equipe");
     expect(screen.getByText("96% com 1º contato")).toBeInTheDocument();
   });
 
   it("leads por período e temperatura, com link real para o lead", () => {
     renderProfile();
+    fireEvent.click(screen.getByRole("button", { name: /^Leads/ }));
     const table = () => document.querySelectorAll('[data-lite="table"]')[0] as HTMLElement;
     const sevenDays = table().querySelectorAll("tbody tr").length;
     fireEvent.click(screen.getByRole("button", { name: /^Todos/ }));

@@ -253,3 +253,9 @@
   color: var(--foreground);
   font-weight: 500;
 }
+
+/* Perfil 1:1 (28/11/2026): dados em lista de rótulo e valor dentro do cartão lateral. */
+.facts1a1 { display: grid; gap: 10px; margin: 0; font-size: 14px; }
+.facts1a1 > div { display: flex; justify-content: space-between; gap: 12px; }
+.facts1a1 dt { color: #666674; }
+.facts1a1 dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }

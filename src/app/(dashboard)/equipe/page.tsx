@@ -22,10 +22,9 @@ import { TransferRequestsPanel } from "@/features/supervisor-workspace/transfer-
 import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
 import { ManagerLiteTeam } from "@/features/manager-workspace/manager-lite-team";
 import { getManagerLiteTeam } from "@/features/manager-workspace/manager-lite-team-queries";
-import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { listAgentOffUsers } from "@/features/agent/access";
-import { TeamHeaderActionsLite, TeamLite } from "./_components/team-lite";
+import { Team1a1 } from "./_components/team-1a1";
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ visao?: string }> }) {
   const context = await getRequiredTenantContext();
@@ -270,30 +269,22 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     : [];
 
   if (await isDirectorLitePageOnServer(context, "/equipe")) {
+    // Equipe 1:1 (28/11/2026, direção limpa): moldura própria, sem a faixa de topo antiga.
     return (
-      <>
-        <DashboardHeader
-          breadcrumb={tenant[0]?.name ?? "Gestão"}
-          title="Equipe e unidades"
-          summary={`${members.length.toLocaleString("pt-BR")} ${members.length === 1 ? "pessoa" : "pessoas"} · ${activeMembers.toLocaleString("pt-BR")} com acesso ativo`}
-          rightSlot={podeGerirEquipe ? <TeamHeaderActionsLite isDirector={diretorSemCargo} branches={branches} customRoles={customRoles} /> : undefined}
-        />
-        <main className={litePage.stack}>
-          <TeamLite
-            members={members}
-            branches={branches}
-            customRoles={customRoles}
-            stats={{ total: members.length, active: activeMembers, unassignedLeads: unassignedCount, salesTotal: totalVolume, membersTrend, leadsTrend, salesTrend }}
-            transferRequests={transferRequests}
-            showTransfers={context.role === "director" || context.role === "manager"}
-            currentRole={context.role}
-            currentBranchId={context.branchId}
-            currentUserId={context.userId}
-            canViewProfile={memberProfileEnabled}
-            renderedAt={new Date().toISOString()}
-          />
-        </main>
-      </>
+      <Team1a1
+        members={members}
+        branches={branches}
+        customRoles={customRoles}
+        unassignedLeads={unassignedCount}
+        transferRequests={transferRequests}
+        showTransfers={context.role === "director" || context.role === "manager"}
+        currentRole={context.role}
+        currentBranchId={context.branchId}
+        currentUserId={context.userId}
+        canViewProfile={memberProfileEnabled}
+        canInvite={podeGerirEquipe}
+        renderedAt={new Date().toISOString()}
+      />
     );
   }
 

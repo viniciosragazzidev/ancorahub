@@ -34,6 +34,7 @@ import { ActionNote, BusyLabel, useActionStatus } from "./action-status-lite";
 import { TeamInviteLite } from "./team-invite-lite";
 import { DeleteMemberLite, EditMemberLite, JOB_TITLE_LABELS, ROLE_LABELS, ResetPasswordLite, STATUS_LABELS, TransferLeadsLite, ViewMemberLite, type BranchOption, type CustomRoleOption, type TeamMemberLite } from "./member-sheets-lite";
 import styles from "./team-lite.module.css";
+import { TeamViews1a1 } from "./team-1a1";
 
 export type TeamLiteStats = { total: number; active: number; unassignedLeads: number; salesTotal: number; membersTrend: number[]; leadsTrend: number[]; salesTrend: number[] };
 
@@ -43,13 +44,8 @@ const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "
 
 /** Abas da área de equipe: membros e unidades (a visão Unidades segue a tela atual). */
 export function TeamTabsLite({ active }: { active: "membros" | "unidades" | "equipes" }) {
-  return (
-    <nav className={styles.tabs} aria-label="Equipe e unidades">
-      <Link href="/equipe" className={styles.tab} aria-current={active === "membros" ? "page" : undefined}>Membros</Link>
-      <Link href="/equipe?visao=unidades" className={styles.tab} aria-current={active === "unidades" ? "page" : undefined}>Unidades</Link>
-      <Link href="/equipe?visao=equipes" className={styles.tab} aria-current={active === "equipes" ? "page" : undefined}>Equipes</Link>
-    </nav>
-  );
+  // Pílulas, como as demais visões da gestão (28/11/2026).
+  return <TeamViews1a1 active={active} />;
 }
 
 /** Ações do cabeçalho: cargos e permissões (diretor) e novo funcionário em painel lateral. */

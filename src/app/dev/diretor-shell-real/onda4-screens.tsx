@@ -7,7 +7,9 @@
 import { DashboardHeader } from "@/components/dashboard-header";
 import litePage from "@/components/lite/page/lite-page.module.css";
 import { UnitProfileLite, type UnitProfileLiteData } from "@/features/branches/components/unit-profile-lite";
-import { TeamHeaderActionsLite, TeamLite, TeamTabsLite } from "@/app/(dashboard)/equipe/_components/team-lite";
+import { TeamTabsLite } from "@/app/(dashboard)/equipe/_components/team-lite";
+import { Team1a1 } from "@/app/(dashboard)/equipe/_components/team-1a1";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import type { TeamMemberLite } from "@/app/(dashboard)/equipe/_components/member-sheets-lite";
 import { UnitsLite, type UnitLite } from "@/features/branches/components/units-lite";
 import { MemberProfileLite } from "@/app/(dashboard)/equipe/[id]/_components/member-profile-lite";
@@ -147,23 +149,20 @@ export const TEAM_FIXTURE: TeamMemberLite[] = TEAM_PEOPLE.map(([name, role, jobT
 
 export function EquipeShellScreen({ role = "director", branchId = null }: { role?: "director" | "manager"; branchId?: string | null } = {}) {
   return (
-    <>
-      <DashboardHeader breadcrumb="Âncora Saúde" title="Equipe e unidades" rightSlot={<TeamHeaderActionsLite isDirector={role === "director"} branches={BRANCH_FIXTURES} customRoles={[]} />} />
-      <main className={litePage.stack}>
-        <TeamLite
-          members={TEAM_FIXTURE}
-          branches={BRANCH_FIXTURES}
-          customRoles={[]}
-          stats={{ total: 128, active: 117, unassignedLeads: 42, salesTotal: 1284390, membersTrend: [96, 101, 108, 113, 121, 128], leadsTrend: [880, 1020, 990, 1210, 1180, 1302], salesTrend: [180000, 210500, 198000, 232900, 221000, 241990] }}
-          transferRequests={[{ id: "t1", brokerId: "user-4", brokerName: "Maximiliano Cavalcanti Rocha", fromSupervisorId: "user-3", fromSupervisorName: "Juliana Prado", toSupervisorId: "user-2", toSupervisorName: "Raimundo Nonato Silva", branchId: BRANCH_FIXTURES[1]!.id, branchName: "Barra da Tijuca", reason: "Mudou de turno e passa a atender os leads PME da tarde.", createdAt: "2026-10-24T18:20:00.000Z" }]}
-          showTransfers
-          currentRole={role}
-          currentBranchId={branchId}
-          currentUserId="user-1"
-          canViewProfile
-        />
-      </main>
-    </>
+    <Team1a1
+      members={TEAM_FIXTURE.map((member, index) => ({ ...member, lastAccessAt: index % 5 === 4 ? null : new Date(Date.UTC(2026, 9, 26, 12) - index * 17 * 3_600_000).toISOString() }))}
+      branches={BRANCH_FIXTURES}
+      customRoles={[]}
+      unassignedLeads={42}
+      transferRequests={[{ id: "t1", brokerId: "user-4", brokerName: "Maximiliano Cavalcanti Rocha", fromSupervisorId: "user-3", fromSupervisorName: "Juliana Prado", toSupervisorId: "user-2", toSupervisorName: "Raimundo Nonato Silva", branchId: BRANCH_FIXTURES[1]!.id, branchName: "Barra da Tijuca", reason: "Mudou de turno e passa a atender os leads PME da tarde.", createdAt: "2026-10-24T18:20:00.000Z" }]}
+      showTransfers
+      currentRole={role}
+      currentBranchId={branchId}
+      currentUserId="user-1"
+      canViewProfile
+      canInvite
+      renderedAt="2026-10-27T12:00:00.000Z"
+    />
   );
 }
 
@@ -182,23 +181,16 @@ const UNITS_FIXTURE: UnitLite[] = BRANCH_FIXTURES.map((branch, index) => ({
 
 export function UnidadesShellScreen() {
   return (
-    <>
-      <DashboardHeader breadcrumb="Gestão" title="Equipe e unidades" />
-      <main className={litePage.stack}>
-        <div className={`arc-venancor ${litePage.stack}`} data-skin="diretor">
-          <TeamTabsLite active="unidades" />
-          <UnitsLite branches={UNITS_FIXTURE} canManage />
-        </div>
-      </main>
-    </>
+    <ComercialPage title="Equipe" summary="4 unidades · 91 membros">
+      <TeamTabsLite active="unidades" />
+      <UnitsLite branches={UNITS_FIXTURE} canManage />
+    </ComercialPage>
   );
 }
 
 export function MembroShellScreen() {
   return (
     <>
-      <DashboardHeader breadcrumb="Equipe" title="Perfil do membro" />
-      <main className={litePage.stack}>
         <MemberProfileLite
           profile={MEMBER_PROFILE_FIXTURE}
           whatsapp={{ connected: false, connectedAt: null }}
@@ -209,7 +201,6 @@ export function MembroShellScreen() {
           scopeNote={false}
           now={PROFILE_NOW}
         />
-      </main>
     </>
   );
 }

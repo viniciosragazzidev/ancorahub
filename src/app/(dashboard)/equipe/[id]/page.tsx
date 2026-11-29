@@ -244,21 +244,19 @@ export default async function TeamMemberProfilePage({
   if (await isDirectorLitePageOnServer(context, "/equipe/[id]")) {
     return (
       <>
-        <DashboardHeader breadcrumb="Equipe" title="Perfil do membro" summary={`${profile.member.name} · ${roleName}`} />
-        <main className={litePage.stack}>
-          <MemberProfileLite
-            profile={profile}
-            leadsLimit={MEMBER_PROFILE_LEADS_LIMIT}
-            notes={supervisorNotes}
-            showFeedbacks={isBroker && (context.role === "director" || context.role === "manager")}
-            ranking={isBroker && ranking ? { stats: ranking.stats, ranks: ranking.ranks, periodDays: ranking.periodDays, withoutStep: ranking.withoutStep } : null}
-            scopeNote={context.role === "manager"}
-            canExportLeads={canExportLeads}
-            postSaleEvaluation={postSaleEvaluation}
-            whatsapp={whatsapp}
-            now={new Date().toISOString()}
-          />
-        </main>
+        {/* Perfil 1:1 (28/11/2026): moldura própria (título, resumo e ações), sem a faixa de topo antiga. */}
+        <MemberProfileLite
+          profile={profile}
+          leadsLimit={MEMBER_PROFILE_LEADS_LIMIT}
+          notes={supervisorNotes}
+          showFeedbacks={isBroker && (context.role === "director" || context.role === "manager")}
+          ranking={isBroker && ranking ? { stats: ranking.stats, ranks: ranking.ranks, periodDays: ranking.periodDays, withoutStep: ranking.withoutStep } : null}
+          scopeNote={context.role === "manager"}
+          canExportLeads={canExportLeads}
+          postSaleEvaluation={postSaleEvaluation}
+          whatsapp={whatsapp}
+          now={new Date().toISOString()}
+        />
       </>
     );
   }

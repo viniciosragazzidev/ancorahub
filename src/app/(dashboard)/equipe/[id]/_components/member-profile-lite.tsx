@@ -11,6 +11,9 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { ComercialPage, FilterTabs, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
+import { cn } from "@/lib/utils";
+
 import { LiteFilterChips } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
@@ -31,6 +34,7 @@ type Lead = Profile["recentLeads"][number];
 type DutyDay = Profile["dutyDays"][number];
 type Temperature = "hot" | "warm" | "cold";
 type Period = "today" | "7d" | "30d" | "month" | "all";
+type ProfileTab = "resumo" | "leads" | "plantoes" | "feedbacks";
 
 const TEMPERATURES: Record<Temperature, { label: string; tone: "danger" | "warning" | "info" }> = {
   hot: { label: "Quentes", tone: "danger" },
@@ -231,6 +235,7 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   now: string;
 }) {
   const at = useMemo(() => new Date(now), [now]);
+  const [tab, setTab] = useState<ProfileTab>("resumo");
   const { member, metrics, recentLeads, recentRedistributions, dutyDays } = profile;
   const isBroker = member.role === "broker";
   const roleName = member.customRoleName ?? ROLE_LABELS[member.role] ?? member.role;
@@ -243,142 +248,150 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   const offerRate = answered > 0 ? Math.round((offers.accepted / answered) * 100) : null;
   const rankRate = ranking?.stats && ranking.stats.offered ? Math.round(acceptRate(ranking.stats) * 100) : null;
 
-  return (
-    <div className={`arc-venancor ${page.stack}`} data-skin="diretor">
-      <section className={page.card} aria-labelledby="membro-nome">
-        <div className={styles.identity}>
-          <div className={styles.who}>
-            <span className={styles.nameRow}>
-              <h2 id="membro-nome" className={styles.name}>{member.name}</h2>
-              <span className={page.badge} data-tone={active ? "success" : statusLabel === "Pendente" ? "warning" : undefined}>{statusLabel}</span>
-            </span>
-            <span className={page.cellSub}>{roleName} · {member.branchName ?? "Geral da empresa"}</span>
-            <span className={page.cellSub}>{member.email}</span>
-            {canExportLeads && isBroker ? <BrokerLeadsExportButton brokerId={member.userId} compact /> : null}
-          </div>
-          <dl className={styles.facts}>
-            {whatsapp ? (
-              <div>
-                <dt>WhatsApp</dt>
-                <dd><span className={page.badge} data-tone={whatsapp.connected ? "success" : "warning"}>{whatsapp.connected ? "Conectado" : "Não conectado"}</span>{whatsapp.connected && whatsapp.connectedAt ? <span className={page.cellSub}> desde {longDate.format(new Date(whatsapp.connectedAt))}</span> : null}</dd>
-              </div>
-            ) : null}
-            <div><dt>Disponibilidade</dt><dd>{AVAILABILITY[member.availabilityStatus] ?? member.availabilityStatus}</dd></div>
-            <div><dt>No time desde</dt><dd>{longDate.format(new Date(member.joinedAt))}</dd></div>
-            {member.brokerCode ? <div><dt>Código</dt><dd className={page.numeric}>{member.brokerCode}</dd></div> : null}
-            {member.brokerLifecycleStatus ? <div><dt>Cadastro</dt><dd>{sentence(member.brokerLifecycleStatus.replace(/_/g, " "))}</dd></div> : null}
-          </dl>
-        </div>
-        <Link href="/equipe" className={`${page.button} ${styles.back}`}><ArrowLeft aria-hidden="true" size={16} />Voltar à equipe</Link>
-      </section>
+  const tabItems: Array<{ value: ProfileTab; label: string; count?: number }> = [
+    { value: "resumo", label: "Resumo" },
+    { value: "leads", label: "Leads", count: recentLeads.length },
+    ...(isBroker ? [{ value: "plantoes" as const, label: "Plantões", count: dutyDays.length }] : []),
+    ...(showFeedbacks ? [{ value: "feedbacks" as const, label: "Feedbacks", count: notes.length }] : []),
+  ];
+  const factList = (
+    <dl className={styles.facts1a1}>
+      <div><dt>Disponibilidade</dt><dd>{AVAILABILITY[member.availabilityStatus] ?? member.availabilityStatus}</dd></div>
+      <div><dt>No time desde</dt><dd>{longDate.format(new Date(member.joinedAt))}</dd></div>
+      {member.brokerCode ? <div><dt>Código</dt><dd className={page.numeric}>{member.brokerCode}</dd></div> : null}
+      {member.brokerLifecycleStatus ? <div><dt>Cadastro</dt><dd>{sentence(member.brokerLifecycleStatus.replace(/_/g, " "))}</dd></div> : null}
+      {whatsapp ? (
+        <div><dt>WhatsApp</dt><dd><span className={page.badge} data-tone={whatsapp.connected ? "success" : "warning"}>{whatsapp.connected ? "Conectado" : "Não conectado"}</span>{whatsapp.connected && whatsapp.connectedAt ? <span className={page.cellSub}> desde {longDate.format(new Date(whatsapp.connectedAt))}</span> : null}</dd></div>
+      ) : null}
+    </dl>
+  );
 
-      <div className={`${page.stats} ${styles.six}`} aria-label="Resumo operacional">
-        <div className={page.stat}><span className={page.statLabel}>Carteira</span><span className={page.statValue}>{metrics.leads.total}</span><span className={page.statHint}>{metrics.leads.active} em andamento</span></div>
-        <div className={page.stat}><span className={page.statLabel}>Qualificados</span><span className={page.statValue}>{metrics.leads.qualified}</span><span className={page.statHint}>{metrics.leads.converted} convertidos</span></div>
-        <div className={page.stat} data-tone={metrics.leads.withoutFirstContact ? "warning" : undefined}><span className={page.statLabel}>Sem contato</span><span className={page.statValue}>{metrics.leads.withoutFirstContact}</span><span className={page.statHint}>{firstContactRate}% com 1º contato</span></div>
-        <div className={page.stat}><span className={page.statLabel}>Perdidos</span><span className={page.statValue}>{metrics.leads.lost}</span><span className={page.statHint}>leads encerrados</span></div>
-        <div className={page.stat}><span className={page.statLabel}>Vendas ativas</span><span className={page.statValue}>{metrics.sales.active}</span><span className={page.statHint}>{currency.format(Number(metrics.sales.volume))}</span></div>
-        <div className={page.stat} data-tone={metrics.tasks.overdue ? "warning" : undefined}><span className={page.statLabel}>Tarefas</span><span className={page.statValue}>{metrics.tasks.open}</span><span className={page.statHint}>{metrics.tasks.overdue} vencida{metrics.tasks.overdue === 1 ? "" : "s"}</span></div>
-      </div>
+  return (
+    <ComercialPage
+      title={member.name ?? "Pessoa"}
+      summary={<><span className={cn(cm.badge, active ? cm.bGood : statusLabel === "Pendente" ? cm.bWarn : undefined)}>{statusLabel}</span> {roleName} · {member.branchName ?? "Geral da empresa"} · {member.email}</>}
+      actions={(
+        <>
+          <Link href="/equipe" className={cn(cm.pill, cm.quiet)}><ArrowLeft aria-hidden="true" size={16} />Equipe</Link>
+          {canExportLeads && isBroker ? <BrokerLeadsExportButton brokerId={member.userId} compact /> : null}
+        </>
+      )}
+    >
+      <StatStrip label="Resumo operacional" items={[
+        { label: "Carteira", value: metrics.leads.total, detail: `${metrics.leads.active} em andamento` },
+        { label: "Qualificados", value: metrics.leads.qualified, detail: `${metrics.leads.converted} convertidos` },
+        { label: "Sem contato", value: metrics.leads.withoutFirstContact, detail: `${firstContactRate}% com 1º contato` },
+        { label: "Vendas ativas", value: metrics.sales.active, detail: currency.format(Number(metrics.sales.volume)) },
+        { label: "Tarefas abertas", value: metrics.tasks.open, detail: `${metrics.tasks.overdue} vencida${metrics.tasks.overdue === 1 ? "" : "s"}` },
+      ]} />
 
       {postSaleEvaluation}
-      <div className={styles.columns}>
-        <div className={page.stack}>
-          <div className={styles.pair}>
-            <section className={page.card} aria-labelledby="membro-temperatura">
-              <div className={styles.cardHeadRow}>
-                <h2 id="membro-temperatura" className={page.sectionTitle}>Temperatura dos leads</h2>
-                <span className={page.cellSub}>{temperatureTotal} qualificados{metrics.temperature.unknown ? ` · ${metrics.temperature.unknown} sem temperatura` : ""}</span>
+
+      <FilterTabs<ProfileTab> label="Seções do perfil" value={tab} onChange={setTab} items={tabItems} />
+
+      {tab === "resumo" ? (
+        <div className={styles.columns}>
+          <div className={page.stack}>
+            <div className={styles.pair}>
+              <section className={page.card} aria-labelledby="membro-temperatura">
+                <div className={styles.cardHeadRow}>
+                  <h2 id="membro-temperatura" className={page.sectionTitle}>Temperatura dos leads</h2>
+                  <span className={page.cellSub}>{temperatureTotal} qualificados{metrics.temperature.unknown ? ` · ${metrics.temperature.unknown} sem temperatura` : ""}</span>
+                </div>
+                <Bar label={(Object.keys(TEMPERATURES) as Temperature[]).map((key) => `${metrics.temperature[key]} ${TEMPERATURES[key].label.toLocaleLowerCase("pt-BR")}`).join(", ")} parts={(Object.keys(TEMPERATURES) as Temperature[]).map((key) => ({ key, value: metrics.temperature[key], tone: TEMPERATURES[key].tone }))} />
+                <dl className={styles.trio}>
+                  {(Object.keys(TEMPERATURES) as Temperature[]).map((key) => (
+                    <div key={key}><dt><span className={styles.dot} data-tone={TEMPERATURES[key].tone} aria-hidden="true" />{TEMPERATURES[key].label}</dt><dd>{metrics.temperature[key]}</dd><dd className={page.cellSub}>{temperatureTotal ? Math.round((metrics.temperature[key] / temperatureTotal) * 100) : 0}%</dd></div>
+                  ))}
+                </dl>
+              </section>
+              <section className={page.card} aria-labelledby="membro-ofertas">
+                <div className={styles.cardHeadRow}>
+                  <h2 id="membro-ofertas" className={page.sectionTitle}>Ofertas enviadas x aceitas</h2>
+                  <span className={page.cellSub}>{offerRate === null ? "Sem respostas ainda" : `${offerRate}% de aceite`}</span>
+                </div>
+                <p className={styles.big}>{offers.accepted}<span className={page.muted}>/{offers.total}</span> <span className={page.cellSub}>aceitas de enviadas</span></p>
+                <Bar label={`${offers.accepted} de ${offers.total} ofertas aceitas`} parts={[{ key: "accepted", value: offers.accepted, tone: "success" }, { key: "rest", value: Math.max(0, offers.total - offers.accepted), tone: "none" }]} />
+                <dl className={styles.trio}>
+                  <div><dt>Recusadas</dt><dd>{offers.declined}</dd></div>
+                  <div><dt>Expiradas</dt><dd>{offers.expired}</dd></div>
+                  <div><dt>Pendentes</dt><dd>{offers.pending}</dd></div>
+                </dl>
+              </section>
+            </div>
+            <section className={page.card} aria-labelledby="membro-resultado">
+              <div className={page.cardHead}>
+                <h2 id="membro-resultado" className={page.sectionTitle}>Resultado comercial</h2>
               </div>
-              <Bar label={(Object.keys(TEMPERATURES) as Temperature[]).map((key) => `${metrics.temperature[key]} ${TEMPERATURES[key].label.toLocaleLowerCase("pt-BR")}`).join(", ")} parts={(Object.keys(TEMPERATURES) as Temperature[]).map((key) => ({ key, value: metrics.temperature[key], tone: TEMPERATURES[key].tone }))} />
-              <dl className={styles.trio}>
-                {(Object.keys(TEMPERATURES) as Temperature[]).map((key) => (
-                  <div key={key}><dt><span className={styles.dot} data-tone={TEMPERATURES[key].tone} aria-hidden="true" />{TEMPERATURES[key].label}</dt><dd>{metrics.temperature[key]}</dd><dd className={page.cellSub}>{temperatureTotal ? Math.round((metrics.temperature[key] / temperatureTotal) * 100) : 0}%</dd></div>
-                ))}
-              </dl>
-            </section>
-            <section className={page.card} aria-labelledby="membro-ofertas">
-              <div className={styles.cardHeadRow}>
-                <h2 id="membro-ofertas" className={page.sectionTitle}>Ofertas enviadas x aceitas</h2>
-                <span className={page.cellSub}>{offerRate === null ? "Sem respostas ainda" : `${offerRate}% de aceite`}</span>
-              </div>
-              <p className={styles.big}>{offers.accepted}<span className={page.muted}>/{offers.total}</span> <span className={page.cellSub}>aceitas de enviadas</span></p>
-              <Bar label={`${offers.accepted} de ${offers.total} ofertas aceitas`} parts={[{ key: "accepted", value: offers.accepted, tone: "success" }, { key: "rest", value: Math.max(0, offers.total - offers.accepted), tone: "none" }]} />
-              <dl className={styles.trio}>
-                <div><dt>Recusadas</dt><dd>{offers.declined}</dd></div>
-                <div><dt>Expiradas</dt><dd>{offers.expired}</dd></div>
-                <div><dt>Pendentes</dt><dd>{offers.pending}</dd></div>
+              <dl className={styles.quad}>
+                <div><dt>Cotações criadas</dt><dd>{metrics.quotes.total}</dd><dd className={page.cellSub}>{metrics.quotes.sent} enviadas</dd></div>
+                <div><dt>Vendas</dt><dd>{metrics.sales.total}</dd><dd className={page.cellSub}>{metrics.sales.cancelled} cancelada{metrics.sales.cancelled === 1 ? "" : "s"}</dd></div>
+                <div><dt>Atividades</dt><dd>{metrics.interactions}</dd><dd className={page.cellSub}>interações registradas</dd></div>
+                <div><dt>Tarefas concluídas</dt><dd>{metrics.tasks.completed}</dd><dd className={page.cellSub}>de {metrics.tasks.total} atribuídas</dd></div>
               </dl>
             </section>
           </div>
-          <LeadsSection leads={recentLeads} limit={leadsLimit} now={at} />
-        </div>
 
-        <aside className={page.stack}>
-          {showFeedbacks ? (
-            <section className={page.card} aria-labelledby="membro-feedbacks">
-              <div className={page.cardHead}>
-                <h2 id="membro-feedbacks" className={page.sectionTitle}>Feedbacks</h2>
-              </div>
-              <SupervisorNoteHistory notes={notes} />
+          <aside className={page.stack}>
+            <section className={page.card} aria-labelledby="membro-dados">
+              <div className={page.cardHead}><h2 id="membro-dados" className={page.sectionTitle}>Dados</h2></div>
+              {factList}
             </section>
-          ) : null}
-          {isBroker && ranking ? (
-            <section className={page.card} aria-labelledby="membro-ranking">
-              <div className={styles.cardHeadRow}>
-                <h2 id="membro-ranking" className={page.sectionTitle}>Velocidade e ranking</h2>
-                <span className={page.cellSub}>Últimos {ranking.periodDays} dias</span>
+            {isBroker && ranking ? (
+              <section className={page.card} aria-labelledby="membro-ranking">
+                <div className={styles.cardHeadRow}>
+                  <h2 id="membro-ranking" className={page.sectionTitle}>Velocidade e ranking</h2>
+                  <span className={page.cellSub}>Últimos {ranking.periodDays} dias</span>
+                </div>
+                <dl className={styles.trio}>
+                  <div><dt>Tempo para aceitar</dt><dd>{formatDuration(ranking.stats?.medianAcceptSeconds ?? null)}</dd></div>
+                  <div><dt>Ofertas x aceitas</dt><dd>{ranking.stats ? `${ranking.stats.accepted}/${ranking.stats.offered}` : "0/0"}</dd></div>
+                  <div><dt>Taxa de aceite</dt><dd>{rankRate === null ? "Sem dado" : `${rankRate}%`}</dd></div>
+                </dl>
+                {ranking.ranks.length ? (
+                  <ul className={styles.ranks}>
+                    {ranking.ranks.map((rank) => (
+                      <li key={rank.key}>
+                        <span className={page.muted}>{RANK_LABEL[rank.key].replace(/^n[oa]s? /, "").replace(/^\w/, (letter) => letter.toUpperCase())}</span>
+                        <span className={page.numeric} data-top={rank.position <= 3 ? "true" : undefined}>{rank.position}º de {rank.total}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className={page.muted}>Ainda sem ofertas suficientes para o ranking.</p>}
+                <p className={ranking.withoutStep ? styles.warn : page.muted}>{ranking.withoutStep ? `${ranking.withoutStep} ${ranking.withoutStep === 1 ? "lead aceito está" : "leads aceitos estão"} sem etapa registrada.` : "Todos os leads aceitos têm etapa registrada."}</p>
+              </section>
+            ) : null}
+            <section className={page.card} aria-labelledby="membro-redistribuicoes">
+              <div className={page.cardHead}>
+                <h2 id="membro-redistribuicoes" className={page.sectionTitle}>Redistribuições</h2>
               </div>
-              <dl className={styles.trio}>
-                <div><dt>Tempo para aceitar</dt><dd>{formatDuration(ranking.stats?.medianAcceptSeconds ?? null)}</dd></div>
-                <div><dt>Ofertas x aceitas</dt><dd>{ranking.stats ? `${ranking.stats.accepted}/${ranking.stats.offered}` : "0/0"}</dd></div>
-                <div><dt>Taxa de aceite</dt><dd>{rankRate === null ? "Sem dado" : `${rankRate}%`}</dd></div>
-              </dl>
-              {ranking.ranks.length ? (
-                <ul className={styles.ranks}>
-                  {ranking.ranks.map((rank) => (
-                    <li key={rank.key}>
-                      <span className={page.muted}>{RANK_LABEL[rank.key].replace(/^n[oa]s? /, "").replace(/^\w/, (letter) => letter.toUpperCase())}</span>
-                      <span className={page.numeric} data-top={rank.position <= 3 ? "true" : undefined}>{rank.position}º de {rank.total}</span>
+              {recentRedistributions.length ? (
+                <ul className={styles.events}>
+                  {recentRedistributions.map((event) => (
+                    <li key={event.id}>
+                      <span className={styles.eventHead}><span className={styles.ellipsis}>{event.leadName}</span><span className={`${page.cellSub} ${page.numeric}`}>{longDate.format(new Date(event.createdAt))}</span></span>
+                      <span className={page.cellSub}>{event.reason || event.action}</span>
                     </li>
                   ))}
                 </ul>
-              ) : <p className={page.muted}>Ainda sem ofertas suficientes para o ranking.</p>}
-              <p className={ranking.withoutStep ? styles.warn : page.muted}>{ranking.withoutStep ? `${ranking.withoutStep} ${ranking.withoutStep === 1 ? "lead aceito está" : "leads aceitos estão"} sem etapa registrada.` : "Todos os leads aceitos têm etapa registrada."}</p>
+              ) : <p className={page.muted}>Não há redistribuições registradas dentro do escopo atual.</p>}
+              <p className={styles.note}>{metrics.redistributions} no histórico, sendo <strong>{metrics.redistributionsWithoutFirstContact}</strong> antes do primeiro atendimento.</p>
             </section>
-          ) : null}
-          {isBroker ? <DutySection days={dutyDays} now={at} /> : null}
-          <section className={page.card} aria-labelledby="membro-resultado">
-            <div className={page.cardHead}>
-              <h2 id="membro-resultado" className={page.sectionTitle}>Resultado comercial</h2>
-            </div>
-            <dl className={styles.quad}>
-              <div><dt>Cotações criadas</dt><dd>{metrics.quotes.total}</dd><dd className={page.cellSub}>{metrics.quotes.sent} enviadas</dd></div>
-              <div><dt>Vendas</dt><dd>{metrics.sales.total}</dd><dd className={page.cellSub}>{metrics.sales.cancelled} cancelada{metrics.sales.cancelled === 1 ? "" : "s"}</dd></div>
-              <div><dt>Atividades</dt><dd>{metrics.interactions}</dd><dd className={page.cellSub}>interações registradas</dd></div>
-              <div><dt>Tarefas concluídas</dt><dd>{metrics.tasks.completed}</dd><dd className={page.cellSub}>de {metrics.tasks.total} atribuídas</dd></div>
-            </dl>
-          </section>
-          <section className={page.card} aria-labelledby="membro-redistribuicoes">
-            <div className={page.cardHead}>
-              <h2 id="membro-redistribuicoes" className={page.sectionTitle}>Redistribuições</h2>
-              <p className={page.muted}>Saídas da carteira, sem pressupor culpa sem causa registrada.</p>
-            </div>
-            {recentRedistributions.length ? (
-              <ul className={styles.events}>
-                {recentRedistributions.map((event) => (
-                  <li key={event.id}>
-                    <span className={styles.eventHead}><span className={styles.ellipsis}>{event.leadName}</span><span className={`${page.cellSub} ${page.numeric}`}>{longDate.format(new Date(event.createdAt))}</span></span>
-                    <span className={page.cellSub}>{event.reason || event.action}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className={page.muted}>Não há redistribuições registradas dentro do escopo atual.</p>}
-            <p className={styles.note}>{metrics.redistributions} no histórico, sendo <strong>{metrics.redistributionsWithoutFirstContact}</strong> antes do primeiro atendimento.</p>
-          </section>
-        </aside>
-      </div>
+          </aside>
+        </div>
+      ) : null}
+
+      {tab === "leads" ? <LeadsSection leads={recentLeads} limit={leadsLimit} now={at} /> : null}
+      {tab === "plantoes" && isBroker ? <DutySection days={dutyDays} now={at} /> : null}
+      {tab === "feedbacks" && showFeedbacks ? (
+        <section className={page.card} aria-labelledby="membro-feedbacks">
+          <div className={page.cardHead}>
+            <h2 id="membro-feedbacks" className={page.sectionTitle}>Feedbacks</h2>
+          </div>
+          <SupervisorNoteHistory notes={notes} />
+        </section>
+      ) : null}
       {scopeNote ? <p className={page.muted}>Você está vendo apenas dados e leads da sua unidade.</p> : null}
-    </div>
+    </ComercialPage>
   );
 }

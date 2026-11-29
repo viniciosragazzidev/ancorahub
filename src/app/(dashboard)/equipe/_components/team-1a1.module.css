@@ -1,0 +1,40 @@
+/*
+ * Equipe 1:1 (28/11/2026, artifact "Equipe", direção limpa): as peças que o kit do Comercial não tem. O resto (moldura,
+ * faixa de números, pílulas, tabela, rodapé, paginação) vem de src/features/comercial-lite/comercial-1a1.module.css.
+ * Cartões chapados com contorno de 1px, sem sombra, fundo branco.
+ */
+.more {
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid rgb(16 16 40 / 0.08); border-radius: 9999px;
+  background: #fff; color: #0b0b12; cursor: pointer;
+}
+.more:hover { background: #f8f8f9; }
+.more svg { width: 18px; height: 18px; }
+
+.select { min-width: 200px; flex: 0 1 220px; }
+.feedback { padding: 0 20px; }
+.feedback:empty { display: none; }
+.note { margin: 0; padding: 12px 20px; font-size: 14px; color: #666674; }
+.noteRow { padding: 0 20px 12px; }
+.noteRow:empty { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 4px; }
+.h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.requests { list-style: none; margin: 0; padding: 0; }
+.request { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 20px; border-top: 1px solid rgb(16 16 40 / 0.08); }
+.request:first-child { border-top: 0; }
+.requestText { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 320px; }
+.reason { font-size: 14px; color: #4b4b59; overflow-wrap: anywhere; }
+.requestActions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.tableMin { min-width: 940px; }
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.whoText { display: flex; flex-direction: column; min-width: 0; }
+.av { width: 36px; height: 36px; flex: none; border-radius: 9999px; background: #f8f8f9; border: 1px solid rgb(16 16 40 / 0.08); display: grid; place-items: center; font-size: 12px; font-weight: 500; color: #4b4b59; }
+.rowOff { opacity: 0.6; }
+
+.shortcuts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 767px) {
+  .select { flex-basis: 100%; }
+}
