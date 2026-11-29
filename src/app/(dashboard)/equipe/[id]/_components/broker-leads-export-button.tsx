@@ -45,12 +45,12 @@ export function BrokerLeadsExportButton({ brokerId, compact = false }: { brokerI
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
       <label className="flex min-h-9 items-center gap-2 text-xs text-muted-foreground">
         <Checkbox checked={includeClosed} disabled={busy} onCheckedChange={(checked) => setIncludeClosed(checked === true)} />
         Incluir convertidos e perdidos
       </label>
-      <Button size={compact ? "sm" : "default"} variant="outline" disabled={busy} onClick={exportLeads}>
+      <Button className="max-sm:w-full" size={compact ? "sm" : "default"} variant="outline" disabled={busy} onClick={exportLeads}>
         <Download className="size-4" aria-hidden="true" />
         {busy ? "Gerando…" : "Exportar leads"}
       </Button>
