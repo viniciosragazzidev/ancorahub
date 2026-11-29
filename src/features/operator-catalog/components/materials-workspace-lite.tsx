@@ -61,7 +61,7 @@ export function MaterialsWorkspaceLite({ materials, queue, carriers, areas, carr
             </p>
           </div>
           <div className={e.end}>
-            <LiteMenu
+            <LiteMenu triggerClassName={e.menuIcon}
               label="Configurações do catálogo"
               items={[
                 { id: "areas", label: "Áreas e campos do catálogo", onSelect: () => setAreasOpen(true) },

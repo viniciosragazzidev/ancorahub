@@ -151,7 +151,7 @@ export function SituationsWorkspaceLite({ situations, learning, autoActivatedKey
             <p className={e.desc}>{showingSuggestions ? "Perguntas que nenhuma situação cobriu, agrupadas pela IA a cada 30 minutos." : "O que acontece quando o cliente diz algo fora da pergunta."}</p>
           </div>
           <div className={e.end}>
-            <LiteMenu label="Ajustes das situações" items={[{ id: "auto", label: `Ativação automática: ${learning.autoActivate ? "ligada" : "desligada"}`, onSelect: () => setAutoOpen(true) }]} />
+            <LiteMenu triggerClassName={e.menuIcon} label="Ajustes das situações" items={[{ id: "auto", label: `Ativação automática: ${learning.autoActivate ? "ligada" : "desligada"}`, onSelect: () => setAutoOpen(true) }]} />
             <button type="button" className={`${e.btn} ${e.primary}`} aria-label="Nova situação" onClick={() => setTarget({ mode: "new" })}>
               <EnsinarPlus />
               <span className={e.btnLong}>Nova situação</span>

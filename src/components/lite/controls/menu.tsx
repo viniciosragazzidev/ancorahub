@@ -27,7 +27,7 @@ const toneAttr = (tone?: LiteMenuTone) => (tone === "success" || tone === "dange
 const GAP = 6;
 const EDGE = 8;
 
-export function LiteMenu({ label, items }: { label: string; items: LiteMenuItem[] }) {
+export function LiteMenu({ label, items, triggerClassName }: { label: string; items: LiteMenuItem[]; /** Classe extra do botão (desenho 1:1 de um artifact). */ triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -126,7 +126,7 @@ export function LiteMenu({ label, items }: { label: string; items: LiteMenuItem[
       <button
         ref={triggerRef}
         type="button"
-        className={styles.menuTrigger}
+        className={triggerClassName ? `${styles.menuTrigger} ${triggerClassName}` : styles.menuTrigger}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}

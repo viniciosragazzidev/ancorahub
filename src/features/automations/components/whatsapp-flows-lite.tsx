@@ -117,7 +117,7 @@ export function WhatsappFlowsLite({ initialFlows }: { initialFlows: WhatsappFlow
   );
 
   const menu = (flow: WhatsappFlow) => (
-    <LiteMenu
+    <LiteMenu triggerClassName={e.menuQuiet}
       label={`Ações de ${flow.name}`}
       items={[
         { id: "toggle", label: busyId === flow.id && status.flows?.state === "busy" ? "Salvando…" : flow.status === "active" ? "Pausar" : "Ativar", onSelect: () => toggle(flow), disabled: pending },

@@ -124,7 +124,7 @@ export function MessagesWorkspaceLite({ messages, dutyReminderEnabled = false }:
             <p className={e.desc}>Abra uma mensagem para ver onde vale, onde é usada e por qual canal sai.</p>
           </div>
           <div className={e.end}>
-            <LiteMenu
+            <LiteMenu triggerClassName={e.menuIcon}
               label="Configurações das mensagens"
               items={[
                 { id: "policies", label: "Mensagem de cada situação", onSelect: () => setPoliciesOpen(true) },
