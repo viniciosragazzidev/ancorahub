@@ -9,6 +9,7 @@ import { parsePeriod, periodStart } from "@/shared/period";
 import { ClientesList } from "./clientes-list";
 import { ClientesLite } from "./clientes-lite";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
+import { managerBranchListScope } from "@/features/manager-scope/unit-scope";
 import { buildClientScopeWhere } from "@/features/customers/customer-authorization";
 import { buildLeadScopeWhere } from "@/features/leads/lead-authorization";
 
@@ -116,7 +117,8 @@ export default async function CustomersPage({
     ? await db
         .select({ id: schema.branches.id, name: schema.branches.name })
         .from(schema.branches)
-        .where(eq(schema.branches.tenantId, context.tenantId))
+        // Gestor de unidade (28/11): só o nome da própria unidade, nunca a lista da empresa.
+        .where(managerBranchListScope(context))
     : [];
 
   // Canonical scope filters for Clients and Leads

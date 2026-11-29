@@ -4,6 +4,8 @@ import Link from "next/link";
 
 import { Activity, History, Workflow, Inbox as InboxIcon, ShieldCheck, Phone, Route, ListOrdered, Timer, Sparkles, Cpu, AlertTriangle, Clock3, Snowflake } from "lucide-react";
 import { DistributionInbox } from "./_components/distribution-inbox";
+import { isOutsideManagerScope, MANAGER_DISTRIBUTION_VIEW } from "@/features/manager-scope/manager-routes";
+import { managerUnitLeadScope } from "@/features/manager-scope/unit-scope";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getFeatureFlag, getSystemSetting, FEATURE_FLAGS } from "@/features/system-settings/queries";
 import { getDatabase, schema } from "@/shared/db";
@@ -151,12 +153,16 @@ export default async function LeadDistributionPage({
   const cargoCapabilities = access.hasCargo ? access.capabilities : undefined;
   // Modo Gestor (05/11): a distribuição do gestor é só a aba Plantão, com o que é exclusivo da unidade dele.
   const managerGestorMode = context.role === "manager" && (await getLiteAudience(context)) === "manager";
-  const resolvedView = managerGestorMode
+  // Gestor de unidade (28/11): só o Resumo da unidade, só leitura, qualquer que seja o ?view.
+  const unitManager = isOutsideManagerScope(context.role, context.jobTitle);
+  const resolvedView = unitManager
+    ? MANAGER_DISTRIBUTION_VIEW
+    : managerGestorMode
     ? (!cargoCapabilities || cargoCapabilities.has("duty_schedules_manage") ? "plantao" : null)
     : resolveDistributionView(context.role, params.view, cargoCapabilities);
   if (!resolvedView) redirect("/access-denied");
   const view = resolvedView;
-  const allowedViews = managerGestorMode ? (["plantao"] as readonly DistributionView[]) : cargoCapabilities ? visibleDistributionViews(context.role, cargoCapabilities) : undefined;
+  const allowedViews = unitManager ? ([MANAGER_DISTRIBUTION_VIEW] as readonly DistributionView[]) : managerGestorMode ? (["plantao"] as readonly DistributionView[]) : cargoCapabilities ? visibleDistributionViews(context.role, cargoCapabilities) : undefined;
   const monthlyDutySchedulingEnabled = view === "plantao"
     ? (await getFeatureFlag(FEATURE_FLAGS.DUTY_MONTHLY_SCHEDULING)) === "true"
     : false;
@@ -225,7 +231,7 @@ export default async function LeadDistributionPage({
   // carregava as 26 consultas de todas as abas e levava 14 s. O modo antigo ainda monta
   // todas as abas de uma vez, então lá tudo continua carregado.
   const directorLite = await isDirectorLitePageOnServer(context, "/leads/distribuicao");
-  const oneTabOnly = managerGestorMode || (directorLite && LITE_TAB_VIEWS.includes(view));
+  const oneTabOnly = unitManager || managerGestorMode || (directorLite && LITE_TAB_VIEWS.includes(view));
   const tabShows = (views: readonly DistributionView[]) => !oneTabOnly || views.includes(view);
   const loadFor = <T,>(views: readonly DistributionView[], load: () => PromiseLike<T>, empty: T): Promise<T> =>
     tabShows(views) ? Promise.resolve(load()) : Promise.resolve(empty);
@@ -330,6 +336,7 @@ export default async function LeadDistributionPage({
           isNull(schema.leads.archivedAt),
           isNull(schema.leads.corretorId),
           visibleToManagement(),
+          managerUnitLeadScope(context),
         ),
       ), []),
     loadFor(["resumo_dia"], () => db
@@ -732,7 +739,8 @@ export default async function LeadDistributionPage({
     : null;
 
   // Caixa "Leads aguardando corretor" (antes, a aba Operação): só para quem pode atribuir.
-  const canAssign = !cargoCapabilities || cargoCapabilities.has("leads_assign");
+  // Atribuir é do diretor: as ações de distribuição recusam o gestor de unidade (MANAGER_DISTRIBUTION_REFUSAL).
+  const canAssign = !unitManager && (!cargoCapabilities || cargoCapabilities.has("leads_assign"));
   const assignSection = view === "resumo_dia" && canAssign ? (
     <AssignSection count={totalUnassignedForArchive}>
       <DistributionInbox
@@ -883,7 +891,9 @@ export default async function LeadDistributionPage({
       (await shouldShowLiveStatusStrip(context)) ? getLiveStatuses(context).catch(() => null) : Promise.resolve(null),
       db.select({ at: max(schema.leadDistributionEvents.createdAt) })
         .from(schema.leadDistributionEvents)
-        .where(eq(schema.leadDistributionEvents.tenantId, context.tenantId))
+        // Gestor de unidade: a última distribuição de um lead da unidade dele.
+        .innerJoin(schema.leads, eq(schema.leads.id, schema.leadDistributionEvents.leadId))
+        .where(and(eq(schema.leadDistributionEvents.tenantId, context.tenantId), managerUnitLeadScope(context)))
         .then((rows) => rows[0]?.at ?? null)
         .catch(() => null),
     ]);

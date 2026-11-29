@@ -69,18 +69,18 @@ describe("visual Lite das telas internas (chave por empresa + modo normal)", () 
     }
   });
 
-  it("gestor de unidade (com ou sem cargo) fica na versão antiga, sem o visual Lite (10/11)", async () => {
+  it("gestor de unidade (com ou sem cargo) usa o mesmo modo de gestão do diretor (28/11)", async () => {
     setup({ key: true, mode: "NORMAL" });
     for (const context of [customRole, normalManager]) {
-      await expect(shouldUseDirectorLiteStyle(context)).resolves.toBe(false);
+      await expect(shouldUseDirectorLiteStyle(context)).resolves.toBe(true);
     }
   });
 
-  it("chave ligada: falso para corretor, supervisor e gestor no Lite próprio (LIGHT)", async () => {
+  it("chave ligada: falso para corretor e supervisor no Lite próprio (LIGHT); o Lite próprio do gestor não existe mais", async () => {
     setup({ key: true, mode: "LIGHT", managerLite: true, supervisorLite: true });
     await expect(shouldUseDirectorLiteStyle(broker)).resolves.toBe(false);
     await expect(shouldUseDirectorLiteStyle(supervisor)).resolves.toBe(false);
-    await expect(shouldUseDirectorLiteStyle(normalManager)).resolves.toBe(false);
+    await expect(shouldUseDirectorLiteStyle(normalManager)).resolves.toBe(true);
   });
 
   it("chave ligada: corretor e supervisor ficam fora também no modo NORMAL", async () => {
@@ -91,9 +91,9 @@ describe("visual Lite das telas internas (chave por empresa + modo normal)", () 
     expect(getSystemSetting).not.toHaveBeenCalled();
   });
 
-  it("gestor sem o Lite de gestor também fica fora do visual Lite das telas internas (10/11)", async () => {
+  it("gestor sem o Lite de gestor entra no visual Lite das telas internas (28/11)", async () => {
     setup({ key: true, mode: "NORMAL", managerLite: false });
-    await expect(shouldUseDirectorLiteStyle(normalManager)).resolves.toBe(false);
+    await expect(shouldUseDirectorLiteStyle(normalManager)).resolves.toBe(true);
   });
 
   it("ver como: a regra segue o papel visto (o contexto já é o do usuário visto)", async () => {

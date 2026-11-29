@@ -18,6 +18,10 @@ const ALLOWED = [
   "/leads/7f1c2b9e-0000-4000-8000-000000000002",
   "/tarefas",
   "/tarefas?escopo=minhas",
+  // 28/11: modo de gestão do diretor, limitado à unidade.
+  "/noc", "/relatorios", "/relatorios/drill/abc", "/conversas", "/conversas?leadId=lead-1", "/leads", "/leads?view=kanban",
+  "/leads/arquivados", "/tarefas/dashboard", "/distribuicao", "/distribuicao?view=plantao", "/vendas", "/vendas?tab=propostas",
+  "/vendas/dashboard", "/vendas/sale-1", "/propostas", "/negociacoes", "/clientes", "/clientes/abc", "/documentos",
   "/ia/perguntas",
   "/ia/perguntas?aba=abertas",
   "/notificacoes",
@@ -27,26 +31,26 @@ const ALLOWED = [
   "/access-denied",
 ];
 
-// Configuração do sistema, distribuição, conversas de qualificação, comercial, leads em geral, marketing,
-// atendimento IA, pós-venda (decisão de 10/11) e as telas do Lite.
+// Gestão da empresa inteira: configuração do sistema, regras, filas e saúde da distribuição, plantão do diretor,
+// venda automatizada, comissões, ferramentas, marketing, atendimento IA, financeiro e integrações.
 const BLOCKED = [
-  "/", "/leads", "/leads/arquivados", "/leads/dashboard", "/leads/distribuicao", "/leads/distribuicao/plantao/abc",
-  "/distribuicao", "/distribuicao/dashboard", "/conversas", "/conversas/dashboard", "/mensagens", "/mensagens/abc",
-  "/negociacoes", "/vendas", "/propostas", "/clientes", "/clientes/abc", "/documentos", "/configuracoes/comissoes",
+  "/", "/leads/dashboard", "/leads/distribuicao", "/leads/distribuicao/plantao", "/leads/distribuicao/plantao/abc",
+  "/distribuicao/dashboard", "/conversas/dashboard", "/conversas/broker", "/mensagens", "/mensagens/abc",
+  "/vendas/automatizada", "/clientes/abc/editar", "/configuracoes/comissoes",
   "/ferramentas", "/ferramentas/validador-comprovante", "/marketing", "/marketing/campanhas", "/marketing/importacoes",
   "/qualificacao", "/qualificacao/turbo", "/atendimento/situacoes", "/atendimento/mensagens", "/atendimento/fluxo",
   "/fluxos-whatsapp", "/assistente", "/integrations", "/integrations/meta", "/integrations/whatsapp",
   "/settings/feedback-templates", "/settings/waha-diagnostic", "/settings/extension", "/settings/whatsapp",
   "/equipe/cargos", "/equipe/recuperacoes", "/equipe/dashboard", "/equipe/minha",
   "/equipe/plantao", "/equipe/desempenho", "/equipe/transferencia", "/equipe/repassar", "/gestao", "/gestao/equipes/abc",
-  "/relacionamento", "/noc", "/assinatura", "/guia", "/guia/webhook", "/relatorios", "/relatorios/drill/abc",
-  "/empresas", "/integridade", "/tarefas/dashboard", "/cotacao", "/plantoes", "/plantoes/agora", "/filiais", "/roadmap",
+  "/relacionamento", "/assinatura", "/guia", "/guia/webhook", "/relatorios/drill",
+  "/empresas", "/integridade", "/cotacao", "/plantoes", "/plantoes/agora", "/filiais", "/roadmap",
   "/dashboard/drill/abc", "/dashboard/c/jornada", "/extensao", "/internal/design-system",
   // Atendimento IA segue fechado; só /ia/perguntas abriu (26/11).
   "/ia", "/ia/alertas", "/ia/execucoes", "/ia/execucoes?falhas=1", "/ia/perguntas/abc", "/ia/perguntasx",
 ];
 
-describe("rotas do gestor na versão antiga (10/11)", () => {
+describe("rotas do gestor de unidade (10/11, ampliadas em 28/11)", () => {
   it.each(ALLOWED)("libera %s", (path) => {
     expect(isManagerRouteAllowed(path)).toBe(true);
   });
@@ -81,12 +85,15 @@ function userFor(role: "director" | "manager" | "supervisor" | "broker"): NavAcc
   return { roleKey: role, jobTitle: role, permissions, negotiationsEnabled: true, postSaleAuditEnabled: true, relationshipCenterEnabled: true };
 }
 
-describe("menu do gestor (10/11)", () => {
-  it("mostra só Início (Painel), Tarefas (25/11) e Ligações (26/11), Equipe (Pessoas, Plantões da unidade e Pós-venda com a chave), Perguntas para a direção (26/11) e Configurações (Ajustes)", () => {
+describe("menu do gestor (10/11, modo de gestão do diretor desde 28/11)", () => {
+  it("mostra as áreas do diretor só com o que é da unidade", () => {
     const areas = visibleNavAreas(userFor("manager"));
     expect(areas.map(({ area, tabs }) => [area.id, tabs.map((tab) => tab.id)])).toEqual([
-      ["inicio", ["painel"]],
-      ["leads", ["tarefas", "ligacoes"]],
+      ["inicio", ["painel", "ao-vivo"]],
+      ["conversas", ["conversas"]],
+      ["leads", ["leads", "arquivados", "tarefas", "ligacoes"]],
+      ["distribuicao", ["resumo-unidade"]],
+      ["comercial", ["vendas", "propostas", "negociacoes", "clientes", "documentos"]],
       ["equipe", ["pessoas", "plantoes-unidade", "pos-venda"]],
       ["atendimento-ia", ["perguntas-direcao"]],
       ["configuracoes", ["ajustes"]],

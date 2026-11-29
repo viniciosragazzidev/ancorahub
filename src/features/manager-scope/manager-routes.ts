@@ -1,11 +1,13 @@
 /**
- * Gestor na versão antiga (10/11/2026): o gestor usa o modo normal (sem o Lite do gestor e sem o visual Lite do
- * diretor) e só enxerga a gestão da própria unidade. Fonte única das rotas que ele pode abrir; o menu lateral, o
- * layout do painel e os layouts de cada área leem daqui. Tudo que não está aqui é negado no servidor (fail closed).
- * Decisão do Vinicios: sem configuração do sistema, distribuição, conversas de qualificação, comercial, lista geral
- * de leads, marketing e atendimento IA. Pós-venda voltou em 20/11, escopado à unidade (campanhas da unidade, respostas
- * dos clientes da unidade; régua automática e regra R0 só o diretor edita).
- * Plano: docs/implementations/active/2026-11-10-gestor-versao-antiga-escopo-unidade.md
+ * Gestor de unidade (papel manager fora de marketing e financeiro). Fonte única das rotas que ele pode abrir; o menu
+ * lateral, o layout do painel e os layouts de cada área leem daqui. Tudo que não está aqui é negado no servidor
+ * (fail closed), e cada tela liberada filtra os dados pela unidade da sessão (`context.branchId`).
+ * 10/11: versão antiga, só equipe, plantões e painel. 28/11: volta ao mesmo modo de gestão do diretor (visual Lite),
+ * com tudo que é da unidade: painel, ao vivo, conversas, leads, arquivados, tarefas, resumo da distribuição, vendas,
+ * propostas, negociações, clientes, documentos e relatórios. Seguem só do diretor: regras, filas e saúde da
+ * distribuição, financeiro e ERP da empresa, comissões, marketing, integrações, cargos e configuração da IA.
+ * Planos: docs/implementations/active/2026-11-10-gestor-versao-antiga-escopo-unidade.md e
+ * docs/implementations/active/2026-11-28-gestor-modo-gestao-unidade.md
  */
 
 const ID = "[^/]+";
@@ -20,8 +22,26 @@ export const MANAGER_ALLOWED_ROUTES: readonly RegExp[] = [
   new RegExp(`^/equipe/(?!cargos$|convidar$|dashboard$|recuperacoes$|pos-venda$|minha$|plantao$|plantoes$|repassar$|transferencia$|desempenho$)${ID}$`),
   new RegExp(`^/unidades/${ID}$`),
   new RegExp(`^/plantoes/corretor/${ID}$`),
-  // Lead da unidade aberto a partir do perfil do corretor (a página confere a unidade do lead).
+  // Lead da unidade (a página confere a unidade do lead).
   new RegExp(`^/leads/(?!dashboard$|arquivados$|distribuicao$|novo$|importar$)${ID}$`),
+  // 28/11: modo de gestão do diretor, limitado à unidade. Cada página filtra pela unidade da sessão.
+  /^\/noc$/,
+  /^\/relatorios$/,
+  new RegExp(`^/relatorios/drill/${ID}$`),
+  /^\/conversas$/,
+  /^\/leads$/,
+  /^\/leads\/arquivados$/,
+  /^\/tarefas\/dashboard$/,
+  // Distribuição: só o Resumo da unidade, só leitura (regras, filas, saúde e plantão do diretor seguem fora).
+  /^\/distribuicao$/,
+  /^\/vendas$/,
+  /^\/vendas\/dashboard$/,
+  new RegExp(`^/vendas/(?!automatizada$|dashboard$)${ID}$`),
+  /^\/propostas$/,
+  /^\/negociacoes$/,
+  /^\/clientes$/,
+  new RegExp(`^/clientes/${ID}$`),
+  /^\/documentos$/,
   // Tarefas dos leads da unidade (25/11): a página escopa pela unidade da sessão; o painel /tarefas/dashboard segue fora.
   /^\/tarefas$/,
   // Ligações da unidade (26/11): a página escopa pelas pessoas da unidade da sessão.
@@ -57,6 +77,9 @@ export const MANAGER_AI_AREA_PATH = "/ia/perguntas";
 export function isManagerAiAreaPathAllowed(pathname: string): boolean {
   return pathOnly(pathname) === MANAGER_AI_AREA_PATH;
 }
+
+/** Única aba da distribuição que o gestor de unidade abre (28/11): o Resumo, só leitura. */
+export const MANAGER_DISTRIBUTION_VIEW = "resumo_dia" as const;
 
 /** Primeira tela do gestor: a equipe da unidade. */
 export const MANAGER_HOME_PATH = "/equipe";
