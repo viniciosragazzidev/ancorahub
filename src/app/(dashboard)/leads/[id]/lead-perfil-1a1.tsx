@@ -15,7 +15,8 @@ import { PUBLIC_FORM_CHANNEL_ID, PUBLIC_FORM_ORIGIN_LABEL } from "@/features/pub
 
 import type { DirectorLiteLeadDetailProps } from "./director-lite-lead-detail";
 import { liteStageLabel } from "../lite-stage-labels";
-import { CopyPhoneButton, HeaderActions, LeadTimeline1a1, MainTabs, PerfilShell, type PrimaryAction, type TimelineEvent } from "./lead-perfil-1a1-client";
+import { CopyPhoneButton, HeaderActions, LeadTimeline1a1, MainTabs, PerfilShell, type MenuGroup, type PrimaryAction, type TimelineEvent } from "./lead-perfil-1a1-client";
+import { LeadConversation1a1, LeadDocuments1a1, LeadPeople1a1, LeadQuotes1a1, LeadTasks1a1, type LeadTaskItem } from "./lead-abas-1a1";
 import styles from "./lead-perfil-1a1.module.css";
 
 const dayTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" });
@@ -65,6 +66,16 @@ export type LeadPerfil1a1Props = DirectorLiteLeadDetailProps & {
   whatsappHref: string | null;
   backHref: string;
   backLabel?: string;
+  /** Dados das abas no Lite (28/11/2026): cada aba tem marcação nova, com as ações de hoje. */
+  tabsData: {
+    tasks: LeadTaskItem[];
+    assignees: Array<{ id: string; name: string }>;
+    documents: Parameters<typeof LeadDocuments1a1>[0];
+    quotes: Parameters<typeof LeadQuotes1a1>[0] | null;
+    people: { people: Parameters<typeof LeadPeople1a1>[0]["people"]; consent: boolean };
+  };
+  /** O ⋯ em grupos (Etapa, Qualificação, Atribuição, Venda, Dados e LGPD, Excluir). */
+  menuGroups: MenuGroup[];
 };
 
 const TEMP: Record<string, { label: string; tone: "bad" | "warn" | "info" }> = {
@@ -140,7 +151,7 @@ export function LeadPerfil1a1(props: LeadPerfil1a1Props) {
             </p>
           </div>
         </div>
-        <HeaderActions primary={primary} menu={slots.actions} sheet={sheet} sheetItemLabel={sheetItemLabel} quick={quick} />
+        <HeaderActions primary={primary} groups={props.menuGroups} sheet={sheet} sheetItemLabel={sheetItemLabel} quick={quick} />
       </header>
       {lead.status === "lost" || lead.lossCategory ? (
         <p className={styles.loss} role="note">
@@ -161,11 +172,11 @@ export function LeadPerfil1a1(props: LeadPerfil1a1Props) {
 
   const tabs = [
     { id: "linha", label: "Linha do tempo", content: <LeadTimeline1a1 leadId={lead.id} events={props.events} canWriteNote={props.canWriteNote} /> },
-    { id: "tarefas", label: "Tarefas", count: props.openTasksCount, content: <div id="tarefas" data-onboarding="create-follow-up">{slots.tasks}</div> },
-    { id: "documentos", label: "Documentos", count: props.documentsCount, disabled: stageRank < 5, hint: stageRank < 5 ? "Libera quando o lead chega em documentação pendente" : undefined, content: <div id="documentos">{slots.documents}</div> },
-    ...(slots.commercial ? [{ id: "cotacoes", label: "Cotações", count: props.quotesCount, content: slots.commercial }] : []),
-    { id: "pessoas", label: "Pessoas", content: <div style={{ display: "grid", gap: 16 }}>{slots.person}{slots.beneficiaries}</div> },
-    ...(slots.chat ? [{ id: "conversa", label: "Conversa", content: slots.chat }] : []),
+    { id: "tarefas", label: "Tarefas", count: props.openTasksCount, content: <div id="tarefas" data-onboarding="create-follow-up"><LeadTasks1a1 leadId={lead.id} tasks={props.tabsData.tasks} assignees={props.tabsData.assignees} now={now.toISOString()} /></div> },
+    { id: "documentos", label: "Documentos", count: props.documentsCount, disabled: stageRank < 5, hint: stageRank < 5 ? "Libera quando o lead chega em documentação pendente" : undefined, content: <div id="documentos"><LeadDocuments1a1 {...props.tabsData.documents} /></div> },
+    ...(props.tabsData.quotes ? [{ id: "cotacoes", label: "Cotações", count: props.quotesCount, content: <LeadQuotes1a1 {...props.tabsData.quotes} /> }] : []),
+    { id: "pessoas", label: "Pessoas", count: props.tabsData.people.people.length || null, content: <LeadPeople1a1 people={props.tabsData.people.people} consent={props.tabsData.people.consent} createdAt={lead.createdAt.toISOString()} documentCount={props.documentsCount} now={now.toISOString()} editor={slots.beneficiaries} /> },
+    ...(slots.chat ? [{ id: "conversa", label: "Conversa", content: <LeadConversation1a1 messages={props.events.filter((event) => event.type === "msg").map((event) => ({ id: event.id, text: event.text, at: event.at, dir: event.dir ?? "in", by: event.by }))} conversasHref={props.canAccessConversas ? `/conversas?leadId=${lead.id}` : null} /> }] : []),
   ];
   const initialTab = props.defaultTab === "documents" ? "documentos" : props.defaultTab === "tasks" ? "tarefas" : "linha";
 

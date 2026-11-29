@@ -15,7 +15,7 @@
   --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --surface-muted: #f5f5f5; /* Paper Mist */
+  --surface-muted: #f8f8f9; /* mais claro (28/11/2026) */ /* Paper Mist */
   --text-secondary: #525252; /* Steel */
   --text-muted: #737373; /* Fog */
   --border: #e5e5e5; /* Ash */

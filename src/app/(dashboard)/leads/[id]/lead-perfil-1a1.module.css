@@ -71,6 +71,31 @@
 .menuBody > * { width: 100%; }
 .menuBody :global(button), .menuBody :global(a) { width: 100%; justify-content: flex-start; min-height: 44px; border-radius: 9999px; }
 
+/* ⋯ em grupos (28/11/2026): cada ação de hoje vira uma linha de menu (o gatilho de cada uma ganha o visual de item). */
+.menu { gap: 2px; max-height: min(70vh, 560px); overflow-y: auto; }
+.menuGroup { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.menuGroup + .menuGroup { border-top: 1px solid var(--p-line); }
+.menuGroupTitle { margin: 4px 12px 2px; font-size: 12px; color: var(--text-muted); }
+.menuGroupItems { display: flex; flex-direction: column; gap: 2px; }
+.menuGroupItems > * { width: 100%; }
+.menuItem,
+.menuGroupItems :global(button),
+.menuGroupItems :global(a),
+.menuGroupItems :global([role="combobox"]) {
+  display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 10px !important;
+  width: 100% !important; min-height: 44px !important; height: auto !important; padding: 0 14px !important;
+  border: 0 !important; border-radius: 9999px !important; background: transparent !important; box-shadow: none !important;
+  font: inherit !important; font-size: 14px !important; font-weight: 400 !important; color: var(--foreground) !important;
+  text-align: left !important; text-decoration: none !important; cursor: pointer;
+}
+.menuItem:hover,
+.menuGroupItems :global(button:hover),
+.menuGroupItems :global(a:hover) { background: var(--surface-muted) !important; }
+.menuGroupItems :global(svg) { width: 16px !important; height: 16px !important; color: var(--text-muted); }
+.menuGroup[data-danger="true"] .menuGroupItems :global(button),
+.menuGroup[data-danger="true"] .menuGroupItems :global(a) { color: var(--danger) !important; }
+.menuGroup[data-danger="true"] .menuGroupItems :global(svg) { color: var(--danger); }
+
 /* Perda */
 .loss { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-radius: 1.25rem; background: color-mix(in oklab, var(--danger) 6%, white); border: 1px solid color-mix(in oklab, var(--danger) 16%, transparent); font-size: 14px; color: var(--text-secondary); }
 .loss strong { font-weight: 500; color: var(--foreground); }

@@ -4,6 +4,7 @@
  */
 import { LeadPerfil1a1 } from "@/app/(dashboard)/leads/[id]/lead-perfil-1a1";
 import type { TimelineEvent } from "@/app/(dashboard)/leads/[id]/lead-perfil-1a1-client";
+import { AiInsightLite } from "@/app/(dashboard)/leads/[id]/ai-insight-lite";
 
 const now = new Date("2026-11-28T15:30:00-03:00");
 const at = (iso: string) => new Date(iso);
@@ -43,6 +44,45 @@ export function LeadPerfilShellScreen() {
         isManagement
         whatsappHref="https://wa.me/5521998764410"
         backHref="/leads"
+        tabsData={{
+          tasks: [
+            { id: "t1", title: "Enviar cotação Amil S380", description: "Três vidas, com obstetrícia.", dueAt: "2026-11-28T16:00:00-03:00", completedAt: null, priority: "urgent", assigneeName: "Vitória Augusto" },
+            { id: "t2", title: "Confirmar rede na Tijuca", description: null, dueAt: "2026-11-27T12:00:00-03:00", completedAt: null, priority: "normal", assigneeName: "Vitória Augusto" },
+            { id: "t3", title: "Primeiro contato", description: null, dueAt: null, completedAt: "2026-11-26T14:12:00-03:00", priority: "normal", assigneeName: "Vitória Augusto" },
+          ],
+          assignees: [{ id: "u-1", name: "Vitória Augusto" }, { id: "u-2", name: "Raiana Nunes" }],
+          documents: {
+            leadId: "11111111-1111-4111-8111-111111111111",
+            requirements: [
+              { id: "r1", name: "RG ou CNH do titular", description: null, required: true },
+              { id: "r2", name: "Comprovante de residência", description: "Conta de luz, água ou telefone dos últimos 3 meses.", required: true },
+              { id: "r3", name: "Certidão de nascimento dos dependentes", description: null, required: true, appliesPerBeneficiary: true },
+            ],
+            documents: [
+              { id: "d1", filename: "rg-mariana.pdf", fileUrl: "#", status: "approved", requirementId: "r1", beneficiaryId: null },
+              { id: "d2", filename: "conta-luz-out.pdf", fileUrl: "#", status: "pending", requirementId: "r2", beneficiaryId: null },
+              { id: "d3", filename: "carteirinha-antiga.jpg", fileUrl: "#", status: "pending", requirementId: null, beneficiaryId: "b1", description: "Plano anterior" },
+            ],
+            checklist: [],
+            beneficiaries: [{ id: "b1", name: "Mariana Souza Lima", isHolder: true }, { id: "b2", name: "Pedro Lima", isHolder: false }, { id: "b3", name: "Lucas Lima", isHolder: false }],
+          },
+          quotes: null,
+          people: {
+            people: [
+              { id: "b1", name: "Mariana Souza Lima", birthDate: "1992-03-10", relationship: "titular", isHolder: true },
+              { id: "b2", name: "Pedro Lima", birthDate: "1990-07-22", relationship: "conjuge", isHolder: false },
+              { id: "b3", name: "Lucas Lima", birthDate: "2020-05-02", relationship: "filho", isHolder: false },
+            ],
+            consent: true,
+          },
+        }}
+        menuGroups={[
+          { id: "etapa", label: "Etapa", content: <>{actionButton("Alterar etapa")}{actionButton("Marcar em atendimento")}</> },
+          { id: "qualificacao", label: "Qualificação", content: actionButton("Qualificar com a IA") },
+          { id: "venda", label: "Venda", content: actionButton("Registrar venda") },
+          { id: "lgpd", label: "Dados e LGPD", content: <>{actionButton("Exportar dados do titular")}{actionButton("Anonimizar")}</> },
+          { id: "excluir", label: "Excluir", danger: true, content: actionButton("Excluir lead", true) },
+        ]}
         lead={{
           id: "11111111-1111-4111-8111-111111111111", nome: "Mariana Souza Lima", telefone: "(21) 99876-4410", email: "mariana.lima@gmail.com",
           status: "in_contact", tipo: "PF", origem: "webhook", sourceCampaign: "PF Família · Novembro", sourceAd: "Vídeo mãe e filho", sourceForm: null,
@@ -59,7 +99,7 @@ export function LeadPerfilShellScreen() {
         viewerRole="director"
         maskedPhone="(21) 9****-4410"
         maskedEmail="m***@gmail.com"
-        stageRank={4}
+        stageRank={5}
         defaultTab="service"
         documentsCount={2}
         openTasksCount={2}
@@ -69,7 +109,20 @@ export function LeadPerfilShellScreen() {
           actions: <>{actionButton("Mudar etapa")}{actionButton("Qualificar manualmente")}{actionButton("Registrar venda")}{actionButton("Excluir lead", true)}</>,
           nextBestAction: box("Próximo passo", "Responder a dúvida sobre a carência e mandar a cotação da Amil para 3 vidas."),
           supervision: box("Novo corretor", "Escolha um corretor ativo da unidade do lead e confirme a redistribuição."),
-          insight: null,
+          insight: (
+            <AiInsightLite
+              leadId="11111111-1111-4111-8111-111111111111"
+              leadStatus="in_contact"
+              assessment={{
+                conversationStage: "QUOTE_PREPARATION", sentiment: "POSITIVE", customerIntent: "HIGH",
+                summary: "Família de 3 vidas quer plano com obstetrícia e rede na Tijuca, começando em dezembro. Já comparou Amil e SulAmérica.",
+                objections: ["Carência para parto", "Preço acima de R$ 1.300"], buyingSignals: ["Pediu a cotação hoje", "Perguntou da documentação"],
+                nextBestAction: "Responder a carência do parto e mandar a cotação Amil S380 ainda hoje.",
+              } as never}
+              policyResult={{ action: "SUGGEST", confidence: 0.82, targetStatus: "quote_sent", reason: "Cliente pediu a proposta" }}
+              lastAnalyzedAt="2026-11-28T09:15:00-03:00"
+            />
+          ),
           commercial: box("Cotações", "Amil S380 · R$ 1.284,90/mês · enviada ontem"),
           startQualification: null,
           person: box("Titular", "Mariana Souza Lima · 34 anos"),
