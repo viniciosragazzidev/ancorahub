@@ -18,4 +18,9 @@ describe("leads view navigation", () => {
     expect(leadsViewRequiresServerData("esfriando", "kanban")).toBe(true);
     expect(leadsViewRequiresServerData("kanban", "esfriando")).toBe(true);
   });
+
+  it("a visão Esperando resposta busca no servidor quem está esperando", () => {
+    expect(leadsViewRequiresServerData("esperando", "list")).toBe(true);
+    expect(leadsViewRequiresServerData("list", "esperando")).toBe(true);
+  });
 });

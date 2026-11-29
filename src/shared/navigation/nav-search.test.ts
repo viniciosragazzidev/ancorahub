@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NavAccessUser } from "./nav-registry";
 import { normalizeSearchText, searchNavPages } from "./nav-search";
-import { describeNavCount, formatNavCount, sumNavCounts } from "./nav-counters";
+import { areaNavCount, describeAreaNavCount, describeNavCount, formatNavCount, navAttentionItems, sumNavCounts } from "./nav-counters";
 
 const director: NavAccessUser = {
   roleKey: "director",
@@ -52,5 +52,22 @@ describe("contadores do menu", () => {
 
   it("soma as áreas do grupo", () => {
     expect(sumNavCounts({ leads: 2, distribuicao: 5 }, ["leads", "distribuicao"])).toBe(7);
+  });
+});
+
+describe("contador Esperando resposta", () => {
+  it("soma na área Leads e diz os dois números", () => {
+    const counts = { leads: 2, "esperando-resposta": 3 } as const;
+    expect(areaNavCount(counts, "leads")).toBe(5);
+    expect(describeAreaNavCount(counts, "leads")).toBe("2 leads sem primeiro contato, 3 clientes esperando resposta");
+    expect(sumNavCounts(counts, ["leads", "distribuicao"])).toBe(5);
+    expect(describeNavCount("esperando-resposta", 1)).toBe("1 cliente esperando resposta");
+  });
+
+  it("aparece no topo do Ctrl+K com o número e some no zero", () => {
+    expect(navAttentionItems({ "esperando-resposta": 4 })).toEqual([{ id: "esperando-resposta", title: "Esperando resposta", subtitle: "4 clientes esperando resposta", href: "/leads?view=esperando" }]);
+    expect(navAttentionItems({ "esperando-resposta": 0 })).toEqual([]);
+    expect(navAttentionItems({ "esperando-resposta": 4 }, "esperando")).toHaveLength(1);
+    expect(navAttentionItems({ "esperando-resposta": 4 }, "comissoes")).toEqual([]);
   });
 });

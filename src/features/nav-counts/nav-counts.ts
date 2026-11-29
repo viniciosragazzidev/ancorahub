@@ -3,6 +3,7 @@ import "server-only";
 import { and, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { countOpenDirectionQuestions } from "@/features/ai-qualification/direction-questions-service";
+import { countWaitingLeads } from "@/features/customer-waiting/waiting-list";
 import { resolveReportDataScope } from "@/features/reports/metrics/metric-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
@@ -14,10 +15,13 @@ const WAITING_STATES = ["queued", "unassigned", "returned_to_queue"] as const;
 /**
  * Contadores do menu do diretor (25/11/2026, docs/research/deskcomm-crm-engenharia-reversa.md, item 2):
  * as mesmas regras do painel "Hoje", só as duas contagens que pedem ação. O escopo é o do relatório
- * (diretor: empresa; gestor: unidade; supervisor: equipe), e o corretor não tem contador.
+ * (diretor: empresa; gestor: unidade; supervisor: equipe). "Esperando resposta" (27/11/2026) segue o escopo de /leads
+ * e vale também para o corretor, só com os clientes dele.
  */
 export async function getNavCounts(context: TenantContext): Promise<NavCounts> {
-  if (context.role === "broker") return {};
+  // Falhou: sem número, o resto segue.
+  const waitingReply = countWaitingLeads(context).catch(() => 0);
+  if (context.role === "broker") return { "esperando-resposta": await waitingReply };
   const db = getDatabase();
   const scope = await resolveReportDataScope(context);
   const alive = and(
@@ -36,5 +40,6 @@ export async function getNavCounts(context: TenantContext): Promise<NavCounts> {
     leads: Number(withoutFirstContact?.value ?? 0),
     distribuicao: Number(waiting?.value ?? 0),
     "atendimento-ia": directionQuestions,
+    "esperando-resposta": await waitingReply,
   };
 }

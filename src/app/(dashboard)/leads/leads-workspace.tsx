@@ -46,6 +46,8 @@ import { LeadsListSwitch, QualifyingLeadsListSwitch } from "./leads-lite-list";
 import { LeadsLiteKanban } from "./leads-lite-kanban";
 import type { LeadsLiteForecastData } from "./leads-lite-forecast";
 import { LeadsLiteCooling } from "./leads-lite-cooling";
+import { LeadsLiteWaiting } from "./leads-lite-waiting";
+import type { ResponseGuardSettings } from "@/features/customer-waiting/response-guard-settings";
 import { CoolingActionPanel, CoolingDrawerActions, type CoolingActionCommit } from "./leads-lite-cooling-actions";
 import { classifyCooling } from "@/features/leads/cooling-radar";
 import { coolingActionsFor, NUDGE_TASK_DUE_MS, type CoolingActionId } from "@/features/leads/cooling-lead-actions-rules";
@@ -247,6 +249,8 @@ export function LeadsWorkspace({
   liteFilters,
   classicFilters,
   coolingLeads,
+  waitingLeads,
+  waitingSettings,
   contextUserId,
   tags = [],
   forecast = null,
@@ -296,6 +300,10 @@ export function LeadsWorkspace({
   classicFilters?: React.ReactNode;
   /** Visão "Esfriando" (?view=esfriando): carregada no servidor só quando a visão está aberta. */
   coolingLeads?: LeadWorkspaceItem[] | null;
+  /** Visão "Esperando resposta" (?view=esperando): carregada no servidor só quando a visão está aberta, já ordenada. */
+  waitingLeads?: LeadWorkspaceItem[] | null;
+  /** Tempos do vigia "Ninguém fica sem resposta" da empresa, para o selo e o "Redistribui em". */
+  waitingSettings?: ResponseGuardSettings | null;
   /** Quem está vendo: decide as ações do ⋯ na visão Esfriando (Assumir some quando o lead já é seu). */
   contextUserId?: string;
   /** Etiquetas da empresa, para o "Etiquetar" da barra de lote. */
@@ -487,6 +495,10 @@ export function LeadsWorkspace({
       .map((lead) => coolingChanges.nudged[lead.id] ? { ...lead, nextOpenTaskDueAt: coolingChanges.nudged[lead.id] } : lead)
     : null, [coolingLeads, coolingChanges]);
   const coolingActor = contextUserId ? { role: contextRole, userId: contextUserId } : undefined;
+  // Esperando resposta: Assumir e Redistribuir tiram o lead da lista na hora; a página atualiza depois.
+  const [waitingTarget, setWaitingTarget] = useState<{ lead: LeadWorkspaceItem; action: CoolingActionId; idleMs: number | null } | null>(null);
+  const [waitingRemoved, setWaitingRemoved] = useState<string[]>([]);
+  const waitingList = useMemo(() => waitingLeads ? waitingLeads.filter((lead) => !waitingRemoved.includes(lead.id)) : null, [waitingLeads, waitingRemoved]);
   const handleCoolingCommitted = useCallback((commit: CoolingActionCommit) => {
     if (commit.action === "nudge") {
       const due = new Date(Date.now() + NUDGE_TASK_DUE_MS).toISOString();
@@ -740,6 +752,7 @@ export function LeadsWorkspace({
   const liteViews: { value: string; label: string; count?: number }[] = [
     { value: "list", label: "Todos os leads", count: leadCount },
     { value: "kanban", label: "Kanban" },
+    { value: "esperando", label: "Esperando resposta", count: waitingList?.length },
     { value: "esfriando", label: "Esfriando", count: coolingLeads?.length },
     { value: "qualificacoes", label: "Qualificação IA", count: qualifyingLeads.length },
     { value: "radar", label: "Radar IA" },
@@ -957,6 +970,31 @@ export function LeadsWorkspace({
             Arraste as colunas para reordenar. Use o botão &quot;Colunas&quot; para exibir/ocultar etapas.
           </p>
           </>
+          )}
+        </TabsContent>
+
+        {/* ─── ESPERANDO RESPOSTA (cliente esperando uma pessoa da equipe) ─── */}
+        <TabsContent value="esperando" className={directorLite ? a1.region : "mt-4"}>
+          {waitingList && waitingSettings ? (
+            <>
+              <LeadsLiteWaiting
+                leads={waitingList}
+                settings={waitingSettings}
+                onOpen={setSelectedLead}
+                actor={coolingActor}
+                onAction={(lead, action) => setWaitingTarget({ lead, action, idleMs: null })}
+              />
+              <CoolingActionPanel
+                target={waitingTarget}
+                onClose={() => setWaitingTarget(null)}
+                onCommitted={(commit) => {
+                  if (commit.action !== "nudge") setWaitingRemoved((current) => [...current, commit.leadId]);
+                  handleCoolingCommitted(commit);
+                }}
+              />
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground" role="status">Carregando clientes esperando…</p>
           )}
         </TabsContent>
 

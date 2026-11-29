@@ -16,8 +16,20 @@ import { buildLeadScopeWhere } from "./lead-authorization";
 /** Teto da visão: o radar mostra os mais esquecidos primeiro, então 200 cobre o dia de qualquer equipe. */
 export const COOLING_LIST_LIMIT = 200;
 
-/** Última mensagem do lead (qualquer direção) ou o 1º contato, o que for mais recente. */
-export const leadLastContactAtSql = sql<Date | null>`greatest(${schema.leads.firstContactAt}, (select max(${schema.whatsappMessages.sentAt}) from ${schema.whatsappMessages} where ${schema.whatsappMessages.tenantId} = ${schema.leads.tenantId} and ${schema.whatsappMessages.leadId} = ${schema.leads.id}))`.mapWith(schema.leads.firstContactAt);
+/** Resposta de uma pessoa da equipe: número oficial ou WAHA do corretor; a IA (assistant/system) não conta. */
+const teamReplySql = sql`(${schema.whatsappMessages.direction} = 'outgoing' or (${schema.whatsappMessages.direction} = 'outbound' and coalesce(${schema.whatsappMessages.senderRole}, '') not in ('assistant', 'system')))`;
+
+/**
+ * Último contato do lead, ou o 1º contato, o que for mais recente. Com mensagem do cliente depois da última resposta
+ * de uma pessoa da equipe (27/11/2026), vale essa resposta: mensagem do cliente não zera o relógio do Esfriando.
+ * Sem pendência, a última mensagem de qualquer direção. A mesma régua de `lastContactFromMessages`.
+ */
+export const leadLastContactAtSql = sql<Date | null>`greatest(${schema.leads.firstContactAt}, (select case
+    when max(${schema.whatsappMessages.sentAt}) filter (where ${schema.whatsappMessages.direction} = 'incoming')
+      > coalesce(max(${schema.whatsappMessages.sentAt}) filter (where ${teamReplySql}), '-infinity'::timestamptz)
+    then max(${schema.whatsappMessages.sentAt}) filter (where ${teamReplySql})
+    else max(${schema.whatsappMessages.sentAt}) end
+  from ${schema.whatsappMessages} where ${schema.whatsappMessages.tenantId} = ${schema.leads.tenantId} and ${schema.whatsappMessages.leadId} = ${schema.leads.id}))`.mapWith(schema.leads.firstContactAt);
 
 /** Prazo da próxima tarefa aberta no futuro (o retorno marcado). */
 export const leadNextOpenTaskDueAtSql = sql<Date | null>`(select min(${schema.leadTasks.dueAt}) from ${schema.leadTasks} where ${schema.leadTasks.tenantId} = ${schema.leads.tenantId} and ${schema.leadTasks.leadId} = ${schema.leads.id} and ${schema.leadTasks.completedAt} is null and ${schema.leadTasks.dueAt} > now())`.mapWith(schema.leadTasks.dueAt);
@@ -51,48 +63,56 @@ export function buildCoolingLeadsWhere(context: TenantContext, options: CoolingW
   )!;
 }
 
-export async function listCoolingLeads(context: TenantContext, options: CoolingWhereOptions = {}) {
+/** Colunas do lead nas visões de radar (Esfriando e Esperando resposta): o que a linha e a gaveta usam. */
+export const leadRadarColumns = {
+  id: schema.leads.id,
+  nome: schema.leads.nome,
+  telefone: schema.leads.telefone,
+  email: schema.leads.email,
+  status: schema.leads.status,
+  qualificationStatus: schema.leads.qualificationStatus,
+  qualificationState: schema.leads.qualificationState,
+  distributionStatus: schema.leads.distributionStatus,
+  distributionRemovalReason: schema.leads.distributionRemovalReason,
+  distributionRemovalNote: schema.leads.distributionRemovalNote,
+  origem: schema.leads.origem,
+  sourceChannel: schema.leads.sourceChannel,
+  sourceCampaign: schema.leads.sourceCampaign,
+  sourceMetadata: schema.leads.sourceMetadata,
+  tipo: schema.leads.tipo,
+  createdAt: schema.leads.createdAt,
+  assignedAt: schema.leads.assignedAt,
+  stageEnteredAt: schema.leads.stageEnteredAt,
+  serviceStartedAt: schema.leads.serviceStartedAt,
+  firstContactAt: schema.leads.firstContactAt,
+  corretorId: schema.leads.corretorId,
+  corretorNome: schema.user.name,
+  branchId: schema.leads.branchId,
+  branchName: schema.branches.name,
+  qualificationDetails: schema.leads.qualificationDetails,
+  monthlyValue: schema.leads.monthlyValue,
+  livesCount: schema.leads.livesCount,
+  queueId: schema.leads.queueId,
+  queueName: schema.leadQueues.name,
+  queueColorHue: schema.leadQueues.colorHue,
+  lastContactAt: leadLastContactAtSql,
+  nextOpenTaskDueAt: leadNextOpenTaskDueAtSql,
+};
+
+/** Lê as colunas do radar com as junções que os filtros da página podem usar. */
+export function selectLeadRadarRows() {
   return getDatabase()
-    .select({
-      id: schema.leads.id,
-      nome: schema.leads.nome,
-      telefone: schema.leads.telefone,
-      email: schema.leads.email,
-      status: schema.leads.status,
-      qualificationStatus: schema.leads.qualificationStatus,
-      qualificationState: schema.leads.qualificationState,
-      distributionStatus: schema.leads.distributionStatus,
-      distributionRemovalReason: schema.leads.distributionRemovalReason,
-      distributionRemovalNote: schema.leads.distributionRemovalNote,
-      origem: schema.leads.origem,
-      sourceChannel: schema.leads.sourceChannel,
-      sourceCampaign: schema.leads.sourceCampaign,
-      sourceMetadata: schema.leads.sourceMetadata,
-      tipo: schema.leads.tipo,
-      createdAt: schema.leads.createdAt,
-      assignedAt: schema.leads.assignedAt,
-      stageEnteredAt: schema.leads.stageEnteredAt,
-      serviceStartedAt: schema.leads.serviceStartedAt,
-      firstContactAt: schema.leads.firstContactAt,
-      corretorId: schema.leads.corretorId,
-      corretorNome: schema.user.name,
-      branchId: schema.leads.branchId,
-      branchName: schema.branches.name,
-      qualificationDetails: schema.leads.qualificationDetails,
-      monthlyValue: schema.leads.monthlyValue,
-      livesCount: schema.leads.livesCount,
-      queueId: schema.leads.queueId,
-      queueName: schema.leadQueues.name,
-      queueColorHue: schema.leadQueues.colorHue,
-      lastContactAt: leadLastContactAtSql,
-      nextOpenTaskDueAt: leadNextOpenTaskDueAtSql,
-    })
+    .select(leadRadarColumns)
     .from(schema.leads)
     .leftJoin(schema.user, eq(schema.leads.corretorId, schema.user.id))
     .leftJoin(schema.branches, eq(schema.leads.branchId, schema.branches.id))
     .leftJoin(schema.leadQueues, eq(schema.leads.queueId, schema.leadQueues.id))
     // Os filtros da página podem ler o SLA da empresa (corretor no modo normal).
-    .leftJoin(schema.tenants, eq(schema.leads.tenantId, schema.tenants.id))
+    .leftJoin(schema.tenants, eq(schema.leads.tenantId, schema.tenants.id));
+}
+
+export async function listCoolingLeads(context: TenantContext, options: CoolingWhereOptions = {}) {
+  return selectLeadRadarRows()
     .where(buildCoolingLeadsWhere(context, options))
     .orderBy(asc(lastActivitySql))
     .limit(COOLING_LIST_LIMIT);

@@ -25,10 +25,12 @@ export type LeadWorkspaceItem = {
   stageEnteredAt: string | null;
   serviceStartedAt: string | null;
   firstContactAt: string | null;
-  /** Última mensagem (qualquer direção) ou 1º contato; vem da consulta de /leads. */
+  /** Último contato (com o cliente esperando, a última resposta da equipe) ou 1º contato; vem da consulta de /leads. */
   lastContactAt?: string | null;
   /** Prazo da próxima tarefa aberta no futuro (retorno marcado); só na visão Esfriando. */
   nextOpenTaskDueAt?: string | null;
+  /** Cliente esperando resposta; só na visão "Esperando resposta". */
+  waiting?: { waitingMinutes: number; unansweredCount: number; customerQuote: string | null; clockStartedAt: string; urgent: boolean } | null;
   corretorId: string | null;
   corretorNome: string | null;
   isPlantaoAtivo?: boolean;

@@ -10,9 +10,13 @@ import { getUserDisplayInfo, type UserDisplayInfo } from "@/shared/auth/actions"
 import { useArcScopeEnabled } from "@/components/arc/arc-scope-context";
 import { useNavFlags } from "@/components/navigation/nav-access";
 import { browseNavPages, searchNavPages } from "@/shared/navigation/nav-search";
+import { useNavCounts } from "@/components/navigation/use-nav-counts";
+import { navAttentionItems } from "@/shared/navigation/nav-counters";
 
 type SearchItem = { id: string; title: string; subtitle: string | null; href: string };
 type SearchGroup = { type: string; label: string; items: SearchItem[] };
+
+const isSearchQuery = (query: string) => query.trim().length >= 2;
 
 /**
  * Busca Ctrl+K (26/11/2026, docs/research/deskcomm-interface-conversao.md, lote 2): as páginas vêm só do cadastro do
@@ -73,15 +77,22 @@ export function CommandPalette() {
 
   const navFlags = useNavFlags();
   const navUser = user ? { ...user, negotiationsEnabled: navFlags.negotiationsEnabled, postSaleAuditEnabled: navFlags.postSaleAuditEnabled, autoSaleEnabled: navFlags.autoSaleEnabled, erpPaths: navFlags.erpPaths } : null;
-  const searching = query.trim().length >= 2;
+  const searching = isSearchQuery(query);
+  // "Esperando resposta" no topo (27/11): o mesmo número do menu, no escopo de quem vê; some no zero.
+  const navCounts = useNavCounts(open && Boolean(user));
+  const attention = navAttentionItems(navCounts, searching ? query : "");
 
   // Seções na ordem da tela. Sem busca: o menu inteiro por área. Com busca: páginas do menu, depois o que veio do CRM.
   const sections: { key: string; label: string; items: SearchItem[] }[] = searching
     ? [
+        { key: "attention", label: "Agora", items: attention },
         { key: "pages", label: "Páginas", items: searchNavPages(query, navUser) },
         ...searchGroups.map((group) => ({ key: group.type, label: group.label, items: group.items })),
       ].filter((section) => section.items.length > 0)
-    : browseNavPages(navUser).map((group) => ({ key: `area-${group.area}`, label: group.area, items: group.pages }));
+    : [
+        ...(attention.length ? [{ key: "attention", label: "Agora", items: attention }] : []),
+        ...browseNavPages(navUser).map((group) => ({ key: `area-${group.area}`, label: group.area, items: group.pages })),
+      ];
   const flatItems = sections.flatMap((section) => section.items.map((item) => ({ section: section.key, item })));
   const safeActive = flatItems.length === 0 ? -1 : Math.min(activeIndex, flatItems.length - 1);
 

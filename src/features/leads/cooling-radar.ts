@@ -2,7 +2,9 @@
  * Radar "Esfriando" de /leads (25/11/2026, trazido do Radar do DeskComm): quanto tempo o lead aberto está parado e
  * em que nível ele está. Regras puras, sem I/O; a consulta fica em `cooling-radar-query.ts`.
  *
- * - Parado há: desde a última atividade (última mensagem ou 1º contato, ou a entrada na etapa, o que for mais recente).
+ * - Parado há: desde a última atividade (último contato ou 1º contato, ou a entrada na etapa, o que for mais recente).
+ *   Último contato (27/11/2026, caso Jane Lidia): com mensagem do cliente sem resposta, conta a última resposta de uma
+ *   pessoa da equipe; mensagem do cliente não zera mais o relógio. Sem nada pendente, vale a última mensagem.
  * - Em risco: parado de 1 a 3 dias. Crítico: 3 dias ou mais.
  * - Em voo: tem tarefa aberta com prazo no futuro. Continua na lista, rebaixado, com "Retorno em Xd".
  * - Em dia: menos de 1 dia parado; não entra na visão.
@@ -48,7 +50,7 @@ function toMs(value: DateLike): number | null {
 
 export type CoolingInput = {
   status: string;
-  /** Última mensagem (qualquer direção) ou 1º contato. */
+  /** Último contato (`lastContactFromMessages`) ou 1º contato. */
   lastContactAt?: DateLike;
   stageEnteredAt?: DateLike;
   assignedAt?: DateLike;
@@ -64,6 +66,33 @@ export type CoolingInfo = {
   /** Dias até o retorno marcado (só em voo), no mínimo 1. */
   returnInDays: number | null;
 };
+
+export type ContactMessage = { direction: string; senderRole?: string | null; sentAt: DateLike };
+
+/** Uma pessoa da equipe escreveu: número oficial ou o WAHA do corretor. A IA (assistant/system) não conta. */
+export function isTeamReply(message: ContactMessage) {
+  if (message.direction === "outgoing") return true;
+  return message.direction === "outbound" && !["assistant", "system"].includes(message.senderRole ?? "");
+}
+
+/**
+ * Último contato pelas mensagens (a mesma régua de `leadLastContactAtSql`): se o cliente escreveu depois da última
+ * resposta de uma pessoa da equipe, vale essa resposta (ou nada, se ninguém respondeu ainda); senão, a última mensagem.
+ */
+export function lastContactFromMessages(messages: readonly ContactMessage[]): number | null {
+  let lastAny: number | null = null;
+  let lastTeam: number | null = null;
+  let lastCustomer: number | null = null;
+  for (const message of messages) {
+    const ms = toMs(message.sentAt);
+    if (ms === null) continue;
+    lastAny = lastAny === null ? ms : Math.max(lastAny, ms);
+    if (message.direction === "incoming") lastCustomer = lastCustomer === null ? ms : Math.max(lastCustomer, ms);
+    if (isTeamReply(message)) lastTeam = lastTeam === null ? ms : Math.max(lastTeam, ms);
+  }
+  const customerWaiting = lastCustomer !== null && (lastTeam === null || lastCustomer > lastTeam);
+  return customerWaiting ? lastTeam : lastAny;
+}
 
 export function isCoolingWatched(status: string) {
   return (COOLING_WATCH_STATUSES as readonly string[]).includes(status);

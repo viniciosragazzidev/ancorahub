@@ -58,7 +58,7 @@ import { cn } from "@/lib/utils";
 import { groupNavItems, resolveNavLocation, visibleNavAreas, type NavAreaId } from "@/shared/navigation/nav-registry";
 import { useNavUser } from "@/components/navigation/nav-access";
 import { useNavCounts } from "@/components/navigation/use-nav-counts";
-import { describeNavCount, formatNavCount, sumNavCounts } from "@/shared/navigation/nav-counters";
+import { areaNavCount, describeAreaNavCount, formatNavCount, sumNavCounts } from "@/shared/navigation/nav-counters";
 import { SalteSidebarBody, salteSidebarRootClass } from "@/components/navigation/salte-sidebar";
 
 type NavItemConfig = {
@@ -119,7 +119,8 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
   const activeLocation = resolveNavLocation(pathname, searchParams);
   const isPlantaoActive = activeLocation?.area.id === "distribuicao" && activeLocation.tab.id === "plantoes";
   const activeAreaId = activeLocation?.area.id ?? null;
-  const navCounts = useNavCounts(Boolean(user) && roleKey !== "broker");
+  // O corretor também tem número desde 27/11: os clientes dele esperando resposta.
+  const navCounts = useNavCounts(Boolean(user));
   const visibleItems: NavItemConfig[] = visibleNavAreas(user ? { ...user, negotiationsEnabled, postSaleAuditEnabled, erpPaths } : null).map(({ area, href }) => ({
     id: area.id,
     label: area.label,
@@ -386,7 +387,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
               // Grupo aberto: cada subitem mostra o seu número; fechado (ou de uma área só), a cabeça mostra a soma.
               const headCount = open ? undefined : {
                 value: sumNavCounts(navCounts, items.map((entry) => entry.id)),
-                label: items.map((entry) => describeNavCount(entry.id, navCounts[entry.id])).filter(Boolean).join(", ") || null,
+                label: items.map((entry) => describeAreaNavCount(navCounts, entry.id)).filter(Boolean).join(", ") || null,
               };
               return (
                 <div key={group.id} className="flex flex-col">
@@ -409,7 +410,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
                     <ul data-slot="sidebar-nav-sub" className="mt-0.5 mb-1 flex flex-col gap-0.5 group-data-[collapsible=icon]:hidden">
                       {items.map((child) => {
                         const childActive = child.id === activeAreaId;
-                        const childCount = formatNavCount(navCounts[child.id]);
+                        const childCount = formatNavCount(areaNavCount(navCounts, child.id));
                         return (
                           <li key={child.id}>
                             <Link
@@ -425,7 +426,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
                             >
                               <span className="min-w-0 flex-1 truncate">{child.label}</span>
                               {childCount ? (
-                                <span data-slot="sidebar-nav-count" className="director-nav-count shrink-0 rounded-full bg-sidebar-accent px-1.5 text-xs tabular-nums" aria-label={describeNavCount(child.id, navCounts[child.id]) ?? undefined}>
+                                <span data-slot="sidebar-nav-count" className="director-nav-count shrink-0 rounded-full bg-sidebar-accent px-1.5 text-xs tabular-nums" aria-label={describeAreaNavCount(navCounts, child.id) ?? undefined}>
                                   {childCount}
                                 </span>
                               ) : null}

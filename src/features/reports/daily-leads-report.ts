@@ -9,6 +9,7 @@ import { getTeamNoticeSetting } from "@/features/team-notices/service";
 import { getDatabase } from "@/shared/db";
 
 import { loadPlantaoReport, runPlantaoReportJob } from "./plantao-report";
+import { fitDailyTemplateText } from "./daily-template-text";
 
 import {
   DAILY_LEADS_REPORT_HOUR,
@@ -52,7 +53,7 @@ export async function sendDailyLeadsReport(tenantId: string, now = new Date()) {
   const recipients = await getNoticeRecipients(tenantId, DAILY_LEADS_REPORT_NOTICE_KEY);
   if (!recipients.length) return { tenantId, sent: 0, reason: "no_recipients" as const };
   // 10/11 (Vinicios): a direção recebe o Resultado do Plantão no lugar do resumo por fila; ele já traz os leads que importam.
-  const report = (await loadPlantaoReport(tenantId, now)).text;
+  const report = fitDailyTemplateText(await loadPlantaoReport(tenantId, now), now);
   const dayKey = saoPauloDayKey(now);
   const settled = await Promise.allSettled(recipients.map((phone) => enqueueMetaTemplateMessage({
     tenantId,
