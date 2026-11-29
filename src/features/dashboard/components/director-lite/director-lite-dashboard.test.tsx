@@ -199,16 +199,21 @@ describe("bloco 1: plantões acontecendo agora", () => {
     expect(figure(pme, "esperando")).toBe("6");
     expect(figure(pme, "distribuídos")).toBe("9");
     // PME tem 2 corretores confirmados de 3 escalados: em alerta (e no "Precisa de você") por estar abaixo do mínimo.
-    expect(figure(pme, "abaixo do mínimo")).toBe("2/3");
+    // Painel vivo (29/11/2026): os confirmados viram o anel, com a fração no centro.
+    expect(within(pme).getByRole("img", { name: "2 de 3 corretores confirmados" })).toHaveTextContent("2/3");
+    expect(within(pme).getByText("abaixo do mínimo")).toBeInTheDocument();
     expect(within(pme).queryByText("confirmados")).not.toBeInTheDocument();
     expect(within(pme).getByText("08:00 às 19:00")).toBeInTheDocument();
     const presencial = duties.getByRole("link", { name: /Plantão Presencial/ });
     expect(presencial).toHaveAttribute("href", "/leads/distribuicao/plantao/presencial");
     expect(figure(presencial, "esperando")).toBe("0");
     expect(figure(presencial, "distribuídos")).toBe("4");
-    expect(figure(presencial, "confirmados")).toBe("3/3");
-    // No celular, o mesmo plantão numa linha só.
-    expect(section("m-plantoes").getByRole("link", { name: /Plantão PME/ })).toHaveTextContent("6 esperando · 9 distribuídos · 2/3 corretores, abaixo do mínimo");
+    expect(within(presencial).getByRole("img", { name: "3 de 3 corretores confirmados" })).toHaveTextContent("3/3");
+    expect(within(presencial).getByText("confirmados")).toBeInTheDocument();
+    // No celular, o mesmo plantão com o mesmo desenho.
+    const phonePme = section("m-plantoes").getByRole("link", { name: /Plantão PME/ });
+    expect(figure(phonePme, "esperando")).toBe("6");
+    expect(within(phonePme).getByRole("img", { name: "2 de 3 corretores confirmados" })).toBeInTheDocument();
   });
 
   it("sem plantão ativo, mostra o estado vazio com o próximo plantão", () => {
@@ -250,7 +255,8 @@ describe("entradas por hora", () => {
     render(<DirectorLiteDashboard data={buildEssential("today", "all", NOW)} period="today" branchId={null} branches={BRANCHES} now={NOW} />);
     const hours = section("horas");
     expect(hours.getByRole("img", { name: "Entradas por hora, das 06h às 19h; o pico foi às 15h" })).toBeInTheDocument();
-    for (const label of ["WhatsApp", "Formulário", "Agora"]) expect(hours.getByText(label)).toBeInTheDocument();
+    // Matriz de pontos (29/11/2026): as horas que ainda não chegaram ficam hachuradas.
+    for (const label of ["WhatsApp", "Formulário", "Ainda não chegou"]) expect(hours.getByText(label)).toBeInTheDocument();
     // 16h42 UTC são 13h em Brasília.
     expect(hours.getByText("13h")).toHaveAttribute("data-now", "true");
     expect(hours.getByText("06h")).not.toHaveAttribute("data-now");
@@ -260,7 +266,7 @@ describe("entradas por hora", () => {
     render(<DirectorLiteDashboard data={emptyEssential(NOW)} period="7d" branchId={null} branches={[]} now={NOW} />);
     const hours = section("horas");
     expect(hours.getByRole("img", { name: "Entradas por hora, das 06h às 19h" })).toBeInTheDocument();
-    expect(hours.queryByText("Agora")).not.toBeInTheDocument();
+    expect(hours.queryByText("Ainda não chegou")).not.toBeInTheDocument();
   });
 });
 
@@ -291,7 +297,7 @@ describe("bloco 3: WhatsApp dos corretores", () => {
     const card = within(screen.getByRole("list", { name: "Corretores com mais atendimentos" }));
     expect(card.getAllByRole("link").map((link) => link.getAttribute("title"))).toEqual(order.slice(0, 4));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Ver todos os corretores (6)" }));
+    fireEvent.click(section("whats").getByRole("button", { name: "Ver todos os corretores (6)" }));
     const panel = within(screen.getByRole("dialog", { name: "WhatsApp dos corretores" }));
     expect(panel.getByText("6 de 7 conectados, por atendimentos ativos.")).toBeInTheDocument();
     expect(panel.getAllByRole("link").map((link) => link.getAttribute("title"))).toEqual(order);
@@ -333,7 +339,7 @@ describe("movimento", () => {
     const { container } = render(<DirectorLiteDashboard data={buildEssential("30d", "all", NOW)} period="30d" branchId={null} branches={BRANCHES} now={NOW} />);
     expect(container.querySelectorAll('span[style*="inline-flex"]')).toHaveLength(0);
     // 30 dias: o total de entradas do exemplo é 576 (36 x 16).
-    expect(kpiCard("Entraram").querySelector("p")).toHaveTextContent(/^576$/);
+    expect(kpiCard("Entraram").querySelector("strong")).toHaveTextContent(/^576$/);
   });
 
   it("agrupa o milhar em pt-BR nas contagens por corretor e nos totais do WhatsApp", () => {
@@ -343,7 +349,7 @@ describe("movimento", () => {
     expect(within(screen.getByRole("list", { name: "Corretores com mais atendimentos" })).getByText("2.345")).toBeInTheDocument();
     // 1.234 + 12 + 9 + 8 + 5 + 3 recebidas.
     expect(section("whats").getByText("recebidas").parentElement?.querySelector("strong")).toHaveTextContent("1.271");
-    fireEvent.click(screen.getByRole("button", { name: /Ver todos os corretores/ }));
+    fireEvent.click(section("whats").getByRole("button", { name: /Ver todos os corretores/ }));
     expect(within(screen.getByRole("dialog", { name: "WhatsApp dos corretores" })).getByText("2.345")).toBeInTheDocument();
   });
 });

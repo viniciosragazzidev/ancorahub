@@ -1,0 +1,138 @@
+/*
+ * Peças das "Rotas mais vivas" (29/11/2026), cópia 1:1 do artifact "Painel vivo"
+ * (https://claude.ai/artifact/Y1Dsbtb1KcMWUML7NjTWNm). Cores só pelos tokens do Lite: a paleta de categorias
+ * (--cat-*), --hatch e as cores de status (venancor-scope.css, director-skin.css). Uma cor de categoria por peça.
+ * Movimento: some com prefers-reduced-motion, com o interruptor do usuário (html[data-reduce-motion="1"]) e com o
+ * kill-switch (html[data-interface-motion="off"]).
+ */
+
+/* Tom de categoria: cada peça recebe data-tone e lê --tone, --tone-soft e --tone-ink. */
+.tone[data-tone="blue"] { --tone: var(--cat-blue); --tone-soft: var(--cat-blue-soft); --tone-ink: var(--cat-blue-ink); }
+.tone[data-tone="violet"] { --tone: var(--cat-violet); --tone-soft: var(--cat-violet-soft); --tone-ink: var(--cat-violet-ink); }
+.tone[data-tone="teal"] { --tone: var(--cat-teal); --tone-soft: var(--cat-teal-soft); --tone-ink: var(--cat-teal-ink); }
+.tone[data-tone="amber"] { --tone: var(--cat-amber); --tone-soft: var(--cat-amber-soft); --tone-ink: var(--cat-amber-ink); }
+.tone[data-tone="pink"] { --tone: var(--cat-pink); --tone-soft: var(--cat-pink-soft); --tone-ink: var(--cat-pink-ink); }
+.tone[data-tone="orange"] { --tone: var(--cat-orange); --tone-soft: var(--cat-orange-soft); --tone-ink: var(--cat-orange-ink); }
+/* Ao vivo e WhatsApp: a cor de status (sucesso), com texto. */
+.tone[data-tone="live"] { --tone: var(--success); --tone-soft: color-mix(in oklab, var(--success) 12%, white); --tone-ink: var(--success); }
+
+.num { font-variant-numeric: tabular-nums; }
+
+/* Ícone em quadradinho colorido */
+.tile { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--tone-soft); color: var(--tone-ink); }
+.tile svg { width: 16px; height: 16px; }
+
+/* Chevron que vira seta (estudo "Chevron morph" de microinteractions.dev, Juan Di Nella, MIT; LICENSE-microinteractions.md) */
+.chev { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; font-size: 14px; font-weight: 500; color: var(--chat-action-strong, oklch(55% 0.21 258)); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
+a.chev:hover, button.chev:hover { color: oklch(48% 0.21 258); }
+.chev svg { width: 18px; height: 18px; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chevC { transition: transform 190ms cubic-bezier(0.19, 1, 0.22, 1); }
+.chevL { transform: scaleX(0.5); transform-origin: left; transform-box: fill-box; opacity: 0; transition: transform 190ms cubic-bezier(0.19, 1, 0.22, 1), opacity 190ms cubic-bezier(0.19, 1, 0.22, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .chev:hover .chevC { transform: translateX(2px); }
+  .chev:hover .chevL { transform: scaleX(1); opacity: 1; }
+}
+.chev:focus-visible .chevC { transform: translateX(2px); transition-duration: 0ms; }
+.chev:focus-visible .chevL { transform: scaleX(1); opacity: 1; transition-duration: 0ms; }
+/* Especificidade alta de propósito: páginas com `.x a { color }` não pintam o link discreto de azul. */
+.chev.chevQuiet { color: var(--text-muted); font-weight: 400; font-size: 12px; }
+a.chev.chevQuiet:hover { color: var(--foreground); }
+
+/* Pílula ao vivo */
+.live { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 9999px; background: color-mix(in oklab, var(--success) 10%, white); color: var(--success); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.liveDot { position: relative; width: 6px; height: 6px; border-radius: 9999px; background: var(--success); }
+.liveDot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--success); animation: vivoPulse 1.8s ease-out infinite; }
+@keyframes vivoPulse { from { transform: scale(1); opacity: 0.55; } to { transform: scale(3); opacity: 0; } }
+
+/* Pilha de avatares */
+.stack { display: inline-flex; align-items: center; }
+.stack > span { width: 28px; height: 28px; border-radius: 9999px; display: grid; place-items: center; font-size: 11px; font-weight: 500; color: var(--text-secondary); background: var(--surface-muted); box-shadow: 0 0 0 2px var(--surface); }
+.stack > span + span { margin-left: -8px; }
+
+/* Anel de progresso */
+.ring { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ringTrack { stroke: var(--surface-muted); }
+.ringArc { stroke: var(--success); stroke-linecap: round; transition: stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.ring[data-tone="danger"] .ringArc { stroke: var(--danger); }
+.ring b { position: relative; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ring[data-tone="danger"] b { color: var(--danger); }
+
+/* Cartão de número com gráfico (cartões de energia) */
+.lsc { background: var(--surface); border: 1px solid var(--border); border-radius: 1.5rem; padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.lscHead { display: flex; align-items: center; gap: 10px; }
+.lscHead h3 { margin: 0; flex: 1; min-width: 0; font-size: 16px; font-weight: 500; }
+.lscBody { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: end; }
+.lscValue { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.lscValue strong { font-size: 44px; font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+.lscUnit { font-size: 16px; color: var(--text-secondary); }
+.delta { align-self: center; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 9px; border-radius: 8px; background: var(--tone-soft); color: var(--tone-ink); font-size: 13px; font-weight: 500; }
+.lscNote { margin: 8px 0 0; font-size: 14px; color: var(--text-muted); }
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chartGrid { stroke: rgb(16 16 40 / 0.1); stroke-dasharray: 2 4; }
+.chartBase { stroke: rgb(16 16 40 / 0.14); }
+.chartArea { fill: var(--tone-soft); }
+.chartLine { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 600; stroke-dashoffset: 0; animation: vivoDraw 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes vivoDraw { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+.chartProj { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.5 5; }
+.chartAvg { stroke: var(--tone-ink); stroke-opacity: 0.45; stroke-dasharray: 4 4; }
+.chartAvgLabel { fill: var(--tone-ink); font-size: 11px; }
+.chartPeakDot { fill: var(--surface); stroke: var(--tone); stroke-width: 1.5; }
+.chartPeakLabel { fill: var(--foreground); font-size: 11px; font-weight: 500; }
+.chartNowLine { stroke: rgb(16 16 40 / 0.28); }
+.chartNowRing { fill: var(--tone-soft); stroke: var(--tone); stroke-opacity: 0.35; transform-box: fill-box; transform-origin: center; animation: vivoBreath 2.4s ease-in-out infinite; }
+@keyframes vivoBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+.chartNowDot { fill: var(--surface); stroke: var(--tone); stroke-width: 2.5; }
+.chartAxis { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* Segmentado com indicador (estudo "Tab indicator" de microinteractions.dev, Juan Di Nella, MIT) */
+.seg { position: relative; display: inline-flex; padding: 3px; border-radius: 9999px !important; background: var(--surface-muted); border: 1px solid var(--border); isolation: isolate; }
+.segThumb { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 9999px; background: var(--surface); border: 1px solid var(--border); transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), width 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+.segBtn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 0; border-radius: 9999px !important; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--text-muted); cursor: pointer; text-decoration: none; white-space: nowrap; transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.seg a.segBtn { color: var(--text-muted); }
+.seg a.segBtn:hover, .seg .segBtn:hover { color: var(--foreground); }
+.seg a.segBtn[aria-current="true"], .seg .segBtn[aria-current="true"], .seg .segBtn[aria-pressed="true"] { color: var(--foreground); }
+/* Antes de medir (primeira pintura, sem JS): o fundo fica no próprio botão escolhido. */
+.seg:not([data-ready]) .segBtn:is([aria-current="true"], [aria-pressed="true"]) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+
+/* Matriz de pontos (entradas por hora) */
+.dm { display: grid; grid-template-columns: repeat(var(--dm-cols, 14), minmax(0, 1fr)); gap: 8px; align-items: end; padding-top: 34px; }
+.dmCol { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
+.dmCol > i { width: 10px; height: 10px; border-radius: 3px; background: #eeeef2; animation: vivoDot 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dmCol > i[data-k="primary"] { background: var(--tone-ink); }
+.dmCol > i[data-k="secondary"] { background: var(--tone); opacity: 0.55; }
+.dmCol[data-now="true"] > i[data-k="secondary"] { opacity: 1; }
+.dmCol[data-future="true"] > i { background: var(--hatch), #f6f6f8; }
+@keyframes vivoDot { from { transform: scale(0.4); opacity: 0; } to { transform: none; } }
+.dmPeak { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; min-height: 24px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 9999px; background: var(--foreground); color: #fff; font-size: 12px; font-weight: 500; }
+.dmPeak::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: var(--foreground); }
+.dmLabels { display: grid; grid-template-columns: repeat(var(--dm-cols, 14), minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.dmLabels > span { font-size: 12px; text-align: center; color: var(--text-muted); }
+.dmLabels > span[data-now="true"] { color: var(--tone-ink); font-weight: 500; }
+
+/* Legenda com amostras (pontos, quadradinhos e hachurado) */
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border-radius: 9999px; display: inline-block; }
+.swatchHatch { border-radius: 2px !important; background: var(--hatch); box-shadow: inset 0 0 0 1px rgb(16 16 40 / 0.12); }
+
+@media (max-width: 767px) {
+  .lscBody { grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; }
+  .lscValue strong { font-size: 36px; }
+  .lscNote { font-size: 12px; }
+  .chartAvgLabel, .chartPeakLabel { display: none; }
+  .dm { gap: 4px; }
+  .dmLabels { gap: 4px; }
+  .dmLabels > span:nth-child(even) { visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot::after, .chartLine, .chartNowRing, .dmCol > i { animation: none; }
+  .segThumb, .ringArc, .chevC, .chevL { transition: none; }
+}
+:global(html[data-reduce-motion="1"]) :is(.chartLine, .chartNowRing, .dmCol > i) { animation: none; }
+:global(html[data-reduce-motion="1"]) .liveDot::after { animation: none; }
+:global(html[data-reduce-motion="1"]) :is(.segThumb, .ringArc, .chevC, .chevL) { transition: none; }
+:global(html[data-interface-motion="off"]) :is(.chartLine, .chartNowRing, .dmCol > i) { animation: none; }
+:global(html[data-interface-motion="off"]) .liveDot::after { animation: none; }
+:global(html[data-interface-motion="off"]) :is(.segThumb, .ringArc) { transition: none; }

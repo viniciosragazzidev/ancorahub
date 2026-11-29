@@ -272,3 +272,31 @@
 @media (max-width: 767px) { .trailing { display: none; } }
 /* Controles sempre na linha de baixo da saudação, à esquerda (artifacts do painel e de Qualidade e Funil). */
 .head > .controls { flex: 1 1 100%; }
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Painel vivo (29/11/2026), cópia 1:1 do artifact "Painel vivo" (https://claude.ai/artifact/Y1Dsbtb1KcMWUML7NjTWNm):
+   cartões de número em 2x2, cabeçalho de seção com ícone em tile, plantão com anel, WhatsApp com pílula e pilha,
+   "na IA" hachurado na barra de temperatura. As peças moram em src/components/lite/vivo.
+   ------------------------------------------------------------------------------------------------------------------ */
+.lscGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vivoHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.vivoHead h2 { margin: 0; flex: 1; min-width: 0; font-size: 18px; font-weight: 500; }
+.tableCard .vivoHead { padding: 0 20px; margin-bottom: 8px; }
+.dutyVivo { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px 12px 12px; border-radius: 1.25rem; background: rgb(241 241 245 / 0.52); text-decoration: none; transition: background-color 160ms var(--p-ease); }
+.gx a.dutyVivo, .gx a.dutyVivo:hover { color: inherit; }
+.dutyVivo:hover { background: rgb(234 234 240 / 0.8); }
+.dutyVivoName { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dutyVivoName strong { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dutyVivoName > span { font-size: 12px; color: var(--p-text-muted); }
+.dutyVivoName > span[data-tone="danger"] { color: var(--p-danger); }
+.waConnected { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 12px; color: var(--p-text-muted); }
+.moreLink { margin-top: 10px; }
+/* "Na IA": o que entrou e ainda não tem temperatura fica hachurado no fundo da barra. */
+.tempBar { background: var(--hatch), var(--p-surface-muted); }
+
+@media (max-width: 767px) {
+  .lscGrid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .phoneOnly .segment > :is(a, button) { flex: 1; }
+  .vivoHead h2 { font-size: 16px; }
+  .dutyVivo { gap: 12px; }
+}
