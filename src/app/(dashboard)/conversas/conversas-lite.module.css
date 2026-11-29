@@ -1137,8 +1137,9 @@
 }
 /* Lista com largura de leitura (27/11/2026): 360px no computador largo, a conversa fica com o resto. */
 @media (min-width: 1280px) {
-  .root[data-skin="diretor"] [data-conversations-part="panes"] { grid-template-columns: 360px minmax(0, 1fr); }
-  .root[data-skin="diretor"] [data-conversations-part="panes"][data-profile-open="true"] { grid-template-columns: 360px minmax(0, 1fr) 470px; } /* +150px nos dados do lead (28/11/2026) */
+  /* Largura da lista arrastável (Conversas vivo, 29/11/2026): 360px por padrão, entre 300 e 480 (--conv-list-w). */
+  .root[data-skin="diretor"] [data-conversations-part="panes"] { grid-template-columns: var(--conv-list-w, 360px) minmax(0, 1fr); }
+  .root[data-skin="diretor"] [data-conversations-part="panes"][data-profile-open="true"] { grid-template-columns: var(--conv-list-w, 360px) minmax(0, 1fr) 470px; } /* +150px nos dados do lead (28/11/2026) */
 }
 .root[data-skin="diretor"] [data-conversations-part="page-actions"] [data-conversations-nav] > a [data-slot="badge"],
 .views [data-conversations-nav] > a :global([data-slot="badge"]) { display: none; }

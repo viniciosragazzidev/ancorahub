@@ -15,6 +15,7 @@ export {
   SegmentedIndicator,
   vivoLegendClass,
   HoldConfirmButton,
+  ResizeHandle,
   splitMoney,
   statIcon,
   StatusDot,

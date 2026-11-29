@@ -73,11 +73,11 @@ export function LivePill({ label = "Ao vivo" }: { label?: string }) {
 }
 
 /** Pilha de avatares por iniciais (até `max`, depois "+N"). */
-export function AvatarStack({ names, max = 3 }: { names: readonly string[]; max?: number }) {
+export function AvatarStack({ names, max = 3, size }: { names: readonly string[]; max?: number; /** "sm": 24px, para linha de 12px (pulso do /conversas). */ size?: "sm" }) {
   const shown = names.slice(0, max);
   const rest = names.length - shown.length;
   return (
-    <span className={s.stack} aria-hidden="true">
+    <span className={cx(s.stack, size === "sm" && s.stackSm)} aria-hidden="true">
       {shown.map((name, index) => <span key={`${name}-${index}`}>{initialsOf(name)}</span>)}
       {rest > 0 ? <span className={s.num}>+{rest}</span> : null}
     </span>
@@ -432,9 +432,9 @@ export function SegmentBar({ tone, parts, rest, label }: { tone: VivoTone; parts
 }
 
 /** Faixa de números num cartão só, com divisórias finas; sem tom definido, os números alternam azul, violeta, verde-água e âmbar. */
-export function VivoStrip({ items, label = "Resumo", children, className }: { items?: VivoStatItem[]; label?: string; children?: ReactNode; className?: string }) {
+export function VivoStrip({ items, label = "Resumo", children, className, size }: { items?: VivoStatItem[]; label?: string; children?: ReactNode; className?: string; /** "sm": faixa estreita (ficha do lead em /conversas, Conversas vivo 29/11/2026). */ size?: "sm" }) {
   return (
-    <section className={cx(s.strip, className)} aria-label={label}>
+    <section className={cx(s.strip, size === "sm" && s.stripSm, className)} aria-label={label}>
       {items ? items.map((item) => <VivoStat key={item.label} {...item} />) : children}
     </section>
   );
@@ -533,4 +533,80 @@ export function useSlidingUnderline(active: string) {
     return () => observer?.disconnect();
   }, [active]);
   return { listRef, barRef, barClassName: s.underline };
+}
+
+// ─── Borda que arrasta (Conversas vivo, 29/11/2026) ─────────────────────────────────────────────────────────────
+// Cópia 1:1 do artifact "Conversas vivo" (https://claude.ai/artifact/CQLuuYmKZkDPPMJ5Vo1scP).
+
+/**
+ * Alça para mudar a largura de uma coluna (estudo "Resize handle" de microinteractions.dev, Juan Di Nella, MIT; ver
+ * LICENSE-microinteractions.md): arraste com o mouse ou o dedo, ou use as setas (16px; 48px com Shift) e Home/End.
+ * Funciona com o zoom da gestão: o deslocamento é medido na escala da coluna. Quem usa guarda a largura (onCommit).
+ */
+export function ResizeHandle({ value, min, max, onChange, onCommit, label, className }: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (width: number) => void;
+  /** Ao soltar ou ao mudar pelo teclado: hora de guardar a largura. */
+  onCommit?: (width: number) => void;
+  label: string;
+  className?: string;
+}) {
+  const drag = useRef<{ startX: number; start: number; scale: number; last: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const clamp = (width: number) => Math.round(Math.min(max, Math.max(min, width)));
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      tabIndex={0}
+      className={cx(s.resize, className)}
+      data-dragging={dragging ? "true" : undefined}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        const column = event.currentTarget.parentElement;
+        const rect = column?.getBoundingClientRect();
+        const scale = column && rect && column.offsetWidth > 0 ? rect.width / column.offsetWidth : 1;
+        drag.current = { startX: event.clientX, start: value, scale: scale || 1, last: value };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragging(true);
+      }}
+      onPointerMove={(event) => {
+        const current = drag.current;
+        if (!current) return;
+        const next = clamp(current.start + (event.clientX - current.startX) / current.scale);
+        if (next !== current.last) {
+          current.last = next;
+          onChange(next);
+        }
+      }}
+      onPointerUp={(event) => {
+        const current = drag.current;
+        drag.current = null;
+        setDragging(false);
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        if (current) onCommit?.(current.last);
+      }}
+      onPointerCancel={() => { drag.current = null; setDragging(false); }}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? 48 : 16;
+        const next = event.key === "ArrowLeft" ? clamp(value - step)
+          : event.key === "ArrowRight" ? clamp(value + step)
+            : event.key === "Home" ? min
+              : event.key === "End" ? max
+                : null;
+        if (next === null) return;
+        event.preventDefault();
+        onChange(next);
+        onCommit?.(next);
+      }}
+    >
+      <i aria-hidden="true" />
+    </span>
+  );
 }

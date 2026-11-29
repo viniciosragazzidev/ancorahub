@@ -61,6 +61,8 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 .stack { display: inline-flex; align-items: center; }
 .stack > span { width: 28px; height: 28px; border-radius: 9999px; display: grid; place-items: center; font-size: 11px; font-weight: 500; color: var(--text-secondary); background: var(--surface-muted); box-shadow: 0 0 0 2px var(--surface); }
 .stack > span + span { margin-left: -8px; }
+.stackSm > span { width: 24px; height: 24px; font-size: 10px; }
+.stackSm > span + span { margin-left: -7px; }
 
 /* Anel de progresso */
 .ring { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
@@ -188,6 +190,24 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 /* Sublinhado que desliza entre abas */
 .underline { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; border-radius: 9999px; background: var(--foreground, #0b0b12); opacity: 0; pointer-events: none; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), width 260ms cubic-bezier(0.23, 1, 0.32, 1); }
 
+/* Faixa estreita (Conversas vivo, 29/11/2026): ficha do lead com 470px; tile de 24px e número de 24px. */
+.stripSm .vstat { padding: 14px 16px; gap: 8px; }
+.stripSm .vstatHead { gap: 8px; }
+.stripSm .tile { width: 24px; height: 24px; border-radius: 8px; }
+.stripSm .tile svg { width: 13px; height: 13px; }
+.stripSm .vstatLabel { font-size: 12px; }
+.stripSm .vstatValue strong { font-size: 24px; }
+.stripSm .vstatUnit { font-size: 12px; }
+
+/* Borda que arrasta (estudo "Resize handle", Juan Di Nella, MIT): alça fina na borda direita da coluna. */
+.resize { position: absolute; top: 0; bottom: 0; right: -6px; z-index: 3; width: 12px; display: grid; place-items: center; cursor: col-resize; touch-action: none; outline: none; }
+.resize::before { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: transparent; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.resize > i { position: relative; width: 4px; height: 36px; border-radius: 9999px; background: rgb(16 16 40 / 0.18); opacity: 0; transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.resize:hover > i, .resize:focus-visible > i, .resize[data-dragging="true"] > i { opacity: 1; }
+.resize:hover::before, .resize:focus-visible::before, .resize[data-dragging="true"]::before { background: rgb(16 16 40 / 0.1); }
+.resize[data-dragging="true"] > i { transform: scaleY(1.25); background: rgb(16 16 40 / 0.32); }
+.resize:focus-visible > i { outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent); outline-offset: 2px; }
+
 /* Legenda com amostras (pontos, quadradinhos e hachurado) */
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); }
 .legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -222,7 +242,7 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 
 @media (prefers-reduced-motion: reduce) {
   .liveDot::after, .chartLine, .chartNowRing, .dmCol > i { animation: none; }
-  .segThumb, .ringArc, .chevC, .chevL, .underline, .holdFill, .sbarTrack > span { transition: none; }
+  .segThumb, .ringArc, .chevC, .chevL, .underline, .holdFill, .sbarTrack > span, .resize > i, .resize::before { transition: none; }
   .hold[data-holding="true"] .holdFill { transition: none; }
 }
 :global(html[data-reduce-motion="1"]) :is(.underline, .holdFill, .hold[data-holding="true"] .holdFill) { transition: none; }

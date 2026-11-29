@@ -97,7 +97,9 @@ import {
 } from "@/components/huge-icons";
 import { EmptyState } from "@/components/empty-state";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
-import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal, Keyboard as KeyboardIcon, Menu } from "lucide-react";
+import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal, Keyboard as KeyboardIcon, Menu, Hourglass, Timer, MessageSquare, Headset, Tag, ArrowRight } from "lucide-react";
+import { AvatarStack, IconTile, LivePill, ResizeHandle, RowChevron, SegmentedIndicator, StatusDot, useSlidingUnderline, VivoStrip, type StatusTone, type VivoStatItem } from "@/components/lite/vivo";
+import { brokersInConversationNow, medianResponseMs, splitDuration, waitingSince } from "./conversation-pulse";
 import { startAutoSaleFromConversationAction } from "@/features/auto-sale/actions";
 import { isAutoSaleTemperature } from "@/features/auto-sale/eligibility";
 import {
@@ -229,6 +231,23 @@ type ViewFilter = "all" | "awaiting" | "unowned" | "acquisition" | "qualified" |
 export function isAwaitingReply(conversation: Pick<ConversationItem, "latestMessage">) {
   const direction = conversation.latestMessage?.direction;
   return direction === "incoming" || direction === "inbound";
+}
+
+/** Largura da lista no computador largo (Conversas vivo): 360px por padrão, entre 300 e 480, guardada no navegador. */
+const LIST_WIDTH_DEFAULT = 360;
+const LIST_WIDTH_MIN = 300;
+const LIST_WIDTH_MAX = 480;
+const LIST_WIDTH_KEY = "ancorahub:conversas:list-width";
+
+/** Relógio de minuto para os números vivos; nulo no servidor e no primeiro desenho (sem divergência de hidratação). */
+function useMinuteClock() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
 }
 
 // Signals are coalesced before asking the incremental endpoint; no signal refreshes the full page.
@@ -586,6 +605,23 @@ export function ConversationsWorkspace({
     { value: "human_active", label: "Atendimento Humano", count: conversations.filter((c) => c.aiConversation?.status === "HUMAN_ACTIVE" || c.aiConversation?.status === "WAITING_HUMAN").length },
   ];
 
+  // Conversas vivo (29/11/2026): pulso da lista, sublinhado das abas e a largura da lista (arrastável a partir de 1280px).
+  const now = useMinuteClock();
+  const brokersNow = useMemo(() => (now === null ? [] : brokersInConversationNow(conversations, now)), [conversations, now]);
+  const listTabs = useSlidingUnderline(filter);
+  const [listWidth, setListWidth] = useState(LIST_WIDTH_DEFAULT);
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(LIST_WIDTH_KEY));
+      if (Number.isFinite(saved) && saved >= LIST_WIDTH_MIN && saved <= LIST_WIDTH_MAX) setListWidth(saved);
+    } catch {
+      // Sem armazenamento (janela privada): fica a largura padrão.
+    }
+  }, []);
+  const saveListWidth = (width: number) => {
+    try { window.localStorage.setItem(LIST_WIDTH_KEY, String(width)); } catch { /* fica só nesta visita */ }
+  };
+
   const filterContent = (
     <>
       <h2 className="sr-only">Filtros dos atendimentos</h2>
@@ -760,6 +796,7 @@ export function ConversationsWorkspace({
         data-lite={directorSkinEnabled ? undefined : "panes"}
         data-conversations-part={directorSkinEnabled ? "panes" : undefined}
         data-profile-open={directorSkinEnabled ? String(profileVisible) : undefined}
+        style={directorSkinEnabled ? ({ "--conv-list-w": `${listWidth}px` } as React.CSSProperties) : undefined}
         className={cn(
           "grid min-h-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[minmax(16rem,0.68fr)_minmax(0,1.65fr)]",
           profileVisible && "lg:grid-cols-[minmax(16rem,0.68fr)_minmax(0,1.65fr)_20rem]",
@@ -769,8 +806,19 @@ export function ConversationsWorkspace({
           aria-label="Lista de atendimentos"
           data-lite={directorSkinEnabled ? undefined : "pane"}
           data-conversations-part={directorSkinEnabled ? "pane" : undefined}
-          className={cn("flex min-h-0 flex-col border-r border-border bg-card", mobileView === "chat" && selected && "max-lg:hidden")}
+          className={cn(directorSkinEnabled && "relative", "flex min-h-0 flex-col border-r border-border bg-card", mobileView === "chat" && selected && "max-lg:hidden")}
         >
+          {directorSkinEnabled ? (
+            <ResizeHandle
+              className={ww.resizeWide}
+              label="Largura da lista de conversas"
+              value={listWidth}
+              min={LIST_WIDTH_MIN}
+              max={LIST_WIDTH_MAX}
+              onChange={setListWidth}
+              onCommit={saveListWidth}
+            />
+          ) : null}
           {directorSkinEnabled ? (
             // Topo da lista copiado do artifact (27/11/2026): título, visões, busca e abas que rolam.
             <div className={ww.ww}>
@@ -783,14 +831,31 @@ export function ConversationsWorkspace({
                   <KeyboardIcon aria-hidden="true" />
                 </button>
               </div>
+              {/* Pulso da lista (Conversas vivo, 29/11/2026): a lista se atualiza sozinha; a pilha é quem conversou nos últimos 15 min. */}
+              <div className={ww.pulse}>
+                <LivePill />
+                {brokersNow.length ? (
+                  <>
+                    <AvatarStack names={brokersNow} size="sm" />
+                    <span className={ww.num} title="Corretores com conversa que teve mensagem nos últimos 15 minutos">
+                      {brokersNow.length} {brokersNow.length === 1 ? "corretor" : "corretores"} em conversa agora
+                    </span>
+                  </>
+                ) : null}
+              </div>
               {canSeeBrokerTab ? (
                 <div className={ww.views}>
-                  <nav className={ww.seg} aria-label="Ver conversas de">
-                    <Link className={ww.segbtn} href="/conversas" aria-current={currentTab === "leads" ? "page" : undefined}>Leads</Link>
-                    <Link className={ww.segbtn} href="/conversas?tab=distribuidos" aria-current={currentTab === "distribuidos" ? "page" : undefined}>Distribuídos</Link>
-                    <Link className={ww.segbtn} href="/conversas?tab=corretores" aria-label="Corretores: conversas pelo número da empresa">Corretores</Link>
-                    {coexLabel ? <Link className={ww.segbtn} href="/conversas?tab=coex" aria-current={currentTab === "coex" ? "page" : undefined} aria-label={coexLabel} title={coexLabel}>Coex</Link> : null}
-                  </nav>
+                  <SegmentedIndicator
+                    label="Ver conversas de"
+                    className={ww.segVivo}
+                    active={currentTab}
+                    options={[
+                      { value: "leads", label: "Leads", href: "/conversas" },
+                      { value: "distribuidos", label: "Distribuídos", href: "/conversas?tab=distribuidos" },
+                      { value: "corretores", label: "Corretores", href: "/conversas?tab=corretores" },
+                      ...(coexLabel ? [{ value: "coex", label: <span title={coexLabel}>Coex</span>, href: "/conversas?tab=coex" }] : []),
+                    ]}
+                  />
                 </div>
               ) : null}
               <div className={ww.searchWrap}>
@@ -801,15 +866,16 @@ export function ConversationsWorkspace({
                   <kbd className={ww.kbd} aria-hidden="true">/</kbd>
                 </label>
               </div>
-              <div className={ww.chips} role="group" aria-label="Filtrar a lista">
+              <div ref={listTabs.listRef} className={ww.tabs} role="group" aria-label="Filtrar a lista">
                 {(role === "broker" ? (["all", "awaiting", "unowned"] as const) : (["all", "awaiting", "unowned", "acquisition"] as const)).map((value) => {
                   const option = statusFilters.find((item) => item.value === value)!;
                   return (
-                    <button key={value} type="button" className={ww.chip} aria-pressed={filter === value} onClick={() => setFilter(value)}>
-                      {option.label} <span className={ww.chipcount}>{option.count}</span>
+                    <button key={value} type="button" className={ww.tab} aria-pressed={filter === value} onClick={() => setFilter(value)} title={value === "acquisition" ? option.label : undefined}>
+                      {value === "acquisition" ? "Aquisição" : option.label} <span className={ww.chipcount}>{option.count}</span>
                     </button>
                   );
                 })}
+                <span ref={listTabs.barRef} className={listTabs.barClassName} aria-hidden="true" />
               </div>
               {query.trim() ? (
                 <p className={ww.searchNote} role="status">
@@ -850,7 +916,7 @@ export function ConversationsWorkspace({
                   transition={{ duration: 0.24, delay: index * 0.02, ease: LITE_EASE }}
                 >
                   {directorSkinEnabled ? (
-                    <WwRow active={conversation.id === selected?.id} conversation={conversation} onClick={() => selectConversation(conversation.id)} />
+                    <WwRow active={conversation.id === selected?.id} conversation={conversation} now={now} onClick={() => selectConversation(conversation.id)} />
                   ) : <ConversationRow
                     viewerRole={role}
                     directorSkinEnabled={directorSkinEnabled}
@@ -3094,6 +3160,16 @@ function formatMessageDateTime(value: string) {
   return isToday ? formatTime(value) : new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
+/** "12 nov" (faixa viva da ficha). */
+function formatShortDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "o início";
+  const parts = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).formatToParts(date);
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = (parts.find((part) => part.type === "month")?.value ?? "").replace(".", "");
+  return `${day} ${month}`.trim();
+}
+
 function formatRelative(value: string) {
   const date = new Date(value);
   const diff = Date.now() - date.getTime();
@@ -3145,12 +3221,24 @@ function LeadNotesSection({ leadId, initialNote }: { leadId: string; initialNote
  * Marcação copiada 1:1 do artifact "Conversas da gestão no estilo WhatsApp Web" para o Lite: linha da lista e
  * conversa. Os dados e as ações são os mesmos da tela antiga.
  */
-function WwRow({ active, conversation, onClick }: { active: boolean; conversation: ConversationItem; onClick: () => void }) {
+/** Etapa com ponto (Conversas vivo): Convertido em verde, Perdido em vermelho, em andamento em azul, o resto neutro. */
+function stageTone(status: string): StatusTone {
+  if (status === "converted") return "success";
+  if (status === "lost") return "danger";
+  if (["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"].includes(status)) return "info";
+  return "neutral";
+}
+
+function WwRow({ active, conversation, onClick, now }: { active: boolean; conversation: ConversationItem; onClick: () => void; now: number | null }) {
   const outgoing = conversation.latestMessage?.direction === "outgoing" || conversation.latestMessage?.direction === "outbound";
   const preview = conversation.latestMessage?.body ?? "Nenhuma mensagem sincronizada.";
   const broker = brokerDisplayName(conversation.corretorNome);
   const hasHistory = (conversation.messageCount ?? conversation.messages.length) > 0;
   const owner = conversation.corretorId ? `com ${broker ?? "corretor"}` : hasHistory ? "Sem dono" : "Aguardando histórico";
+  // Última mensagem do cliente há menos de 24 h: o horário vira o tempo de espera, em âmbar ("12 min", "3 h").
+  // Espera mais antiga volta à data, para a lista não virar uma coluna inteira de âmbar.
+  const waitingAt = now !== null && conversation.latestMessage && isAwaitingReply(conversation) ? new Date(conversation.latestMessage.sentAt).getTime() : NaN;
+  const waiting = Number.isFinite(waitingAt) && now !== null && now - waitingAt < 24 * 3_600_000 ? splitDuration(now - waitingAt) : null;
   return (
     <button type="button" className={ww.row} aria-current={active ? "true" : undefined} onClick={onClick} aria-label={`Abrir conversa com ${conversation.nome}`}>
       <span className={ww.avatar}>
@@ -3162,16 +3250,21 @@ function WwRow({ active, conversation, onClick }: { active: boolean; conversatio
       <span className={ww.rowText}>
         <span className={ww.rowLine}>
           <span className={ww.rowName}>{conversation.nome}</span>
-          <span className={ww.rowTime}>{formatRelative(conversation.latestMessage?.sentAt ?? conversation.stageEnteredAt)}</span>
+          {waiting ? (
+            <span className={cn(ww.rowTime, ww.rowWait)} title="Esperando resposta">{waiting.value} {waiting.unit}</span>
+          ) : (
+            <span className={ww.rowTime}>{formatRelative(conversation.latestMessage?.sentAt ?? conversation.stageEnteredAt)}</span>
+          )}
         </span>
         <span className={ww.rowLine}>
           <span className={ww.rowPreview}>{outgoing ? "Você: " : ""}{preview}</span>
         </span>
         <span className={ww.rowMeta}>
-          <span className={ww.stage}>{getConversationStatusLabel(conversation.status, conversation.qualificationStatus)}</span>
+          <StatusDot tone={stageTone(conversation.status)} className={ww.stageDot}>{getConversationStatusLabel(conversation.status, conversation.qualificationStatus)}</StatusDot>
           <span className={ww.owner}>{owner}</span>
         </span>
       </span>
+      <RowChevron className={ww.rowChev} />
     </button>
   );
 }
@@ -3265,6 +3358,24 @@ function WwProfile({ client, viewerRole, tagsSlot }: { client: ConversationItem;
   const ai = client.aiConversation;
   // Qualificação manual de volta ao perfil (27/11/2026): qualifica, classifica ou desqualifica sem esperar a IA.
   const [qualifyOpen, setQualifyOpen] = useState(false);
+  // Números vivos da conversa aberta (Conversas vivo, 29/11/2026): só o que o histórico carregado mostra.
+  const now = useMinuteClock();
+  const pulse = useMemo(() => {
+    const since = waitingSince(client.messages);
+    const response = medianResponseMs(client.messages);
+    const total = client.messageCount ?? client.messages.filter((message) => !message.transition).length;
+    const items: VivoStatItem[] = [];
+    if (since !== null && now !== null) {
+      const wait = splitDuration(now - since);
+      items.push({ label: "Esperando há", value: wait.value, unit: wait.unit, detail: "última foi do cliente", tone: "amber", icon: <Hourglass />, valueTone: "warning" });
+    }
+    if (response !== null) {
+      const time = splitDuration(response);
+      items.push({ label: "Tempo de resposta", value: time.value, unit: time.unit, detail: "mediana na conversa", tone: "blue", icon: <Timer /> });
+    }
+    items.push({ label: "Mensagens", value: total.toLocaleString("pt-BR"), detail: `desde ${formatShortDate(client.createdAt)}`, tone: "violet", icon: <MessageSquare /> });
+    return items;
+  }, [client.messages, client.messageCount, client.createdAt, now]);
   return (
     <div className={cn(ww.ww, ww.profile)}>
       <div className={cn(ww.card, ww.idCard)}>
@@ -3273,9 +3384,10 @@ function WwProfile({ client, viewerRole, tagsSlot }: { client: ConversationItem;
         <p className={cn(ww.idCardPhone, ww.num)}>{client.telefone}</p>
         <Link className={ww.pillQuiet} href={`/leads/${client.id}`}>Abrir lead completo</Link>
       </div>
+      <VivoStrip size="sm" label="Números da conversa" items={pulse} className={ww.pulseStrip} />
       <div className={cn(ww.card, ww.cardBody)}>
-        <p className={ww.cardTitle}>Atendimento</p>
-        <div className={ww.kv}><span>Etapa</span><span>{getConversationStatusLabel(client.status, client.qualificationStatus)}</span></div>
+        <p className={ww.cardTitle}><IconTile tone="blue" size="sm"><Headset /></IconTile>Atendimento</p>
+        <div className={ww.kv}><span>Etapa</span><span><StatusDot tone={stageTone(client.status)}>{getConversationStatusLabel(client.status, client.qualificationStatus)}</StatusDot></span></div>
         <div className={ww.kv}><span>Corretor</span><span>{client.corretorId && broker ? <BrokerProfileLink brokerId={client.corretorId} name={broker} viewerRole={viewerRole} /> : "Sem dono"}</span></div>
         {client.branchName ? <div className={ww.kv}><span>Unidade</span><span>{client.branchName}</span></div> : null}
         <div className={ww.kv}><span>Fila</span><span>{client.queueName ?? "Sem fila"}</span></div>
@@ -3286,12 +3398,12 @@ function WwProfile({ client, viewerRole, tagsSlot }: { client: ConversationItem;
       </div>
       {tagsSlot ? (
         <div className={cn(ww.card, ww.cardBody)}>
-          <p className={ww.cardTitle}>Tags</p>
+          <p className={ww.cardTitle}><IconTile tone="pink" size="sm"><Tag /></IconTile>Tags</p>
           {tagsSlot}
         </div>
       ) : null}
       <div className={cn(ww.card, ww.cardBody)}>
-        <p className={ww.cardTitle}>Qualificação</p>
+        <p className={ww.cardTitle}><IconTile tone="violet" size="sm"><Sparkles /></IconTile>Qualificação</p>
         {client.planName ? <div className={ww.kv}><span>Plano</span><span>{client.planName}</span></div> : null}
         {client.carrierName ? <div className={ww.kv}><span>Operadora</span><span>{client.carrierName}</span></div> : null}
         <div className={ww.kv}><span>Atendente Virtual</span><span>{ai ? WW_AI_STATUS[ai.status] ?? "Conversando agora" : "Ainda não falou"}</span></div>
@@ -3301,7 +3413,7 @@ function WwProfile({ client, viewerRole, tagsSlot }: { client: ConversationItem;
         <ManualQualificationDialog open={qualifyOpen} onOpenChange={setQualifyOpen} leadId={client.id} leadName={client.nome} />
       </div>
       <div className={cn(ww.card, ww.cardBody)}>
-        <p className={ww.cardTitle}>Próxima ação</p>
+        <p className={ww.cardTitle}><IconTile tone="amber" size="sm"><ArrowRight /></IconTile>Próxima ação</p>
         <Link className={ww.cardLink} href={`/leads/${client.id}`}>Ver tarefas e documentos</Link>
       </div>
       <div className={cn(ww.card, ww.cardBody, ww.notes)}>
