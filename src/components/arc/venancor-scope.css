@@ -254,3 +254,9 @@ html[data-drag-scrolling="true"], html[data-drag-scrolling="true"] * { cursor: g
   html[data-gestao-zoom] .max-h-app { max-height: calc(var(--app-dvh, 100dvh) / 0.8); }
   html[data-gestao-zoom] [data-slot="app-scroll-frame"][data-skin="diretor"].arc-venancor { height: calc(var(--app-dvh, 100dvh) / 0.8); }
 }
+
+/* Alinhamento do conteúdo das páginas da gestão (28/11/2026): com o painel do menu aberto o conteúdo fica à esquerda,
+   32px depois dele; com o menu recolhido (só o rail) fica centralizado no espaço restante. As molduras das páginas
+   leem `--content-mi` em `margin-inline`. */
+[data-slot="sidebar-wrapper"] { --content-mi: 0 auto; }
+[data-slot="sidebar-wrapper"]:has([data-collapsible="icon"]) { --content-mi: auto; }

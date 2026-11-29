@@ -31,7 +31,7 @@
 
 /* Página */
 /* Alinhado à esquerda, logo depois do menu, com o título na altura do nome da empresa (28/11/2026). */
-.page { width: 100%; max-width: 1240px; margin: 0 !important; padding: 12px 32px 120px !important; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.page { width: 100%; max-width: 1240px; margin-block: 0 !important; margin-inline: var(--content-mi, 0 auto) !important; padding: 12px 32px 120px !important; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .page > *, .brokers > * { flex-shrink: 0; }
 .head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .headText { display: flex; flex-direction: column; gap: 6px; }

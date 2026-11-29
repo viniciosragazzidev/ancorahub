@@ -5,7 +5,7 @@
  */
 /* A regra global do `main` no Lite (1328px, outro respiro) perdia para o artifact: os valores dele ganham. */
 /* Alinhado à esquerda, logo depois do menu, com o título na altura do nome da empresa (28/11/2026). */
-.page { width: 100%; max-width: 1240px !important; margin: 0 !important; padding: 12px 32px 120px !important; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.page { width: 100%; max-width: 1240px !important; margin-block: 0 !important; margin-inline: var(--content-mi, 0 auto) !important; padding: 12px 32px 120px !important; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .page > * { flex-shrink: 0; min-width: 0; }
 
 .back {

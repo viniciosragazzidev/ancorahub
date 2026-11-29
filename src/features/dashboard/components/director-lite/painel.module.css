@@ -58,7 +58,7 @@
 
 /* Página */
 .main { padding: 40px 40px 64px; }
-.column { max-width: 1040px; margin: 0; /* alinhado à esquerda (28/11/2026) */ display: flex; flex-direction: column; gap: 24px; }
+.column { max-width: 1040px; margin: 0; margin-inline: var(--content-mi, 0 auto); /* esquerda com o menu aberto, centralizado com ele recolhido (28/11/2026) */ display: flex; flex-direction: column; gap: 24px; }
 
 /* Abas */
 .views { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 9999px; background: var(--p-surface-muted); border: 1px solid var(--p-border); align-self: flex-start; }
