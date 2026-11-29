@@ -1,8 +1,7 @@
-import { StatCard } from "@/components/dashboard/metric-card";
 import { getIncentiveCampaigns } from "@/features/erp/incentives";
 import { INCENTIVE_STATUSES, INCENTIVE_STATUS_LABELS } from "@/features/erp/incentive-core";
 import { IncentivesWorkspace } from "@/features/erp/components/incentives-workspace";
-import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
 import { ErpPage } from "@/features/erp/ui/erp-page";
 
 type SearchParams = { status?: string; q?: string; page?: string };
@@ -20,10 +19,10 @@ export default async function IncentiveCampaignsPage({ searchParams }: { searchP
   </ErpHeaderActions>;
   return <ErpPage pathname="/campanhas-incentivo" breadcrumb="Operação ERP" title="Incentivos" actions={actions}>
     <ErpStats>
-      <StatCard label="Vigentes" value={data.summary.running.toLocaleString("pt-BR")} sublabel="aprovadas e no período" />
-      <StatCard label="Aguardando aprovação" value={data.summary.awaitingApproval.toLocaleString("pt-BR")} sublabel="rascunhos" />
-      <StatCard label="Aguardando apuração final" value={data.summary.awaitingFinal.toLocaleString("pt-BR")} sublabel="período encerrado" />
-      <StatCard label="Encerradas" value={data.summary.closed.toLocaleString("pt-BR")} sublabel="com apuração final" />
+      <ErpStat label="Vigentes" value={data.summary.running.toLocaleString("pt-BR")} sublabel="aprovadas e no período" />
+      <ErpStat label="Aguardando aprovação" value={data.summary.awaitingApproval.toLocaleString("pt-BR")} sublabel="rascunhos" />
+      <ErpStat label="Aguardando apuração final" value={data.summary.awaitingFinal.toLocaleString("pt-BR")} sublabel="período encerrado" />
+      <ErpStat label="Encerradas" value={data.summary.closed.toLocaleString("pt-BR")} sublabel="com apuração final" />
     </ErpStats>
     <ErpToolbar>
       <ErpSearch label="Buscar campanha" placeholder="Buscar campanha pelo nome" value={data.filters.q} />

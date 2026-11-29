@@ -4,9 +4,8 @@
  * Prévia do molde do Financeiro e da Operação ERP no Lite (28/11/2026): a mesma moldura e as mesmas peças que o
  * `ErpPage` usa no diretor, com lançamentos de exemplo. `/dev/diretor-shell-real?tela=financeiro`.
  */
-import { StatCard } from "@/components/dashboard/metric-card";
 import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
-import { ErpCell, ErpHeaderActions, ErpHelp, ErpList, ErpMonthFilter, ErpPrimaryAction, ErpRowMenu, ErpSearch, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter, type ErpColumn } from "@/features/erp/ui/erp-kit";
+import { ErpCell, ErpHeaderActions, ErpHelp, ErpList, ErpMonthFilter, ErpPrimaryAction, ErpRowMenu, ErpSearch, ErpStat, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter, type ErpColumn } from "@/features/erp/ui/erp-kit";
 import { ErpSkinProvider } from "@/features/erp/ui/skin-context";
 
 type Row = { id: string; description: string; ref: string; person: string; kind: string; competence: string; amount: string; status: { label: string; tone: "neutral" | "success" | "warning" | "info" } };
@@ -38,10 +37,10 @@ export function ErpShellScreen() {
     <ErpSkinProvider skin="lite">
       <ComercialPage title="Lançamentos" summary="5 lançamentos em novembro" actions={actions}>
         <ErpStats>
-          <StatCard label="A receber" value="R$ 48.210,00" sublabel="recebíveis em aberto" />
-          <StatCard label="A pagar" value="R$ 9.640,00" sublabel="comissões, despesas e adiantamentos" />
-          <StatCard label="Liquidado" value="R$ 31.075,00" sublabel="movimentos confirmados" />
-          <StatCard label="A conferir" value="3" sublabel="aguardando outra pessoa" />
+          <ErpStat label="A receber" value="R$ 48.210,00" sublabel="recebíveis em aberto" />
+          <ErpStat label="A pagar" value="R$ 9.640,00" sublabel="comissões, despesas e adiantamentos" />
+          <ErpStat label="Liquidado" value="R$ 31.075,00" sublabel="movimentos confirmados" />
+          <ErpStat label="A conferir" value="3" sublabel="aguardando outra pessoa" />
         </ErpStats>
         <ErpToolbar>
           <ErpSearch label="Buscar lançamento" placeholder="Buscar descrição, referência ou pessoa" value="" />

@@ -31,7 +31,7 @@ describe("clientes Lite", () => {
     clients[11] = client(12, { name: "Nazareth Pereira", brokerName: null, branchName: null });
     render(<ClientesLite clients={clients} metrics={metrics} period={30} branches={branches} />);
     const strip = within(screen.getByRole("region", { name: "Resumo" }));
-    expect(strip.getByText("Clientes").nextElementSibling).toHaveTextContent("12");
+    expect(strip.getByText("Clientes").parentElement?.nextElementSibling).toHaveTextContent("12");
     const table = () => screen.getByRole("table", { name: "Carteira de clientes ativos" });
     expect(within(table()).getAllByRole("row")).toHaveLength(11);
     fireEvent.click(screen.getByRole("button", { name: "Próxima página" }));
@@ -64,6 +64,6 @@ describe("clientes Lite", () => {
   it("taxa \"0,0\" não quebra os números", () => {
     render(<ClientesLite clients={[client(1)]} metrics={{ ...metrics, conversionRate: "0,0" }} period={30} branches={[]} />);
     const strip = within(screen.getByRole("region", { name: "Resumo" }));
-    expect(strip.getByText("Conversão").nextElementSibling).toHaveTextContent("0,0%");
+    expect(strip.getByText("Conversão").parentElement?.nextElementSibling).toHaveTextContent("0,0%");
   });
 });

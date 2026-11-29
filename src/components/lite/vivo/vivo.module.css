@@ -110,6 +110,40 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 .dmLabels > span { font-size: 12px; text-align: center; color: var(--text-muted); }
 .dmLabels > span[data-now="true"] { color: var(--tone-ink); font-weight: 500; }
 
+.dmLabels > span[data-hide="true"] { visibility: hidden; }
+
+/* Faixa viva (artifact "Comercial vivo", 29/11/2026): um cartão, divisórias finas, um tom por número. */
+.strip { --vivo-line: rgb(16 16 40 / 0.08); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--surface, #fff); border: 1px solid var(--vivo-line); border-radius: 24px; min-width: 0; }
+.vstat { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.vstat + .vstat { border-left: 1px solid var(--vivo-line); }
+.strip > .vstat[data-auto]:nth-child(4n + 1) { --tone: var(--cat-blue); --tone-soft: var(--cat-blue-soft); --tone-ink: var(--cat-blue-ink); }
+.strip > .vstat[data-auto]:nth-child(4n + 2) { --tone: var(--cat-violet); --tone-soft: var(--cat-violet-soft); --tone-ink: var(--cat-violet-ink); }
+.strip > .vstat[data-auto]:nth-child(4n + 3) { --tone: var(--cat-teal); --tone-soft: var(--cat-teal-soft); --tone-ink: var(--cat-teal-ink); }
+.strip > .vstat[data-auto]:nth-child(4n + 4) { --tone: var(--cat-amber); --tone-soft: var(--cat-amber-soft); --tone-ink: var(--cat-amber-ink); }
+.vstatHead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vstatLabel { margin: 0; min-width: 0; font-size: 14px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vstatValue { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; min-width: 0; }
+.vstatValue strong { font-size: 32px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
+.vstatUnit { font-size: 14px; color: var(--text-secondary); }
+.vstatNote { margin: 0; font-size: 12px; color: var(--text-muted); }
+
+/* Situação com ponto */
+.sdot { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--surface-muted); color: var(--text-secondary); }
+.sdot::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 9999px; background: currentColor; }
+.sdot[data-tone="success"] { background: color-mix(in oklab, var(--success) 10%, white); color: var(--success); }
+.sdot[data-tone="warning"] { background: color-mix(in oklab, var(--warning) 10%, white); color: var(--warning); }
+.sdot[data-tone="danger"] { background: color-mix(in oklab, var(--danger) 10%, white); color: var(--danger); }
+.sdot[data-tone="info"] { background: var(--cat-blue-soft); color: var(--cat-blue-ink); }
+
+/* Segurar para confirmar (estudo "Hold to confirm", Juan Di Nella, MIT) */
+.hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; }
+.holdFill { position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / 0.18); transform: scaleX(0); transform-origin: left; transition: transform 200ms ease-out; pointer-events: none; }
+.hold[data-holding="true"] .holdFill { transform: scaleX(1); transition: transform var(--hold-ms, 1000ms) linear; }
+.holdLabel { position: relative; }
+
+/* Sublinhado que desliza entre abas */
+.underline { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; border-radius: 9999px; background: var(--foreground, #0b0b12); opacity: 0; pointer-events: none; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), width 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+
 /* Legenda com amostras (pontos, quadradinhos e hachurado) */
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); }
 .legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -124,12 +158,29 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
   .dm { gap: 4px; }
   .dmLabels { gap: 4px; }
   .dmLabels > span:nth-child(even) { visibility: hidden; }
+  /* Com 30 colunas o rótulo vem de 5 em 5 (data-hide); "hoje" aparece sempre. */
+  .dmLabels > span[data-hide]:not([data-hide="true"]), .dmLabels:has(> span[data-hide]) > span:not([data-hide="true"]) { visibility: visible; }
+  .dmLabels > span[data-now="true"] { visibility: visible; }
+  .strip { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vstat { padding: 16px; gap: 8px; }
+  .vstat + .vstat { border-left: 0; }
+  .strip > .vstat:nth-child(even) { border-left: 1px solid var(--vivo-line); }
+  .strip > .vstat:nth-child(n + 3) { border-top: 1px solid var(--vivo-line); }
+  .vstatHead { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .vstatHead .tile { width: 28px; height: 28px; border-radius: 9px; }
+  .vstatHead .tile svg { width: 14px; height: 14px; }
+  .vstatLabel { font-size: 12px; white-space: normal; }
+  .vstatValue strong { font-size: 22px; }
+  .vstatUnit { font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .liveDot::after, .chartLine, .chartNowRing, .dmCol > i { animation: none; }
-  .segThumb, .ringArc, .chevC, .chevL { transition: none; }
+  .segThumb, .ringArc, .chevC, .chevL, .underline, .holdFill { transition: none; }
+  .hold[data-holding="true"] .holdFill { transition: none; }
 }
+:global(html[data-reduce-motion="1"]) :is(.underline, .holdFill, .hold[data-holding="true"] .holdFill) { transition: none; }
+:global(html[data-interface-motion="off"]) :is(.underline, .holdFill, .hold[data-holding="true"] .holdFill) { transition: none; }
 :global(html[data-reduce-motion="1"]) :is(.chartLine, .chartNowRing, .dmCol > i) { animation: none; }
 :global(html[data-reduce-motion="1"]) .liveDot::after { animation: none; }
 :global(html[data-reduce-motion="1"]) :is(.segThumb, .ringArc, .chevC, .chevL) { transition: none; }

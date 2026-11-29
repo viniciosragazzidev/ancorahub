@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { CaptainBanner, type CaptainBannerArt } from "@/components/lite/banner/captain-banner";
 import { formatCents, type FinancialKind } from "../contracts";
 import type { getFinancialEntries, getFinanceSelectors } from "../finance";
 import { ErpPage } from "../ui/erp-page";
-import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpPrimaryAction, ErpSearch, ErpStats, ErpToolbar, ErpUrlFilter } from "../ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "../ui/erp-kit";
 import { ENTRY_STATUS_OPTIONS } from "./ledger-filters";
 import { FinanceLedger } from "./finance-workspace";
 import hero from "./finance-hero.module.css";
@@ -105,7 +104,7 @@ export function FinanceLedgerPage({ pathname, title, data, branches, focus, defa
   </ErpHeaderActions>;
   return <ErpPage pathname={pathname} breadcrumb="Financeiro" title={title} actions={actions}>
     {data.agency
-      ? <ErpStats>{tiles(data, focus).map((tile) => <StatCard key={tile.label} label={tile.label} value={tile.value} sublabel={tile.hint} />)}</ErpStats>
+      ? <ErpStats>{tiles(data, focus).map((tile) => <ErpStat key={tile.label} label={tile.label} value={tile.value} sublabel={tile.hint} />)}</ErpStats>
       : <><BrokerFinanceHero data={data} /><BrokerFinanceBanner data={data} /></>}
     <ErpToolbar>
       <ErpSearch label="Buscar lançamento" placeholder={data.agency ? "Buscar descrição, referência ou pessoa" : "Buscar cliente ou referência"} value={data.filters.q} />

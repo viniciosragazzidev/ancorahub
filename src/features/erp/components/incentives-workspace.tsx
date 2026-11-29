@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/select";
@@ -17,7 +16,7 @@ import {
   saveIncentiveCampaignAction, type IncentiveCampaignData,
 } from "../incentive-actions";
 import type { getIncentiveCampaigns } from "../incentives";
-import { ErpCell, ErpList, ErpStats, ErpNote, ErpPager, ErpPanel, ErpRowMenu, ErpSection, ErpSettingsMenu, ErpStatus, useUrlPanel, type ErpColumn, type ErpMenuItem, type ErpTone } from "../ui/erp-kit";
+import { ErpCell, ErpList, ErpStat, ErpStats, ErpNote, ErpPager, ErpPanel, ErpRowMenu, ErpSection, ErpSettingsMenu, ErpStatus, useUrlPanel, type ErpColumn, type ErpMenuItem, type ErpTone } from "../ui/erp-kit";
 import { formatDay, formatInstant } from "../ui/format";
 
 type ListData = Awaited<ReturnType<typeof getIncentiveCampaigns>>;
@@ -461,10 +460,10 @@ export function IncentiveCampaignDetail({ data }: { data: DetailData }) {
   const { campaign } = data;
   return <>
     <ErpStats>
-      <StatCard label="Situação" value={statusLabel(campaign.status, campaign.startsOn, campaign.endsOn, data.today)} sublabel={INCENTIVE_METRIC_LABELS[campaign.metric]} />
-      <StatCard label="Período" value={`${day(campaign.startsOn)} a ${day(campaign.endsOn)}`} sublabel="horário de Brasília" />
-      <StatCard label="Participantes no ranking" value={(latest?.ranking.length ?? 0).toLocaleString("pt-BR")} sublabel={viewer ? `Sua posição: ${viewer.position}º` : "pela apuração mais recente"} />
-      <StatCard label="Última apuração" value={latest ? kindLabel(latest.kind) : "Sem apuração"} sublabel={latest ? dateTime(latest.createdAt) : "aparece depois da primeira apuração"} />
+      <ErpStat label="Situação" value={statusLabel(campaign.status, campaign.startsOn, campaign.endsOn, data.today)} sublabel={INCENTIVE_METRIC_LABELS[campaign.metric]} />
+      <ErpStat label="Período" value={`${day(campaign.startsOn)} a ${day(campaign.endsOn)}`} sublabel="horário de Brasília" />
+      <ErpStat label="Participantes no ranking" value={(latest?.ranking.length ?? 0).toLocaleString("pt-BR")} sublabel={viewer ? `Sua posição: ${viewer.position}º` : "pela apuração mais recente"} />
+      <ErpStat label="Última apuração" value={latest ? kindLabel(latest.kind) : "Sem apuração"} sublabel={latest ? dateTime(latest.createdAt) : "aparece depois da primeira apuração"} />
     </ErpStats>
     <ErpSection title="Regulamento" description={`Versão ${data.campaign.version} do regulamento`}>
       <RegulationDetails data={data} />

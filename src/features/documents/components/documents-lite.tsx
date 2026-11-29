@@ -18,6 +18,7 @@ import { CheckCircle2, ExternalLink, RefreshCw, Search, Trash2, XCircle } from "
 
 import { LiteBulkBar, LiteConfirmDialog, LiteFilterChips, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
+import { VivoStrip } from "@/components/lite/vivo";
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
 import form from "@/components/lite/page/lite-form.module.css";
 import { liteDateFormatter } from "@/components/lite/format/date";
@@ -293,21 +294,11 @@ export function DocumentsLite({ carriers, plans, initialRequirements, initialPen
         ) : null}
 
         <TabsContent value="queue" className={styles.panel}>
-          <div className={page.stats} role="group" aria-label="Resumo da fila">
-            <div className={page.stat}>
-              <span className={page.statLabel}>Aguardando aprovação</span>
-              <span className={page.statValue}>{counts.pending}</span>
-            </div>
-            <div className={page.stat}>
-              <span className={page.statLabel}>Pendente mais antigo</span>
-              <span className={page.statValue}>{oldestPending ? formatPendingAge(new Date(oldestPending.createdAt), now) : "Nenhum"}</span>
-              {oldestPending ? <span className={page.statHint} title={oldestPending.leadNome}>{oldestPending.leadNome}</span> : null}
-            </div>
-            <div className={page.stat}>
-              <span className={page.statLabel}>Rejeitados</span>
-              <span className={page.statValue}>{counts.rejected}</span>
-            </div>
-          </div>
+          <VivoStrip label="Resumo da fila" items={[
+            { label: "Aguardando aprovação", value: counts.pending, unit: counts.pending === 1 ? "documento" : "documentos", tone: "amber" },
+            { label: "Pendente mais antigo", value: oldestPending ? formatPendingAge(new Date(oldestPending.createdAt), now) : "Nenhum", detail: oldestPending?.leadNome, tone: "blue" },
+            { label: "Rejeitados", value: counts.rejected, unit: counts.rejected === 1 ? "documento" : "documentos", tone: "pink" },
+          ]} />
           <div className={page.toolbar}>
             <label className={page.search}>
               <Search aria-hidden="true" size={18} className={page.searchIcon} />
@@ -446,8 +437,9 @@ export function DocumentsLite({ carriers, plans, initialRequirements, initialPen
         open={deleting !== null}
         title="Excluir este requisito?"
         description={deleting ? `"${deleting.name}" deixa de ser pedido nos próximos atendimentos.` : undefined}
-        confirmLabel="Excluir requisito"
+        confirmLabel="Segure para excluir"
         tone="danger"
+        hold
         onConfirm={confirmDelete}
         onCancel={cancelDelete}
       />

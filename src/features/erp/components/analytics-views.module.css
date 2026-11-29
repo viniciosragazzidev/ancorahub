@@ -23,8 +23,8 @@
 
 .track {
   position: relative;
-  width: 64px;
-  height: 6px;
+  width: 96px;
+  height: 8px;
   flex: none;
   overflow: hidden;
   border-radius: 9999px;
@@ -35,7 +35,8 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: inherit;
-  background: var(--primary);
+  /* Comercial vivo (29/11/2026): a barra de meta usa a cor da área (violeta); atingida fica verde (status). */
+  background: var(--cat-violet, var(--primary));
 }
 
 .fill[data-done="true"] {

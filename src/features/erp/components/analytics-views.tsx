@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
 import { DsBarChart } from "@/components/ui/ds-bar-chart";
 import { DsSegmentedControl } from "@/components/ui/ds-segmented-control";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import page from "@/components/lite/page/lite-page.module.css";
 import {
-  ErpCell, ErpList, ErpMonthFilter, ErpPanel, ErpSection, ErpSettingsMenu, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter,
+  ErpCell, ErpList, ErpMonthFilter, ErpPanel, ErpSection, ErpSettingsMenu, ErpStat, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter,
   type ErpColumn, type ErpMenuItem, type ErpTone,
 } from "../ui/erp-kit";
 import { useErpSkin } from "../ui/skin-context";
@@ -170,10 +169,10 @@ export function ProductionView({ report }: { report: Production }) {
   const chart = report.rows.map((row) => ({ month: row.month, vendas: row.count, implantacoes: row.implanted }));
   return <>
     <ErpStats>
-      <StatCard label="Vendas" value={number(totals.count)} sublabel={`${number(totals.cancelled)} cancelada(s) fora do total`} />
-      <StatCard label="Valor vendido" value={visibility.values ? money(totals.cents) : NO_VALUES} sublabel="vendas ativas no período" />
-      <StatCard label="Implantações" value={number(totals.implanted)} sublabel="cobertura confirmada" />
-      <StatCard label="Recebido pela corretora" value={visibility.cash ? money(totals.cash) : NO_VALUES} sublabel="liquidações confirmadas" />
+      <ErpStat label="Vendas" value={number(totals.count)} sublabel={`${number(totals.cancelled)} cancelada(s) fora do total`} />
+      <ErpStat label="Valor vendido" value={visibility.values ? money(totals.cents) : NO_VALUES} sublabel="vendas ativas no período" />
+      <ErpStat label="Implantações" value={number(totals.implanted)} sublabel="cobertura confirmada" />
+      <ErpStat label="Recebido pela corretora" value={visibility.cash ? money(totals.cash) : NO_VALUES} sublabel="liquidações confirmadas" />
     </ErpStats>
     <PeriodToolbar current="producao" from={report.from} to={report.to} unit={report.unit} units={report.units} generatedAt={report.generatedAt} />
     {hasData ? <ErpSection title="Vendas e implantações por mês">
@@ -206,10 +205,10 @@ export function CarrierView({ report }: { report: Carriers }) {
   ];
   return <>
     <ErpStats>
-      <StatCard label="Vendas" value={number(totals.count)} sublabel={`${number(totals.cancelled)} cancelada(s) fora do total`} />
-      <StatCard label="Operadoras com venda" value={number(active.length)} sublabel="no período e escopo" />
-      <StatCard label="Maior participação" value={leader ? formatBasisPoints(leader.share) : "—"} sublabel={leader ? leader.name : "sem vendas no período"} />
-      <StatCard label="Valor vendido" value={visibility.values ? money(totals.cents) : NO_VALUES} sublabel="vendas ativas no período" />
+      <ErpStat label="Vendas" value={number(totals.count)} sublabel={`${number(totals.cancelled)} cancelada(s) fora do total`} />
+      <ErpStat label="Operadoras com venda" value={number(active.length)} sublabel="no período e escopo" />
+      <ErpStat label="Maior participação" value={leader ? formatBasisPoints(leader.share) : "—"} sublabel={leader ? leader.name : "sem vendas no período"} />
+      <ErpStat label="Valor vendido" value={visibility.values ? money(totals.cents) : NO_VALUES} sublabel="vendas ativas no período" />
     </ErpStats>
     <PeriodToolbar current="operadoras" from={report.from} to={report.to} unit={report.unit} units={report.units} generatedAt={report.generatedAt} />
     <ErpList title="Vendas por operadora" columns={columns} rows={report.rows} rowKey={(row) => row.carrierId ?? "none"}
@@ -244,10 +243,10 @@ export function GrowthView({ report }: { report: Growth }) {
   const chart = report.rows.map((row) => ({ month: row.month, atual: row.count, anterior: row.previousCount ?? 0 }));
   return <>
     <ErpStats>
-      <StatCard label="Vendas em 12 meses" value={number(totals.count)} sublabel={`Ano anterior: ${number(totals.previousCount)}`} />
-      <StatCard label="Variação das vendas" value={formatBasisPoints(totals.countYoy, true)} sublabel="contra os 12 meses anteriores" />
-      <StatCard label="Valor vendido em 12 meses" value={visibility.values ? money(totals.cents) : NO_VALUES} sublabel="vendas ativas" />
-      <StatCard label="Variação do valor" value={visibility.values ? formatBasisPoints(totals.centsYoy, true) : NO_VALUES} sublabel="contra os 12 meses anteriores" />
+      <ErpStat label="Vendas em 12 meses" value={number(totals.count)} sublabel={`Ano anterior: ${number(totals.previousCount)}`} />
+      <ErpStat label="Variação das vendas" value={formatBasisPoints(totals.countYoy, true)} sublabel="contra os 12 meses anteriores" />
+      <ErpStat label="Valor vendido em 12 meses" value={visibility.values ? money(totals.cents) : NO_VALUES} sublabel="vendas ativas" />
+      <ErpStat label="Variação do valor" value={visibility.values ? formatBasisPoints(totals.centsYoy, true) : NO_VALUES} sublabel="contra os 12 meses anteriores" />
     </ErpStats>
     <ErpToolbar>
       <AnalyticsTabs current="crescimento" />
@@ -281,10 +280,10 @@ export function DailyView({ report }: { report: Daily }) {
   const chart = report.rows.filter((row) => !row.future).map((row) => ({ day: row.day, vendas: row.count ?? 0, leads: row.leads ?? 0 }));
   return <>
     <ErpStats>
-      <StatCard label="Vendas no mês" value={number(totals.count)} sublabel={report.partial ? "mês em andamento" : "mês fechado"} />
-      <StatCard label="Leads recebidos" value={number(totals.leads)} sublabel="pela data de entrada" />
-      <StatCard label="Canceladas" value={number(totals.cancelled)} sublabel="fora do total de vendas" />
-      <StatCard label="Melhor dia" value={best?.count ? dayLabel(best.day) : "—"} sublabel={best?.count ? plural(best.count, "venda", "vendas") : "sem vendas no mês"} />
+      <ErpStat label="Vendas no mês" value={number(totals.count)} sublabel={report.partial ? "mês em andamento" : "mês fechado"} />
+      <ErpStat label="Leads recebidos" value={number(totals.leads)} sublabel="pela data de entrada" />
+      <ErpStat label="Canceladas" value={number(totals.cancelled)} sublabel="fora do total de vendas" />
+      <ErpStat label="Melhor dia" value={best?.count ? dayLabel(best.day) : "—"} sublabel={best?.count ? plural(best.count, "venda", "vendas") : "sem vendas no mês"} />
     </ErpStats>
     <ErpToolbar>
       <AnalyticsTabs current="diario" />
@@ -346,10 +345,10 @@ export function GoalsView({ goals }: { goals: Goals }) {
   const statusOptions = [{ value: "all", label: "Todas as situações" }, { value: "Vigente", label: "Vigentes" }, { value: "Futura", label: "Futuras" }, { value: "Encerrada", label: "Encerradas" }];
   return <>
     <ErpStats>
-      <StatCard label="Metas no seu escopo" value={number(goals.rows.length)} sublabel="ativas" />
-      <StatCard label="Vigentes" value={number(current.length)} sublabel="em andamento hoje" />
-      <StatCard label="Atingidas" value={number(reached)} sublabel="pelo último progresso" />
-      <StatCard label="Sem progresso" value={number(goals.rows.filter((row) => !row.calculatedAt).length)} sublabel="ainda não calculado" />
+      <ErpStat label="Metas no seu escopo" value={number(goals.rows.length)} unit={goals.rows.length === 1 ? "meta" : "metas"} sublabel="ativas" tone="violet" />
+      <ErpStat label="Vigentes" value={number(current.length)} sublabel="em andamento hoje" tone="blue" />
+      <ErpStat label="Atingidas" value={number(reached)} sublabel="pelo último progresso" />
+      <ErpStat label="Sem progresso" value={number(goals.rows.filter((row) => !row.calculatedAt).length)} sublabel="ainda não calculado" />
     </ErpStats>
     <ErpToolbar>
       <GoalStatusFilter value={status} options={statusOptions} onChange={setStatus} />

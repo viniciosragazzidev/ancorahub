@@ -1,10 +1,9 @@
 import { ZodError } from "zod";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { ErpError, formatCents } from "@/features/erp/contracts";
 import { getPayout, getPayoutCandidates, getPayouts } from "@/features/erp/payouts";
 import { PAYOUT_STATUS_OPTIONS, PayoutsList } from "@/features/erp/components/payout-workspace";
 import { ErpPage } from "@/features/erp/ui/erp-page";
-import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpPrimaryAction, ErpSearch, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
 
 type Search = { status?: string; competence?: string; q?: string; page?: string; repasse?: string; preparar?: string };
 
@@ -40,13 +39,13 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   return <ErpPage pathname="/financeiro/repasses" breadcrumb="Financeiro" title={data.agency ? "Repasses" : "Meus repasses"} actions={actions}>
     <ErpStats>
       {data.agency ? <>
-        <StatCard label="Aguardando aprovação" value={summary.prepared.toLocaleString("pt-BR")} sublabel="preparados por alguém" />
-        <StatCard label="A pagar" value={summary.approved.toLocaleString("pt-BR")} sublabel="aprovados sem pagamento" />
-        <StatCard label="A conferir" value={summary.paying.toLocaleString("pt-BR")} sublabel="pagamento registrado" />
-        <StatCard label="Liquidado" value={formatCents(summary.settledCents)} sublabel={`${summary.settled.toLocaleString("pt-BR")} repasse(s) conferido(s)`} />
+        <ErpStat label="Aguardando aprovação" value={summary.prepared.toLocaleString("pt-BR")} unit={summary.prepared === 1 ? "repasse" : "repasses"} sublabel="preparados por alguém" tone="amber" />
+        <ErpStat label="A pagar" value={summary.approved.toLocaleString("pt-BR")} unit={summary.approved === 1 ? "repasse" : "repasses"} sublabel="aprovados sem pagamento" tone="blue" />
+        <ErpStat label="A conferir" value={summary.paying.toLocaleString("pt-BR")} unit={summary.paying === 1 ? "repasse" : "repasses"} sublabel="pagamento registrado" tone="violet" />
+        <ErpStat label="Liquidado" value={formatCents(summary.settledCents)} sublabel={`${summary.settled.toLocaleString("pt-BR")} repasse(s) conferido(s)`} tone="teal" />
       </> : <>
-        <StatCard label="Recebido" value={formatCents(summary.settledCents)} sublabel="repasses conferidos" />
-        <StatCard label="Repasses" value={summary.settled.toLocaleString("pt-BR")} sublabel="com recibo emitido" />
+        <ErpStat label="Recebido" value={formatCents(summary.settledCents)} sublabel="repasses conferidos" />
+        <ErpStat label="Repasses" value={summary.settled.toLocaleString("pt-BR")} sublabel="com recibo emitido" />
       </>}
     </ErpStats>
     <ErpToolbar>

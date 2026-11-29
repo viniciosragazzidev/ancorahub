@@ -39,7 +39,7 @@ describe("vendas Lite", () => {
   it("mostra os números, filtra por status e busca, e abre a gaveta da venda", () => {
     render(<SalesWorkspaceLite sales={SALES} totalRevenue={2950} currentRole="director" period={30} branches={[{ id: "b1", name: "Centro" }, { id: "b2", name: "Barra" }]} />);
     const strip = within(screen.getByRole("region", { name: "Resumo" }));
-    expect(strip.getByText("Vendas").nextElementSibling).toHaveTextContent("3");
+    expect(strip.getByText("Vendas").parentElement?.nextElementSibling).toHaveTextContent("3");
     expect(strip.getByText("Ticket médio")).toBeInTheDocument();
     const table = () => screen.getByRole("table", { name: "Vendas" });
     expect(within(table()).getAllByRole("row")).toHaveLength(4);

@@ -10,6 +10,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { useNavFlags, useNavUser } from "@/components/navigation/nav-access";
+import { useSlidingUnderline, VivoStrip, type VivoTone } from "@/components/lite/vivo";
 import { cn } from "@/lib/utils";
 import { navRowTabs, resolveNavLocation } from "@/shared/navigation/nav-registry";
 
@@ -54,10 +55,14 @@ export function ComercialPage({ title, summary, meta, actions, children }: { tit
   );
 }
 
-export type StripItem = { label: string; value: ReactNode; detail?: ReactNode };
+export type StripItem = { label: string; value: ReactNode; detail?: ReactNode; /** Só na faixa viva. */ unit?: string; tone?: VivoTone; icon?: ReactNode };
 
-/** Os números de resumo numa faixa só (direção limpa: um cartão, divisórias finas). */
-export function StatStrip({ items, label = "Resumo" }: { items: StripItem[]; label?: string }) {
+/**
+ * Os números de resumo numa faixa só (direção limpa: um cartão, divisórias finas). Com `vivo` (Comercial vivo,
+ * 29/11/2026) cada número ganha tile colorido, prefixo e unidade menores (VivoStrip).
+ */
+export function StatStrip({ items, label = "Resumo", vivo = false }: { items: StripItem[]; label?: string; vivo?: boolean }) {
+  if (vivo) return <VivoStrip label={label} items={items} />;
   return (
     <section className={cn(s.card, s.strip)} aria-label={label} style={items.length !== 4 ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}>
       {items.map((item) => (
@@ -71,10 +76,12 @@ export function StatStrip({ items, label = "Resumo" }: { items: StripItem[]; lab
   );
 }
 
-/** Abas de filtro com contagem, sublinhadas. */
+/** Abas de filtro com contagem, sublinhadas; o traço desliza até a aba escolhida (estudo "Tab indicator"). */
 export function FilterTabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (value: T) => void; items: Array<{ value: T; label: string; count?: number }>; label: string }) {
+  const { listRef, barRef, barClassName } = useSlidingUnderline(value);
   return (
-    <div className={s.tabs} role="group" aria-label={label}>
+    <div ref={listRef} className={s.tabs} role="group" aria-label={label}>
+      <span ref={barRef} className={barClassName} aria-hidden="true" />
       {items.map((item) => (
         <button key={item.value} type="button" className={s.tab} aria-pressed={value === item.value} onClick={() => onChange(item.value)}>
           {item.label}{typeof item.count === "number" ? <span className={s.tabCount}>{item.count}</span> : null}

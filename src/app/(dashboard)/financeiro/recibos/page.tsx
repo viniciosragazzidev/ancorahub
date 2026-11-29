@@ -2,9 +2,8 @@ import { ZodError } from "zod";
 import { ErpError } from "@/features/erp/contracts";
 import { getPayouts, getReceipt } from "@/features/erp/payouts";
 import { IMMUTABLE_NOTE, ReceiptsList } from "@/features/erp/components/payout-receipts";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { formatCents } from "@/features/erp/contracts";
-import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpSearch, ErpStats, ErpToolbar } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpSearch, ErpStat, ErpStats, ErpToolbar } from "@/features/erp/ui/erp-kit";
 import { ErpPage } from "@/features/erp/ui/erp-page";
 
 /** The drawer's receipt: a missing or out-of-scope id shows a note in the drawer instead of breaking the list. */
@@ -31,8 +30,8 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   </ErpHelp></ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/recibos" breadcrumb="Financeiro" title={data.agency ? "Recibos" : "Meus recibos"} actions={actions}>
     <ErpStats>
-      <StatCard label="Recibos emitidos" value={data.summary.settled.toLocaleString("pt-BR")} sublabel="repasses conferidos" />
-      <StatCard label="Total pago" value={formatCents(data.summary.settledCents)} sublabel="valor líquido dos recibos" />
+      <ErpStat label="Recibos emitidos" value={data.summary.settled.toLocaleString("pt-BR")} sublabel="repasses conferidos" />
+      <ErpStat label="Total pago" value={formatCents(data.summary.settledCents)} sublabel="valor líquido dos recibos" />
     </ErpStats>
     <ErpToolbar>
       {data.agency ? <ErpSearch label="Buscar recibo" placeholder="Buscar beneficiário ou número" value={data.filters.q} /> : null}
