@@ -64,11 +64,12 @@ describe("hub de qualificação Lite", () => {
     expect(payload.businessContext).toContain("Rio de Janeiro");
   });
 
-  it("aba antiga redireciona e a aba segue a URL (a barra da área Atendimento IA troca a query)", () => {
+  it("aba antiga redireciona e a seção segue a URL (o menu lateral do Crescimento troca a query)", () => {
     search.value = "tab=mcp_governance";
     const { rerender } = render(<QualificationHubLite {...QUALIFICATION_HUB_FIXTURE} />);
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Bloqueada (crítica)").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { level: 1, name: "Permissões" })).toBeInTheDocument();
+    expect(screen.getAllByText("Sempre bloqueada").length).toBeGreaterThan(0);
     search.value = "tab=whatsapp_diag";
     rerender(<QualificationHubLite {...QUALIFICATION_HUB_FIXTURE} />);
     expect(screen.getByText("+55 21 99999-0000")).toBeInTheDocument();
@@ -77,10 +78,11 @@ describe("hub de qualificação Lite", () => {
   it("follow-up: remover pede confirmação e usa a mesma ação", async () => {
     search.value = "tab=followup_rules";
     render(<QualificationHubLite {...QUALIFICATION_HUB_FIXTURE} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remover Lead abandonou a qualificação" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Ações de Lead abandonou a qualificação" })[0]!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     expect(actions.deleteFollowUpRuleAction).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remover regra" }));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remover regra" }));
     });
     expect(actions.deleteFollowUpRuleAction).toHaveBeenCalledWith("rule-1");
   });
@@ -119,7 +121,7 @@ describe("hub de qualificação Lite", () => {
     actions.updateToolPermissionAction.mockRejectedValueOnce(new Error("TypeError: cannot read undefined"));
     render(<QualificationHubLite {...QUALIFICATION_HUB_FIXTURE} />);
     await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: /Consultar planos: permitida/ })[0]);
+      fireEvent.click(screen.getAllByRole("switch", { name: /Consultar planos: permitida/ })[0]!);
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Não deu para mudar a permissão agora. Consultar planos continua permitida.");
     expect(fire).toHaveBeenCalledWith("error");
@@ -134,8 +136,9 @@ describe("hub de qualificação Lite", () => {
   it("follow-up: nome vazio mostra o erro no formulário, sem chamar o servidor", async () => {
     search.value = "tab=followup_rules";
     render(<QualificationHubLite {...QUALIFICATION_HUB_FIXTURE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Nova regra" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Adicionar regra" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Adicionar regra" }));
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Informe o nome da regra de follow-up.");
     expect(actions.saveFollowUpRuleAction).not.toHaveBeenCalled();
