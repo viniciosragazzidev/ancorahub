@@ -52,7 +52,7 @@ describe("lista Esperando resposta", () => {
     state.setting = JSON.stringify({ brokerMinutes: 10, teamMinutes: 30, directorMinutes: 90, redistributeMinutes: 200 });
     const { settings } = await listWaitingLeads(director);
     expect(settings.brokerMinutes).toBe(10);
-    expect(loadCustomerWaitingLeads).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "t-1", policy: { acknowledgeMinutes: 10, secondChargeMinutes: 30, reassignMinutes: 90 } }));
+    expect(loadCustomerWaitingLeads).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "t-1", policy: { acknowledgeMinutes: 10, secondChargeMinutes: 30, directorMinutes: 90, reassignMinutes: 200 } }));
   });
 
   it("diretor: a empresa, só os leads que estão esperando", async () => {

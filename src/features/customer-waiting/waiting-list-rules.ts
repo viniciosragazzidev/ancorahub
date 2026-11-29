@@ -3,7 +3,7 @@
  * I/O, para servidor e tela. Degrau pelo tempo de espera em minutos úteis (os tempos da empresa em
  * `response-guard-settings.ts`), rótulo curto, ordem e o "Redistribui em X".
  */
-import type { CustomerWaitingPolicy } from "./domain";
+import { customerWaitingPolicyFrom, type CustomerWaitingPolicy } from "./domain";
 import type { ResponseGuardSettings } from "./response-guard-settings";
 
 /** 0: ainda dentro do prazo do corretor; 1: passou do aviso ao corretor; 2: equipe; 3: direção. */
@@ -27,11 +27,7 @@ export type WaitingSummary = {
 
 /** Os tempos da empresa no formato da regra pura de espera (aviso ao corretor, equipe e direção). */
 export function waitingPolicyFromSettings(settings: ResponseGuardSettings): CustomerWaitingPolicy {
-  return {
-    acknowledgeMinutes: settings.brokerMinutes,
-    secondChargeMinutes: settings.teamMinutes,
-    reassignMinutes: settings.directorMinutes,
-  };
+  return customerWaitingPolicyFrom(settings);
 }
 
 export function waitingStep(minutes: number, settings: ResponseGuardSettings): WaitingStep {
