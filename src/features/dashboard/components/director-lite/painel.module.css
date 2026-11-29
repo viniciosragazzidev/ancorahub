@@ -299,4 +299,5 @@
   .phoneOnly .segment > :is(a, button) { flex: 1; }
   .vivoHead h2 { font-size: 16px; }
   .dutyVivo { gap: 12px; }
+  .dutyVivoName strong { white-space: normal; } /* no celular o nome quebra a linha, como no artifact */
 }
