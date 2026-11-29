@@ -16,6 +16,8 @@ import { toast } from "@/components/ui/sonner";
 import { ComercialPage, FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { cn } from "@/lib/utils";
+import { RefreshCw, TrendingUp, UserCheck, Users } from "lucide-react";
+import { StatusDot } from "@/components/lite/vivo";
 import { DEFAULT_PERIOD, PERIOD_OPTIONS, type PeriodValue } from "@/shared/period";
 
 import type { ClientsMetrics } from "./clientes-list";
@@ -82,7 +84,7 @@ function RenewalCell({ client }: { client: ClientLiteRow }) {
   if (days === null || days < 0) return <span className={cm.muted}>-</span>;
   const label = days === 0 ? "hoje" : days === 1 ? "amanhã" : `em ${days} dias`;
   return days <= RENEWAL_WINDOW_DAYS
-    ? <span className={cn(cm.badge, cm.bWarn)} title={client.renewalOn ?? undefined}>{label}</span>
+    ? <span title={client.renewalOn ?? undefined}><StatusDot tone="warning">{label}</StatusDot></span>
     : <span className={cn(cm.num, cm.muted)} title={client.renewalOn ?? undefined}>{formatLiteDate(`${client.renewalOn}T12:00:00`)}</span>;
 }
 
@@ -118,11 +120,11 @@ export function ClientesLite({ clients, metrics, period, branches, branchId }: {
 
   return (
     <ComercialPage title="Clientes" summary={summary}>
-      <StatStrip items={[
-        { label: "Clientes", value: metrics.totalClients.toLocaleString("pt-BR"), detail: `${metrics.recentConversions} nos últimos ${period} dias` },
-        { label: "Conversão", value: `${metrics.conversionRate.replace(".", ",")}%`, detail: "clientes por lead" },
-        { label: "Por corretor", value: metrics.avgClientsPerBroker, detail: `${metrics.totalBrokers} ${metrics.totalBrokers === 1 ? "responsável" : "responsáveis"}` },
-        { label: "Renovações", value: metrics.upcomingRenewals, detail: "próximos 30 dias" },
+      <StatStrip vivo items={[
+        { label: "Clientes", value: metrics.totalClients.toLocaleString("pt-BR"), unit: metrics.totalClients === 1 ? "cliente" : "clientes", detail: `${metrics.recentConversions} nos últimos ${period} dias`, tone: "blue", icon: <Users aria-hidden="true" /> },
+        { label: "Conversão", value: metrics.conversionRate.replace(".", ","), unit: "%", detail: "clientes por lead", tone: "violet", icon: <TrendingUp aria-hidden="true" /> },
+        { label: "Por corretor", value: metrics.avgClientsPerBroker, unit: "clientes", detail: `${metrics.totalBrokers} ${metrics.totalBrokers === 1 ? "responsável" : "responsáveis"}`, tone: "teal", icon: <UserCheck aria-hidden="true" /> },
+        { label: "Renovações", value: metrics.upcomingRenewals, unit: "contratos", detail: "próximos 30 dias", tone: "amber", icon: <RefreshCw aria-hidden="true" /> },
       ]} />
 
       <section className={cm.card} aria-label="Carteira de clientes">

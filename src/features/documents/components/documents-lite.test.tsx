@@ -74,8 +74,8 @@ describe("documentos Lite", () => {
 
   it("resumo da fila mostra pendentes e a idade do pendente mais antigo", () => {
     render(<DocumentsLite carriers={CARRIER_FIXTURES} plans={PLAN_FIXTURES} initialRequirements={REQUIREMENT_FIXTURES} initialPendingDocs={DOC_FIXTURES} generatedAt={new Date(Date.UTC(2026, 9, 27, 8, 10))} />);
-    const summary = within(screen.getByRole("group", { name: "Resumo da fila" }));
-    expect(summary.getByText("Aguardando aprovação").nextSibling).toHaveTextContent("9");
+    const summary = within(screen.getByRole("region", { name: "Resumo da fila" }));
+    expect(summary.getByText("Aguardando aprovação").parentElement?.nextElementSibling).toHaveTextContent("9");
     expect(summary.getByText("3 dias")).toBeInTheDocument();
   });
 
@@ -102,15 +102,24 @@ describe("documentos Lite", () => {
     await act(async () => resolve({ success: true }));
   });
 
-  it("requisitos: excluir pede confirmação Lite e roda a mesma ação", async () => {
+  it("requisitos: excluir pede confirmação Lite, só segurando o botão, e roda a mesma ação", async () => {
     renderDocs();
     fireEvent.click(screen.getByRole("tab", { name: "Configuração de requisitos" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Excluir requisito Cartão CNPJ" })[0]!);
     const dialog = screen.getByRole("alertdialog", { name: "Excluir este requisito?" });
     expect(actions.deleteRequirementAction).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Excluir requisito" }));
-    });
+    const confirm = within(dialog).getByRole("button", { name: "Segure para excluir" });
+    // Um clique rápido não exclui (segurar para confirmar, 29/11/2026).
+    fireEvent.click(confirm);
+    expect(actions.deleteRequirementAction).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      fireEvent.keyDown(confirm, { key: "Enter" });
+      await act(async () => { vi.advanceTimersByTime(1000); });
+    } finally {
+      vi.useRealTimers();
+    }
+    await act(async () => {});
     expect(actions.deleteRequirementAction).toHaveBeenCalledWith("req-3");
     expect(screen.getByRole("status")).toHaveTextContent("Requisito removido");
     expect(toast.success).not.toHaveBeenCalled();

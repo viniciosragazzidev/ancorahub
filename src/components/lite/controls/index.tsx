@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { HoldConfirmButton } from "@/components/lite/vivo/vivo";
 
 import styles from "./controls.module.css";
 
@@ -118,18 +119,21 @@ export function LiteBulkBar({ count, actions, onClear }: { count: number; action
 }
 
 /** Diálogo de confirmação: foco vai para "Cancelar", Esc cancela, e o foco volta ao disparador ao fechar. */
-export function LiteConfirmDialog({ open, title, description, confirmLabel, cancelLabel = "Cancelar", tone = "primary", onConfirm, onCancel }: {
+export function LiteConfirmDialog({ open, title, description, confirmLabel, cancelLabel = "Cancelar", tone = "primary", hold = false, onConfirm, onCancel }: {
   open: boolean;
   title: string;
   description?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   tone?: "primary" | "danger";
+  /** Exclusão que não volta: o botão só confirma depois de 1 s pressionado (HoldConfirmButton, Comercial vivo 29/11/2026). */
+  hold?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
+  const holdHintId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -152,8 +156,11 @@ export function LiteConfirmDialog({ open, title, description, confirmLabel, canc
         {description ? <div id={descriptionId} className={styles.dialogDescription}>{description}</div> : null}
         <div className={styles.dialogActions}>
           <button ref={cancelRef} type="button" className={styles.dialogButton} onClick={onCancel}>{cancelLabel}</button>
-          <button type="button" className={styles.dialogButton} data-tone={tone} onClick={onConfirm}>{confirmLabel}</button>
+          {hold
+            ? <HoldConfirmButton className={styles.dialogButton} tone={tone} onConfirm={onConfirm} hintId={holdHintId}>{confirmLabel}</HoldConfirmButton>
+            : <button type="button" className={styles.dialogButton} data-tone={tone} onClick={onConfirm}>{confirmLabel}</button>}
         </div>
+        {hold ? <p id={holdHintId} className={styles.dialogDescription} style={{ margin: 0, fontSize: 12, textAlign: "right" }}>Segure o botão por 1 segundo. No teclado, segure Enter.</p> : null}
       </div>
     </div>
   );

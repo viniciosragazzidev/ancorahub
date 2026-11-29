@@ -2,9 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { FINANCIAL_LABELS, formatCents } from "../contracts";
-import { ErpList, ErpNote, ErpPanel, ErpSection, ErpStats, ErpStatus, type ErpColumn } from "../ui/erp-kit";
+import { ErpList, ErpNote, ErpPanel, ErpSection, ErpStat, ErpStats, ErpStatus, type ErpColumn } from "../ui/erp-kit";
 import { formatCompetence } from "../ui/format";
 import {
   EntryStatusBadge, EvidenceBlock, MovementForm, MovementStatusBadge, ReviewBlock, SettlementBlock, entryBlocks, formatDate, movementLabel,
@@ -31,9 +30,9 @@ export function FinancialEntryDetail({ detail }: { detail: EntryDetail }) {
       <ErpNote>Ref. {detail.entry.reference} · {formatCompetence(detail.entry.competence, "long")} · vencimento {formatDate(detail.entry.dueOn)}</ErpNote>
     </div>
     <ErpStats>
-      <StatCard label="Conferido" value={formatCents(detail.entry.amountCents)} sublabel="valor aprovado ou a aprovar" />
-      <StatCard label="Liquidado" value={formatCents(detail.settledCents)} sublabel="liquidações confirmadas" />
-      <StatCard label="Saldo a liquidar" value={formatCents(detail.entry.amountCents - detail.settledCents)} sublabel="conferido menos liquidado" />
+      <ErpStat label="Conferido" value={formatCents(detail.entry.amountCents)} sublabel="valor aprovado ou a aprovar" />
+      <ErpStat label="Liquidado" value={formatCents(detail.settledCents)} sublabel="liquidações confirmadas" />
+      <ErpStat label="Saldo a liquidar" value={formatCents(detail.entry.amountCents - detail.settledCents)} sublabel="conferido menos liquidado" />
     </ErpStats>
     {blocks.evidence ? <ErpSection title="Evidências" description="Arquivos privados que comprovam o valor e as liquidações.">
       <EvidenceBlock detail={detail} onChanged={refresh} /></ErpSection> : null}

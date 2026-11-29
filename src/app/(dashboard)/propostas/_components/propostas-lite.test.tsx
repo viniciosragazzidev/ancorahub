@@ -30,7 +30,7 @@ const table = () => document.querySelector('[role="tabpanel"]:not([hidden]) [dat
 describe("propostas Lite", () => {
   it("mostra os números de hoje e os estados em sentence case", () => {
     render(<PropostasLite initialProposals={PROPOSAL_FIXTURES} expiringProposals={expiring} leads={PROPOSAL_LEADS} />);
-    expect(screen.getByText("Abertas", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("Abertas", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Todas/ })).toHaveTextContent("9");
     expect(screen.getByRole("tab", { name: /Abertas/ })).toHaveTextContent("5");
     expect(screen.getByRole("tab", { name: /Expirando/ })).toHaveTextContent("2");

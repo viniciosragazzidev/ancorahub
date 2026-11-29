@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { StatCard } from "@/components/dashboard/metric-card";
-import { ErpCell, ErpList, ErpNote, ErpPanel, ErpStats, ErpStatus } from "../ui/erp-kit";
+import { ErpCell, ErpList, ErpNote, ErpPanel, ErpStat, ErpStats, ErpStatus } from "../ui/erp-kit";
 import type { ErpColumn } from "../ui/erp-kit";
 import { formatInstant } from "../ui/format";
 import { ERP_AUDIENCES, ERP_IMPLEMENTED_MODULES, ERP_MODULES, type ErpActionResult, type ErpModuleKey } from "../contracts";
@@ -161,9 +160,9 @@ export function ErpGovernanceWorkspace({ workspace }: { workspace: Governance })
   const audiences = new Set(workspace.modules.filter((module) => module.enabled).flatMap((module) => module.roles)).size;
   return <>
     <ErpStats>
-      <StatCard label="Módulos ativos" value={`${active} de ${workspace.modules.length}`} sublabel="nesta empresa" />
-      <StatCard label="Perfis com acesso" value={audiences} sublabel="em ao menos um módulo" />
-      <StatCard label="Aguardando liberação" value={pending} sublabel="dependem do Super-admin" />
+      <ErpStat label="Módulos ativos" value={`${active} de ${workspace.modules.length}`} sublabel="nesta empresa" />
+      <ErpStat label="Perfis com acesso" value={audiences} sublabel="em ao menos um módulo" />
+      <ErpStat label="Aguardando liberação" value={pending} sublabel="dependem do Super-admin" />
     </ErpStats>
     {!workspace.platform.enabled
       ? <ErpNote>O ERP está desativado globalmente. Você pode preparar as configurações e solicitar a liberação ao Super-admin.</ErpNote>

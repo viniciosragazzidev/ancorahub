@@ -1,10 +1,9 @@
-import { StatCard } from "@/components/dashboard/metric-card";
 import { getCashMovements } from "@/features/erp/closing";
 import { formatCents } from "@/features/erp/contracts";
 import { currentPeriod, periodSchema } from "@/features/erp/shared";
 import { CashKindsList } from "@/features/erp/components/finance-controls";
 import { ErpPage } from "@/features/erp/ui/erp-page";
-import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpStats, ErpToolbar } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpStat, ErpStats, ErpToolbar } from "@/features/erp/ui/erp-kit";
 import { formatCompetence } from "@/features/erp/ui/format";
 
 export default async function CashPage({ searchParams }: { searchParams: Promise<{ competence?: string }> }) {
@@ -18,10 +17,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   </ErpHelp></ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/fluxo-caixa" breadcrumb="Financeiro" title="Caixa" actions={actions}>
     <ErpStats>
-      <StatCard label="Entradas" value={formatCents(data.incoming)} sublabel="recebíveis liquidados" />
-      <StatCard label="Saídas" value={formatCents(data.outgoing)} sublabel="comissões, despesas e adiantamentos" />
-      <StatCard label="Variação no mês" value={formatCents(data.net)} sublabel="entradas menos saídas" />
-      <StatCard label="Movimentos" value={data.movementCount.toLocaleString("pt-BR")} sublabel="liquidações confirmadas" />
+      <ErpStat label="Entradas" value={formatCents(data.incoming)} sublabel="recebíveis liquidados" tone="teal" />
+      <ErpStat label="Saídas" value={formatCents(data.outgoing)} sublabel="comissões, despesas e adiantamentos" tone="orange" />
+      <ErpStat label="Variação no mês" value={formatCents(data.net)} sublabel="entradas menos saídas" tone="violet" />
+      <ErpStat label="Movimentos" value={data.movementCount.toLocaleString("pt-BR")} unit="liquidações" sublabel="confirmadas" tone="blue" />
     </ErpStats>
     <ErpToolbar><ErpMonthFilter label="Mês dos movimentos" value={data.competence} allLabel={null} /></ErpToolbar>
     <CashKindsList rows={data.byKind} monthLabel={formatCompetence(data.competence, "long")} />

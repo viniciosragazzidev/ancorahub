@@ -7,9 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel, FieldSuccess } from "@/components/ui/field";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { AppSelect } from "@/components/ui/select";
-import { ErpCell, ErpList, ErpNote, ErpPanel, ErpSection, ErpStats, ErpStatus, useUrlPanel, type ErpColumn, type ErpTone } from "../ui/erp-kit";
+import { ErpCell, ErpList, ErpNote, ErpPanel, ErpSection, ErpStat, ErpStats, ErpStatus, useUrlPanel, type ErpColumn, type ErpTone } from "../ui/erp-kit";
 import { formatCompetence, formatDay as formatKitDay, formatInstant } from "../ui/format";
 import { FINANCIAL_LABELS, IMPLANTATION_LABELS, IMPORT_STATUS, formatCents, type ErpActionResult } from "../contracts";
 import { submitErpFile } from "../client-file-request";
@@ -118,9 +117,9 @@ export function ImportsWorkspace({ data, toolbar }: { data: ImportsData; toolbar
   const { summary } = data;
   return <>
     <ErpStats>
-      <StatCard label="A conferir" value={summary.preview} sublabel="prévias aguardando revisão" />
-      <StatCard label="Aplicados" value={summary.applied} sublabel="lotes conferidos e aplicados" />
-      <StatCard label="Rejeitados" value={summary.rejected} sublabel="podem ser enviados de novo" />
+      <ErpStat label="A conferir" value={summary.preview} sublabel="prévias aguardando revisão" />
+      <ErpStat label="Aplicados" value={summary.applied} sublabel="lotes conferidos e aplicados" />
+      <ErpStat label="Rejeitados" value={summary.rejected} sublabel="podem ser enviados de novo" />
     </ErpStats>
     {toolbar}
     <ErpList title="Lotes de importação" count={data.rows.length} countLabel={["lote", "lotes"]} columns={columns} rows={data.rows} rowKey={(row) => row.id}
@@ -172,9 +171,9 @@ export function ImportReview({ batch }: { batch: Batch }) {
   }
   return <>
     <ErpStats>
-      <StatCard label="Estado" value={IMPORT_STATUS[batch.status]} sublabel={`${DOMAIN_LABELS[batch.domain]} · versão ${batch.version}`} />
-      <StatCard label="Linhas" value={lineCount} sublabel="válidas na prévia" />
-      <StatCard label="Preparado por" value={batch.createdByName ?? "Responsável"} sublabel={formatMoment(batch.createdAt)} />
+      <ErpStat label="Estado" value={IMPORT_STATUS[batch.status]} sublabel={`${DOMAIN_LABELS[batch.domain]} · versão ${batch.version}`} />
+      <ErpStat label="Linhas" value={lineCount} sublabel="válidas na prévia" />
+      <ErpStat label="Preparado por" value={batch.createdByName ?? "Responsável"} sublabel={formatMoment(batch.createdAt)} />
     </ErpStats>
     {batch.reviewReason ? <ErpNote>Última revisão: {batch.reviewReason}</ErpNote> : null}
     <BatchLines batch={batch} />

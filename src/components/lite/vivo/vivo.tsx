@@ -10,6 +10,8 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
+import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, Blocks, Building2, CalendarDays, CheckCircle2, ClipboardCheck, Hourglass, Receipt, Scale, ShoppingBag, Target, UserPlus, Users, Wallet, XCircle } from "lucide-react";
+
 import { CHART_H, CHART_W, liveChart } from "./live-chart";
 import s from "./vivo.module.css";
 
@@ -174,7 +176,7 @@ export function LiveStatCard({ tone, icon, label, meta, metaHref, value, unit, d
   );
 }
 
-export type DotMatrixColumn = { label: string; primary: number; secondary: number };
+export type DotMatrixColumn = { label: string; primary: number; secondary: number; /** Chave única quando o rótulo se repete (dias de meses diferentes). */ key?: string; /** Rótulo fica só para leitor de tela (30 dias não cabem embaixo). */ hideLabel?: boolean };
 
 /**
  * Matriz de pontos por coluna (Fulcrum e Fintrack): cada ponto vale `unit` (o maior total cabe em `rows` pontos).
@@ -199,7 +201,7 @@ export function DotMatrixChart({ tone, columns, nowIndex, rows = 8, peakLabel, l
           const primary = Math.round(column.primary / unit);
           const secondary = Math.round(column.secondary / unit);
           return (
-            <div key={column.label} className={s.dmCol} data-now={index === nowIndex ? "true" : undefined} data-future={nowIndex >= 0 && index > nowIndex ? "true" : undefined}>
+            <div key={column.key ?? column.label} className={s.dmCol} data-now={index === nowIndex ? "true" : undefined} data-future={nowIndex >= 0 && index > nowIndex ? "true" : undefined}>
               {Array.from({ length: rows }, (_, row) => (
                 <i
                   key={row}
@@ -213,7 +215,7 @@ export function DotMatrixChart({ tone, columns, nowIndex, rows = 8, peakLabel, l
         })}
       </div>
       <div className={s.dmLabels} aria-hidden="true">
-        {columns.map((column, index) => <span key={column.label} className={s.num} data-now={index === nowIndex ? "true" : undefined}>{column.label}</span>)}
+        {columns.map((column, index) => <span key={column.key ?? column.label} className={s.num} data-now={index === nowIndex ? "true" : undefined} data-hide={column.hideLabel ? "true" : undefined}>{column.label}</span>)}
       </div>
     </div>
   );
@@ -289,4 +291,168 @@ export function SegmentedIndicator({ label, options, active, onSelect, className
       })}
     </div>
   );
+}
+
+// ─── Faixa viva, situação com ponto e segurar para confirmar (Comercial vivo, 29/11/2026) ─────────────────────────
+// Cópia 1:1 do artifact "Comercial vivo" (https://claude.ai/artifact/5kvxQEur4m6GG68v5fbfwk).
+
+/** Ícone de um número pelo nome dele (uma tabela só, para as telas não escolherem ícone uma a uma). */
+export function statIcon(label: string): ReactNode {
+  const text = label.toLocaleLowerCase("pt-BR");
+  const pick = (): typeof Wallet => {
+    if (/entrada/.test(text)) return ArrowDownLeft;
+    if (/saída|saida/.test(text)) return ArrowUpRight;
+    if (/variaç|variac|participaç/.test(text)) return Scale;
+    if (/cancel|encerrad|recusad|rejeit|estorn|divergên|vencid/.test(text)) return XCircle;
+    if (/aguard|pendent|sem progresso|sem conferên|sem evid|mais antigo/.test(text)) return Hourglass;
+    if (/a conferir|confer|revis/.test(text)) return ClipboardCheck;
+    if (/atingid|implantad|aplicad|convertid|fechad|emitid|aprovad/.test(text)) return CheckCircle2;
+    if (/receita|valor|recebid|liquidad|pago|total|ticket|previsto|concedido|compensad|volume|a pagar|saldo/.test(text)) return Wallet;
+    if (/venda/.test(text)) return ShoppingBag;
+    if (/meta/.test(text)) return Target;
+    if (/ativa|vigente|andamento|abert|novas/.test(text)) return Activity;
+    if (/cliente|participant|perfis|corretor|pessoa/.test(text)) return Users;
+    if (/operadora/.test(text)) return Building2;
+    if (/parcela|movimento|repasse|recibo|lote|linha/.test(text)) return Receipt;
+    if (/mês|mes |período|periodo|competên|dia|último|ultimo|situação|estado/.test(text)) return CalendarDays;
+    if (/módulo|modulo/.test(text)) return Blocks;
+    if (/lead/.test(text)) return UserPlus;
+    return BarChart3;
+  };
+  const Icon = pick();
+  return <Icon aria-hidden="true" />;
+}
+
+/** "R$ 61,4 mil" vira prefixo "R$", número "61,4" e unidade "mil"; o resto passa como está. */
+export function splitMoney(value: ReactNode): { prefix?: string; main: ReactNode; suffix?: string } {
+  if (typeof value !== "string") return { main: value };
+  const match = /^(-?)R\$\s?(.+?)(?:\s(mil|mi))?$/.exec(value.trim());
+  if (!match) return { main: value };
+  return { prefix: "R$", main: `${match[1]}${match[2]}`, suffix: match[3] };
+}
+
+export type VivoStatItem = { label: string; value: ReactNode; unit?: string; detail?: ReactNode; tone?: VivoTone; icon?: ReactNode };
+
+/** Um número da faixa viva: tile colorido e nome, número com prefixo e unidade menores, nota curta. */
+export function VivoStat({ label, value, unit, detail, tone, icon }: VivoStatItem) {
+  const { prefix, main, suffix } = splitMoney(value);
+  const after = unit ?? suffix;
+  return (
+    <div className={cx(s.tone, s.vstat)} data-tone={tone} data-auto={tone ? undefined : ""}>
+      <div className={s.vstatHead}>
+        <span className={s.tile} aria-hidden="true">{icon ?? statIcon(label)}</span>
+        <p className={s.vstatLabel}>{label}</p>
+      </div>
+      <p className={s.vstatValue}>
+        {prefix ? <span className={s.vstatUnit}>{prefix}</span> : null}
+        <strong className={s.num}>{main}</strong>
+        {after ? <span className={s.vstatUnit}>{after}</span> : null}
+      </p>
+      {detail ? <p className={cx(s.vstatNote, s.num)}>{detail}</p> : null}
+    </div>
+  );
+}
+
+/** Faixa de números num cartão só, com divisórias finas; sem tom definido, os números alternam azul, violeta, verde-água e âmbar. */
+export function VivoStrip({ items, label = "Resumo", children, className }: { items?: VivoStatItem[]; label?: string; children?: ReactNode; className?: string }) {
+  return (
+    <section className={cx(s.strip, className)} aria-label={label}>
+      {items ? items.map((item) => <VivoStat key={item.label} {...item} />) : children}
+    </section>
+  );
+}
+
+export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info";
+
+/** Situação em pílula com ponto (sempre com texto; cor só de status). */
+export function StatusDot({ tone = "neutral", children, className }: { tone?: StatusTone; children: ReactNode; className?: string }) {
+  return <span className={cx(s.sdot, className)} data-tone={tone === "neutral" ? undefined : tone}>{children}</span>;
+}
+
+/**
+ * Botão de segurar para confirmar (estudo "Hold to confirm" de microinteractions.dev, Juan Di Nella, MIT): a ação só
+ * acontece depois de `duration` ms pressionado, com o mouse, o dedo, Enter ou Espaço. Soltar antes cancela.
+ */
+export function HoldConfirmButton({ onConfirm, children, holdingLabel = "Segure…", duration = 1000, className, disabled, tone, hintId }: {
+  onConfirm: () => void;
+  children: ReactNode;
+  holdingLabel?: ReactNode;
+  duration?: number;
+  className?: string;
+  disabled?: boolean;
+  tone?: string;
+  /** Id do texto "Segure para confirmar" ao lado, ligado por aria-describedby. */
+  hintId?: string;
+}) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+  };
+  const start = () => {
+    if (disabled || timer.current) return;
+    setHolding(true);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setHolding(false);
+      onConfirm();
+    }, duration);
+  };
+  return (
+    <button
+      type="button"
+      className={cx(s.hold, className)}
+      data-tone={tone}
+      data-holding={holding ? "true" : undefined}
+      disabled={disabled}
+      aria-describedby={hintId}
+      style={{ ["--hold-ms" as string]: `${duration}ms` }}
+      onPointerDown={(event) => { if (event.button === 0) start(); }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && !event.repeat) { event.preventDefault(); start(); } }}
+      onKeyUp={(event) => { if (event.key === "Enter" || event.key === " ") stop(); }}
+    >
+      <span className={s.holdFill} aria-hidden="true" />
+      <span className={s.holdLabel}>{holding ? holdingLabel : children}</span>
+    </button>
+  );
+}
+
+/**
+ * Sublinhado que desliza entre abas (estudo "Tab indicator"). Devolve a ref da lista e a do traço; a aba ativa é a que
+ * tiver `aria-pressed="true"` ou `aria-current`.
+ */
+export function useSlidingUnderline(active: string) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const bar = barRef.current;
+    if (!list || !bar) return;
+    const place = (instant: boolean) => {
+      const target = list.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current="true"], [aria-current="page"]');
+      if (!target) { bar.style.opacity = "0"; return; }
+      if (instant) bar.style.transition = "none";
+      bar.style.opacity = "1";
+      bar.style.width = `${Math.max(0, target.offsetWidth - 16)}px`;
+      bar.style.transform = `translateX(${target.offsetLeft + 8}px)`;
+      if (instant) { void bar.offsetWidth; bar.style.transition = ""; }
+      list.dataset.ready = "true";
+    };
+    place(!placed.current);
+    placed.current = true;
+    let first = true;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (first) { first = false; return; }
+      place(true);
+    });
+    observer?.observe(list);
+    return () => observer?.disconnect();
+  }, [active]);
+  return { listRef, barRef, barClassName: s.underline };
 }

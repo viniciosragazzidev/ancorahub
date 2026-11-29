@@ -17,7 +17,8 @@
  */
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
-import { CheckCircle2, Link2, MessageCircle, Plus, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Hourglass, Link2, MessageCircle, Plus, ShieldCheck } from "lucide-react";
+import { VivoStrip } from "@/components/lite/vivo";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { LiteActionButton } from "@/components/lite/controls/action-button";
@@ -305,10 +306,12 @@ export function PropostasLite({ initialProposals, expiringProposals, leads, defa
   return (
     <div className={`arc-venancor ${page.stack}`} data-skin="diretor">
       {attentionSummary ? <p className={`${page.muted} ${page.numeric}`} data-testid="proposals-attention">{attentionSummary}</p> : null}
-      <div className={page.stats} data-onboarding="quote-results">
-        <Stat label="Abertas" value={String(openProposals.length)} hint="Propostas em negociação ou enviadas" />
-        <Stat label="Volume mensal estimado" value={currency.format(totalValueOpen)} hint="Total das propostas abertas no funil" />
-        <Stat label="Vencendo em breve" value={String(expiringProposals.length)} hint="Expiram nos próximos 7 dias" />
+      <div data-onboarding="quote-results">
+        <VivoStrip label="Resumo das propostas" items={[
+          { label: "Abertas", value: openProposals.length.toLocaleString("pt-BR"), unit: openProposals.length === 1 ? "proposta" : "propostas", detail: "Propostas em negociação ou enviadas", tone: "blue" },
+          { label: "Volume mensal estimado", value: currency.format(totalValueOpen), detail: "Total das propostas abertas no funil", tone: "violet" },
+          { label: "Vencendo em breve", value: expiringProposals.length.toLocaleString("pt-BR"), unit: expiringProposals.length === 1 ? "proposta" : "propostas", detail: "Expiram nos próximos 7 dias", tone: "amber", icon: <Hourglass aria-hidden="true" /> },
+        ]} />
       </div>
 
       <Tabs defaultValue="todas" variant="segment" className={styles.tabs}>
@@ -422,16 +425,6 @@ export function PropostasLite({ initialProposals, expiringProposals, leads, defa
           </div>
         ) : null}
       </LiteSidePanel>
-    </div>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className={page.stat}>
-      <span className={page.statLabel}>{label}</span>
-      <span className={page.statValue}>{value}</span>
-      <span className={page.statHint}>{hint}</span>
     </div>
   );
 }

@@ -8,8 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/select";
 import { Field, FieldError, FieldLabel, FieldSuccess } from "@/components/ui/field";
-import { StatCard } from "@/components/dashboard/metric-card";
-import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpSearch, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter, type ErpColumn, type ErpTone } from "../ui/erp-kit";
+import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpSearch, ErpStat, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter, type ErpColumn, type ErpTone } from "../ui/erp-kit";
 import { formatDay as formatKitDay, formatInstant } from "../ui/format";
 import { availableImplantationStages, IMPLANTATION_LABELS, IMPLANTATION_STATUSES, type ErpActionResult, type ImplantationStatus } from "../contracts";
 import { adoptImplantationEvidenceAction, saveImplantationAction } from "../implantation-actions";
@@ -233,10 +232,10 @@ export function ImplantationsWorkspace({ workspace }: { workspace: Workspace }) 
   }
   return <>
     <ErpStats>
-      <StatCard label="A conferir" value={counts.review + counts.awaiting_documents} sublabel="inclui aguardando documentos" />
-      <StatCard label="Na operadora" value={counts.submitted + counts.operator_pending} sublabel="enviadas ou com pendência" />
-      <StatCard label="Implantadas" value={counts.implanted} sublabel="cobertura confirmada" />
-      <StatCard label="Encerradas" value={counts.refused + counts.cancelled} sublabel="recusadas ou canceladas" />
+      <ErpStat label="A conferir" value={counts.review + counts.awaiting_documents} sublabel="inclui aguardando documentos" />
+      <ErpStat label="Na operadora" value={counts.submitted + counts.operator_pending} sublabel="enviadas ou com pendência" />
+      <ErpStat label="Implantadas" value={counts.implanted} sublabel="cobertura confirmada" />
+      <ErpStat label="Encerradas" value={counts.refused + counts.cancelled} sublabel="recusadas ou canceladas" />
     </ErpStats>
     <ErpToolbar>
       <ErpSearch label="Buscar implantação" placeholder="Buscar negócio, protocolo ou apólice" value={workspace.filters.q} />

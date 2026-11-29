@@ -59,7 +59,9 @@
 .search svg { width: 18px; height: 18px; flex: none; }
 .search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--c-foreground); outline: none; }
 
-.tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--c-border); overflow-x: auto; scrollbar-width: none; }
+.tabs { position: relative; display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--c-border); overflow-x: auto; scrollbar-width: none; }
+/* Com o traço que desliza já medido (useSlidingUnderline), o sublinhado fixo da aba sai. */
+.tabs[data-ready] .tab::after { display: none; }
 .tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--c-text-muted); cursor: pointer; white-space: nowrap; }
 .tab[aria-pressed="true"] { color: var(--c-foreground); }
 .tab[aria-pressed="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 9999px; background: var(--c-foreground); }
@@ -132,6 +134,24 @@
   .desktopOnly { display: none; }
   .mobileOnly { display: block; }
 }
+
+/* Comercial vivo (29/11/2026, artifact https://claude.ai/artifact/5kvxQEur4m6GG68v5fbfwk) */
+.daysCard { padding: 18px 24px 20px; display: flex; flex-direction: column; gap: 4px; }
+.daysHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.daysTitle { margin: 0; flex: 1; min-width: 0; font-size: 16px; font-weight: 500; }
+.rowChev { display: inline-grid; place-items: center; width: 20px; height: 20px; color: var(--c-text-muted); }
+.rowChev svg { width: 18px; height: 18px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rowChev path:first-child { transition: transform 190ms cubic-bezier(0.19, 1, 0.22, 1); }
+.rowChev path:last-child { opacity: 0; transform: scaleX(0.5); transform-origin: left; transform-box: fill-box; transition: transform 190ms cubic-bezier(0.19, 1, 0.22, 1), opacity 190ms cubic-bezier(0.19, 1, 0.22, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .row:hover .rowChev, .mRow:hover .rowChev { color: var(--c-foreground); }
+  .row:hover .rowChev path:first-child, .mRow:hover .rowChev path:first-child { transform: translateX(2px); }
+  .row:hover .rowChev path:last-child, .mRow:hover .rowChev path:last-child { opacity: 1; transform: scaleX(1); }
+}
+.row:focus-visible .rowChev path:last-child { opacity: 1; transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .rowChev path { transition: none !important; } }
+:global(html[data-reduce-motion="1"]) .rowChev path, :global(html[data-interface-motion="off"]) .rowChev path { transition: none !important; }
+@media (max-width: 767px) { .daysCard { padding: 16px; } }
 
 /* Atalhos discretos no rodapé da página (28/11/2026, Marketing e Configurações). */
 .quietLinks { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 4px 0; font-size: 14px; }

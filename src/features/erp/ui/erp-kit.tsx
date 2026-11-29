@@ -27,6 +27,8 @@ import { AppSelect, Select, SelectContent, SelectItem, SelectTrigger, SelectValu
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/empty-state";
 import { LiteMenu, LiteUrlSelect, type LiteMenuItem } from "@/components/lite/controls";
+import { StatusDot, VivoStat, VivoStrip, type VivoTone } from "@/components/lite/vivo";
+import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
 import { LitePagination } from "@/components/lite/data/pagination";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
@@ -140,7 +142,7 @@ export function ErpPanel({ open, onOpenChange, title, description, children }: {
 /** Status pill with text (never color alone). */
 export function ErpStatus({ tone = "neutral", children }: { tone?: ErpTone; children: ReactNode }) {
   const skin = useErpSkin();
-  if (skin === "lite") return <span className={page.badge} data-tone={tone === "neutral" ? undefined : tone}>{children}</span>;
+  if (skin === "lite") return <StatusDot tone={tone}>{children}</StatusDot>;
   const variant = tone === "danger" ? "destructive" : tone === "success" ? "success" : tone === "warning" ? "warning" : tone === "info" ? "info" : "secondary";
   return <Badge variant={variant as "secondary"}>{children}</Badge>;
 }
@@ -263,10 +265,21 @@ export function ErpPager({ page: current, total, pageSize, label = "Paginação"
     <div className="flex gap-2">{current > 1 ? <Button variant="outline" size="sm" render={<Link href={href(current - 1)} scroll={false} />}>Anterior</Button> : null}{current < totalPages ? <Button variant="outline" size="sm" render={<Link href={href(current + 1)} scroll={false} />}>Próxima</Button> : null}</div></nav>;
 }
 
-/** Row of KPI tiles (`StatCard` children) in the grid of the viewer's skin. */
-export function ErpStats({ children }: { children: ReactNode }) {
+/**
+ * Row of KPI tiles (`ErpStat` children). Lite: the live strip of the "Comercial vivo" artifact (one card, colored tile
+ * per number, R$ and units smaller); standard: the StatCard grid.
+ */
+export function ErpStats({ children, label = "Resumo" }: { children: ReactNode; label?: string }) {
   const skin = useErpSkin();
-  return <div className={skin === "lite" ? page.stats : "grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"}>{children}</div>;
+  if (skin === "lite") return <VivoStrip label={label}>{children}</VivoStrip>;
+  return <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">{children}</div>;
+}
+
+/** One KPI: in Lite a `VivoStat` (tone by position unless given, icon by the label), in standard the StatCard. */
+export function ErpStat({ label, value, sublabel, unit, tone, icon }: { label: string; value: ReactNode; sublabel?: ReactNode; unit?: string; tone?: VivoTone; icon?: ReactNode }) {
+  const skin = useErpSkin();
+  if (skin === "lite") return <VivoStat label={label} value={value} unit={unit} detail={sublabel} tone={tone} icon={icon} />;
+  return <StatCard label={label} value={value as string | number} sublabel={typeof sublabel === "string" ? sublabel : undefined} />;
 }
 
 /** Short contextual note inside drawers and forms — muted text, never a colored panel, never on top of a screen. */

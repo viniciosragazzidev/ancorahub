@@ -1,11 +1,10 @@
-import { StatCard } from "@/components/dashboard/metric-card";
 import { getOffsets } from "@/features/erp/offsets";
 import { getFinancialEntries, getFinanceSelectors } from "@/features/erp/finance";
 import { formatCents } from "@/features/erp/contracts";
 import { FinanceLedger } from "@/features/erp/components/finance-workspace";
 import { OffsetPreparePanel, OffsetsList } from "@/features/erp/components/finance-controls";
 import { ErpPage } from "@/features/erp/ui/erp-page";
-import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
 
 const VIEW_OPTIONS = [
   { value: "advances", label: "Adiantamentos" },
@@ -36,10 +35,10 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/adiantamentos" breadcrumb="Financeiro" title="Adiantamentos" actions={actions}>
     <ErpStats>
-      <StatCard label="Concedido" value={formatCents(entries.summary.approvedCents)} sublabel="adiantamentos aprovados" />
-      <StatCard label="Pago" value={formatCents(entries.summary.settledCents)} sublabel="liquidações confirmadas" />
-      <StatCard label="Compensado" value={formatCents(offsets.summary.confirmedCents)} sublabel="descontado de comissões" />
-      <StatCard label="A conferir" value={(entries.summary.toReview + offsets.summary.pending).toLocaleString("pt-BR")} sublabel="adiantamentos e compensações" />
+      <ErpStat label="Concedido" value={formatCents(entries.summary.approvedCents)} sublabel="adiantamentos aprovados" />
+      <ErpStat label="Pago" value={formatCents(entries.summary.settledCents)} sublabel="liquidações confirmadas" />
+      <ErpStat label="Compensado" value={formatCents(offsets.summary.confirmedCents)} sublabel="descontado de comissões" />
+      <ErpStat label="A conferir" value={(entries.summary.toReview + offsets.summary.pending).toLocaleString("pt-BR")} sublabel="adiantamentos e compensações" />
     </ErpStats>
     <ErpToolbar>
       {view === "advances" ? <ErpSearch label="Buscar adiantamento" placeholder="Buscar descrição, referência ou pessoa" value={entries.filters.q} /> : null}

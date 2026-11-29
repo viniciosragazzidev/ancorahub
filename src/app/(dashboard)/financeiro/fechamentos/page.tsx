@@ -1,8 +1,7 @@
-import { StatCard } from "@/components/dashboard/metric-card";
 import { getClosings } from "@/features/erp/closing";
 import { ClosingsWorkspace } from "@/features/erp/components/finance-controls";
 import { ErpPage } from "@/features/erp/ui/erp-page";
-import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpStats } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpStat, ErpStats } from "@/features/erp/ui/erp-kit";
 import { formatCompetence } from "@/features/erp/ui/format";
 
 export default async function ClosingsPage() {
@@ -18,10 +17,10 @@ export default async function ClosingsPage() {
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/fechamentos" breadcrumb="Financeiro" title="Fechamentos" actions={actions}>
     <ErpStats>
-      <StatCard label="Último mês fechado" value={lastClosed ? formatCompetence(lastClosed.competence) : "Nenhum"} sublabel="período sem mudanças" />
-      <StatCard label="Aguardando aprovação" value={count("pending").toLocaleString("pt-BR")} sublabel="prévia preparada" />
-      <StatCard label="Fechados" value={count("closed").toLocaleString("pt-BR")} sublabel="nas últimas 36 competências" />
-      <StatCard label="Reabertos" value={count("reopened").toLocaleString("pt-BR")} sublabel="com motivo registrado" />
+      <ErpStat label="Último mês fechado" value={lastClosed ? formatCompetence(lastClosed.competence) : "Nenhum"} sublabel="período sem mudanças" />
+      <ErpStat label="Aguardando aprovação" value={count("pending").toLocaleString("pt-BR")} sublabel="prévia preparada" />
+      <ErpStat label="Fechados" value={count("closed").toLocaleString("pt-BR")} sublabel="nas últimas 36 competências" />
+      <ErpStat label="Reabertos" value={count("reopened").toLocaleString("pt-BR")} sublabel="com motivo registrado" />
     </ErpStats>
     <ClosingsWorkspace data={data} />
   </ErpPage>;

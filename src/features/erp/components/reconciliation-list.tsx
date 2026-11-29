@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "../contracts";
 import type { ReconciliationGroup, ReconciliationIssue } from "../reconciliation";
-import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter, type ErpColumn, type ErpTone } from "../ui/erp-kit";
+import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpStat, ErpStats, ErpStatus, ErpToolbar, ErpUrlFilter, type ErpColumn, type ErpTone } from "../ui/erp-kit";
 import { PayoutFacts } from "./payout-parts";
 
 export type ReconciliationGroupCount = { key: ReconciliationGroup; label: string; count: number };
@@ -34,10 +33,10 @@ export function ReconciliationList({ issues, groups, group, page, total, pageSiz
   const updated = new Date(calculatedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   return <>
     <ErpStats>
-      <StatCard label="Sem evidência" value={countOf("evidence").toLocaleString("pt-BR")} sublabel={hint ?? "anexar comprovante"} />
-      <StatCard label="Aguardando aprovação" value={countOf("approval").toLocaleString("pt-BR")} sublabel={hint ?? "outra pessoa decide"} />
-      <StatCard label="Movimentos a conferir" value={countOf("movement").toLocaleString("pt-BR")} sublabel={hint ?? "liquidação ou compensação"} />
-      <StatCard label="Vencidos e divergências" value={(countOf("overdue") + countOf("legacy")).toLocaleString("pt-BR")} sublabel={hint ?? "sem registro ou fora do cronograma"} />
+      <ErpStat label="Sem evidência" value={countOf("evidence").toLocaleString("pt-BR")} sublabel={hint ?? "anexar comprovante"} />
+      <ErpStat label="Aguardando aprovação" value={countOf("approval").toLocaleString("pt-BR")} sublabel={hint ?? "outra pessoa decide"} />
+      <ErpStat label="Movimentos a conferir" value={countOf("movement").toLocaleString("pt-BR")} sublabel={hint ?? "liquidação ou compensação"} />
+      <ErpStat label="Vencidos e divergências" value={(countOf("overdue") + countOf("legacy")).toLocaleString("pt-BR")} sublabel={hint ?? "sem registro ou fora do cronograma"} />
     </ErpStats>
     <ErpToolbar>
       <ErpUrlFilter label="Motivo" param="grupo" value={group} defaultValue="all"

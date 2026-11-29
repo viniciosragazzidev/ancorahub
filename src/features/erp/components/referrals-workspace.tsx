@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/select";
-import { StatCard } from "@/components/dashboard/metric-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldSuccess } from "@/components/ui/field";
 import { SearchAddList, type SearchAddItem } from "@/components/ui/search-add-list";
@@ -17,7 +16,7 @@ import {
   type ReferralActionResult, type ReferralTimeline,
 } from "../referral-actions";
 import type { getReferrals } from "../referrals";
-import { ErpCell, ErpList, ErpPager, ErpPanel, ErpRowMenu, ErpStats, ErpStatus, useUrlPanel, type ErpColumn, type ErpMenuItem, type ErpTone } from "../ui/erp-kit";
+import { ErpCell, ErpList, ErpPager, ErpPanel, ErpRowMenu, ErpStat, ErpStats, ErpStatus, useUrlPanel, type ErpColumn, type ErpMenuItem, type ErpTone } from "../ui/erp-kit";
 import { formatDay, formatInstant } from "../ui/format";
 
 type Workspace = Awaited<ReturnType<typeof getReferrals>>;
@@ -385,10 +384,10 @@ export function ReferralsWorkspace({ workspace, toolbar }: { workspace: Workspac
   const { summary } = workspace;
   return <>
     <ErpStats>
-      <StatCard label="Novas" value={summary.fresh} sublabel="registradas ou validadas" />
-      <StatCard label="Em andamento" value={summary.active} sublabel="em contato ou oportunidade" />
-      <StatCard label="Convertidas" value={summary.converted} sublabel="com venda no CRM" />
-      <StatCard label="Encerradas" value={summary.closed} sublabel="perdidas ou duplicadas" />
+      <ErpStat label="Novas" value={summary.fresh} sublabel="registradas ou validadas" />
+      <ErpStat label="Em andamento" value={summary.active} sublabel="em contato ou oportunidade" />
+      <ErpStat label="Convertidas" value={summary.converted} sublabel="com venda no CRM" />
+      <ErpStat label="Encerradas" value={summary.closed} sublabel="perdidas ou duplicadas" />
     </ErpStats>
     {toolbar}
     <ErpList

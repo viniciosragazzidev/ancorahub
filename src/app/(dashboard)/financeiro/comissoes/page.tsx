@@ -1,9 +1,8 @@
-import { StatCard } from "@/components/dashboard/metric-card";
 import { getCommissionOverview } from "@/features/erp/commissions";
 import { formatCents } from "@/features/erp/contracts";
 import { CommissionsList } from "@/features/erp/components/commission-list";
 import { ErpPage } from "@/features/erp/ui/erp-page";
-import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpSearch, ErpStats, ErpToolbar } from "@/features/erp/ui/erp-kit";
+import { ErpHeaderActions, ErpHelp, ErpMonthFilter, ErpSearch, ErpStat, ErpStats, ErpToolbar } from "@/features/erp/ui/erp-kit";
 
 export default async function CommissionsPage({ searchParams }: { searchParams: Promise<{ competence?: string; q?: string; page?: string }> }) {
   const raw = await searchParams;
@@ -18,10 +17,10 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/comissoes" breadcrumb="Financeiro" title={data.agency ? "Comissões" : "Minhas comissões"} actions={actions}>
     <ErpStats>
-      <StatCard label="Parcelas" value={summary.installments.toLocaleString("pt-BR")} sublabel="no filtro" />
-      <StatCard label="Previsto" value={formatCents(summary.expectedCents)} sublabel="pelo cronograma das vendas" />
-      <StatCard label="Conferidas no ERP" value={summary.conferred.toLocaleString("pt-BR")} sublabel="com lançamento" />
-      {data.agency ? <StatCard label="Sem conferência" value={summary.pendingLegacy.toLocaleString("pt-BR")} sublabel="pendentes de venda ativa" /> : null}
+      <ErpStat label="Parcelas" value={summary.installments.toLocaleString("pt-BR")} sublabel="no filtro" />
+      <ErpStat label="Previsto" value={formatCents(summary.expectedCents)} sublabel="pelo cronograma das vendas" />
+      <ErpStat label="Conferidas no ERP" value={summary.conferred.toLocaleString("pt-BR")} sublabel="com lançamento" />
+      {data.agency ? <ErpStat label="Sem conferência" value={summary.pendingLegacy.toLocaleString("pt-BR")} sublabel="pendentes de venda ativa" /> : null}
     </ErpStats>
     <ErpToolbar>
       <ErpSearch label="Buscar parcela" placeholder={data.agency ? "Buscar cliente ou corretor" : "Buscar cliente"} value={data.filters.q} />
