@@ -91,10 +91,10 @@ describe("menu do gestor (10/11, modo de gestão do diretor desde 28/11)", () =>
     expect(areas.map(({ area, tabs }) => [area.id, tabs.map((tab) => tab.id)])).toEqual([
       ["inicio", ["painel"]],
       ["conversas", ["conversas"]],
-      ["leads", ["leads", "sem-resposta", "arquivados", "tarefas", "ligacoes"]],
+      ["leads", ["leads", "sem-resposta", "pos-venda", "arquivados", "tarefas", "ligacoes"]],
       ["distribuicao", ["resumo-unidade"]],
       ["comercial", ["vendas", "propostas", "negociacoes", "clientes", "documentos"]],
-      ["equipe", ["pessoas", "plantoes-unidade", "pos-venda"]],
+      ["equipe", ["pessoas", "plantoes-unidade"]],
       ["atendimento-ia", ["perguntas-direcao"]],
       ["configuracoes", ["ajustes"]],
     ]);

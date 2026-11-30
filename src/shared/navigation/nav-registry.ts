@@ -84,14 +84,19 @@ export const NAV_AREAS: readonly NavArea[] = [
   {
     id: "leads",
     label: "Leads",
-    fullLabel: "Leads e oportunidades",
+    fullLabel: "Leads, qualificação, pós-venda e tarefas",
     section: "Principal",
     tabs: [
       { id: "leads", label: "Leads", description: "Todos os leads, por etapa, fila e corretor", href: "/leads", permission: "acessar_leads" },
       // Sem resposta (30/11): cliente esperando o corretor, quem voltou a chamar, "não fui atendido" e redistribuídos.
       { id: "sem-resposta", label: "Sem resposta", description: "Clientes esperando o corretor e quem voltou a chamar depois de distribuído", href: "/leads/sem-resposta", permission: "acessar_leads", roles: ["director", "manager", "supervisor"], excludeJobTitles: ["marketing", "finance"] },
+      // Menu por assunto (30/11/2026): o que é sobre lead mora em Leads (a IA e o Marketing ficam com a configuração).
+      { id: "leads-qualificacao", label: "Leads na qualificação", description: "Leads que a IA está qualificando agora", href: "/qualificacao/leads", permission: "acessar_qualificacao_ia" },
+      { id: "recuperacao", label: "Recuperação", description: "Leads parados que a IA tenta reativar", href: "/qualificacao/recuperacao", permission: "acessar_qualificacao_ia" },
+      { id: "pos-venda", label: "Pós-venda", description: "Auditoria do pós-venda por corretor", href: "/equipe/pos-venda", permission: "acessar_leads", roles: ["director", "manager"], requires: "postSaleAudit" },
       // 28/11: o gestor de unidade também vê, só os da unidade (marketing e financeiro, papel manager, não).
       { id: "arquivados", label: "Arquivados", description: "Leads arquivados, para consultar ou reativar", href: "/leads/arquivados", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance"] },
+      { id: "importacoes", label: "Importações", description: "Importar listas de leads", href: "/marketing/importacoes", permission: "importar_leads_meta" },
       // Tarefas por prazo (25/11, DeskComm §7.2): Minhas e Da equipe. O antigo /tarefas/dashboard fica sob esta aba.
       { id: "tarefas", label: "Tarefas", description: "Retornos e tarefas por prazo, suas e da equipe", href: "/tarefas", permission: "acessar_tarefas" },
       // Minhas ligações (26/11, DeskComm): as ligações do Call Âncora com resultado e duração, suas e da equipe.
@@ -165,13 +170,17 @@ export const NAV_AREAS: readonly NavArea[] = [
   {
     id: "equipe",
     label: "Equipe",
-    fullLabel: "Equipe, unidades e relacionamento",
+    fullLabel: "Equipe, unidades, acesso e relacionamento",
     section: "Operação",
     tabs: [
       { id: "pessoas", label: "Pessoas", description: "Corretores, gestores, unidades e convites", href: "/equipe", permission: "convidar_corretor", paths: ["/equipe", "/equipe/convidar", "/filiais", "/unidades"] },
       { id: "plantoes-unidade", label: "Plantões da unidade", description: "Plantões dos corretores da sua unidade", href: "/equipe/plantoes", permission: "convidar_corretor", roles: ["manager"], paths: ["/plantoes/corretor"] },
+      // Menu por assunto (30/11/2026): cargos, recuperações de acesso e o WhatsApp de cada pessoa saem de Configurações.
+      // O corretor continua achando o próprio WhatsApp em Configurações (mesma página, mesma permissão): Equipe não é área dele.
+      { id: "whatsapp", label: "WhatsApp da equipe", description: "Números de WhatsApp conectados, de cada pessoa da equipe", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais", roles: ["director", "manager", "supervisor"] },
+      { id: "cargos", label: "Cargos", description: "Cargos e o que cada um pode ver e fazer", href: "/equipe/cargos", permission: "convidar_corretor", roles: ["director"], noCargo: true },
+      { id: "recuperacoes", label: "Recuperações de acesso", description: "Pedidos de recuperação de acesso", href: "/equipe/recuperacoes", permission: "convidar_corretor", roles: ["director"], noCargo: true },
       { id: "relacionamento", label: "Relacionamento", description: "Acompanhamento e conversas com o time", href: "/relacionamento", permission: "convidar_corretor", requires: "relationshipCenter" },
-      { id: "pos-venda", label: "Pós-venda", description: "Auditoria do pós-venda por corretor", href: "/equipe/pos-venda", permission: "acessar_leads", roles: ["director", "manager"], requires: "postSaleAudit" },
     ],
   },
   {
@@ -189,10 +198,10 @@ export const NAV_AREAS: readonly NavArea[] = [
     fullLabel: "Qualificação por IA, roteiros e mensagens",
     section: "Crescimento",
     tabs: [
-      // 25/11/2026: a fileira do topo mostra só o dia a dia (Início, Leads na qualificação, Alertas, Execuções).
+      // 25/11/2026: a fileira do topo mostra só o dia a dia (Início, Alertas, Execuções). Leads na qualificação e
+      // Recuperação moram em Leads desde 30/11/2026 e continuam no hub /ia.
       // As demais (hub: true) abrem pelo hub /ia e continuam donas dos seus endereços.
       { id: "inicio", label: "Início", description: "Resumo da IA e atalhos para cada ajuste", href: "/ia", permission: "acessar_qualificacao_ia" },
-      { id: "leads-qualificacao", label: "Leads na qualificação", description: "Leads que a IA está qualificando agora", href: "/qualificacao/leads", permission: "acessar_qualificacao_ia" },
       { id: "alertas", label: "Alertas", description: "O que a IA não conseguiu resolver sozinha", href: "/ia/alertas", permission: "acessar_qualificacao_ia" },
       { id: "execucoes", label: "Execuções", description: "Cada resposta da IA e por que ela agiu assim", href: "/ia/execucoes", permission: "acessar_qualificacao_ia" },
       // 26/11/2026: o que a IA não soube responder ao lead espera a resposta da direção aqui (contador no menu).
@@ -204,7 +213,6 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "conectividade", label: "Conectividade", description: "Se o WhatsApp da IA está conectado", href: "/qualificacao?tab=whatsapp_diag", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },
       { id: "simulador", label: "Simulador", description: "Testar a IA antes de valer para os leads", href: "/qualificacao?tab=simulator", permission: "acessar_qualificacao_ia", inPlace: true, aliases: { tab: ["alerts"] }, hub: true },
       { id: "turbo", label: "Qualificação turbo", description: "Qualificação mais rápida para leads quentes", href: "/qualificacao/turbo", permission: "acessar_qualificacao_ia", hub: true },
-      { id: "recuperacao", label: "Recuperação", description: "Leads parados que a IA tenta reativar", href: "/qualificacao/recuperacao", permission: "acessar_qualificacao_ia", hub: true },
       { id: "situacoes", label: "Situações", description: "Situações de atendimento e o que fazer em cada uma", href: "/atendimento/situacoes", permission: "acessar_qualificacao_ia", paths: ["/atendimento"], hub: true },
       { id: "mensagens", label: "Mensagens", description: "Mensagens prontas que a IA e a equipe usam", href: "/atendimento/mensagens", permission: "acessar_qualificacao_ia", hub: true },
       { id: "perguntas", label: "Fluxo de atendimento", description: "As perguntas da qualificação e a ordem delas", href: "/atendimento/fluxo", permission: "acessar_qualificacao_ia", hub: true },
@@ -215,25 +223,22 @@ export const NAV_AREAS: readonly NavArea[] = [
   {
     id: "marketing",
     label: "Marketing",
-    fullLabel: "Campanhas e importação de leads",
+    fullLabel: "Campanhas e links rastreáveis",
     section: "Crescimento",
     tabs: [
       { id: "campanhas", label: "Campanhas", description: "Campanhas da Meta e os leads que trouxeram", href: "/marketing/campanhas", permission: "acessar_campanhas_meta", paths: ["/marketing"] },
-      { id: "importacoes", label: "Importações", description: "Importar listas de leads", href: "/marketing/importacoes", permission: "importar_leads_meta" },
       { id: "links", label: "Links rastreáveis", description: "Links curtos que contam cliques e marcam a origem do lead", href: "/marketing/links", permission: "acessar_campanhas_meta" },
     ],
   },
   {
     id: "configuracoes",
     label: "Configurações",
-    fullLabel: "Conta, empresa, canais e acesso",
+    fullLabel: "Conta, empresa e integrações",
     section: "Sistema",
     tabs: [
       { id: "ajustes", label: "Ajustes", description: "Sua conta, empresa e preferências", href: "/settings", permission: "acessar_configuracoes_pessoais", paths: ["/settings", "/settings/extension", "/settings/feedback-templates", "/settings/resultado-plantao", "/extensao", "/extensao/conectar"] },
-      { id: "whatsapp", label: "WhatsApp", description: "Números de WhatsApp conectados", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais" },
+      { id: "whatsapp", label: "WhatsApp", description: "Números de WhatsApp conectados", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais", roles: ["broker"] },
       { id: "integracoes", label: "Integrações", description: "Meta, webhooks e outras integrações", href: "/integrations", permission: "acessar_integracao_meta", paths: ["/integrations/meta", "/guia/webhook"] },
-      { id: "cargos", label: "Cargos", description: "Cargos e o que cada um pode ver e fazer", href: "/equipe/cargos", permission: "convidar_corretor", roles: ["director"], noCargo: true },
-      { id: "recuperacoes", label: "Recuperações de acesso", description: "Pedidos de recuperação de acesso", href: "/equipe/recuperacoes", permission: "convidar_corretor", roles: ["director"], noCargo: true },
     ],
   },
 ];
@@ -362,8 +367,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   { id: "chat", label: "Chat", areas: ["chat-interno"] },
   { id: "leads", label: "Leads", areas: ["leads", "distribuicao"] },
   { id: "comercial", label: "Comercial", areas: ["comercial", "financeiro", "erp"] },
-  { id: "crescimento", label: "Crescimento", areas: ["atendimento-ia", "marketing"] },
   { id: "equipe", label: "Equipe", areas: ["equipe"] },
+  // 30/11/2026: Crescimento virou dois grupos de assunto próprio.
+  { id: "ia", label: "IA", areas: ["atendimento-ia"] },
+  { id: "marketing", label: "Marketing", areas: ["marketing"] },
   { id: "configuracoes", label: "Configurações", areas: ["configuracoes"] },
 ];
 

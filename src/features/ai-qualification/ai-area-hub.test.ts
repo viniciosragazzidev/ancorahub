@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NavAccessUser } from "@/shared/navigation/nav-registry";
 
-import { aiAreaTabs, aiHubTabIds, AI_HUB_TAB_ID, buildAiHubSections, buildAiHubSummary } from "./ai-area-hub";
+import { aiAreaTabs, aiHubMissingTabs, aiHubTabIds, AI_HUB_TAB_ID, buildAiHubSections, buildAiHubSummary } from "./ai-area-hub";
 
 const director: NavAccessUser = { roleKey: "director", jobTitle: null, permissions: ["acessar_qualificacao_ia", "acessar_ferramentas", "acessar_leads"] };
 
@@ -13,7 +13,8 @@ describe("hub Atendimento IA", () => {
     const hubOnly = aiAreaTabs().filter((tab) => tab.hub).map((tab) => tab.id);
     expect(hubOnly.filter((id) => !hubIds.includes(id))).toEqual([]);
     expect(hubIds).not.toContain(AI_HUB_TAB_ID);
-    for (const id of hubIds) expect(aiAreaTabs().some((tab) => tab.id === id)).toBe(true);
+    // Leads na qualificação e Recuperação moram em Leads desde 30/11/2026, mas o hub continua levando até elas.
+    expect(aiHubMissingTabs()).toEqual([]);
   });
 
   it("três seções na ordem Acompanhar, Configurar, Ensinar (29/11/2026), com nome e endereço da aba", () => {

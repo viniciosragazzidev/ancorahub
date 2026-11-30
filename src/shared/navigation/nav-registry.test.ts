@@ -143,11 +143,15 @@ describe("nav-registry", () => {
   });
 
   it("the most specific tab wins", () => {
-    expect(resolveNavLocation("/equipe/cargos")).toMatchObject({ area: { id: "configuracoes" }, tab: { id: "cargos" } });
+    expect(resolveNavLocation("/equipe/cargos")).toMatchObject({ area: { id: "equipe" }, tab: { id: "cargos" } });
     expect(resolveNavLocation("/equipe/123")).toMatchObject({ area: { id: "equipe" }, tab: { id: "pessoas" } });
     expect(resolveNavLocation("/leads/distribuicao/plantao/abc")).toMatchObject({ area: { id: "distribuicao" } });
     expect(resolveNavLocation("/leads/abc")).toMatchObject({ area: { id: "leads" }, tab: { id: "leads" } });
-    expect(resolveNavLocation("/integrations/whatsapp")).toMatchObject({ area: { id: "configuracoes" }, tab: { id: "whatsapp" } });
+    expect(resolveNavLocation("/integrations/whatsapp")).toMatchObject({ area: { id: "equipe" }, tab: { id: "whatsapp" } });
+    expect(resolveNavLocation("/qualificacao/recuperacao")).toMatchObject({ area: { id: "leads" }, tab: { id: "recuperacao" } });
+    expect(resolveNavLocation("/equipe/pos-venda")).toMatchObject({ area: { id: "leads" }, tab: { id: "pos-venda" } });
+    expect(resolveNavLocation("/marketing/importacoes")).toMatchObject({ area: { id: "leads" }, tab: { id: "importacoes" } });
+    expect(resolveNavLocation("/marketing/links")).toMatchObject({ area: { id: "marketing" }, tab: { id: "links" } });
     expect(resolveNavLocation("/integrations/meta")).toMatchObject({ tab: { id: "integracoes" } });
     expect(resolveNavLocation("/ferramentas/materiais-operadoras")).toMatchObject({ area: { id: "atendimento-ia" } });
     expect(resolveNavLocation("/propostas")).toMatchObject({ area: { id: "comercial" }, tab: { id: "propostas" } });
@@ -178,9 +182,9 @@ describe("nav-registry", () => {
   it("Atendimento IA: only the daily tabs stay on top, a hub tab joins the row while open", () => {
     const area = NAV_AREAS.find((item) => item.id === "atendimento-ia")!;
     const fullDirector: NavAccessUser = { ...director, permissions: [...(director.permissions ?? []), "acessar_ferramentas"] };
-    expect(navRowTabs(area, fullDirector, "inicio").map((tab) => tab.id)).toEqual(["inicio", "leads-qualificacao", "alertas", "execucoes", "perguntas-direcao"]);
-    expect(navRowTabs(area, fullDirector, "simulador").map((tab) => tab.id)).toEqual(["inicio", "leads-qualificacao", "alertas", "execucoes", "perguntas-direcao", "simulador"]);
-    expect(area.tabs.filter((tab) => !tab.hub).map((tab) => tab.id)).toEqual(["inicio", "leads-qualificacao", "alertas", "execucoes", "perguntas-direcao"]);
+    expect(navRowTabs(area, fullDirector, "inicio").map((tab) => tab.id)).toEqual(["inicio", "alertas", "execucoes", "perguntas-direcao"]);
+    expect(navRowTabs(area, fullDirector, "simulador").map((tab) => tab.id)).toEqual(["inicio", "alertas", "execucoes", "perguntas-direcao", "simulador"]);
+    expect(area.tabs.filter((tab) => !tab.hub).map((tab) => tab.id)).toEqual(["inicio", "alertas", "execucoes", "perguntas-direcao"]);
     // Perguntas para a direção: o diretor e o gestor (26/11) respondem, o supervisor não vê a aba.
     expect(resolveNavLocation("/ia/perguntas")).toMatchObject({ area: { id: "atendimento-ia" }, tab: { id: "perguntas-direcao" } });
     expect(navRowTabs(area, { ...fullDirector, roleKey: "supervisor" }, "inicio").map((tab) => tab.id)).not.toContain("perguntas-direcao");
@@ -210,7 +214,8 @@ describe("nav-registry", () => {
   });
 
   it("Cargos and Recuperações de acesso stay hidden for whoever has a cargo (the pages refuse them)", () => {
-    const settings = NAV_AREAS.find((area) => area.id === "configuracoes")!;
+    // Cargos e Recuperações de acesso moram em Equipe desde 30/11/2026 (menu por assunto).
+    const settings = NAV_AREAS.find((area) => area.id === "equipe")!;
     const withCargo: NavAccessUser = { ...director, permissions: [...(director.permissions ?? []), "route:equipe"] };
     const shown = settings.tabs.filter((tab) => canShowNavTab(tab, withCargo)).map((tab) => tab.id);
     expect(shown).not.toContain("cargos");
@@ -238,14 +243,15 @@ describe("nav-registry", () => {
 
   it("role-only tabs stay hidden for other roles", () => {
     const manager: NavAccessUser = { ...director, roleKey: "manager" };
-    const cargos = NAV_AREAS.find((area) => area.id === "configuracoes")!.tabs.find((tab) => tab.id === "cargos")!;
+    const cargos = NAV_AREAS.find((area) => area.id === "equipe")!.tabs.find((tab) => tab.id === "cargos")!;
     expect(canShowNavTab(cargos, director)).toBe(true);
     expect(canShowNavTab(cargos, manager)).toBe(false);
   });
 
   it("shows the post-sale workspace to directors and unit managers when enabled (gestor de volta em 20/11)", () => {
-    const team = NAV_AREAS.find((area) => area.id === "equipe")!;
-    const postSale = team.tabs.find((tab) => tab.id === "pos-venda")!;
+    // Pós-venda mora em Leads desde 30/11/2026 (menu por assunto), com as mesmas regras.
+    const leads = NAV_AREAS.find((area) => area.id === "leads")!;
+    const postSale = leads.tabs.find((tab) => tab.id === "pos-venda")!;
     expect(canShowNavTab(postSale, director)).toBe(false);
     expect(canShowNavTab(postSale, { ...director, postSaleAuditEnabled: true })).toBe(true);
     expect(canShowNavTab(postSale, { ...director, roleKey: "manager", jobTitle: "manager", postSaleAuditEnabled: true })).toBe(true);
@@ -281,8 +287,9 @@ describe("nav-registry", () => {
       ["Conversas", ["conversas"]],
       ["Leads", ["leads", "distribuicao"]],
       ["Comercial", ["comercial"]],
-      ["Crescimento", ["atendimento-ia", "marketing"]],
       ["Equipe", ["equipe"]],
+      ["IA", ["atendimento-ia"]],
+      ["Marketing", ["marketing"]],
       ["Configurações", ["configuracoes"]],
     ]);
     const all = NAV_GROUPS.flatMap((group) => group.areas);

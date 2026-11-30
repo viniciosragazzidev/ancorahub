@@ -17,7 +17,7 @@ import {
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
 } from "lucide-react";
 
-import { AreaIconChat, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
+import { AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NavPending } from "@/components/nav-pending";
@@ -37,7 +37,7 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 const TAB_ICONS: Record<string, IconType> = {
   "inicio:painel": LayoutGrid, "inicio:ao-vivo": Radio,
   "conversas:conversas": MessageCircle,
-  "leads:leads": Users, "leads:sem-resposta": Hourglass, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
+  "leads:leads": Users, "leads:sem-resposta": Hourglass, "leads:leads-qualificacao": UserCheck, "leads:recuperacao": Repeat, "leads:pos-venda": ShieldCheck, "leads:importacoes": Upload, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
   "distribuicao:hoje": LayoutGrid, "distribuicao:regras": Route, "distribuicao:filas": ListOrdered, "distribuicao:plantoes": CalendarClock, "distribuicao:saude": HeartPulse,
   "comercial:vendas": BadgeDollarSign, "comercial:propostas": FileText, "comercial:negociacoes": Handshake, "comercial:venda-automatizada": Bot,
   "comercial:clientes": UserRound, "comercial:documentos": Files, "comercial:comissoes": Percent, "comercial:ferramentas": Wrench,
@@ -46,12 +46,11 @@ const TAB_ICONS: Record<string, IconType> = {
   "financeiro:caixa": Wallet, "financeiro:fechamentos": Lock,
   "erp:implantacao": ClipboardCheck, "erp:indicacoes": Gift, "erp:metas": Target, "erp:inteligencia": LineChart, "erp:incentivos": Trophy,
   "erp:tv": Tv, "erp:importacoes": Upload, "erp:governanca": ToggleRight,
-  "equipe:pessoas": Users, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:pos-venda": ShieldCheck,
-  "atendimento-ia:inicio": Sparkles, "atendimento-ia:leads-qualificacao": UserCheck, "atendimento-ia:alertas": BellRing,
+  "equipe:pessoas": Users, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:whatsapp": MessageSquare, "equipe:cargos": KeyRound, "equipe:recuperacoes": LifeBuoy,
+  "atendimento-ia:inicio": Sparkles, "atendimento-ia:alertas": BellRing,
   "atendimento-ia:execucoes": Activity, "atendimento-ia:perguntas-direcao": MessageCircleQuestion,
-  "marketing:campanhas": Megaphone, "marketing:importacoes": Upload, "marketing:links": Link2,
+  "marketing:campanhas": Megaphone, "marketing:links": Link2,
   "configuracoes:ajustes": Settings, "configuracoes:whatsapp": MessageSquare, "configuracoes:integracoes": Plug,
-  "configuracoes:cargos": KeyRound, "configuracoes:recuperacoes": LifeBuoy,
 };
 
 /** Rótulo curto e ícone de cada grupo no rail. */
@@ -61,8 +60,9 @@ const GROUP_RAIL: Record<string, { label: string; icon: ComponentType<{ classNam
   chat: { label: "Chat", icon: AreaIconChat },
   leads: { label: "Leads", icon: AreaIconLeads },
   comercial: { label: "Comercial", icon: AreaIconComercial },
-  crescimento: { label: "Crescimento", icon: AreaIconIa },
   equipe: { label: "Equipe", icon: AreaIconEquipe },
+  ia: { label: "IA", icon: AreaIconIa },
+  marketing: { label: "Marketing", icon: AreaIconMarketing },
   configuracoes: { label: "Ajustes", icon: AreaIconConfig },
 };
 

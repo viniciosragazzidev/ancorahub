@@ -4,7 +4,7 @@
  * da área em nav-registry (mesmo nome, endereço e permissão), com uma frase do que cada uma faz e, quando faz
  * sentido, um número. Toda aba da área que não está na fileira do topo aparece aqui, então nada fica sem caminho.
  */
-import { NAV_AREAS, canShowNavTab, type NavAccessUser, type NavTab } from "@/shared/navigation/nav-registry";
+import { NAV_AREAS, canShowNavTab, type NavAccessUser, type NavAreaId, type NavTab } from "@/shared/navigation/nav-registry";
 
 export type AiHubCounts = {
   activeAlerts?: number | null;
@@ -16,7 +16,8 @@ export type AiHubCounts = {
 
 export type AiHubSectionId = "configurar" | "ensinar" | "acompanhar";
 
-type HubEntry = { tabId: string; description: string; count?: (counts: AiHubCounts) => string | null };
+/** areaId: a aba mora em outra área do menu (30/11/2026, menu por assunto), mas o hub continua levando até ela. */
+type HubEntry = { tabId: string; areaId?: NavAreaId; description: string; count?: (counts: AiHubCounts) => string | null };
 
 function plural(value: number, one: string, many: string) {
   return `${value.toLocaleString("pt-BR")} ${value === 1 ? one : many}`;
@@ -29,11 +30,11 @@ const HUB_SECTIONS: ReadonlyArray<{ id: AiHubSectionId; title: string; descripti
     description: "O que a IA está fazendo agora e onde ela precisa de ajuda.",
     entries: [
       // Frases curtas do artifact (29/11/2026): uma linha, sem ponto final.
-      { tabId: "leads-qualificacao", description: "Onde cada lead está na conversa e o que falta", count: (counts) => (counts.activeQualifications ? `${counts.activeQualifications.toLocaleString("pt-BR")} agora` : null) },
+      { tabId: "leads-qualificacao", areaId: "leads", description: "Onde cada lead está na conversa e o que falta", count: (counts) => (counts.activeQualifications ? `${counts.activeQualifications.toLocaleString("pt-BR")} agora` : null) },
       { tabId: "perguntas-direcao", description: "O que a IA não soube responder ao lead", count: (counts) => (counts.openQuestions ? plural(counts.openQuestions, "aberta", "abertas") : null) },
       { tabId: "alertas", description: "Problemas da operação, com o que fazer em cada um", count: (counts) => (counts.activeAlerts ? plural(counts.activeAlerts, "alerta", "alertas") : null) },
       { tabId: "execucoes", description: "Cada resposta da IA, com a falha explicada", count: (counts) => (counts.failures24h ? `${plural(counts.failures24h, "falha", "falhas")} em 24 h` : null) },
-      { tabId: "recuperacao", description: "Leads parados que a IA tenta retomar" },
+      { tabId: "recuperacao", areaId: "leads", description: "Leads parados que a IA tenta retomar" },
       { tabId: "turbo", description: "Qualificação em lote para uma lista de leads" },
       { tabId: "simulador", description: "Teste a conversa sem mandar nada ao cliente" },
       { tabId: "conectividade", description: "Conexão do WhatsApp, webhook e chave da Meta" },
@@ -71,6 +72,15 @@ export function aiAreaTabs(): readonly NavTab[] {
   return NAV_AREAS.find((area) => area.id === AI_AREA_ID)?.tabs ?? [];
 }
 
+function hubEntryTab(entry: HubEntry): NavTab | undefined {
+  return NAV_AREAS.find((area) => area.id === (entry.areaId ?? AI_AREA_ID))?.tabs.find((tab) => tab.id === entry.tabId);
+}
+
+/** Linhas do hub cuja aba não existe mais no menu (o teste exige lista vazia). */
+export function aiHubMissingTabs() {
+  return HUB_SECTIONS.flatMap((section) => section.entries.filter((entry) => !hubEntryTab(entry)).map((entry) => entry.tabId));
+}
+
 /** Ids de aba listados no hub (para o teste de que nenhuma aba fica sem caminho). */
 export function aiHubTabIds() {
   return HUB_SECTIONS.flatMap((section) => section.entries.map((entry) => entry.tabId));
@@ -81,13 +91,12 @@ export type AiHubSection = { id: AiHubSectionId; title: string; description: str
 
 /** Seções do hub para quem está vendo: só as linhas que a pessoa pode abrir; seção vazia some. */
 export function buildAiHubSections(user: NavAccessUser | null, counts: AiHubCounts = {}): AiHubSection[] {
-  const tabs = new Map(aiAreaTabs().map((tab) => [tab.id, tab]));
   return HUB_SECTIONS.map((section) => ({
     id: section.id,
     title: section.title,
     description: section.description,
     rows: section.entries.flatMap((entry) => {
-      const tab = tabs.get(entry.tabId);
+      const tab = hubEntryTab(entry);
       if (!tab || !canShowNavTab(tab, user)) return [];
       return [{ id: tab.id, label: tab.label, href: tab.href, description: entry.description, count: entry.count?.(counts) ?? null }];
     }),
