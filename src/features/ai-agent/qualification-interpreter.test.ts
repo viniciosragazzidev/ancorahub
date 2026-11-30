@@ -45,6 +45,14 @@ describe("qualification interpreter", () => {
     }));
   });
 
+  it("lê pedido de vaga ou parceria como recruitment (30/11)", async () => {
+    mocks.runGateway.mockResolvedValue({ ok: true, value: { memoryUpdates: [], intent: "recruitment" }, text: "", model: { provider: "openrouter", model: "google/gemini-3.1-flash-lite" }, attempts: 1 });
+    const result = await interpretQualificationTurn({ ...input, messages: [{ role: "user" as const, content: "Já vendi plano por 5 anos, vocês precisam de gente?" }] });
+    expect(result).toMatchObject({ ok: true, intent: "recruitment" });
+    const [system] = buildInterpreterMessages(input);
+    expect(system.content).toContain("\"recruitment\"");
+  });
+
   it("fails open when the gateway throws", async () => {
     mocks.runGateway.mockRejectedValue(new Error("boom"));
     const result = await interpretQualificationTurn(input);

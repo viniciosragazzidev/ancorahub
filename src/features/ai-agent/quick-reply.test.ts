@@ -27,6 +27,26 @@ describe("QuickReplyResolver", () => {
     expect(parseWrongNumber("número errado, pessoa errada")).toBe(true);
   });
 
+  it("número errado só com intenção clara (30/11, caso Adriano)", () => {
+    for (const text of ["Número errado", "Foi engano", "Não conheço essa pessoa", "Não conheço ninguém com esse nome", "Esse número não é mais da Maria", "Não sou eu.", "Não sou essa pessoa"]) {
+      expect(parseWrongNumber(text), text).toBe(true);
+    }
+    expect(parseWrongNumber("Não sou o Adriano", "Adriano")).toBe(true);
+    expect(parseWrongNumber("Aqui não é a Rita", "Rita")).toBe(true);
+    for (const text of [
+      "Bom dia!!\nEntão.\nEu não sou corretor mas já trabalhei vendendo planos de saúde.\nVocê tem vaga para vendedor externo?",
+      "Não sou de SP, moro em Niterói",
+      "Não sou MEI",
+      "Não sou eu quem decide, é meu marido",
+      "Não sou titular, é para minha mãe",
+      "Não sou casada",
+    ]) {
+      expect(parseWrongNumber(text, "Adriano"), text).toBe(false);
+    }
+    const adriano = resolveQuickReply({ body: "Eu não sou corretor mas já trabalhei vendendo planos de saúde. Você tem vaga para vendedor externo?", conversationState: "AI_ACTIVE", isNewConversation: false, hasPriorMessages: true, hasPendingQuestion: true, leadFirstName: "Adriano" });
+    expect(adriano.intent).not.toBe("WRONG_NUMBER");
+  });
+
   it("never responds with AI while a human is in progress", () => {
     const result = resolveQuickReply({ body: "Oi", conversationState: "HUMAN_IN_PROGRESS", isNewConversation: false, hasPriorMessages: true, hasPendingQuestion: false });
     expect(result).toMatchObject({ resolved: true, intent: "HUMAN_ALREADY_CONTACTED", templateKey: "human.already_assigned", notifyHuman: true });

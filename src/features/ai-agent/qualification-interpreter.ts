@@ -23,7 +23,7 @@ export const RULE_ENGINE_MODEL = "fallback-rule-engine";
  * ("já tenho", "tá caro", "agora não", "vou pensar"), a clear refusal, a question.
  * Read in context by the model, never by a word list, so every phrasing is covered.
  */
-export const interpreterIntentValues = ["answer", "objection", "decline", "question", "other"] as const;
+export const interpreterIntentValues = ["answer", "objection", "decline", "question", "recruitment", "other"] as const;
 export type InterpreterIntent = (typeof interpreterIntentValues)[number];
 
 export const interpreterOutputSchema = z.object({
@@ -39,7 +39,7 @@ const OUTPUT_INSTRUCTION = `
 FORMATO DE RESPOSTA: responda APENAS com um JSON válido, sem markdown e sem texto fora dele:
 {"memoryUpdates": [{"field": "planType", "value": "familiar", "confidence": 1}], "confidence": 0.9, "intent": "answer"}
 "memoryUpdates" lista só fatos que o cliente informou; vazio quando não houver nenhum.
-"intent": "answer" (respondeu ou deu dados), "objection" (hesitação ou objeção: já tem plano, preço, não é o momento, vai pensar, desconfiança, quer só informação), "decline" (recusa clara de continuar), "question" (fez uma pergunta), "other".
+"intent": "answer" (respondeu ou deu dados), "objection" (hesitação ou objeção: já tem plano, preço, não é o momento, vai pensar, desconfiança, quer só informação), "decline" (recusa clara de continuar), "question" (fez uma pergunta), "recruitment" (a pessoa não quer plano: quer trabalhar com a corretora, ser corretor ou vendedor, vaga, parceria, revender ou se credenciar; cliente que só fala do próprio corretor NÃO é recruitment), "other".
 Quando "intent" for "objection" ou "decline", preencha "objectionType" (ja_tem_plano, preco, momento, pensar, desconfianca, sem_interesse, outro) e "reply": uma mensagem curta (até 3 frases, português do Brasil de WhatsApp, sem travessão, sem emojis). Primeiro acolha ("entendo", "faz sentido"), sem culpar o cliente e sem "infelizmente" nem "lamento". Depois pergunte o motivo com uma pergunta só e ofereça pelo menos dois caminhos concretos (comparar com o plano atual, cotar para outra pessoa da família, falar por ligação, voltar em outro momento). Não prometa preço, desconto, cobertura, privacidade nem prazo de retorno.`;
 
 export function buildInterpreterMessages(input: {

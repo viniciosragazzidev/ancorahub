@@ -9,6 +9,8 @@ export const quickReplyIntentValues = [
   "GREETING", "CONFIRMATION", "NEGATION", "THANKS", "GOODBYE", "WAITING_FOR_RESPONSE",
   "REQUEST_HUMAN", "HUMAN_ALREADY_CONTACTED", "REQUEST_CALLBACK", "URGENT_REQUEST",
   "NO_LONGER_INTERESTED", "OPT_OUT", "WRONG_NUMBER", "MEDIA_RECEIVED", "EMPTY_OR_UNCLEAR",
+  // Pediu vaga ou parceria (30/11): vai para a fila Aquisição Corretores, sem a IA de qualificação.
+  "BROKER_RECRUITMENT",
 ] as const;
 export type QuickReplyIntent = (typeof quickReplyIntentValues)[number];
 
@@ -85,6 +87,8 @@ export type QuickReplyInput = {
   phrases?: Partial<Record<string, readonly string[]>>;
   /** Optional rules the tenant switched off (never the critical ones). */
   disabledRules?: readonly string[];
+  /** Lead's first name: "não sou o Adriano" is a wrong number, "não sou corretor" is not. */
+  leadFirstName?: string | null;
 };
 
 const taught = (input: QuickReplyInput, ruleKey: string) => phraseMatches(input.body, input.phrases?.[ruleKey]);
@@ -167,8 +171,25 @@ export function parseStartQualification(value: string | null | undefined) {
   return /^(iniciar atendimento|iniciar|iniciar qualificacao|comecar|vamos la|quero iniciar|por aqui no whatsapp|prefiro por aqui|quero ver as opcoes|quero receber|ainda procuro|pode montar)$/.test(text);
 }
 
-export function parseWrongNumber(value: string | null | undefined) {
-  return /(numero errado|pessoa errada|nao conheco|nao sou|contato errado|engano)/.test(normalizeQuickReplyText(value));
+/**
+ * Wrong number only with a clear intent (30/11, caso Adriano: "Eu não sou corretor mas... tem vaga?"
+ * was read as "não sou" and the lead was dropped). "Não sou de SP", "não sou MEI", "não sou eu quem
+ * decide" are answers, not a wrong number: they go on to the interpreter.
+ */
+export function parseWrongNumber(value: string | null | undefined, leadFirstName?: string | null) {
+  const text = normalizeQuickReplyText(value);
+  if (!text) return false;
+  if (/\b(numero errado|numero trocado|telefone errado|pessoa errada|contato errado|engano|por engano|foi engano|e engano)\b/.test(text)) return true;
+  if (/\bnao conheco (ninguem|essa pessoa|esse nome|esta pessoa|nenhum|nenhuma|voces|vcs|essa empresa)\b/.test(text)) return true;
+  if (/\b(esse|este) (numero|telefone|whats|whatsapp|zap) nao e (mais )?(d[oa]|de)\b/.test(text)) return true;
+  const first = normalizeQuickReplyText(leadFirstName ?? "").split(" ")[0];
+  if (first && first.length >= 2 && !/^lead$/.test(first)) {
+    const name = first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b(nao sou|nao e|aqui nao e|nao tem nenhum|nao tem nenhuma|nao conheco) (o |a )?${name}\\b`).test(text)) return true;
+  }
+  // "Não sou eu" / "não sou essa pessoa" only as a sentence of its own.
+  const sentences = String(value ?? "").split(/[.!?\n;]+/).map((part) => normalizeQuickReplyText(part)).filter(Boolean);
+  return sentences.some((sentence) => /^(eu )?nao sou (eu|essa pessoa|esta pessoa|ele|ela|quem voces procuram|quem vcs procuram)$/.test(sentence));
 }
 
 function isWaiting(text: string) {
@@ -191,7 +212,7 @@ function isGoodbye(text: string) {
 export const quickReplyRules: QuickReplyRule[] = [
   // Only explicit stops (or phrases the tenant taught) end the automation here; soft refusals go to the interpreter.
   { key: "opt_out", intent: "OPT_OUT", templateKey: "opt_out.confirmed", priority: 100, resolve: (input) => parseExplicitStop(input.body) || taught(input, "opt_out") || (input.conversationState !== "AI_ACTIVE" && parseOptOut(input.body)) },
-  { key: "wrong_number", intent: "WRONG_NUMBER", templateKey: "wrong_number.confirmed", priority: 95, resolve: (input) => parseWrongNumber(input.body) || taught(input, "wrong_number") },
+  { key: "wrong_number", intent: "WRONG_NUMBER", templateKey: "wrong_number.confirmed", priority: 95, resolve: (input) => parseWrongNumber(input.body, input.leadFirstName) || taught(input, "wrong_number") },
   // Already with (or waiting for) a person: asking again gets the reminder
   // below instead of a second transfer and a second distribution.
   { key: "request_human", intent: "REQUEST_HUMAN", templateKey: "human.requested", priority: 90, resolve: (input) => input.conversationState !== "WAITING_HUMAN" && input.conversationState !== "HUMAN_IN_PROGRESS" && (parseHumanRequest(input.body) || taught(input, "request_human")) },
@@ -281,6 +302,11 @@ export function resolveQuickReply(input: QuickReplyInput & { cooldownConfig?: Qu
   return { resolved: true, intent: rule.intent, ruleKey: rule.key, templateKey: rule.templateKey, nextState, notifyHuman: rule.intent === "REQUEST_HUMAN" || rule.intent === "WAITING_FOR_RESPONSE" || rule.intent === "MEDIA_RECEIVED" || rule.intent === "URGENT_REQUEST" || rule.intent === "REQUEST_CALLBACK" || rule.intent === "HUMAN_ALREADY_CONTACTED" || rule.intent === "WRONG_NUMBER" };
 }
 
+/** Resposta a quem pede vaga ou parceria (aprovada pelo Vinicios, 30/11). Sai uma vez por lead. */
+export const BROKER_RECRUITMENT_REPLY = "Que bom que você quer trabalhar com a gente! Vou passar seu contato para o time de vagas e parcerias, e eles falam com você por aqui.";
+export const BROKER_RECRUITMENT_RULE_KEY = "broker_recruitment";
+export const BROKER_RECRUITMENT_TEMPLATE_KEY = "broker_recruitment.handoff";
+
 export function getDefaultQuickReplyTemplates(): Record<string, QuickReplyTemplate> {
   return {
     "human.already_assigned": { ruleKey: "human.already_assigned", templateKey: "human.already_assigned", body: "Recebi sua mensagem, obrigado! O corretor responsável já foi avisado e continua seu atendimento por aqui.", active: true },
@@ -296,6 +322,7 @@ export function getDefaultQuickReplyTemplates(): Record<string, QuickReplyTempla
     "opt_out.confirmed": { ruleKey: "opt_out.confirmed", templateKey: "opt_out.confirmed", body: "Tudo bem, respeito sua escolha. Registrei seu pedido e não vou mais enviar mensagens automáticas por aqui. Se precisar, é só chamar.", active: true },
     "wrong_number.confirmed": { ruleKey: "wrong_number.confirmed", templateKey: "wrong_number.confirmed", body: "Desculpa o incômodo, obrigado por avisar. Vou tirar esse número do nosso atendimento.", active: true },
     "media.received": { ruleKey: "media.received", templateKey: "media.received", body: "Recebi, obrigado! Já avisei o corretor responsável pra dar uma olhada com calma.", active: true },
+    "broker_recruitment.handoff": { ruleKey: "broker_recruitment.handoff", templateKey: "broker_recruitment.handoff", body: BROKER_RECRUITMENT_REPLY, active: true },
     "message.unclear": { ruleKey: "message.unclear", templateKey: "message.unclear", body: "Não consegui entender essa mensagem, tudo bem. Se preferir falar com uma pessoa, posso passar seu atendimento para um corretor.", active: true },
     "callback.requested": { ruleKey: "callback.requested", templateKey: "callback.requested", body: "Combinado! Já avisei o corretor para te ligar assim que possível.", active: true },
     "urgent.requested": { ruleKey: "urgent.requested", templateKey: "urgent.requested", body: "Entendi, vou avisar o corretor responsável agora mesmo, com prioridade.", active: true },

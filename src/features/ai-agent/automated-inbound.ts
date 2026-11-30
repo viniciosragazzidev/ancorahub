@@ -6,6 +6,8 @@
  * Pure, no I/O.
  */
 
+import { isUnsupportedMessageNotice } from "@/features/communication-channels/meta-unsupported-message";
+
 function normalize(value: string) {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -36,6 +38,8 @@ const PERSONAL_PATTERN = /\b(?:tenho|temos|sou|somos|quero|queremos|preciso|prec
 const MENU_PATTERN = /(?:^|\s)1\s*[-).]\s*\S+[\s\S]*(?:^|\s)2\s*[-).]\s*\S+/;
 
 export function isAutomatedInboundMessage(message: string | null | undefined): boolean {
+  // O aviso da Meta no lugar de uma mensagem que ela não entrega (131060/131051) não é fala do cliente.
+  if (isUnsupportedMessageNotice(message)) return true;
   const text = normalize(message ?? "");
   if (!text || text.length > 600) return false;
   if (MENU_PATTERN.test(text) && /\b(?:opc|digite|escolha|selecione|menu)/.test(text)) return true;

@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { isAutomatedInboundMessage } from "./automated-inbound";
 import { composeGreeting, greetingName } from "@/features/qualification-engine/reply-composer";
 
+describe("aviso de mensagem que a Meta não entrega (30/11, caso Adriano)", () => {
+  it("não conta como fala do cliente", () => {
+    expect(isAutomatedInboundMessage("⚠️ O cliente mandou uma mensagem que a Meta não entrega pelo sistema (erro 131060 · This message is unavailable.: This message is currently unavailable. · tipo unknown). Veja o conteúdo no celular do número.")).toBe(true);
+    expect(isAutomatedInboundMessage("Eu não sou corretor mas já trabalhei vendendo planos de saúde. Você tem vaga para vendedor externo?")).toBe(false);
+  });
+});
+
 describe("automated inbound messages", () => {
   it.each([
     "Digite sua idade por favor.", // case Neuza: not her answer

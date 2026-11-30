@@ -29,7 +29,9 @@ import { publishNotification } from "@/features/notifications/send-push-helper";
 import { detectLateralSituation, quickReplyTuning } from "@/features/attendance-situations/catalog";
 import { loadTenantSituations } from "@/features/attendance-situations/service";
 import { recordLearningEvent } from "@/features/situation-learning/service";
-import { loadQuickReplyTemplates, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
+import { BROKER_RECRUITMENT_REPLY, BROKER_RECRUITMENT_RULE_KEY, BROKER_RECRUITMENT_TEMPLATE_KEY, loadQuickReplyTemplates, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
+import { detectBrokerRecruitment, moveLeadToBrokerAcquisition } from "@/features/communication-channels/broker-acquisition";
+import { isUnsupportedMessageNotice } from "@/features/communication-channels/meta-unsupported-message";
 import { AFTER_HOURS_HUMAN_REQUEST_TEXT, AFTER_HOURS_QUALIFIED_HANDOFF_TEXT, composeGreeting, DEFAULT_HUMAN_REQUEST_TEXT, DEFAULT_QUALIFIED_HANDOFF_TEXT, effectiveHandoffText, isAfterHoursInSaoPaulo, priceConcernLine, renderConversationVariables, shouldAddPriceConcern, shouldUsePeriodGreeting, summarizeQualification, type QualificationFieldKey } from "@/features/qualification-engine/reply-composer";
 import { isAutomatedInboundMessage } from "./automated-inbound";
 import { isUnansweredRecoveryStateEligible } from "./unanswered-recovery-rules";
@@ -1500,6 +1502,72 @@ export async function processInboundAiResponse(input: ProcessInboundAiInput, fol
   return result;
 }
 
+/**
+ * Pediu vaga ou parceria no meio da qualificação (30/11, caso Adriano): a IA para, o lead vai para a
+ * fila Aquisição Corretores (moveLeadToBrokerAcquisition) e a resposta de recrutamento sai uma vez por
+ * lead. Com corretor de cliente, o lead fica com ele e o corretor é avisado. Vem da regra de palavras
+ * (detectBrokerRecruitment) ou do intérprete (intent "recruitment").
+ */
+async function handOffBrokerRecruitment(input: {
+  tenantId: string;
+  leadId: string;
+  conversationId: string;
+  phone: string;
+  transport: AiTransport;
+  openWaSessionId?: string | null;
+  wahaRunId?: string | null;
+  communicationChannelId?: string | null;
+  sourceIdentifier?: string | null;
+  lastProcessedMessageId: string | null;
+  via: "rule" | "interpreter";
+  signal: string | null;
+}) {
+  const db = getDatabase();
+  const now = new Date();
+  const [already] = await db.select({ id: schema.aiQuickReplyEvents.id }).from(schema.aiQuickReplyEvents)
+    .where(and(eq(schema.aiQuickReplyEvents.tenantId, input.tenantId), eq(schema.aiQuickReplyEvents.leadId, input.leadId), eq(schema.aiQuickReplyEvents.intent, "BROKER_RECRUITMENT")))
+    .limit(1);
+  const actorUserId = await resolveSystemUserId(input.tenantId);
+  const move = await moveLeadToBrokerAcquisition({ tenantId: input.tenantId, leadId: input.leadId, actorUserId, now }).catch((error) => {
+    console.error("[broker-recruitment] move.failed", { tenantId: input.tenantId, leadId: input.leadId, error: error instanceof Error ? error.message.slice(0, 240) : "unknown_error" });
+    return { moved: false, queueId: null, reason: "not_found" as const };
+  });
+  const templates = await loadQuickReplyTemplates(input.tenantId);
+  const body = templates[BROKER_RECRUITMENT_TEMPLATE_KEY]?.body ?? BROKER_RECRUITMENT_REPLY;
+  let deliveryStatus = already ? "already_replied" : "failed";
+  let reply: string | undefined;
+  if (!already) {
+    const messageId = `quick_reply_${crypto.randomUUID()}`;
+    await db.insert(schema.whatsappMessages).values({ id: messageId, tenantId: input.tenantId, leadId: input.leadId, communicationChannelId: input.communicationChannelId ?? null, conversationId: input.conversationId, senderRole: "assistant", provider: input.transport, phone: input.phone, direction: "outbound", body, sentAt: now });
+    try {
+      const sent = await sendAiOutbound({ tenantId: input.tenantId, leadId: input.leadId, phone: input.phone, body, transport: input.transport, openWaSessionId: input.openWaSessionId, wahaRunId: input.wahaRunId, currentMessageId: messageId });
+      deliveryStatus = sent.status;
+      reply = body;
+      if (sent.messageId) await db.update(schema.whatsappMessages).set({ providerStatus: "sent", messageId: sent.messageId }).where(and(eq(schema.whatsappMessages.id, messageId), eq(schema.whatsappMessages.tenantId, input.tenantId)));
+    } catch (error) {
+      await db.update(schema.whatsappMessages).set({ providerStatus: "failed" }).where(and(eq(schema.whatsappMessages.id, messageId), eq(schema.whatsappMessages.tenantId, input.tenantId)));
+      console.error("[broker-recruitment] outbound.failed", { tenantId: input.tenantId, leadId: input.leadId, error: error instanceof Error ? error.message.slice(0, 240) : "unknown_error" });
+    }
+  }
+  await db.update(schema.aiConversations).set({
+    status: "PAUSED", automationState: "PAUSED",
+    quickReplyLastTemplate: already ? undefined : BROKER_RECRUITMENT_TEMPLATE_KEY, quickReplyLastSentAt: already ? undefined : now,
+    lastProcessedMessageId: input.sourceIdentifier ?? input.lastProcessedMessageId, lastActivityAt: now, updatedAt: now,
+  }).where(and(eq(schema.aiConversations.id, input.conversationId), eq(schema.aiConversations.tenantId, input.tenantId)));
+  let notifiedUserId: string | null = null;
+  if (!move.moved && move.reason === "has_broker") {
+    const [owner] = await db.select({ corretorId: schema.leads.corretorId }).from(schema.leads).where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId))).limit(1);
+    if (owner?.corretorId) {
+      notifiedUserId = owner.corretorId;
+      await publishNotification({ capability: "quick_reply_human", tenantId: input.tenantId, recipientUserId: owner.corretorId, leadId: input.leadId, type: "quick_reply_human", title: "O lead pediu vaga ou parceria", message: "A IA parou o atendimento: a pessoa quer trabalhar com a corretora, não contratar um plano.", pushTitle: "Pedido de vaga ou parceria", pushBody: "Veja a conversa na plataforma.", url: `/leads/${input.leadId}`, tag: `broker-recruitment-${input.leadId}` }).catch(() => undefined);
+    }
+  }
+  await db.insert(schema.aiQuickReplyEvents).values({ id: crypto.randomUUID(), tenantId: input.tenantId, conversationId: input.conversationId, leadId: input.leadId, sourceMessageId: input.sourceIdentifier ?? null, intent: "BROKER_RECRUITMENT", ruleKey: input.via === "rule" ? BROKER_RECRUITMENT_RULE_KEY : `${BROKER_RECRUITMENT_RULE_KEY}_interpreter`, templateKey: already ? null : BROKER_RECRUITMENT_TEMPLATE_KEY, outcome: deliveryStatus, estimatedTokensSaved: input.via === "rule" ? 450 : 0, notifiedUserId });
+  if (move.moved) await enqueueAndProcessLeadDistribution({ tenantId: input.tenantId, leadId: input.leadId, source: "intake" }).catch(() => undefined);
+  console.info("[broker-recruitment] handoff", { tenantId: input.tenantId, leadId: input.leadId, via: input.via, signal: input.signal, moved: move.moved, reason: move.reason ?? null, replied: !already, outcome: deliveryStatus });
+  return { status: "broker_recruitment_handoff" as const, deliveryStatus, reply };
+}
+
 async function processInboundAiTurn({
   tenantId,
   leadId,
@@ -1907,7 +1975,8 @@ async function processInboundAiTurn({
   const currentTurnMessageText = currentTurnRows.map((message) => message.body).join("\n") || normalizedInboundMessage;
   const currentTurnMessages = currentTurnRows.map((message) => ({ role: "user" as const, content: message.body }));
 
-  const formattedHistory = pastMessages.map((m) => ({
+  // The notice kept in place of a message Meta does not deliver (131060) is not something the customer said.
+  const formattedHistory = pastMessages.filter((m) => !isUnsupportedMessageNotice(m.body)).map((m) => ({
     role: (m.senderRole === "assistant" || m.direction === "outbound" ? "assistant" : "user") as "user" | "assistant",
     content: m.body,
   }));
@@ -1928,6 +1997,19 @@ async function processInboundAiTurn({
   });
   const hasPriorMessages = pastMessages.some((message) => !sourceIdentifier || message.messageId !== sourceIdentifier);
   const automationState: ConversationAutomationState = conversation.status === "HUMAN_ACTIVE" ? "HUMAN_IN_PROGRESS" : conversation.status === "WAITING_HUMAN" ? "WAITING_HUMAN" : "AI_ACTIVE";
+
+  // Pediu vaga ou parceria em qualquer mensagem da qualificação (30/11, caso Adriano): antes das
+  // respostas rápidas, para "não sou corretor... tem vaga?" nunca virar "número errado".
+  if (automationState === "AI_ACTIVE" && effectiveMessageKind === "text") {
+    const recruitment = detectBrokerRecruitment(currentTurnRows.map((message) => message.body).join("\n"));
+    if (recruitment.match) {
+      return handOffBrokerRecruitment({
+        tenantId, leadId, conversationId: conversation.id, phone, transport, openWaSessionId, wahaRunId, communicationChannelId,
+        sourceIdentifier, lastProcessedMessageId: conversation.lastProcessedMessageId, via: "rule", signal: recruitment.signal,
+      });
+    }
+  }
+
   const quickReplyEnabled = (await getSystemSetting(FEATURE_FLAGS.AI_QUICK_REPLY.key)) !== "false";
 
   // Carregar configuração de cooldown do tenant (configurável pelo diretor em /agentes-ia)
@@ -1954,8 +2036,12 @@ async function processInboundAiTurn({
 
   // Phrases the tenant taught and its own situations (Atendimento → Situações).
   const tenantSituations = await loadTenantSituations(tenantId);
+  const [leadNameRow] = quickReplyEnabled
+    ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId))).limit(1)
+    : [];
   const resolvedQuickReply = quickReplyEnabled ? resolveQuickReply({
     ...quickReplyTuning(tenantSituations),
+    leadFirstName: leadNameRow?.nome?.trim().split(/\s+/)[0] ?? null,
     body: userMessageBody,
     messageKind: effectiveMessageKind,
     conversationState: automationState,
@@ -2343,6 +2429,13 @@ async function processInboundAiTurn({
   // offering a concrete path; a second refusal closes politely (qualification turbo, 21/10).
   const softDecline = !inboundIsAutomated && parseSoftDecline(userMessageBody);
   const interpreterIntent = aiFallbackResult?.ok ? aiFallbackResult.intent : undefined;
+  // O intérprete leu pedido de vaga ou parceria que as palavras não pegaram (30/11): mesmo desvio da regra.
+  if (interpreterIntent === "recruitment" && !inboundIsAutomated && fieldsExtractedFromCurrentMessage.length === 0) {
+    return handOffBrokerRecruitment({
+      tenantId, leadId, conversationId: conversation.id, phone, transport, openWaSessionId, wahaRunId, communicationChannelId,
+      sourceIdentifier, lastProcessedMessageId: conversation.lastProcessedMessageId, via: "interpreter", signal: "interpreter",
+    });
+  }
   // "Já tenho Amil" answering "vocês já têm plano hoje?" is information, never a decline (23/10).
   const answeredCurrentPlan = !currentMemory.currentPlan?.value && Boolean(updatedMemory.currentPlan?.value);
   const isObjection = !answeredCurrentPlan && (interpreterIntent === "objection" || interpreterIntent === "decline" || (softDecline && !aiFallbackResult?.ok));

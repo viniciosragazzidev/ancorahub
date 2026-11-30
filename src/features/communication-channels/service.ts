@@ -21,7 +21,7 @@ import { META_CLOUD_PROVIDER } from "./types";
 import { describeUnsupportedMessage } from "./meta-unsupported-message";
 import { readCtwaAdReferral } from "./meta-ctwa-referral";
 import { channelLeadIntakeKey, parseChannelLeadIntake, resolveChannelLeadIntakeRoute } from "./channel-lead-intake";
-import { BROKER_ACQUISITION_QUEUE_NAME, ensureBrokerAcquisitionQueue, isBrokerPartnershipMessage } from "./broker-acquisition";
+import { BROKER_ACQUISITION_QUEUE_NAME, ensureBrokerAcquisitionQueue, isBrokerRecruitmentMessage } from "./broker-acquisition";
 import { getSystemSetting } from "@/features/system-settings/queries";
 import { internalContactCode } from "@/features/internal-contacts/decision";
 import { checkInternalContact } from "@/features/internal-contacts/queries";
@@ -386,10 +386,11 @@ export async function ingestMetaCloudWebhook(payload: MetaWebhookPayload, rawPay
         // A number kept in the WhatsApp Business app (coexistence) has its own
         // automation there: its leads and messages are only received, the AI
         // never talks to them, unless the director turned the AI on for it.
-        // Aquisição Corretores (24/11): a new contact whose first message is the partnership ad's
-        // ready message is a broker, not a customer. Lead in that queue, never qualified by the AI,
-        // even when the campaign's capture is off. Every other contact follows the number's intake.
-        const brokerAcquisition = unknownContact && isBrokerPartnershipMessage(text);
+        // Aquisição Corretores (24/11): a new contact whose first message asks for work or partnership
+        // (the partnership ad's ready message, "tem vaga?", "quero ser corretor", 30/11) is not a customer.
+        // Lead in that queue, never qualified by the AI, even when the campaign's capture is off. A message
+        // Meta does not deliver (131060) has no text to read: the AI turn checks every later message too.
+        const brokerAcquisition = unknownContact && !unsupported && isBrokerRecruitmentMessage(text);
         const brokerAcquisitionQueueId = brokerAcquisition ? await ensureBrokerAcquisitionQueue(channel.tenantId).catch((error) => {
           console.error("[whatsapp/broker-acquisition] queue.failed", { tenantId: channel.tenantId, error: error instanceof Error ? error.message.slice(0, 240) : "unknown_error" });
           return null;
