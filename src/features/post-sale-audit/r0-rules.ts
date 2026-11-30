@@ -225,8 +225,10 @@ export function r0NextTurn(answer: R0Answer, names: { lead: string; seed?: strin
 }
 
 /** Texto curto para a linha do tempo do lead. */
-export function r0TimelineSummary(input: { outcome: R0Outcome | "other"; answer: R0Answer; trigger: "no_reply" | "after_closing" | null }) {
-  const head = input.trigger === "after_closing"
+export function r0TimelineSummary(input: { outcome: R0Outcome | "other"; answer: R0Answer; trigger: "no_reply" | "after_closing" | "manual" | null }) {
+  const head = input.trigger === "manual"
+    ? "Pós-venda R0: a equipe pediu para perguntar ao cliente se o corretor entrou em contato."
+    : input.trigger === "after_closing"
     ? "Pós-venda R0: o cliente voltou a escrever depois de o atendimento ser encerrado."
     : "Pós-venda R0: o cliente voltou a escrever e ficou sem resposta.";
   const outcome = isR0Outcome(input.outcome) ? `${R0_OUTCOME_LABELS[input.outcome]}.` : "Pediu para não receber mensagens.";
@@ -248,7 +250,7 @@ export function r0EscalationState(input: { answeredAt: Date; humanReplyAt: Date 
 
 /** Estado da R0 guardado em `post_sale_surveys.answers.r0`. */
 export type R0SurveyState = {
-  trigger?: "no_reply" | "after_closing";
+  trigger?: "no_reply" | "after_closing" | "manual";
   triggerMessageId?: string;
   category?: R0Category;
   closedKind?: "closed_elsewhere" | "gave_up" | "unknown" | null;
@@ -265,3 +267,43 @@ export function readR0State(answers: unknown): R0SurveyState {
   const value = (answers as Record<string, unknown>).r0;
   return value && typeof value === "object" && !Array.isArray(value) ? value as R0SurveyState : {};
 }
+
+export type ManualR0Skip = "no_broker" | "closed" | "opted_out" | "active_survey" | "no_customer_message" | "source_unavailable" | "window_closed";
+
+/** Etapas em que o lead já terminou: a pergunta sobre o corretor não faz sentido. */
+const MANUAL_R0_CLOSED_STATUSES = new Set(["converted", "lost"]);
+
+/**
+ * "Continuar Atendimento IA" num lead que já tem corretor (30/11, caso Adriana): a IA pergunta ao cliente se o
+ * corretor entrou em contato, na hora. Pedido da equipe: vale sem a chave da R0 e fora das filas do piloto,
+ * sem espera mínima nem horário comercial. Continuam as proteções do cliente: pediu para não receber,
+ * pesquisa já aberta, canal da empresa e janela de 24 h do Meta.
+ */
+export function decideManualR0Start(input: {
+  lead: { status: string; brokerId: string | null };
+  optedOut: boolean;
+  activeSurvey: boolean;
+  trigger: { sentAt: Date } | null;
+  source: { type: "meta" | "waha" } | null;
+  now: Date;
+}): { start: true } | { start: false; skip: ManualR0Skip } {
+  const skip = (reason: ManualR0Skip) => ({ start: false as const, skip: reason });
+  if (!input.lead.brokerId) return skip("no_broker");
+  if (MANUAL_R0_CLOSED_STATUSES.has(input.lead.status)) return skip("closed");
+  if (input.optedOut) return skip("opted_out");
+  if (input.activeSurvey) return skip("active_survey");
+  if (!input.trigger) return skip("no_customer_message");
+  if (!input.source) return skip("source_unavailable");
+  if (input.source.type === "meta" && input.now.getTime() - input.trigger.sentAt.getTime() > R0_DEFAULTS.maxCustomerMessageAgeHours * HOUR_MS) return skip("window_closed");
+  return { start: true };
+}
+
+export const MANUAL_R0_SKIP_MESSAGES: Record<ManualR0Skip, string> = {
+  no_broker: "Este lead ainda não tem corretor.",
+  closed: "Este lead já foi vendido ou perdido.",
+  opted_out: "O cliente pediu para não receber mensagens da pesquisa.",
+  active_survey: "Já existe uma conversa de pós-venda aberta com este cliente.",
+  no_customer_message: "O cliente ainda não escreveu para a empresa.",
+  source_unavailable: "O cliente escreveu por um número que a pesquisa não pode usar, como o WhatsApp do corretor ou o número da equipe.",
+  window_closed: "A última mensagem do cliente no número oficial passou de 23 h. O Meta só deixa responder com modelo aprovado.",
+};

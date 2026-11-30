@@ -1214,19 +1214,20 @@ function ConversationHeader({
   }
 
   async function handleResumeAi() {
-    if (client.aiConversation) {
-      onUpdateConversation?.(client.id, {
-        aiConversation: { ...client.aiConversation, status: "AI_ACTIVE" },
-      });
-    }
     setIsPending(true);
-    const toastId = toast.loading("Iniciando/retomando qualificação por IA...");
+    const toastId = toast.loading("Retomando o atendimento da IA...");
     try {
       const result = await resumeAiQualificationAction(client.id);
       if (!result.success) {
         toast.error(result.error ?? "Erro ao iniciar qualificação da IA.", { id: toastId });
       } else {
-        toast.success("Qualificação por IA iniciada! Primeira mensagem enviada.", { id: toastId });
+        // Lead com corretor: a IA só pergunta se o corretor entrou em contato; a conversa não volta para a qualificação.
+        if (result.mode !== "broker_check" && client.aiConversation) {
+          onUpdateConversation?.(client.id, {
+            aiConversation: { ...client.aiConversation, status: "AI_ACTIVE" },
+          });
+        }
+        toast.success(result.message ?? "Qualificação por IA iniciada! Primeira mensagem enviada.", { id: toastId });
         router.refresh();
       }
     } catch {
@@ -2390,7 +2391,7 @@ function HistoryEmptyState({ client }: { client: ConversationItem }) {
       if (!result.success) {
         toast.error(result.error ?? "Erro ao iniciar qualificação.", { id: toastId });
       } else {
-        toast.success("Qualificação por IA iniciada! Primeira mensagem enviada.", { id: toastId });
+        toast.success(result.message ?? "Qualificação por IA iniciada! Primeira mensagem enviada.", { id: toastId });
         router.refresh();
       }
     } catch {

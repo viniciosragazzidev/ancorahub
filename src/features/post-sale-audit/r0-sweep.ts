@@ -13,7 +13,7 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { isPostSaleBusinessHours, postSaleBusinessMillisecondsBetween, r0WaitingBusinessMinutes } from "./business-calendar";
 
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
-import { decideR0Trigger, parseR0Settings, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, readR0State, renderR0Opening, type R0SkipReason } from "./r0-rules";
+import { decideManualR0Start, decideR0Trigger, MANUAL_R0_SKIP_MESSAGES, parseR0Settings, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, readR0State, renderR0Opening, type ManualR0Skip, type R0SkipReason } from "./r0-rules";
 import { firstName, isPostSaleWahaNumberAllowed } from "./rules";
 import { getTeamCompanyNumberId } from "@/features/team-notices/service";
 
@@ -419,6 +419,158 @@ async function escalateTenant(tenantId: string, now: Date, result: PostSaleR0Swe
       createdAt: now,
     });
   }
+}
+
+/** Campanha das R0 pedidas pela equipe: uma por dia e por empresa, separada da automática (outra chave de envio). */
+export function r0ManualCampaignId(tenantId: string, now: Date) {
+  return `post-sale-r0-manual-${createHash("sha256").update(`${tenantId}|${saoPauloDay(now)}`).digest("hex").slice(0, 24)}`;
+}
+
+async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: Date) {
+  const id = r0ManualCampaignId(tenantId, now);
+  const day = saoPauloDay(now);
+  await getDatabase().insert(schema.postSaleCampaigns).values({
+    id,
+    tenantId,
+    name: `Pergunta sobre o corretor pedida pela equipe ${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`,
+    audience: { kind: "rule", ruleKey: R0_RULE_KEY },
+    kind: "auto",
+    ruleKey: R0_RULE_KEY,
+    openingMessage: "Oi, {{nome}}! Aqui é a {{assistente}}, da equipe de qualidade da {{empresa}}. Vi que você já conversou com {{corretor}}. Me conta o que rolou: você chegou a ser atendido e recebeu a cotação?",
+    createdBy,
+    status: "running",
+    totals: {},
+    createdAt: now,
+    startedAt: now,
+  }).onConflictDoNothing();
+  return id;
+}
+
+export type ManualR0Result =
+  | { started: true; surveyId: string; channelType: "meta" | "waha" }
+  | { started: false; skip: ManualR0Skip | "already_started" | "enqueue_failed"; message: string };
+
+/**
+ * "Continuar Atendimento IA" num lead com corretor (30/11, caso Adriana): abre na hora a conversa R0, que pergunta
+ * ao cliente se o corretor entrou em contato, pelo mesmo número em que ele escreveu. A resposta segue o fluxo
+ * normal da R0 (handlePostSaleInbound) e a escalada de 15 min da varredura. A troca de corretor continua atrás
+ * de post_sale_handoff_<tenantId>.
+ */
+export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: string; actorUserId: string; now?: Date }): Promise<ManualR0Result> {
+  const db = getDatabase();
+  const now = input.now ?? new Date();
+  const [lead] = await db.select({
+    id: schema.leads.id,
+    name: schema.leads.nome,
+    phone: schema.leads.telefone,
+    tipo: schema.leads.tipo,
+    status: schema.leads.status,
+    brokerId: schema.leads.corretorId,
+    branchId: sql<string | null>`coalesce(${schema.leads.branchId}, ${schema.leadQueues.branchId})`,
+    brokerName: schema.user.name,
+    tenantName: schema.tenants.name,
+  })
+    .from(schema.leads)
+    .leftJoin(schema.leadQueues, and(eq(schema.leadQueues.id, schema.leads.queueId), eq(schema.leadQueues.tenantId, schema.leads.tenantId)))
+    .leftJoin(schema.user, eq(schema.user.id, schema.leads.corretorId))
+    .leftJoin(schema.tenants, eq(schema.tenants.id, schema.leads.tenantId))
+    .where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId), isNull(schema.leads.deletedAt)))
+    .limit(1);
+  const fail = (skip: ManualR0Skip | "already_started" | "enqueue_failed", message?: string): ManualR0Result => ({
+    started: false,
+    skip,
+    message: message ?? (skip === "already_started" ? "A pergunta sobre o corretor já foi enviada para esta mensagem do cliente." : skip === "enqueue_failed" ? "Não foi possível enviar pelo número em que o cliente escreveu." : MANUAL_R0_SKIP_MESSAGES[skip]),
+  });
+  if (!lead?.phone) return fail("no_customer_message", "Este lead não tem telefone.");
+
+  const [trigger] = await db.select({
+    id: schema.whatsappMessages.id,
+    sentAt: schema.whatsappMessages.sentAt,
+    provider: schema.whatsappMessages.provider,
+    communicationChannelId: schema.whatsappMessages.communicationChannelId,
+    wahaNumberId: schema.whatsappMessages.wahaNumberId,
+    whatsappConnectionId: schema.whatsappMessages.whatsappConnectionId,
+  }).from(schema.whatsappMessages).where(and(
+    eq(schema.whatsappMessages.tenantId, input.tenantId),
+    eq(schema.whatsappMessages.leadId, lead.id),
+    inArray(schema.whatsappMessages.direction, [...INBOUND]),
+  )).orderBy(desc(schema.whatsappMessages.sentAt)).limit(1);
+  const [optOut] = await db.select({ id: schema.postSaleOptOuts.id }).from(schema.postSaleOptOuts)
+    .where(and(eq(schema.postSaleOptOuts.tenantId, input.tenantId), eq(schema.postSaleOptOuts.leadId, lead.id))).limit(1);
+  const [conversationOptOut] = await db.select({ id: schema.aiConversations.id }).from(schema.aiConversations)
+    .where(and(eq(schema.aiConversations.tenantId, input.tenantId), eq(schema.aiConversations.leadId, lead.id), isNotNull(schema.aiConversations.optOutAt))).limit(1);
+  const [activeSurvey] = await db.select({ id: schema.postSaleSurveys.id }).from(schema.postSaleSurveys).where(and(
+    eq(schema.postSaleSurveys.tenantId, input.tenantId),
+    eq(schema.postSaleSurveys.leadId, lead.id),
+    inArray(schema.postSaleSurveys.status, ["queued", "sent", "answering"]),
+    gte(schema.postSaleSurveys.createdAt, new Date(now.getTime() - 5 * 86_400_000)),
+  )).limit(1);
+  const source = trigger ? await resolveTriggerSource(input.tenantId, lead.branchId, trigger) : null;
+
+  const decision = decideManualR0Start({
+    lead: { status: lead.status, brokerId: lead.brokerId },
+    optedOut: Boolean(optOut || conversationOptOut),
+    activeSurvey: Boolean(activeSurvey),
+    trigger: trigger ? { sentAt: trigger.sentAt } : null,
+    source,
+    now,
+  });
+  if (!decision.start) return fail(decision.skip);
+  if (!trigger || !source || !lead.brokerId) return fail("source_unavailable");
+
+  const systemUserId = await resolveSystemUserId(input.tenantId);
+  const [config] = await db.select({ assistantName: schema.aiQualificationConfigs.assistantName }).from(schema.aiQualificationConfigs).where(eq(schema.aiQualificationConfigs.tenantId, input.tenantId)).limit(1);
+  const opening = renderR0Opening({ lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: config?.assistantName?.trim() || "assistente", company: lead.tenantName?.trim() || "nossa equipe", leadType: lead.tipo });
+  const campaignId = await ensureR0ManualCampaign(input.tenantId, systemUserId, now);
+  const surveyId = r0SurveyId(input.tenantId, lead.id, `manual:${trigger.id}`);
+  const [inserted] = await db.insert(schema.postSaleSurveys).values({
+    id: surveyId,
+    tenantId: input.tenantId,
+    campaignId,
+    leadId: lead.id,
+    brokerId: lead.brokerId,
+    phone: lead.phone,
+    status: "queued",
+    step: 0,
+    answers: { r0: { trigger: "manual", triggerMessageId: trigger.id, triggerAt: trigger.sentAt.toISOString(), opening, requestedBy: input.actorUserId } },
+    channelType: source.type,
+    channelRef: source.ref,
+    ruleKey: R0_RULE_KEY,
+    createdAt: now,
+  }).onConflictDoNothing().returning({ id: schema.postSaleSurveys.id });
+  if (!inserted) return fail("already_started");
+
+  const idempotencyKey = `post-sale:${campaignId}:${lead.id}`;
+  try {
+    const outbound = source.type === "waha"
+      ? await enqueuePostSaleSurveyWahaMessage({ tenantId: input.tenantId, leadId: lead.id, wahaNumberId: source.ref, destinationPhone: lead.phone, body: opening, requestedBy: systemUserId, idempotencyKey })
+      : await enqueueMetaTextMessage({ tenantId: input.tenantId, channelId: source.ref, recipientType: "lead", recipientId: lead.id, destinationPhone: lead.phone, body: opening, requestedBy: systemUserId, purpose: "postSaleSurvey", idempotencyKey });
+    const failed = ["failed", "cancelled", "expired"].includes(outbound.status);
+    await db.update(schema.postSaleSurveys).set({
+      outboundId: outbound.id,
+      ...(failed ? { status: "failed", skipReason: "falha ao enfileirar o canal de origem" } : outbound.status === "skipped" ? { status: "skipped", skipReason: "número de origem indisponível" } : {}),
+    }).where(and(eq(schema.postSaleSurveys.id, surveyId), eq(schema.postSaleSurveys.tenantId, input.tenantId)));
+    if (failed || outbound.status === "skipped") return fail("enqueue_failed");
+  } catch (error) {
+    await db.update(schema.postSaleSurveys).set({ status: "failed", skipReason: "número de origem indisponível" })
+      .where(and(eq(schema.postSaleSurveys.id, surveyId), eq(schema.postSaleSurveys.tenantId, input.tenantId)));
+    console.warn("[post-sale-r0] manual_enqueue_failed", { tenantId: input.tenantId, leadId: lead.id, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" });
+    return fail("enqueue_failed");
+  }
+
+  await db.update(schema.postSaleCampaigns).set({
+    totals: sql`jsonb_set(coalesce(${schema.postSaleCampaigns.totals}, '{}'::jsonb), '{queued}', to_jsonb(coalesce((${schema.postSaleCampaigns.totals}->>'queued')::int, 0) + 1))`,
+  }).where(and(eq(schema.postSaleCampaigns.id, campaignId), eq(schema.postSaleCampaigns.tenantId, input.tenantId)));
+  await db.insert(schema.auditLogs).values({
+    id: randomUUID(),
+    userId: input.actorUserId,
+    entidade: "lead",
+    entidadeId: lead.id,
+    acao: "post_sale.r0.started",
+    metadata: { surveyId, campaignId, trigger: "manual", channelType: source.type },
+    createdAt: now,
+  });
+  return { started: true, surveyId, channelType: source.type };
 }
 
 /** Flag e configuração da R0 lidas para a tela (diretor edita, gestor só vê). */

@@ -2130,3 +2130,13 @@ Referência: BR-098; `docs/implementations/active/2026-11-11-cotador-corretor-ca
 - **Auditoria:** a mudança segue a auditoria de `changeLeadStatus` (`audit_logs`, histórico de etapas).
 
 Registro: `docs/implementations/active/2026-11-24-etapa-entrei-em-contato.md`.
+
+## DEC-194 - "Continuar Atendimento IA" em lead com corretor pergunta se o corretor entrou em contato
+
+**Pedido do Vinicios em 2026-11-30** (caso Adriana: lead com o corretor Carlos voltou a escrever pela Coex 3232 e ficou sem resposta).
+
+- **Botão:** em lead com corretor (fora de vendido e perdido), "Continuar Atendimento IA" não requalifica mais. Abre na hora a conversa R0 do pós-venda, que pergunta ao cliente se foi atendido e recebeu a cotação, pelo mesmo número em que ele escreveu (`startPostSaleR0ForLead`). Lead sem corretor continua como antes.
+- **Sem chave nem piloto:** o pedido manual vale com a R0 desligada e fora das filas do piloto, sem espera mínima nem horário comercial. Continuam as proteções: pediu para não receber, pesquisa aberta, número da empresa (nunca o WhatsApp do corretor nem o número da equipe) e janela de 24 h do Meta. Quando algo bloqueia, o botão diz o motivo.
+- **Resposta:** segue a R0. "Quer mais" (cotação nova, outra operadora, dúvida) agora avisa o corretor por sino e push, sem troca de corretor. "Não fui atendido" continua sem aviso ao corretor e vai para a direção pela escalada de 15 min; a troca de corretor segue atrás de `post_sale_handoff_<tenantId>`.
+- **Por que ela ficou sem resposta:** a Coex 3232 não tem IA (`skipAiQualification`), e a R0 automática depende de `post_sale_r0_<tenantId>` com a fila no piloto. Ligar a R0 para as filas resolve o caso automático, inclusive na Coex.
+- **Registro:** campanha "Pergunta sobre o corretor pedida pela equipe" por dia, survey com `answers.r0.trigger = "manual"` e `audit_logs` `post_sale.r0.started` com quem pediu.

@@ -383,8 +383,9 @@ async function processPostSaleAnswer(input: PostSaleInbound, survey: typeof sche
 
 /**
  * R0: uma resposta só. Classifica, grava o destino no survey (answers.r0) e responde ao cliente.
- * Não avisa o corretor (pedido de 09/11); o alerta da direção sai pelo ensurePostSaleSurveyAlerts e a
- * escalada de 15 min é feita pela varredura da R0.
+ * O alerta da direção sai pelo ensurePostSaleSurveyAlerts e a escalada de 15 min é feita pela varredura da R0.
+ * O corretor só é avisado quando o cliente quer seguir com ele (cotação nova, outra operadora, dúvida) e o lead
+ * não vai para outro corretor (30/11, caso Adriana); "não fui atendido" continua sem aviso ao corretor (09/11).
  */
 async function processR0Answer(input: PostSaleInbound, currentSurvey: typeof schema.postSaleSurveys.$inferSelect, leadName: string) {
   const db = getDatabase();
@@ -456,6 +457,24 @@ async function processR0Answer(input: PostSaleInbound, currentSurvey: typeof sch
     })
     : await updateSurvey(db);
   await finalizeProcessedTurn(updated);
+  if (turn.outcome === "r0_wants_more" && !turn.handoff && currentSurvey.brokerId) {
+    const { publishNotification } = await import("@/features/notifications/send-push-helper");
+    const request = answer.request?.trim();
+    await publishNotification({
+      capability: "quick_reply_human",
+      tenantId: input.tenantId,
+      recipientUserId: currentSurvey.brokerId,
+      leadId: currentSurvey.leadId,
+      type: "quick_reply_human",
+      title: "Cliente quer continuar o atendimento",
+      message: request ? `${firstName(leadName, "O cliente")} pediu: ${request.slice(0, 140)}` : `${firstName(leadName, "O cliente")} voltou a escrever e quer seguir com você.`,
+      pushTitle: "Cliente quer continuar",
+      pushBody: "Responda pela conversa na plataforma.",
+      url: `/leads/${currentSurvey.leadId}`,
+      tag: `post-sale-r0-${currentSurvey.leadId}`,
+      idempotencyKey: `post-sale-r0-wants-more:${currentSurvey.id}`,
+    }).catch((error) => console.warn("[post-sale-r0] broker_notice_failed", { surveyId: currentSurvey.id, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }));
+  }
 }
 
 async function enqueueSurveyMediaPromptOnce(survey: typeof schema.postSaleSurveys.$inferSelect, body: string, input: PostSaleInbound) {

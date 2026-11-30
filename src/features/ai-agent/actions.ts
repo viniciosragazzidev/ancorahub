@@ -10,7 +10,7 @@ import { transitionConversationState } from "./conversation-state-machine";
 
 const conversationIdSchema = z.string().trim().min(1).max(120);
 
-type ConversationActionResult = { success: true } | { success: false; error: string };
+type ConversationActionResult = { success: true; mode?: "qualification" | "broker_check"; message?: string } | { success: false; error: string };
 
 async function authorizeConversation(conversationId: string) {
   const context = await getRequiredTenantContext();
@@ -140,13 +140,22 @@ export async function resumeAiQualificationAction(leadId: string): Promise<Conve
     const context = await getRequiredTenantContext();
     const db = getDatabase();
     const [lead] = await db
-      .select({ id: schema.leads.id, telefone: schema.leads.telefone })
+      .select({ id: schema.leads.id, telefone: schema.leads.telefone, corretorId: schema.leads.corretorId, status: schema.leads.status })
       .from(schema.leads)
       .where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, context.tenantId)))
       .limit(1);
 
     if (!lead) return { success: false, error: "Lead não encontrado." };
     if (!lead.telefone) return { success: false, error: "Este lead não possui um número de telefone cadastrado." };
+
+    // Lead já com corretor (30/11, caso Adriana): a IA não requalifica. Pergunta ao cliente se o corretor
+    // entrou em contato (conversa R0 do pós-venda), pelo número em que ele escreveu.
+    if (lead.corretorId && !["converted", "lost"].includes(lead.status)) {
+      const { startPostSaleR0ForLead } = await import("@/features/post-sale-audit/r0-sweep");
+      const started = await startPostSaleR0ForLead({ tenantId: context.tenantId, leadId: lead.id, actorUserId: context.userId });
+      if (!started.started) return { success: false, error: started.message };
+      return { success: true, mode: "broker_check", message: "A IA perguntou ao cliente se o corretor entrou em contato." };
+    }
 
     const { getOrCreateAiConversation, transitionConversationState, processInboundAiResponse } = await import("@/features/ai-agent/conversation-state-machine");
     const conversation = await getOrCreateAiConversation({ tenantId: context.tenantId, leadId: lead.id });
