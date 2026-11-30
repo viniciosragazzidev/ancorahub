@@ -3,6 +3,7 @@
 
 import { DutyWhatsAppCard } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
 import { dutyWhatsAppFixture } from "./duty-whatsapp-fixture";
+import { formatPerBroker, perBrokerAverage } from "@/features/lead-distribution/per-broker-average";
 import { PlantaoPagina1a1 } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantao-pagina-1a1-view";
 import type { BrokerOccurrence1a1Props } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/broker-occurrence-1a1";
 import type { PlantaoLeadRow } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantao-pagina-1a1";
@@ -107,7 +108,7 @@ export function PlantaoShellScreen({ search }: { search: Record<string, string |
       stats={[
         { label: "Cobertura", value: "4/3", detail: "Escala completa", shortDetail: "completa" },
         { label: "Filas vinculadas", shortLabel: "Filas", value: 1, detail: "Fila Adesão" },
-        { label: "Leads no plantão", shortLabel: "Leads", value: 23, detail: "18 distribuídos · 5 aguardando", shortDetail: "5 aguardando" },
+        { label: "Leads no plantão", shortLabel: "Leads", value: 23, detail: "18 distribuídos · 5 aguardando", shortDetail: "5 aguardando" }, { label: "Média por corretor", shortLabel: "Média", value: formatPerBroker(perBrokerAverage(18, 3)), detail: "18 distribuídos ÷ 3 confirmados", shortDetail: "por corretor" },
       ]}
       escala={{
         title: "Confirmação da escala", shortTitle: "Escala", badge: "3/4 confirmados", badgeGood: false, sub: "3 de 4 prontos para receber o próximo lead agora.",

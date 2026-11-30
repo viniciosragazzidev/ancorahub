@@ -62,6 +62,7 @@ import directorDutyStyles from "../_components/director-duty-schedule.module.css
 import { DirectorDutyHeaderActions } from "../_components/director-duty-header-actions";
 import { DirectorDutyHistoryDistributions } from "../_components/director-duty-history-distributions";
 import { PlantaoPagina1a1 } from "../_components/plantao-pagina-1a1-view";
+import { formatPerBroker, perBrokerAverage } from "@/features/lead-distribution/per-broker-average";
 
 export const dynamic = "force-dynamic";
 
@@ -567,6 +568,8 @@ export default async function DutyScheduleProfilePage({ params, searchParams }: 
           { label: "Cobertura", value: `${coverage.assigned}/${coverage.minimum}`, detail: coverage.covered ? "Escala completa" : `Faltam ${coverage.missing} ${coverage.missing === 1 ? "corretor" : "corretores"}`, shortDetail: coverage.covered ? "completa" : `faltam ${coverage.missing}`, warn: !coverage.covered },
           { label: "Filas vinculadas", shortLabel: "Filas", value: linkedQueues.length, detail: linkedQueues.length ? linkedQueues.map((queue) => queue.name).join(", ") : "Nenhuma fila vinculada" },
           { label: "Leads no plantão", shortLabel: "Leads", shortDetail: `${totalWaitingCount} aguardando`, value: plantaoLeads.length, detail: channel === "todos" ? `${distributedCount} distribuídos · ${totalWaitingCount} aguardando` : `${whatsappLeadCount} pelo WhatsApp · ${plantaoLeads.length - whatsappLeadCount} por formulário` },
+          // Média de indicações por corretor (30/11/2026): distribuídos no plantão ÷ confirmados (ou escalados, sem presença).
+          { label: "Média por corretor", shortLabel: "Média", value: formatPerBroker(perBrokerAverage(plantaoLeads.filter(isDistributed).length, presenceEnabled ? confirmedCount : roster.length)), detail: `${plantaoLeads.filter(isDistributed).length} distribuídos ÷ ${presenceEnabled ? `${confirmedCount} confirmados` : `${roster.length} escalados`}`, shortDetail: "por corretor" },
         ]}
         escala={{
           inviteAll: presenceEnabled && roster.length ? { scheduleId: schedule.id } : null,

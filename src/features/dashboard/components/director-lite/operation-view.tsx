@@ -23,6 +23,7 @@ import { compareNote, emptyPulse, PULSE_FIRST_HOUR } from "@/features/dashboard/
 import { DutyWhatsAppCard } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
 import type { WhatsAppDoPlantao } from "@/features/whatsapp-equipe/plantao-hoje";
 
+import { formatPerBroker, perBrokerAverage } from "@/features/lead-distribution/per-broker-average";
 import styles from "./painel.module.css";
 import { n, plural } from "./format";
 
@@ -85,6 +86,8 @@ function DutyRow({ duty }: { duty: Duty }) {
       <span className={styles.dutyFigures}>
         <span><strong className={styles.num}>{n(duty.available)}</strong><span>esperando</span></span>
         <span><strong className={styles.num}>{n(duty.distributed)}</strong><span>distribuídos</span></span>
+        {/* Média de indicações por corretor confirmado hoje (30/11/2026). */}
+        <span title="Leads distribuídos hoje divididos pelos corretores confirmados"><strong className={styles.num}>{formatPerBroker(perBrokerAverage(duty.distributed, duty.activeBrokers))}</strong><span>por corretor</span></span>
       </span>
     </Link>
   );
