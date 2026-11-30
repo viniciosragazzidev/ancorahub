@@ -24,8 +24,8 @@ export type Tab1a1Stat = {
   panelDescription?: string;
 };
 
-export function Tab1a1({ title, lead, stats, actions, children }: { title: string; lead: string; stats: Tab1a1Stat[]; actions?: ReactNode; children?: ReactNode }) {
-  const [openKey, setOpenKey] = useState<string | null>(null);
+export function Tab1a1({ title, lead, stats, actions, children, initialOpenKey }: { title: string; lead: string; stats: Tab1a1Stat[]; actions?: ReactNode; children?: ReactNode; /** Gaveta aberta ao chegar (?abrir=frios vem do Painel, 30/11/2026). */ initialOpenKey?: string }) {
+  const [openKey, setOpenKey] = useState<string | null>(initialOpenKey ?? null);
   const open = stats.find((stat) => stat.key === openKey && stat.panel) ?? null;
   return (
     <section className={ab.tab} aria-label={title}>

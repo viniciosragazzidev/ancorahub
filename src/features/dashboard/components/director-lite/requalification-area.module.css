@@ -1,0 +1,71 @@
+/* Área "Requalificação dos frios" (30/11/2026): cópia 1:1 do artifact "Requalificação dos frios"
+   (https://claude.ai/artifact/QMzxNzEajGb76bfqgzMwVf). Cartões brancos com a borda fraca da tela de Qualidade. */
+.area { display: flex; flex-direction: column; gap: 12px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.aside { font-size: 12px; color: var(--p-text-muted, #6b6b7b); }
+
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.statTop { display: flex; align-items: center; gap: 10px; }
+.label { margin: 0; font-size: 14px; font-weight: 400; color: var(--p-text-secondary, #4b4b5c); }
+.value { margin: 0; font-size: 36px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.unit { font-size: 16px; font-weight: 400; color: var(--p-text-muted, #6b6b7b); letter-spacing: -0.01em; }
+.detail { margin: 0; font-size: 12px; color: var(--p-text-muted, #6b6b7b); line-height: 1.4; }
+.ringRow { display: flex; align-items: center; gap: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 9999px; background: var(--p-surface-muted, #f8f8f9); color: var(--p-text-secondary, #4b4b5c); font-variant-numeric: tabular-nums; }
+.chipTone { background: var(--cat-violet-soft, oklch(58% 0.2 292 / 0.12)); color: var(--cat-violet-ink, oklch(46% 0.2 292)); }
+
+.next { padding: 18px 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.nextMain { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
+.nextValue { margin: 0; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nextSub { font-size: 14px; font-weight: 400; color: var(--p-text-muted, #6b6b7b); }
+.rule { margin: 0; font-size: 12px; color: var(--p-text-muted, #6b6b7b); flex: 1 1 260px; line-height: 1.45; }
+.link { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--cat-blue-ink, oklch(47% 0.19 258)); text-decoration: none; }
+.link:hover { color: oklch(40% 0.19 258); }
+
+.table { padding: 18px 0 8px; }
+.tableTitle { margin: 0 20px 12px; font-size: 16px; font-weight: 500; }
+.area .trow { display: grid; grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr)) 24px; gap: 12px; padding: 12px 20px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--p-foreground, #101028); text-decoration: none; border-top: 1px solid var(--p-border-subtle, rgb(16 16 40 / 0.06)); }
+.area .trow:hover { background: var(--p-surface-muted, #f8f8f9); }
+.area .th { font-size: 12px; color: var(--p-text-muted, #6b6b7b); padding-top: 0; padding-bottom: 10px; border-top: 0; }
+.area .th:hover { background: transparent; }
+.r { text-align: right; }
+.name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phoneList { display: none; }
+.foot { margin: 0; font-size: 12px; color: var(--p-text-muted, #6b6b7b); }
+.empty { padding: 18px 20px; }
+.emptyTitle { margin: 0; font-size: 16px; font-weight: 500; }
+
+@media (max-width: 767px) {
+  .head .aside { display: none; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat { padding: 14px; gap: 8px; }
+  .label { font-size: 13px; }
+  .value { font-size: 28px; }
+  .unit { font-size: 13px; }
+  .stat .desktopUnit { display: none; }
+  .ringRow > span:first-child { display: none; }
+  .chips { display: none; }
+  .phoneDetail { display: block; }
+  .next { padding: 16px; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .nextMain { flex: none; width: 100%; }
+  .rule { flex: none; }
+  .table { padding: 14px 16px 4px; }
+  .tableTitle { margin: 0 0 6px; font-size: 15px; }
+  .tableRows { display: none; }
+  .phoneList { display: block; }
+  .area .prow { display: flex; align-items: center; gap: 8px; padding: 10px 0; min-height: 44px; color: var(--p-foreground, #101028); text-decoration: none; border-top: 1px solid var(--p-border-subtle, rgb(16 16 40 / 0.06)); }
+  .prow:first-child { border-top: 0; }
+  .prowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .prowName { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prowSub { font-size: 12px; color: var(--p-text-muted, #6b6b7b); font-variant-numeric: tabular-nums; }
+}
+.phoneDetail { display: none; }
+@media (max-width: 767px) { .phoneDetail { display: block; } .desktopDetail { display: none; } }
+.phoneInline { display: none; }
+@media (max-width: 767px) {
+  .phoneInline { display: inline; }
+  .nextValue { font-size: 22px; line-height: 1.2; }
+  .nextSub { display: block; margin-top: 4px; font-size: 13px; line-height: 1.4; }
+}
