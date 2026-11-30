@@ -20,6 +20,7 @@ import { RealtimeSyncProvider } from "@/components/providers/realtime-sync-provi
 import { NotificationCountProvider } from "@/components/providers/notification-count-provider";
 import { FeedbackToastHandler } from "@/features/leads/components/feedback-toast-handler";
 import { InternalChatToastHandler } from "@/features/internal-chat/internal-chat-toast-handler";
+import { isInternalChatReady } from "@/features/internal-chat/readiness";
 import { PasskeyToastHandler } from "@/components/passkey-toast-handler";
 import { RouteOnboardingLoader } from "@/features/onboarding/components/route-onboarding-loader";
 import { BrokerAvailabilityOnboardingLoader } from "@/features/broker-availability/components/broker-availability-onboarding-loader";
@@ -116,7 +117,10 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   const autoSaleFlagPromise = context.role === "director" || context.role === "manager"
     ? isAutoSaleEnabled(context.tenantId).catch(() => false)
     : Promise.resolve(false);
-  const internalTeamChatFlagPromise = getFeatureFlag(FEATURE_FLAGS.INTERNAL_TEAM_CHAT).catch(() => "false");
+  // Chat interno (30/11/2026): só liga com a chave E as tabelas no banco (SQL 0247). Sem as tabelas, nada de item no
+  // menu nem aviso de mensagem: o resto do app segue normal até o SQL ser aplicado.
+  const internalTeamChatFlagPromise = getFeatureFlag(FEATURE_FLAGS.INTERNAL_TEAM_CHAT).catch(() => "false")
+    .then(async (flag) => (flag === "true" && await isInternalChatReady().catch(() => false) ? "true" : "false"));
   // Exigência de 2FA da equipe (26/11): vem do cache de system_settings, sem consulta a mais.
   const twoFactorPolicyPromise = getTwoFactorPolicy(context.tenantId);
   const headersPromise = headers();

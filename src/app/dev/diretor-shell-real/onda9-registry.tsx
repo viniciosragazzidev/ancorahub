@@ -14,6 +14,7 @@ import {
 import { LeadDocumentsSection } from "@/features/documents/components/lead-documents-section";
 import { LeadTimeline } from "@/features/leads/components/lead-timeline";
 
+import { ChatInternoShellScreen } from "./chat-interno-screen";
 import { RelacionamentoShellScreen } from "./onda9-relationship-screen";
 
 function ClienteShellScreen() {
@@ -53,4 +54,5 @@ function ClienteShellScreen() {
 export const ONDA9_SCREENS: Record<string, { path: string; render: () => ReactNode }> = {
   relacionamento: { path: "/relacionamento", render: () => <RelacionamentoShellScreen /> },
   cliente: { path: `/clientes/${clientFixture.id}`, render: () => <ClienteShellScreen /> },
+  "chat-interno": { path: "/chat-interno/c-ana", render: () => <ChatInternoShellScreen /> },
 };

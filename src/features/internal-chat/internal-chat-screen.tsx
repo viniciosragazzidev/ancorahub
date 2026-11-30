@@ -297,8 +297,7 @@ export function InternalChatScreen({
     <main className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-4 py-5 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Equipe</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">Chat interno</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-[28px]">Chat interno</h1>
           <p className="mt-1 text-sm text-muted-foreground">Conversas privadas entre supervisores, gestores e direção.</p>
         </div>
         {isDirector && (
@@ -314,7 +313,7 @@ export function InternalChatScreen({
           <div className="border-b border-border px-4 pb-3 pt-4">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-foreground">Mensagens</h2>
+                <h2 className="text-sm font-medium text-foreground">Mensagens</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">{home.contacts.length} pessoas da equipe</p>
               </div>
               <div role="tablist" aria-label="Exibir conversas ou pessoas" className="flex rounded-full border border-border p-0.5">
@@ -333,7 +332,7 @@ export function InternalChatScreen({
                 className={"flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-muted/60 " + (conversation.id === activeConversationId ? "bg-muted" : "")}>
                 <Avatar className="size-10 shrink-0">
                   <AvatarImage src={conversation.image ?? undefined} alt="" />
-                  <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">{initials(conversation.name ?? "Chat")}</AvatarFallback>
+                  <AvatarFallback className="bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-xs font-medium text-[var(--chat-action)]">{initials(conversation.name ?? "Chat")}</AvatarFallback>
                 </Avatar>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
@@ -342,7 +341,7 @@ export function InternalChatScreen({
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
                     <span className="truncate text-xs text-muted-foreground">{conversation.lastMessage || (conversation.type === "group" ? "Grupo da equipe" : "Inicie uma conversa")}</span>
-                    {conversation.unreadCount > 0 && <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">{conversation.unreadCount > 9 ? "9+" : conversation.unreadCount}</span>}
+                    {conversation.unreadCount > 0 && <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--chat-action)] text-[10px] font-medium text-white">{conversation.unreadCount > 9 ? "9+" : conversation.unreadCount}</span>}
                   </span>
                 </span>
               </button>
@@ -351,12 +350,12 @@ export function InternalChatScreen({
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-muted/60 disabled:opacity-60">
                 <Avatar className="size-10 shrink-0">
                   <AvatarImage src={contact.image ?? undefined} alt="" />
-                  <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">{initials(contact.name)}</AvatarFallback>
+                  <AvatarFallback className="bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-xs font-medium text-[var(--chat-action)]">{initials(contact.name)}</AvatarFallback>
                 </Avatar>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{contact.name}</span>
                   <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className={"size-1.5 rounded-full " + (contact.availabilityStatus === "offline" ? "bg-muted-foreground/40" : "bg-primary/100")} />
+                    <span className={"size-1.5 rounded-full " + (contact.availabilityStatus === "offline" ? "bg-muted-foreground/40" : "bg-[var(--chat-action)]")} />
                     {roleName(contact.role, contact.jobTitle)}
                   </span>
                 </span>
@@ -376,10 +375,10 @@ export function InternalChatScreen({
                   <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Voltar às conversas" onClick={() => router.push("/chat-interno")}><ArrowLeft className="size-4" /></Button>
                   <Avatar className="size-10 shrink-0">
                     <AvatarImage src={selected.image ?? undefined} alt="" />
-                    <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">{initials(selected.name ?? "Chat")}</AvatarFallback>
+                    <AvatarFallback className="bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-xs font-medium text-[var(--chat-action)]">{initials(selected.name ?? "Chat")}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold text-foreground">{selected.name}</h2>
+                    <h2 className="truncate text-sm font-medium text-foreground">{selected.name}</h2>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{selected.type === "group" ? selected.participants.length + " pessoas" : roleName(selected.role ?? "", selected.jobTitle)}</p>
                   </div>
                 </div>
@@ -392,7 +391,7 @@ export function InternalChatScreen({
                 {messages.length === 0 ? (
                   <div className="grid h-full min-h-48 place-items-center">
                     <div className="text-center">
-                      <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><UsersThree className="size-5" /></div>
+                      <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]"><UsersThree className="size-5" /></div>
                       <p className="text-sm font-medium text-foreground">Conversa iniciada</p>
                       <p className="mt-1 text-xs text-muted-foreground">Envie uma mensagem para começar.</p>
                     </div>
@@ -402,14 +401,14 @@ export function InternalChatScreen({
                   return (
                     <div key={message.id} className={"flex items-end gap-2 " + (own ? "justify-end" : "justify-start")}>
                       {!own && <Avatar className="size-7 shrink-0"><AvatarImage src={message.senderImage ?? undefined} alt="" /><AvatarFallback className="bg-muted text-[9px]">{initials(message.senderName)}</AvatarFallback></Avatar>}
-                      <div className={"max-w-[min(78%,560px)] rounded-2xl px-3.5 py-2.5 " + (own ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted text-foreground")}>
-                        {!own && selected.type === "group" && <p className="mb-1 text-[11px] font-medium text-primary">{message.senderName}</p>}
+                      <div className={"max-w-[min(78%,560px)] rounded-2xl px-3.5 py-2.5 " + (own ? "rounded-br-md bg-[var(--chat-action)] text-white" : "rounded-bl-md bg-muted text-foreground")}>
+                        {!own && selected.type === "group" && <p className="mb-1 text-[11px] font-medium text-[var(--chat-action)]">{message.senderName}</p>}
                         {message.kind === "audio" && message.attachmentId && (
                           <audio controls preload="none" src={fileHref(message.attachmentId)} className="mb-2 max-w-full" aria-label={"Áudio enviado por " + message.senderName} />
                         )}
                         {message.attachmentId && (
                           <a href={fileHref(message.attachmentId)} target="_blank" rel="noreferrer" className={"flex items-center gap-2.5 rounded-xl border p-2.5 " + (own ? "border-white/20 bg-white/10" : "border-border bg-card")}>
-                            <span className={"grid size-9 shrink-0 place-items-center rounded-lg " + (own ? "bg-white/15" : "bg-primary/10 text-primary")}>{message.kind === "audio" ? <Microphone className="size-4" /> : <FileIcon className="size-4" />}</span>
+                            <span className={"grid size-9 shrink-0 place-items-center rounded-lg " + (own ? "bg-white/15" : "bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]")}>{message.kind === "audio" ? <Microphone className="size-4" /> : <FileIcon className="size-4" />}</span>
                             <span className="min-w-0 flex-1">
                               <span className="block max-w-56 truncate text-xs font-medium">{message.filename}</span>
                               <span className={"mt-0.5 block text-[10px] " + (own ? "text-white/70" : "text-muted-foreground")}>{message.kind === "audio" ? "Áudio" : formatSize(message.sizeBytes)}</span>
@@ -439,7 +438,7 @@ export function InternalChatScreen({
           ) : (
             <div className="grid min-h-[560px] place-items-center">
               <div className="max-w-xs px-6 text-center">
-                <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><UserList className="size-6" /></div>
+                <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]"><UserList className="size-6" /></div>
                 <p className="text-base font-medium text-foreground">Seu espaço de conversa</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Escolha alguém da equipe ou abra uma conversa existente para falar em particular.</p>
                 <Button variant="outline" className="mt-5 rounded-full lg:hidden" onClick={() => setTab("people")}>Ver equipe</Button>
@@ -451,13 +450,13 @@ export function InternalChatScreen({
         {selected && showFiles && (
           <aside className="fixed inset-0 z-40 flex flex-col bg-card xl:static xl:z-auto xl:border-l xl:border-border">
             <div className="flex h-[68px] items-center justify-between border-b border-border px-4">
-              <div><h3 className="text-sm font-semibold">Arquivos</h3><p className="mt-0.5 text-xs text-muted-foreground">{conversationFiles.length} itens nesta conversa</p></div>
+              <div><h3 className="text-sm font-medium">Arquivos</h3><p className="mt-0.5 text-xs text-muted-foreground">{conversationFiles.length} itens nesta conversa</p></div>
               <Button variant="ghost" size="icon" aria-label="Fechar arquivos" onClick={() => setShowFiles(false)}><X className="size-4" /></Button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {conversationFiles.length ? conversationFiles.map((file) => (
                 <a key={file.id} href={fileHref(file.id)} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-3 rounded-xl p-3 hover:bg-muted/60">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">{file.kind === "audio" ? <Microphone className="size-4" /> : <FileIcon className="size-4" />}</span>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]">{file.kind === "audio" ? <Microphone className="size-4" /> : <FileIcon className="size-4" />}</span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{file.filename}</span><span className="mt-1 block text-[10px] text-muted-foreground">{formatSize(file.sizeBytes)} · {formatDate(file.createdAt)}</span></span>
                 </a>
               )) : <p className="px-3 py-10 text-center text-sm text-muted-foreground">Os arquivos enviados aqui aparecem nesta lista.</p>}
@@ -487,10 +486,10 @@ export function InternalChatScreen({
                       const checked = groupMode === "manage" && selected?.type === "group" && selected.participants.some((person) => person.userId === contact.userId);
                       return (
                         <label key={contact.userId} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-muted/60">
-                          <input type="checkbox" name="members" value={contact.userId} defaultChecked={checked} className="size-4 accent-primary" />
+                          <input type="checkbox" name="members" value={contact.userId} defaultChecked={checked} className="size-4 accent-[var(--accent)]" />
                           <Avatar className="size-8"><AvatarImage src={contact.image ?? undefined} alt="" /><AvatarFallback className="bg-muted text-[9px]">{initials(contact.name)}</AvatarFallback></Avatar>
                           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{contact.name}</span><span className="text-xs text-muted-foreground">{roleName(contact.role, contact.jobTitle)}</span></span>
-                          {checked && <Check className="size-4 text-primary" />}
+                          {checked && <Check className="size-4 text-[var(--chat-action)]" />}
                         </label>
                       );
                     })}

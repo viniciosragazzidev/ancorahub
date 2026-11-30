@@ -13,8 +13,13 @@ import type { TenantRole } from "@/shared/db/schema";
 import { publishInAppNotification, sendNotificationToUser } from "@/features/notifications/send-push-helper";
 import { publishDomainInvalidation } from "@/features/notifications/realtime-sync";
 
+import { isInternalChatReady } from "./readiness";
+
+/** Por que o chat está fora: pausado pela chave da plataforma ou sem as tabelas no banco (SQL 0247 ainda não aplicado). */
+export type InternalChatUnavailableReason = "paused" | "not_ready";
+
 export class InternalChatError extends Error {
-  constructor(message: string, readonly status: number = 400) {
+  constructor(message: string, readonly status: number = 400, readonly reason?: InternalChatUnavailableReason) {
     super(message);
     this.name = "InternalChatError";
   }
@@ -42,7 +47,9 @@ export async function requireInternalChatAccess(options?: { directorOnly?: boole
   if (context.viewAs) throw new AuthorizationError("O chat interno não está disponível ao visualizar como outra pessoa.");
   if (options?.directorOnly && context.role !== "director") throw new AuthorizationError("Somente a direção pode gerenciar grupos.");
   const flag = await getFeatureFlag(FEATURE_FLAGS.INTERNAL_TEAM_CHAT).catch(() => "false");
-  if (flag !== "true") throw new InternalChatError("O chat interno está temporariamente indisponível.", 503);
+  if (flag !== "true") throw new InternalChatError("O chat interno está temporariamente indisponível.", 503, "paused");
+  // Antes do SQL 0247 no banco, nenhuma consulta às tabelas do chat roda (30/11/2026).
+  if (!(await isInternalChatReady())) throw new InternalChatError("O chat interno ainda está sendo preparado.", 503, "not_ready");
   if (!await canAccessInternalChatMember({ ...context, customRoleId: context.customRoleId ?? null })) throw new AuthorizationError("O chat interno é exclusivo da equipe administrativa.");
   const [membership] = await getDatabase()
     .select({ id: schema.tenantMemberships.id })
