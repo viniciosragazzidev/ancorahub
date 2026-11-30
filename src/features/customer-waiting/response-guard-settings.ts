@@ -17,7 +17,7 @@ export type ResponseGuardSettings = {
   /** Redistribuição automática pela fila (sem o corretor antigo). */
   redistributeMinutes: number;
   autoRedistribute: boolean;
-  /** Fora do horário: a IA responde uma vez acolhendo e avisando que o corretor responde a partir das 8h. */
+  /** Fora do horário: a IA responde uma vez acolhendo e avisando que o corretor vai responder, sem prometer horário. */
   afterHoursReply: boolean;
 };
 

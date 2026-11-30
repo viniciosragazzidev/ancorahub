@@ -36,7 +36,7 @@ export function describeConversationNote(input: {
     }
   }
   if (input.action === "lead.customer_waiting.after_hours_reply") {
-    return metadata.sent === true ? "Respondemos fora do horário: o corretor fala a partir das 8h" : null;
+    return metadata.sent === true ? "Respondemos fora do horário: recebemos a mensagem" : null;
   }
   if (input.action === "post_sale.r0.started") {
     return metadata.trigger === "inbound" || metadata.trigger === "manual"

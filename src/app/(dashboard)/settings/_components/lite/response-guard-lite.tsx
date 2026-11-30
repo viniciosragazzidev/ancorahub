@@ -112,7 +112,7 @@ export function ResponseGuardLite({ initial, canEdit }: { initial: ResponseGuard
       />
       <SwitchRow
         title="Resposta da IA fora do horário"
-        description="A IA responde uma vez que recebeu a mensagem e que o corretor responde a partir das 8h."
+        description="A IA responde uma vez que recebeu a mensagem e que o corretor vai responder, sem prometer horário."
         checked={draft.afterHoursReply}
         onChange={(value) => set("afterHoursReply", value)}
         disabled={!canEdit || !draft.enabled}
