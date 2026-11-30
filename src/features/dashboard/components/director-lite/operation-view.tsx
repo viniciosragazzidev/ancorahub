@@ -187,7 +187,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
   const dutiesSection = (id: string, delay: string) => (
     <section className={`${styles.card} ${styles.section} ${styles.in}`} aria-labelledby={id} style={{ animationDelay: delay }}>
       <div className={styles.vivoHead}>
-        <IconTile tone="teal"><CalendarCheck /></IconTile>
+        <IconTile tone="blue"><CalendarCheck /></IconTile>
         <h2 id={id}>Plantões agora</h2>
         <ChevronLink href="/leads/distribuicao?view=plantao">Ver escala</ChevronLink>
       </div>
@@ -202,7 +202,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
   const whatsappSection = (id: string, delay: string, phone: boolean) => (
     <section className={`${styles.card} ${styles.section} ${styles.in}`} aria-labelledby={id} style={{ animationDelay: delay }}>
       <div className={styles.vivoHead}>
-        <IconTile tone="live"><MessageCircle /></IconTile>
+        <IconTile tone="blue"><MessageCircle /></IconTile>
         <h2 id={id}>WhatsApp dos corretores</h2>
         {whatsapp.connected > 0 ? <LivePill /> : null}
       </div>

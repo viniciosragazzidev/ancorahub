@@ -22,14 +22,14 @@
 .flShort { display: none; }
 
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
-.dot[data-tone="ok"] { background: var(--success); }
+.dot[data-tone="ok"] { background: var(--chat-action); }
 .dot[data-tone="caiu"] { background: var(--danger); }
 .dot[data-tone="qr"] { background: var(--warning); }
 .dot[data-tone="nunca"] { background: var(--text-muted); }
 
 .bar { display: flex; height: 8px; border-radius: 9999px; overflow: hidden; background: var(--surface-muted); }
 .bar i { display: block; height: 100%; }
-.bar i[data-tone="ok"] { background: var(--success); }
+.bar i[data-tone="ok"] { background: var(--chat-action); }
 .bar i[data-tone="caiu"] { background: var(--danger); }
 .bar i[data-tone="qr"] { background: var(--warning); }
 .bar i[data-tone="nunca"] { background: var(--text-muted); opacity: 0.45; }
@@ -51,11 +51,11 @@
 .pill[data-tone="caiu"] { background: color-mix(in oklab, var(--danger) 10%, transparent); color: var(--danger); }
 .pill[data-tone="qr"] { background: color-mix(in oklab, var(--warning) 12%, transparent); color: var(--warning); }
 .pill[data-tone="nunca"] { background: var(--surface-muted); color: var(--text-secondary); }
-.pill[data-tone="ok"] { background: color-mix(in oklab, var(--success) 10%, transparent); color: var(--success); }
+.pill[data-tone="ok"] { background: color-mix(in oklab, var(--chat-action) 10%, transparent); color: var(--chat-action); }
 
 .more { align-self: flex-start; }
 .empty { margin: 0; color: var(--text-secondary); }
-.done { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--success); }
+.done { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--chat-action); }
 .done svg { width: 16px; height: 16px; flex: none; }
 .mobileButton { display: none; }
 

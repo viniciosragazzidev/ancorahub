@@ -128,9 +128,11 @@ export function LiveChartSvg({ values, nowIndex, project, avgLabel, ticks, label
       <text className={s.chartAxis} x="236" y={bounds.y1 + 4} textAnchor="end">0</text>
       <path className={s.chartArea} d={chart.area} />
       <line className={s.chartAvg} x1={bounds.x0} x2={bounds.x1} y1={chart.avgY} y2={chart.avgY} />
-      <text className={s.chartAvgLabel} x={bounds.x0 + 2} y={chart.avgY - 5}>{avgLabel}</text>
       <path className={s.chartLine} d={chart.line} pathLength={600} />
       {chart.projection ? <path className={s.chartProj} d={chart.projection} /> : null}
+      {/* Rótulo da média por cima da linha e com contorno da cor do cartão: com projeção vai no canto direito (onde só passa o
+          pontilhado); sem projeção o ponto de agora fica no canto direito, então o rótulo vai para o esquerdo. */}
+      <text className={s.chartAvgLabel} x={chart.projection ? bounds.x1 - 2 : bounds.x0 + 2} y={chart.avgY - 5} textAnchor={chart.projection ? "end" : "start"}>{avgLabel}</text>
       {peak.index !== chart.upto && peak.value > 0 ? (
         <>
           <circle className={s.chartPeakDot} cx={peak.x} cy={peak.y} r="3" />

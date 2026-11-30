@@ -88,7 +88,7 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
     <>
     <article className={`${s.card} ${className ?? ""}`} style={style} aria-labelledby="whatsapp-plantao-hoje">
       <div className={s.head}>
-        <IconTile tone="live"><MessageCircle /></IconTile>
+        <IconTile tone="blue"><MessageCircle /></IconTile>
         <div className={s.titles}>
           <h2 id="whatsapp-plantao-hoje">WhatsApp do plantão de hoje</h2>
           <span>{dataDoPlantao(data.data)} · {escopo}</span>
