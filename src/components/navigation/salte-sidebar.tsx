@@ -11,7 +11,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Activity, Archive, ArrowLeftRight, BadgeDollarSign, BellRing, Bot, CalendarClock, CheckCheck, ClipboardCheck, FileText, Files,
-  Gift, HandCoins, Handshake, HeartHandshake, HeartPulse, Inbox, KeyRound, LayoutGrid, LifeBuoy, LineChart, Link2, ListChecks,
+  Gift, HandCoins, Handshake, HeartHandshake, HeartPulse, Hourglass, Inbox, KeyRound, LayoutGrid, LifeBuoy, LineChart, Link2, ListChecks,
   ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
   Receipt, ReceiptText, Repeat, Route, Settings, ShieldCheck, Sparkles, Target, ToggleRight, Trophy, Tv, Upload, UserCheck,
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
@@ -24,7 +24,7 @@ import { NavPending } from "@/components/nav-pending";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { NAV_GROUPS, navRowTabs, type NavArea, type NavAreaId, type NavMatch, type NavAccessUser } from "@/shared/navigation/nav-registry";
-import { describeNavCount, formatNavCount, sumNavCounts, type NavCounts } from "@/shared/navigation/nav-counters";
+import { describeNavCount, formatNavCount, NAV_TAB_COUNTERS, sumNavCounts, type NavCounts } from "@/shared/navigation/nav-counters";
 
 import s from "./salte-sidebar.module.css";
 
@@ -37,7 +37,7 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 const TAB_ICONS: Record<string, IconType> = {
   "inicio:painel": LayoutGrid, "inicio:ao-vivo": Radio,
   "conversas:conversas": MessageCircle,
-  "leads:leads": Users, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
+  "leads:leads": Users, "leads:sem-resposta": Hourglass, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
   "distribuicao:hoje": LayoutGrid, "distribuicao:regras": Route, "distribuicao:filas": ListOrdered, "distribuicao:plantoes": CalendarClock, "distribuicao:saude": HeartPulse,
   "comercial:vendas": BadgeDollarSign, "comercial:propostas": FileText, "comercial:negociacoes": Handshake, "comercial:venda-automatizada": Bot,
   "comercial:clientes": UserRound, "comercial:documentos": Files, "comercial:comissoes": Percent, "comercial:ferramentas": Wrench,
@@ -274,10 +274,13 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
                 {tabs.map((tab) => {
                   const Icon = TAB_ICONS[`${area.id}:${tab.id}`] ?? Circle;
                   const current = location?.area.id === area.id && location.tab.id === tab.id;
+                  const tabCounter = NAV_TAB_COUNTERS[`${area.id}:${tab.id}`];
+                  const tabCount = tabCounter ? formatNavCount(counts[tabCounter]) : null;
                   return (
                     <Link key={tab.id} href={tab.href} className={s.it} aria-current={current ? "page" : undefined} title={tab.description} onClick={props.onNavigate}>
                       <Icon aria-hidden={true} />
                       <span>{tab.label}</span>
+                      {tabCount && tabCounter ? <span className={s.ct} aria-label={describeNavCount(tabCounter, counts[tabCounter]) ?? undefined}>{tabCount}</span> : null}
                     </Link>
                   );
                 })}

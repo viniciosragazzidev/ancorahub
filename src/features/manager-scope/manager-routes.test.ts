@@ -20,7 +20,7 @@ const ALLOWED = [
   "/tarefas?escopo=minhas",
   // 28/11: modo de gestão do diretor, limitado à unidade.
   "/noc", "/relatorios", "/relatorios/drill/abc", "/conversas", "/conversas?leadId=lead-1", "/leads", "/leads?view=kanban",
-  "/leads/arquivados", "/tarefas/dashboard", "/distribuicao", "/distribuicao?view=plantao", "/vendas", "/vendas?tab=propostas",
+  "/leads/arquivados", "/leads/sem-resposta", "/tarefas/dashboard", "/distribuicao", "/distribuicao?view=plantao", "/vendas", "/vendas?tab=propostas",
   "/vendas/dashboard", "/vendas/sale-1", "/propostas", "/negociacoes", "/clientes", "/clientes/abc", "/documentos",
   "/ia/perguntas",
   "/ia/perguntas?aba=abertas",
@@ -91,7 +91,7 @@ describe("menu do gestor (10/11, modo de gestão do diretor desde 28/11)", () =>
     expect(areas.map(({ area, tabs }) => [area.id, tabs.map((tab) => tab.id)])).toEqual([
       ["inicio", ["painel"]],
       ["conversas", ["conversas"]],
-      ["leads", ["leads", "arquivados", "tarefas", "ligacoes"]],
+      ["leads", ["leads", "sem-resposta", "arquivados", "tarefas", "ligacoes"]],
       ["distribuicao", ["resumo-unidade"]],
       ["comercial", ["vendas", "propostas", "negociacoes", "clientes", "documentos"]],
       ["equipe", ["pessoas", "plantoes-unidade", "pos-venda"]],

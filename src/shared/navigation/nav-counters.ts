@@ -14,6 +14,11 @@ export const NAV_AREA_COUNTERS: Partial<Record<NavAreaId, readonly NavCounterId[
   leads: ["leads", "esperando-resposta"],
 };
 
+/** Número ao lado de uma aba (área:aba): "Sem resposta" (30/11/2026) mostra quem espera agora. */
+export const NAV_TAB_COUNTERS: Partial<Record<string, NavCounterId>> = {
+  "leads:sem-resposta": "esperando-resposta",
+};
+
 /** Visão aberta pelo contador "Esperando resposta" (menu e Ctrl+K). */
 export const WAITING_REPLY_HREF = "/leads?view=esperando";
 

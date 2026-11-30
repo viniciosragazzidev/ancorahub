@@ -88,6 +88,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     section: "Principal",
     tabs: [
       { id: "leads", label: "Leads", description: "Todos os leads, por etapa, fila e corretor", href: "/leads", permission: "acessar_leads" },
+      // Sem resposta (30/11): cliente esperando o corretor, quem voltou a chamar, "não fui atendido" e redistribuídos.
+      { id: "sem-resposta", label: "Sem resposta", description: "Clientes esperando o corretor e quem voltou a chamar depois de distribuído", href: "/leads/sem-resposta", permission: "acessar_leads", roles: ["director", "manager", "supervisor"], excludeJobTitles: ["marketing", "finance"] },
       // 28/11: o gestor de unidade também vê, só os da unidade (marketing e financeiro, papel manager, não).
       { id: "arquivados", label: "Arquivados", description: "Leads arquivados, para consultar ou reativar", href: "/leads/arquivados", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance"] },
       // Tarefas por prazo (25/11, DeskComm §7.2): Minhas e Da equipe. O antigo /tarefas/dashboard fica sob esta aba.
