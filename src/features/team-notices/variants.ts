@@ -12,6 +12,7 @@ export type NoticeFields =
   | { purpose: "leadAssignmentUnavailable" | "leadAssignmentExpired"; broker: string; lead: string }
   | { purpose: "leadFeedbackReminder"; broker: string; lead: string }
   | { purpose: "leadClientReturned"; broker: string; lead: string; since: string; link: string | null }
+  | { purpose: "leadWaitingReply"; broker: string; lead: string; waited: string; link: string | null }
   | { purpose: "leadClosingStage"; broker: string; lead: string; link: string | null }
   | { purpose: "leadClosingDirectorAlert"; lead: string; phone: string; deal: string; broker: string; stage: string; summary: string; link: string | null }
   | { purpose: "dailyLeadsReport"; date: string; report: string; link: string | null }
@@ -128,6 +129,15 @@ export function builtInNoticeVariants(fields: NoticeFields, hour: number): strin
         `${hi}, *${broker}*! *${lead}* acabou de mandar mensagem. Está com você desde ${since}, vale responder logo.${tail(link, "Abrir no CRM: ")}`,
         `Oi *${broker}*, *${lead}* voltou a falar no WhatsApp. Lead seu desde ${since}.${tail(link, "👉 ")}`,
         `🔔 ${broker}, mensagem nova de *${lead}* (com você desde ${since}). Responda enquanto está quente.${tail(link, "Conversa: ")}`,
+      ];
+    }
+    case "leadWaitingReply": {
+      const { broker, lead, waited, link } = fields;
+      return [
+        `⏱️ *Cliente esperando*\n\nOlá *${broker}*, *${lead}* está esperando sua resposta há ${waited}. Responda agora pelo CRM.${tail(link, "👉 *Abrir a conversa:* ")}`,
+        `${hi}, *${broker}*! *${lead}* mandou mensagem e espera resposta há ${waited}.${tail(link, "Abrir a conversa: ")}`,
+        `Oi *${broker}*, *${lead}* ainda está sem resposta (${waited}). Vale responder logo.${tail(link, "👉 ")}`,
+        `⏱️ ${broker}, *${lead}* espera sua resposta há ${waited}.${tail(link, "Conversa: ")}`,
       ];
     }
     case "leadClosingStage": {

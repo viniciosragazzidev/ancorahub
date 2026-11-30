@@ -20,6 +20,9 @@ import {
   aggregateByBroker,
   analyzeLeadPeriod,
   bucketWaiting,
+  canAskClientNow,
+  firstReentryAt,
+  returnedAtOf,
   medianMinutes,
   mergeCases,
   type AttentionBrokerRow,
@@ -27,6 +30,9 @@ import {
   type AttentionPeriod,
   type StepBucket,
 } from "./attention-rules";
+import { R0_RULE_KEY } from "@/features/post-sale-audit/r0-rules";
+
+import { BROKER_WHATSAPP_ACTION } from "./broker-whatsapp-rules";
 import type { CustomerWaitingMessage } from "./domain";
 import { RESPONSE_GUARD_REDISTRIBUTED_ACTION, RESPONSE_GUARD_STAGE_ACTION } from "./guard-rules";
 import type { ResponseGuardSettings } from "./response-guard-settings";
@@ -84,28 +90,39 @@ export async function loadAttention(
   const until = period.until.toISOString();
   const from = new Date(period.since.getTime() - LOOKBACK_MS).toISOString();
 
-  const [waiting, messageRows, redistRows, r0Rows] = await Promise.all([
+  /* 1ª distribuição e o corretor de antes (30/11): "Voltou a chamar" conta da 1ª distribuição, com ou sem corretor hoje. */
+  // Evento com dono novo (atribuição) ou com dono de antes (devolução à fila): o mais antigo marca que já foi distribuído.
+  const firstAssignedSql = sql`(select min(e.created_at) from lead_distribution_events e where e.tenant_id = ${tenantId} and e.lead_id = leads.id and (e.new_owner_id is not null or e.previous_owner_id is not null))`;
+  const previousOwnerSql = sql`(select e.previous_owner_id from lead_distribution_events e where e.tenant_id = ${tenantId} and e.lead_id = leads.id and e.previous_owner_id is not null order by e.created_at desc limit 1)`;
+
+  const [waiting, messageRows, redistRows, r0Rows, reentryRows] = await Promise.all([
     listWaitingLeads(context, { extra: queueWhere, now }),
     db.execute(sql`
-      with candidates as materialized (
-        select leads.id, leads.assigned_at, leads.corretor_id, leads.nome, leads.telefone, leads.status, u.name as broker_name
+      with base as materialized (
+        select leads.id
         from leads
-        left join "user" u on u.id = leads.corretor_id
         where ${scope}
-          and leads.archived_at is null
-          and leads.corretor_id is not null
-          and leads.assigned_at is not null
           and exists (
             select 1 from whatsapp_messages i
-            where i.tenant_id = ${tenantId} and i.lead_id = leads.id and i.direction = 'incoming'
+            where i.tenant_id = ${tenantId} and i.lead_id = leads.id and i.direction in ('incoming', 'inbound')
               and i.sent_at >= ${since}::timestamptz and i.sent_at < ${until}::timestamptz
           )
+      ),
+      candidates as materialized (
+        select leads.id, leads.assigned_at, leads.corretor_id, leads.nome, leads.telefone, leads.status, u.name as broker_name,
+          ${firstAssignedSql} as first_assigned_at, ${previousOwnerSql} as previous_owner_id
+        from base
+        inner join leads on leads.id = base.id
+        left join "user" u on u.id = leads.corretor_id
       )
-      select c.id as lead_id, c.assigned_at, c.corretor_id, c.nome, c.telefone, c.status, c.broker_name,
+      select c.id as lead_id, c.assigned_at, c.first_assigned_at, c.corretor_id, c.nome, c.telefone, c.status, c.broker_name,
+        c.previous_owner_id, pu.name as previous_name,
         m.direction, m.sender_role, left(m.body, 400) as body, m.media_kind, m.sent_at
       from candidates c
+      left join "user" pu on pu.id = c.previous_owner_id
       inner join whatsapp_messages m on m.lead_id = c.id and m.tenant_id = ${tenantId}
-      where m.sent_at >= ${from}::timestamptz and m.sent_at < ${until}::timestamptz
+      where (c.assigned_at is not null or c.first_assigned_at is not null)
+        and m.sent_at >= ${from}::timestamptz and m.sent_at < ${until}::timestamptz
       order by c.id, m.sent_at
     `),
     db.execute(sql`
@@ -137,24 +154,65 @@ export async function loadAttention(
         and ${scope}
       order by answered_at desc
     `),
+    /* Reentrada pelo anúncio ou formulário de um lead que já existia (a entrega que criou o lead fica de fora). */
+    db.execute(sql`
+      select d.lead_id, d.received_at, leads.assigned_at, ${firstAssignedSql} as first_assigned_at,
+        leads.nome, leads.telefone, leads.status, leads.corretor_id, cu.name as broker_name,
+        pu.id as previous_owner_id, pu.name as previous_name
+      from webhook_deliveries d
+      inner join leads on leads.id = d.lead_id
+      left join "user" cu on cu.id = leads.corretor_id
+      left join "user" pu on pu.id = ${previousOwnerSql}
+      where d.tenant_id = ${tenantId} and d.status = 'processed'
+        and d.received_at >= ${since}::timestamptz and d.received_at < ${until}::timestamptz
+        and d.received_at > leads.created_at + interval '10 minutes'
+        and ${scope}
+      order by d.received_at
+    `),
   ]);
 
   /* Mensagens do período, por lead. */
-  type LeadMessages = { leadId: string; assignedAt: string | null; brokerId: string | null; brokerName: string | null; name: string; phone: string; status: string; messages: CustomerWaitingMessage[] };
+  type LeadMessages = {
+    leadId: string; assignedAt: string | null; firstAssignedAt: string | null; brokerId: string | null; brokerName: string | null;
+    previousId: string | null; previousName: string | null; name: string; phone: string; status: string; messages: CustomerWaitingMessage[];
+  };
   const byLead = new Map<string, LeadMessages>();
   for (const row of rowsOf(messageRows)) {
     const leadId = String(row.lead_id);
     const entry = byLead.get(leadId) ?? {
-      leadId, assignedAt: iso(row.assigned_at), brokerId: str(row.corretor_id), brokerName: str(row.broker_name),
+      leadId, assignedAt: iso(row.assigned_at), firstAssignedAt: iso(row.first_assigned_at), brokerId: str(row.corretor_id), brokerName: str(row.broker_name),
+      previousId: str(row.previous_owner_id), previousName: str(row.previous_name),
       name: String(row.nome ?? ""), phone: String(row.telefone ?? ""), status: String(row.status ?? ""), messages: [],
     };
-    entry.messages.push({ direction: String(row.direction), senderRole: str(row.sender_role), body: str(row.body), mediaKind: str(row.media_kind), sentAt: row.sent_at as string });
+    entry.messages.push({ direction: String(row.direction) === "inbound" ? "incoming" : String(row.direction), senderRole: str(row.sender_role), body: str(row.body), mediaKind: str(row.media_kind), sentAt: row.sent_at as string });
     byLead.set(leadId, entry);
   }
-  const analyses = [...byLead.values()].map((lead) => ({
-    lead,
-    result: analyzeLeadPeriod({ messages: lead.messages, assignedAt: lead.assignedAt, since: period.since, until: period.until, thresholdMinutes: settings.directorMinutes }),
-  }));
+
+  /* Reentradas do período, por lead. Lead sem mensagem no período entra só por elas. */
+  const reentries = new Map<string, { at: string[]; row: Row }>();
+  for (const row of rowsOf(reentryRows)) {
+    const leadId = String(row.lead_id);
+    const entry = reentries.get(leadId) ?? { at: [], row };
+    entry.at.push(iso(row.received_at)!);
+    reentries.set(leadId, entry);
+  }
+  for (const [leadId, { row }] of reentries) {
+    if (byLead.has(leadId)) continue;
+    byLead.set(leadId, {
+      leadId, assignedAt: iso(row.assigned_at), firstAssignedAt: iso(row.first_assigned_at), brokerId: str(row.corretor_id), brokerName: str(row.broker_name),
+      previousId: str(row.previous_owner_id), previousName: str(row.previous_name),
+      name: String(row.nome ?? ""), phone: String(row.telefone ?? ""), status: String(row.status ?? ""), messages: [],
+    });
+  }
+
+  const analyses = [...byLead.values()].map((lead) => {
+    const result = analyzeLeadPeriod({ messages: lead.messages, assignedAt: lead.assignedAt, firstAssignedAt: lead.firstAssignedAt, since: period.since, until: period.until, thresholdMinutes: settings.directorMinutes });
+    const byReentry = firstReentryAt({ reentries: reentries.get(lead.leadId)?.at ?? [], firstAssignedAt: lead.firstAssignedAt ?? lead.assignedAt, since: period.since, until: period.until });
+    // Quem responde pela volta: o corretor de agora; sem corretor, o de antes (redistribuído pelo vigia ou pela reentrada).
+    const accountableId = lead.brokerId ?? lead.previousId;
+    const accountableName = lead.brokerId ? lead.brokerName : lead.previousName;
+    return { lead, accountableId, accountableName, result: { ...result, returnedAt: returnedAtOf(result.returnedAt, byReentry) } };
+  });
 
   const waitingIds = new Set(waiting.rows.map((row) => row.id));
   const returnedLeads = analyses.filter((item) => item.result.returnedAt);
@@ -172,7 +230,7 @@ export async function loadAttention(
   /* Corretores envolvidos: avisos não lidos e equipe. */
   const brokerIds = [...new Set([
     ...waiting.rows.map((row) => row.corretorId),
-    ...analyses.filter((item) => item.result.waitedOver || item.result.returnedAt).map((item) => item.lead.brokerId),
+    ...analyses.filter((item) => item.result.waitedOver || item.result.returnedAt).map((item) => item.accountableId),
     ...redist.map((row) => row.previousId),
     ...r0.map((row) => row.brokerId),
   ].filter((id): id is string => Boolean(id)))];
@@ -202,7 +260,7 @@ export async function loadAttention(
 
   const brokers = aggregateByBroker({
     waiting: waiting.rows.map((row) => ({ brokerId: row.corretorId, brokerName: row.corretorNome, team: teamOf(row.corretorId), waitingMinutes: row.waiting.waitingMinutes })),
-    period: analyses.map((item) => ({ brokerId: item.lead.brokerId, brokerName: item.lead.brokerName, team: teamOf(item.lead.brokerId), waitedOver: item.result.waitedOver, returned: Boolean(item.result.returnedAt), worstMinutes: item.result.worstMinutes })),
+    period: analyses.map((item) => ({ brokerId: item.accountableId, brokerName: item.accountableName, team: teamOf(item.accountableId), waitedOver: item.result.waitedOver, returned: Boolean(item.result.returnedAt), worstMinutes: item.result.worstMinutes })),
     redistributed: redist.map((row) => ({ brokerId: row.previousId, brokerName: row.previousName, team: teamOf(row.previousId) })),
     notAttended: r0.map((row) => ({ brokerId: row.brokerId, brokerName: row.brokerName, team: teamOf(row.brokerId) })),
     unread: rowsOf(unreadRows).map((row) => ({ brokerId: String(row.broker_id), count: Number(row.total ?? 0) })),
@@ -215,10 +273,12 @@ export async function loadAttention(
       ...empty, leadId: row.id, leadName: row.nome, phone: row.telefone, status: row.status, brokerId: row.corretorId, brokerName: row.corretorNome,
       brokerSub: teamOf(row.corretorId), accountableBrokerId: row.corretorId, reason: "waiting" as const, at: row.waiting.clockStartedAt,
       waitingMinutes: row.waiting.waitingMinutes, unansweredCount: row.waiting.unansweredCount, quote: row.waiting.customerQuote,
+      lastCustomerMessageAt: row.waiting.lastCustomerMessageAt ?? null,
     })),
-    ...returnedLeads.map(({ lead, result }) => ({
+    ...returnedLeads.map(({ lead, result, accountableId }) => ({
       ...empty, leadId: lead.leadId, leadName: lead.name, phone: lead.phone, status: lead.status, brokerId: lead.brokerId, brokerName: lead.brokerName,
-      brokerSub: teamOf(lead.brokerId), accountableBrokerId: lead.brokerId, reason: "returned" as const, at: result.returnedAt!,
+      brokerSub: lead.brokerId ? teamOf(lead.brokerId) : lead.previousName ? `Antes: ${lead.previousName}` : null,
+      accountableBrokerId: accountableId, reason: "returned" as const, at: result.returnedAt!,
     })),
     ...r0.map((row) => ({
       ...empty, leadId: row.leadId, leadName: row.name, phone: row.phone, status: row.status, brokerId: row.currentBrokerId, brokerName: row.currentBrokerName,
@@ -237,7 +297,7 @@ export async function loadAttention(
     const ids = cases.map((item) => item.leadId);
     const noticeSince = new Date(now.getTime() - NOTICE_LOOKBACK_MS).toISOString();
     const needQuote = cases.filter((item) => !item.quote).map((item) => item.leadId);
-    const [noticeRows, readRows, quoteRows] = await Promise.all([
+    const [noticeRows, readRows, quoteRows, whatsappRows, askedRows, lastInboundRows] = await Promise.all([
       db.execute(sql`
         select distinct on (a.entidade_id) a.entidade_id as lead_id, a.metadata->>'stage' as stage, a.created_at
         from audit_logs a
@@ -259,7 +319,35 @@ export async function loadAttention(
           and coalesce(btrim(m.body), '') <> '' and lower(btrim(m.body)) <> '[text]'
         order by m.lead_id, m.sent_at desc
       `) : Promise.resolve([]),
+      /* WhatsApp do corretor pelo vigia (30/11). */
+      db.execute(sql`
+        select distinct on (a.entidade_id) a.entidade_id as lead_id, a.created_at
+        from audit_logs a
+        where a.entidade = 'lead' and a.acao = ${BROKER_WHATSAPP_ACTION}
+          and a.entidade_id in (${inList(ids)}) and a.created_at >= ${noticeSince}::timestamptz
+        order by a.entidade_id, a.created_at desc
+      `),
+      /* A IA perguntou ao cliente se o corretor falou com ele (vigia, equipe ou automática). */
+      db.execute(sql`
+        select distinct on (s.lead_id) s.lead_id, s.created_at, s.status
+        from post_sale_surveys s
+        where s.tenant_id = ${tenantId} and s.rule_key = ${R0_RULE_KEY} and s.lead_id in (${inList(ids)})
+          and s.created_at >= ${noticeSince}::timestamptz and s.status not in ('failed', 'skipped')
+        order by s.lead_id, s.created_at desc
+      `),
+      /* Última mensagem do cliente: por onde e quando, para saber se dá para perguntar agora. */
+      db.execute(sql`
+        select distinct on (m.lead_id) m.lead_id, m.sent_at, m.communication_channel_id, m.waha_number_id, m.whatsapp_connection_id
+        from whatsapp_messages m
+        where m.tenant_id = ${tenantId} and m.lead_id in (${inList(ids)}) and m.direction in ('incoming', 'inbound')
+        order by m.lead_id, m.sent_at desc
+      `),
     ]);
+    const whatsappAt = new Map(rowsOf(whatsappRows).map((row) => [String(row.lead_id), iso(row.created_at)]));
+    const asked = new Map(rowsOf(askedRows).map((row) => [String(row.lead_id), { at: iso(row.created_at), open: ["queued", "sent", "answering"].includes(String(row.status ?? "")) }]));
+    const lastInbound = new Map(rowsOf(lastInboundRows).map((row) => [String(row.lead_id), {
+      at: iso(row.sent_at), meta: Boolean(row.communication_channel_id), waha: Boolean(row.waha_number_id), own: Boolean(row.whatsapp_connection_id),
+    }]));
     const notices = new Map(rowsOf(noticeRows).map((row) => [String(row.lead_id), { stage: String(row.stage ?? ""), at: iso(row.created_at)! }]));
     const reads = new Map(rowsOf(readRows).map((row) => [`${row.lead_id}:${row.recipient_user_id}`, iso(row.read_at)]));
     const quotes = new Map(rowsOf(quoteRows).map((row) => [String(row.lead_id), str(row.body)]));
@@ -271,6 +359,11 @@ export async function loadAttention(
         const text = quotes.get(item.leadId)?.replace(/\s+/g, " ").trim();
         item.quote = text ? (text.length > 70 ? `${text.slice(0, 69).trimEnd()}…` : text) : null;
       }
+      item.whatsappNoticeAt = whatsappAt.get(item.leadId) ?? null;
+      const ask = asked.get(item.leadId);
+      item.clientAskedAt = ask?.at ?? null;
+      item.askable = canAskClientNow({ brokerId: item.brokerId, status: item.status, openAsk: Boolean(ask?.open), lastInbound: lastInbound.get(item.leadId) ?? null, now });
+      if (!item.lastCustomerMessageAt) item.lastCustomerMessageAt = lastInbound.get(item.leadId)?.at ?? null;
     }
   }
 

@@ -88,6 +88,16 @@ export const TEAM_NOTICES: readonly TeamNotice[] = [
     defaultChannel: "company_number",
   },
   {
+    key: "LEAD_WAITING_REPLY",
+    purpose: "leadWaitingReply",
+    label: "Cliente esperando resposta",
+    description: "Avisa o corretor no WhatsApp quando o vigia vê o cliente dele esperando resposta há 15 min úteis. Só casos novos, uma vez por espera, em horário comercial e com limite por hora.",
+    // O vigia já decide horário, limites e uma vez por espera (customer-waiting/broker-whatsapp-rules.ts).
+    class: "critical",
+    defaultEnabled: true,
+    defaultChannel: "company_number",
+  },
+  {
     key: "LEAD_CLOSING_STAGE",
     purpose: "leadClosingStage",
     label: "Lead na etapa de fechamento",

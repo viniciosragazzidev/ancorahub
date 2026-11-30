@@ -13,7 +13,7 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { isPostSaleBusinessHours, postSaleBusinessMillisecondsBetween, r0WaitingBusinessMinutes } from "./business-calendar";
 
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
-import { decideInboundR0Ask, decideManualR0Start, decideR0Trigger, isR0InboundEnabled, MANUAL_R0_SKIP_MESSAGES, parseR0Settings, postSaleR0InboundSettingKey, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, r0InboundCycleKey, readR0State, renderR0InboundOpening, renderR0Opening, type InboundR0Skip, type ManualR0Skip, type R0SkipReason } from "./r0-rules";
+import { decideGuardR0Ask, decideInboundR0Ask, decideManualR0Start, type GuardR0Skip, decideR0Trigger, isR0InboundEnabled, MANUAL_R0_SKIP_MESSAGES, parseR0Settings, postSaleR0InboundSettingKey, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, r0InboundCycleKey, readR0State, renderR0InboundOpening, renderR0Opening, type InboundR0Skip, type ManualR0Skip, type R0SkipReason } from "./r0-rules";
 import { firstName, isPostSaleWahaNumberAllowed } from "./rules";
 import { getTeamCompanyNumberId } from "@/features/team-notices/service";
 
@@ -431,18 +431,23 @@ export function r0InboundCampaignId(tenantId: string, now: Date) {
   return `post-sale-r0-inbound-${createHash("sha256").update(`${tenantId}|${saoPauloDay(now)}`).digest("hex").slice(0, 24)}`;
 }
 
-async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: Date, mode: "manual" | "inbound" = "manual") {
-  const id = mode === "inbound" ? r0InboundCampaignId(tenantId, now) : r0ManualCampaignId(tenantId, now);
+/** Campanha da pergunta do vigia (cliente esperando o corretor, 30/11): uma por dia e por empresa. */
+export function r0GuardCampaignId(tenantId: string, now: Date) {
+  return `post-sale-r0-guard-${createHash("sha256").update(`${tenantId}|${saoPauloDay(now)}`).digest("hex").slice(0, 24)}`;
+}
+
+async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: Date, mode: R0StartMode = "manual") {
+  const id = mode === "inbound" ? r0InboundCampaignId(tenantId, now) : mode === "guard" ? r0GuardCampaignId(tenantId, now) : r0ManualCampaignId(tenantId, now);
   const day = saoPauloDay(now);
   const date = `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
   await getDatabase().insert(schema.postSaleCampaigns).values({
     id,
     tenantId,
-    name: mode === "inbound" ? `Cliente com corretor escreveu ${date}` : `Pergunta sobre o corretor pedida pela equipe ${date}`,
+    name: mode === "inbound" ? `Cliente com corretor escreveu ${date}` : mode === "guard" ? `Cliente esperando o corretor ${date}` : `Pergunta sobre o corretor pedida pela equipe ${date}`,
     audience: { kind: "rule", ruleKey: R0_RULE_KEY },
     kind: "auto",
     ruleKey: R0_RULE_KEY,
-    openingMessage: mode === "inbound"
+    openingMessage: mode !== "manual"
       ? "Oi, {{nome}}! Aqui é a {{assistente}}, da {{empresa}}. Recebi sua mensagem. Me conta uma coisa: {{corretor}} já falou com você e mandou a cotação?"
       : "Oi, {{nome}}! Aqui é a {{assistente}}, da equipe de qualidade da {{empresa}}. Vi que você já conversou com {{corretor}}. Me conta o que rolou: você chegou a ser atendido e recebeu a cotação?",
     createdBy,
@@ -454,7 +459,17 @@ async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: 
   return id;
 }
 
-type R0StartSkip = ManualR0Skip | InboundR0Skip | "already_started" | "enqueue_failed";
+type R0StartSkip = ManualR0Skip | InboundR0Skip | GuardR0Skip | "already_started" | "enqueue_failed";
+type R0StartMode = "manual" | "inbound" | "guard";
+
+/**
+ * Vigia "Ninguém fica sem resposta" (30/11): cliente esperando o corretor no degrau da equipe ou da direção. A IA
+ * pergunta se o corretor já falou com ele, uma vez por ciclo de espera (`cycleKey` do vigia). Quem chama é
+ * customer-waiting/guard.ts, atrás de customer_waiting_ask_client_<tenantId>.
+ */
+export async function askClientWhileWaiting(input: { tenantId: string; leadId: string; cycleKey: string; now?: Date }): Promise<ManualR0Result> {
+  return startPostSaleR0ForLead({ tenantId: input.tenantId, leadId: input.leadId, actorUserId: null, now: input.now, mode: "guard", cycleKey: input.cycleKey });
+}
 
 export type ManualR0Result =
   | { started: true; surveyId: string; channelType: "meta" | "waha" }
@@ -496,7 +511,7 @@ export async function handleBrokerContactCheckOnInbound(input: { tenantId: strin
  * de post_sale_handoff_<tenantId>. Com mode "inbound" é a pergunta automática na chegada da mensagem, com as
  * proteções a mais de decideInboundR0Ask.
  */
-export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: string; actorUserId: string | null; now?: Date; mode?: "manual" | "inbound" }): Promise<ManualR0Result> {
+export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: string; actorUserId: string | null; now?: Date; mode?: R0StartMode; cycleKey?: string }): Promise<ManualR0Result> {
   const db = getDatabase();
   const now = input.now ?? new Date();
   const mode = input.mode ?? "manual";
@@ -559,7 +574,17 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
 
   let lastHumanAt: Date | null = null;
   let decision: { start: true } | { start: false; skip: R0StartSkip };
-  if (mode === "inbound") {
+  if (mode === "guard") {
+    const [conversation] = await db.select({ status: schema.aiConversations.status }).from(schema.aiConversations)
+      .where(and(eq(schema.aiConversations.tenantId, input.tenantId), eq(schema.aiConversations.leadId, lead.id))).limit(1);
+    const [lastAsk] = await db.select({ createdAt: schema.postSaleSurveys.createdAt }).from(schema.postSaleSurveys).where(and(
+      eq(schema.postSaleSurveys.tenantId, input.tenantId),
+      eq(schema.postSaleSurveys.leadId, lead.id),
+      eq(schema.postSaleSurveys.ruleKey, R0_RULE_KEY),
+      notInArray(schema.postSaleSurveys.status, ["failed", "skipped"]),
+    )).orderBy(desc(schema.postSaleSurveys.createdAt)).limit(1);
+    decision = decideGuardR0Ask({ ...base, enabled: true, aiStatus: conversation?.status ?? null, lastAskAt: lastAsk?.createdAt ?? null });
+  } else if (mode === "inbound") {
     const [conversation] = await db.select({ status: schema.aiConversations.status }).from(schema.aiConversations)
       .where(and(eq(schema.aiConversations.tenantId, input.tenantId), eq(schema.aiConversations.leadId, lead.id))).limit(1);
     const [lastHuman] = await db.select({ at: schema.whatsappMessages.sentAt, body: schema.whatsappMessages.body })
@@ -584,10 +609,11 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
   const actorUserId = input.actorUserId ?? systemUserId;
   const [config] = await db.select({ assistantName: schema.aiQualificationConfigs.assistantName }).from(schema.aiQualificationConfigs).where(eq(schema.aiQualificationConfigs.tenantId, input.tenantId)).limit(1);
   const names = { lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: config?.assistantName?.trim() || "assistente", company: lead.tenantName?.trim() || "nossa equipe" };
-  const opening = mode === "inbound" ? renderR0InboundOpening(names) : renderR0Opening({ ...names, leadType: lead.tipo });
+  const opening = mode === "manual" ? renderR0Opening({ ...names, leadType: lead.tipo }) : renderR0InboundOpening(names);
   const campaignId = await ensureR0ManualCampaign(input.tenantId, systemUserId, now, mode);
-  // Pergunta automática: id fixo por ciclo (desde a última resposta de uma pessoa), nunca duas no mesmo ciclo.
-  const surveyId = r0SurveyId(input.tenantId, lead.id, mode === "inbound" ? r0InboundCycleKey(lastHumanAt) : `manual:${trigger.id}`);
+  // Pergunta automática: id fixo por ciclo (desde a última resposta de uma pessoa, ou o ciclo de espera do vigia),
+  // nunca duas no mesmo ciclo.
+  const surveyId = r0SurveyId(input.tenantId, lead.id, mode === "inbound" ? r0InboundCycleKey(lastHumanAt) : mode === "guard" ? `guard:${input.cycleKey ?? trigger.id}` : `manual:${trigger.id}`);
   const [inserted] = await db.insert(schema.postSaleSurveys).values({
     id: surveyId,
     tenantId: input.tenantId,

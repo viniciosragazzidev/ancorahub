@@ -1124,7 +1124,18 @@ function noticeTextFields(purpose: string, rawVariables: string[], urlButtonPara
       broker: rawVariables[0]?.trim() || "Corretor(a)",
       lead: rawVariables[1]?.trim() || "Seu cliente",
       since: rawVariables[2]?.trim() || "a distribuição",
-      link: leadId ? `${baseUrl}/leads/${leadId}` : null,
+      // A conversa é onde o corretor responde (30/11: link direto para a área).
+      link: leadId ? `${baseUrl}/conversas?leadId=${encodeURIComponent(leadId)}` : null,
+    };
+  }
+  if (purpose === "leadWaitingReply") {
+    const leadId = rawVariables[3]?.trim();
+    return {
+      purpose,
+      broker: rawVariables[0]?.trim() || "Corretor(a)",
+      lead: rawVariables[1]?.trim() || "Seu cliente",
+      waited: rawVariables[2]?.trim() || "alguns minutos",
+      link: leadId ? `${baseUrl}/conversas?leadId=${encodeURIComponent(leadId)}` : null,
     };
   }
   return null;

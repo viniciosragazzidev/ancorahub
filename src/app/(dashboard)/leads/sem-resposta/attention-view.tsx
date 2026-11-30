@@ -22,11 +22,13 @@ import {
   attentionStep,
   attentionStepLabel,
   attentionStepTone,
+  clientAskedLabel,
   countByReason,
   formatWhen,
   initialsOf,
   noticeLabel,
   noticeReadLabel,
+  whatsappNoticeLabel,
   worstLabel,
   type AttentionBrokerRow,
   type AttentionCase,
@@ -35,6 +37,8 @@ import {
   type AttentionStep,
 } from "@/features/customer-waiting/attention-rules";
 import type { AttentionData } from "@/features/customer-waiting/attention";
+import { askClientAboutBrokerAction, askClientsAboutBrokerAction } from "@/features/customer-waiting/attention-actions";
+import { LiteActionButton } from "@/components/lite/controls";
 import { formatBusinessMinutes } from "@/features/customer-waiting/waiting-list-rules";
 import { COOLING_ACTION_LABELS, coolingActionsFor, type CoolingActionId } from "@/features/leads/cooling-lead-actions-rules";
 import type { LeadWorkspaceItem } from "@/features/leads/components/lead-workspace-types";
@@ -76,6 +80,8 @@ const UserIcon = () => svg(<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"
 const CloseIcon = () => svg(<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>);
 
 const ACTION_ORDER: CoolingActionId[] = ["nudge", "redistribute", "assume"];
+/** Quem pergunta ao cliente: os mesmos que abrem a área (o servidor confere o escopo de novo). */
+const canOpenAsk = (role: string) => ["director", "manager", "supervisor"].includes(role);
 
 function useDismiss(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -121,6 +127,12 @@ function hrefWith(current: { periodo: AttentionPeriodKey; de: string; ate: strin
   const query = params.toString();
   return query ? `${BASE}?${query}` : BASE;
 }
+
+/** Coluna "Último aviso": o aviso do vigia; sem ele, o WhatsApp ao corretor (a volta do cliente avisa na hora). */
+const noticeMain = (item: AttentionCase, now: Date) => (item.notice || !item.whatsappNoticeAt ? noticeLabel(item.notice, now) : whatsappNoticeLabel(item.whatsappNoticeAt, now));
+/** Segunda linha: WhatsApp ao corretor, pergunta ao cliente ou leitura do aviso, nessa ordem. */
+const noticeSub = (item: AttentionCase, now: Date) =>
+  [item.notice ? whatsappNoticeLabel(item.whatsappNoticeAt, now) : "", clientAskedLabel(item.clientAskedAt, now), noticeReadLabel(item.brokerReadAt, now)].find(Boolean) ?? "";
 
 /** Motivo que a linha mostra: o do filtro, senão o principal. */
 const shownReason = (item: AttentionCase, motive: AttentionReason | "all") => (motive !== "all" && item.reasons.includes(motive) ? motive : item.reasons[0]!);
@@ -188,7 +200,7 @@ export function AttentionView({ data, period, queues, queueId, viewer, preview =
   const caseStep = (item: AttentionCase, reason: AttentionReason): { label: string | null; tone: string; hint: string } => {
     if (reason === "waiting" && item.waitingMinutes !== null) {
       const current = attentionStep(item.waitingMinutes, settings);
-      return { label: current === 0 ? "Aguardando" : attentionStepLabel(current, settings), tone: attentionStepTone(current), hint: attentionRedistributeHint({ waitingMinutes: item.waitingMinutes, status: item.status }, settings) ?? "" };
+      return { label: current === 0 ? "Aguardando" : attentionStepLabel(current, settings), tone: attentionStepTone(current), hint: attentionRedistributeHint({ waitingMinutes: item.waitingMinutes, status: item.status, lastCustomerMessageAt: item.lastCustomerMessageAt }, settings, now) ?? "" };
     }
     if (reason === "redistributed") return { label: null, tone: "neutral", hint: item.redistributedAfterMinutes ? `Esperou ${formatBusinessMinutes(item.redistributedAfterMinutes)}` : "Pelo vigia" };
     if (reason === "not_attended") return { label: null, tone: "neutral", hint: "Respondeu ao pós-venda" };
@@ -362,6 +374,7 @@ export function AttentionView({ data, period, queues, queueId, viewer, preview =
           </div>
         </div>
         {step !== null ? <p className={css.more}><span>Só quem está em “{attentionStepLabel(step, settings)}”</span><button type="button" className={`${css.chev} ${css.chevQuiet}`} onClick={() => setStep(null)}>Ver todos</button></p> : null}
+        {motive === "returned" && !preview ? <AskAllBar cases={filtered} onCommitted={() => router.refresh()} /> : null}
         {visibleCases.length === 0 ? <p className={css.empty}>{data.cases.length ? "Nenhum caso com esse filtro." : "Nenhum caso no período. Ninguém ficou sem resposta."}</p> : (
           <>
             <div className={`${css.wide} ${css.wideOnly}`}>
@@ -378,7 +391,7 @@ export function AttentionView({ data, period, queues, queueId, viewer, preview =
                     <span><span className={css.badge}>{ATTENTION_REASON_LABELS[reason]}</span></span>
                     <span className={css.num}>{caseAgo(item, reason)}</span>
                     <span className={css.stack}>{stepInfo.label ? <span className={css.sdot} data-tone={stepInfo.tone}>{stepInfo.label}</span> : null}<span className={css.hint}>{stepInfo.hint}</span></span>
-                    <span className={css.stack}><span className={css.num}>{noticeLabel(item.notice, now)}</span><span className={css.hint}>{noticeReadLabel(item.brokerReadAt, now)}</span></span>
+                    <span className={css.stack}><span className={css.num}>{noticeMain(item, now)}</span><span className={css.hint}>{noticeSub(item, now)}</span></span>
                     <span className={css.quote} title={item.quote ?? undefined}>{item.quote ?? "Sem texto"}</span>
                     <div className={css.menuWrap} ref={menuFor === item.leadId ? menuRef : undefined}>
                       <button className={css.iconbtn} type="button" aria-label={`Ações de ${item.leadName}`} aria-haspopup="menu" aria-expanded={menuFor === item.leadId} onClick={() => setMenuFor((open) => (open === item.leadId ? null : item.leadId))}><MoreIcon /></button>
@@ -449,6 +462,50 @@ const MOBILE_FILTERS: Record<AttentionReason, string> = {
   not_attended: "Não atendidos",
   redistributed: "Redistribuídos",
 };
+
+/**
+ * "Perguntar a todos (N)" na aba Voltaram a chamar (30/11): só os casos em que dá para perguntar agora (com corretor,
+ * cliente num número da empresa e janela aberta). Confirma antes; o resultado diz quantos saíram e quem ficou de fora.
+ */
+function AskAllBar({ cases, onCommitted }: { cases: AttentionCase[]; onCommitted: () => void }) {
+  const eligible = cases.filter((item) => item.askable);
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  if (!eligible.length && !result) {
+    return <p className={css.more}><span>Nenhum cliente desta aba pode ser perguntado agora. A janela do Meta fecha 23 h depois da última mensagem.</span></p>;
+  }
+  return (
+    <div className={css.more}>
+      <span>{result ?? (confirming
+        ? `A IA vai perguntar a ${nf.format(eligible.length)} ${eligible.length === 1 ? "cliente" : "clientes"} se o corretor falou com ${eligible.length === 1 ? "ele" : "eles"}, pelo número em que escreveram.`
+        : `${nf.format(eligible.length)} ${eligible.length === 1 ? "cliente pode" : "clientes podem"} ser perguntados agora se o corretor falou com eles.`)}</span>
+      {result ? null : confirming ? (
+        <span className={css.actions}>
+          <button type="button" className={`${css.chev} ${css.chevQuiet}`} onClick={() => setConfirming(false)}>Cancelar</button>
+          <LiteActionButton
+            size="sm"
+            tone="secondary"
+            busyLabel="Perguntando…"
+            doneLabel="Perguntado"
+            keeps="Nenhuma pergunta saiu."
+            errorFallback="Não consegui perguntar agora."
+            onAction={async () => {
+              const outcome = await askClientsAboutBrokerAction(eligible.map((item) => item.leadId));
+              if (!outcome.ok) return outcome;
+              setResult(outcome.message);
+              onCommitted();
+              return { ok: true };
+            }}
+          >
+            Confirmar
+          </LiteActionButton>
+        </span>
+      ) : (
+        <button type="button" className={css.chev} onClick={() => setConfirming(true)}>Perguntar a todos ({nf.format(eligible.length)})</button>
+      )}
+    </div>
+  );
+}
 
 function Count({ value }: { value: number }) {
   return <span className={`${css.right} ${css.num} ${value ? "" : css.zero}`}>{nf.format(value)}</span>;
@@ -571,6 +628,8 @@ function LeadDrawer({ item, initialAction, settings, now, viewer, preview, onClo
           {item.unansweredCount ? <div className={css.fact}><span>Mensagens sem resposta</span><span className={css.num}>{nf.format(item.unansweredCount)}</span></div> : null}
           {reason === "redistributed" || item.reasons.includes("redistributed") ? <div className={css.fact}><span>Corretor de antes</span><span>{item.brokerSub?.replace(/^Antes: /, "") ?? "Sem registro"}</span></div> : null}
           <div className={css.fact}><span>Último aviso</span><span className={css.num}>{[noticeLabel(item.notice, now), read ? read.charAt(0).toLowerCase() + read.slice(1) : ""].filter(Boolean).join(" · ")}</span></div>
+          <div className={css.fact}><span>WhatsApp do corretor</span><span className={css.num}>{item.whatsappNoticeAt ? whatsappNoticeLabel(item.whatsappNoticeAt, now) : "Não avisado"}</span></div>
+          <div className={css.fact}><span>Pergunta ao cliente</span><span className={css.num}>{item.clientAskedAt ? clientAskedLabel(item.clientAskedAt, now) : "Ainda não perguntamos"}</span></div>
         </div>
         <div className={css.quoteBox}>
           <span className={css.quoteLabel}>Última mensagem do cliente</span>
@@ -585,6 +644,35 @@ function LeadDrawer({ item, initialAction, settings, now, viewer, preview, onClo
               ))}
             </div>
             {action ? <CoolingActionBody key={`${item.leadId}:${action}`} action={action} lead={actionLead} idleMs={item.waitingMinutes !== null ? item.waitingMinutes * 60_000 : null} tone="secondary" onCommitted={onCommitted} /> : null}
+          </>
+        ) : null}
+        {!preview && canOpenAsk(viewer.role) ? (
+          <>
+            <h3 className={css.dSecTitle}>Perguntar ao cliente</h3>
+            <p className={css.note}>
+              {item.askable
+                ? "A IA pergunta ao cliente, pelo número em que ele escreveu, se o corretor já falou com ele. A resposta aparece na conversa e no pós-venda."
+                : "Pelo que vemos, a pergunta pode não sair agora (sem corretor, pergunta já aberta ou janela do Meta fechada). Se tentar, o motivo aparece aqui."}
+            </p>
+            <div>
+              <LiteActionButton
+                key={item.leadId}
+                size="sm"
+                tone="secondary"
+                busyLabel="Perguntando…"
+                doneLabel="Pergunta enviada"
+                keeps="Nenhuma mensagem saiu para o cliente."
+                errorFallback="Não consegui perguntar agora."
+                onAction={async () => {
+                  const result = await askClientAboutBrokerAction(item.leadId);
+                  if (!result.ok) return result;
+                  onCommitted();
+                  return { ok: true };
+                }}
+              >
+                Perguntar se o corretor falou
+              </LiteActionButton>
+            </div>
           </>
         ) : null}
       </div>

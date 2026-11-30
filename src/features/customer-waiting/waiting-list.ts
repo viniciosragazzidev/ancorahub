@@ -54,6 +54,7 @@ function summaryOf(lead: CustomerWaitingLead): WaitingSummary {
     unansweredCount: lead.assessment.unansweredCount,
     customerQuote: shortQuote(lead.assessment.customerQuote),
     clockStartedAt: lead.assessment.clockStartedAt,
+    lastCustomerMessageAt: lead.assessment.lastCustomerMessageAt,
     urgent: lead.assessment.urgent,
   };
 }

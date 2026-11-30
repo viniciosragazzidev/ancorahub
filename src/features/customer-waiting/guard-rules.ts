@@ -14,6 +14,33 @@ import type { ResponseGuardSettings } from "./response-guard-settings";
 export const RESPONSE_GUARD_STAGE_ACTION = "lead.customer_waiting.stage";
 export const RESPONSE_GUARD_REDISTRIBUTED_ACTION = "lead.customer_waiting.redistributed";
 export const RESPONSE_GUARD_AFTER_HOURS_ACTION = "lead.customer_waiting.after_hours_reply";
+/** A pergunta "o corretor já falou com você?" que a IA fez ao cliente durante a espera (30/11). */
+export const RESPONSE_GUARD_CLIENT_ASKED_ACTION = "lead.customer_waiting.client_asked";
+
+/** Alcance do vigia: o mesmo número na tela "Sem resposta" (guard-reach.ts, sem I/O). */
+export { GUARD_LOOKBACK_DAYS, outsideGuardReach } from "./guard-reach";
+
+/**
+ * Chamar o cliente que ficou sem resposta (30/11): no degrau da equipe (45 min úteis) ou no da direção, em horário
+ * comercial, a IA pergunta ao cliente se o corretor já falou com ele. Atrás de customer_waiting_ask_client_<tenantId>
+ * (ausente = ligada, "false" desliga). No degrau de redistribuir não pergunta: o lead sai do corretor.
+ * As proteções do cliente (pediu para não receber, pesquisa aberta, número da empresa, janela de 23 h do Meta,
+ * uma por ciclo e uma a cada 7 dias) ficam na R0 (post-sale-audit/r0-rules.ts, decideGuardR0Ask).
+ */
+export const ASK_CLIENT_STAGES: readonly GuardStage[] = ["second_charge", "director"];
+
+export function customerWaitingAskClientKey(tenantId: string) {
+  return `customer_waiting_ask_client_${tenantId}`;
+}
+
+export function isAskClientEnabled(raw: string | null | undefined) {
+  return (raw ?? "").trim().toLowerCase() !== "false";
+}
+
+export function shouldAskClientOnStage(input: { stage: GuardStage; enabled: boolean; withinBusinessHours: boolean }) {
+  return input.enabled && input.withinBusinessHours && ASK_CLIENT_STAGES.includes(input.stage);
+}
+
 /** Origem do evento de distribuição: a distribuição deixa o corretor antigo fora das ofertas deste lead. */
 export const RESPONSE_GUARD_DISTRIBUTION_SOURCE = "customer_waiting";
 
