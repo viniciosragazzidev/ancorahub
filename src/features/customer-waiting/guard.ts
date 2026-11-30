@@ -389,6 +389,15 @@ async function replyAfterHours(input: { tenantId: string; settings: ResponseGuar
   const channel = await resolveReplyChannel(input.tenantId, input.lead.leadId);
   const decision = decideAfterHoursReply({ settings: input.settings, withinBusinessHours: false, assessment: input.lead.assessment, alreadySent: false, channel });
   if (!decision.send || !channel) return false;
+  // A IA já perguntou neste ciclo se o corretor falou com o cliente (pergunta automática ou R0): sem segunda mensagem.
+  const [askedThisCycle] = await getDatabase().select({ id: schema.postSaleSurveys.id }).from(schema.postSaleSurveys).where(and(
+    eq(schema.postSaleSurveys.tenantId, input.tenantId),
+    eq(schema.postSaleSurveys.leadId, input.lead.leadId),
+    eq(schema.postSaleSurveys.ruleKey, "R0"),
+    gte(schema.postSaleSurveys.createdAt, new Date(input.lead.assessment.cycleStartedAt)),
+    sql`${schema.postSaleSurveys.status} not in ('failed', 'skipped')`,
+  )).limit(1);
+  if (askedThisCycle) return false;
   const lead = await loadLead(input.tenantId, input.lead.leadId);
   if (!lead) return false;
   const db = getDatabase();

@@ -18,6 +18,7 @@ import { shouldCreateSyntheticCustomerConversation } from "@/features/communicat
 import { resolveTemplateTextBody } from "@/features/communication-channels/outbound-service";
 import { renderTemplatePreview } from "@/features/communication-channels/template-preview";
 import { describeOwnerTransition } from "@/features/conversations/owner-transitions";
+import { CONVERSATION_NOTE_ACTIONS, describeConversationNote } from "@/features/conversations/guard-notes";
 import { handleLeadOfferWebhookResponse } from "@/features/lead-distribution/offers";
 import { META_CLOUD_PROVIDER } from "@/features/communication-channels/types";
 import { companyPhoneList, isOfficialBrokerChannelInbound, officialBrokerPhoneSuffix } from "@/features/conversations/official-broker-channel";
@@ -599,6 +600,32 @@ export default async function ConversationsPage({
         const list = messagesByLead.get(event.leadId);
         if (!label || !list) continue;
         list.push({ id: `transition:${event.id}`, leadId: event.leadId, body: "", direction: "transition", transition: label, sentAt: event.createdAt.toISOString() });
+      }
+      // Avisos do vigia e a pergunta sobre o corretor viram notas na conversa (30/11). A pergunta não aparece para
+      // o corretor: o pós-venda segue fora da visão dele (09/11).
+      const noteActions = context.role === "broker"
+        ? CONVERSATION_NOTE_ACTIONS.filter((action) => action !== "post_sale.r0.started")
+        : [...CONVERSATION_NOTE_ACTIONS];
+      const noteRows = await db
+        .select({ id: schema.auditLogs.id, leadId: schema.auditLogs.entidadeId, action: schema.auditLogs.acao, metadata: schema.auditLogs.metadata, createdAt: schema.auditLogs.createdAt })
+        .from(schema.auditLogs)
+        .where(and(
+          eq(schema.auditLogs.entidade, "lead"),
+          inArray(schema.auditLogs.entidadeId, leadsWithMessages),
+          inArray(schema.auditLogs.acao, noteActions),
+        ))
+        .orderBy(asc(schema.auditLogs.createdAt))
+        .catch(() => []);
+      const noteBrokerIds = [...new Set(noteRows.map((row) => (typeof row.metadata?.brokerId === "string" ? row.metadata.brokerId : null)).filter((id): id is string => Boolean(id) && !ownerNames.has(id!)))];
+      if (noteBrokerIds.length) {
+        for (const row of await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, noteBrokerIds))) ownerNames.set(row.id, row.name);
+      }
+      for (const row of noteRows) {
+        const brokerId = typeof row.metadata?.brokerId === "string" ? row.metadata.brokerId : null;
+        const label = describeConversationNote({ action: row.action, metadata: row.metadata ?? null, brokerName: brokerId ? ownerNames.get(brokerId) ?? null : null });
+        const list = messagesByLead.get(row.leadId);
+        if (!label || !list) continue;
+        list.push({ id: `note:${row.id}`, leadId: row.leadId, body: "", direction: "transition", transition: label, sentAt: row.createdAt.toISOString() });
       }
       for (const list of messagesByLead.values()) list.sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime());
     }

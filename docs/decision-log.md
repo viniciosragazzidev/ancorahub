@@ -2147,3 +2147,14 @@ Registro: `docs/implementations/active/2026-11-24-etapa-entrei-em-contato.md`.
 - **Resposta:** segue a R0. "Quer mais" (cotação nova, outra operadora, dúvida) agora avisa o corretor por sino e push, sem troca de corretor. "Não fui atendido" continua sem aviso ao corretor e vai para a direção pela escalada de 15 min; a troca de corretor segue atrás de `post_sale_handoff_<tenantId>`.
 - **Por que ela ficou sem resposta:** a Coex 3232 não tem IA (`skipAiQualification`), e a R0 automática depende de `post_sale_r0_<tenantId>` com a fila no piloto. Ligar a R0 para as filas resolve o caso automático, inclusive na Coex.
 - **Registro:** campanha "Pergunta sobre o corretor pedida pela equipe" por dia, survey com `answers.r0.trigger = "manual"` e `audit_logs` `post_sale.r0.started` com quem pediu.
+
+## DEC-195 - Lead com corretor que escreve recebe na hora a pergunta sobre o corretor
+
+**Pedido do Vinicios em 2026-11-30** (caso Rosângela: escreveu pela Coex 3232 às 14:45, a Viviani recebeu os avisos do vigia sem ler e o cliente ficou sem resposta).
+
+- **Quando:** lead com corretor manda mensagem e a IA não está conduzindo (Aguardando humano, Humano assumiu ou sem conversa da IA). A IA manda na hora, pelo número em que ele escreveu, "Oi, {nome}! Aqui é a {assistente}, da {empresa}. Recebi sua mensagem. Me conta uma coisa: {corretor} já falou com você e mandou a cotação?". A resposta segue a R0 (DEC-194): "quer mais" avisa o corretor, "não fui atendido" vai para a direção, troca de corretor só com `post_sale_handoff_<tenantId>`.
+- **Mesmo fluxo do botão:** `startPostSaleR0ForLead` com `mode: "inbound"`, chamado pelos webhooks Meta (inclusive Coex) e WAHA depois da venda automatizada e do pós-venda, antes da IA de qualificação.
+- **Proteções:** não sai se uma pessoa da empresa respondeu nas últimas 24 h (salvo mensagem de encerramento), no máximo uma por ciclo (id fixo pela última resposta humana) e uma a cada 7 dias por lead, nunca com opt-out, conversa de pós-venda aberta, lead vendido ou perdido, venda automatizada aberta, número da equipe ou WhatsApp do corretor; no Meta, só dentro da janela de 24 h. Lead sem corretor segue a qualificação.
+- **Chave:** `post_sale_r0_inbound_<tenantId>` em system_settings. Ausente = ligada; `false` desliga.
+- **Vigia:** a pergunta e a resposta da IA saem como `assistant` e não zeram o relógio do "Ninguém fica sem resposta". A resposta de fora do horário não sai no ciclo em que a pergunta já saiu.
+- **Na conversa:** os degraus do vigia, a resposta de fora do horário e a pergunta viram notas de sistema, lidas de `audit_logs`. A nota da pergunta não aparece para o corretor (pós-venda fora da visão dele, 09/11).

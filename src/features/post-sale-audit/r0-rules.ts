@@ -225,8 +225,10 @@ export function r0NextTurn(answer: R0Answer, names: { lead: string; seed?: strin
 }
 
 /** Texto curto para a linha do tempo do lead. */
-export function r0TimelineSummary(input: { outcome: R0Outcome | "other"; answer: R0Answer; trigger: "no_reply" | "after_closing" | "manual" | null }) {
-  const head = input.trigger === "manual"
+export function r0TimelineSummary(input: { outcome: R0Outcome | "other"; answer: R0Answer; trigger: "no_reply" | "after_closing" | "manual" | "inbound" | null }) {
+  const head = input.trigger === "inbound"
+    ? "Pós-venda R0: o cliente escreveu e a IA perguntou se o corretor entrou em contato."
+    : input.trigger === "manual"
     ? "Pós-venda R0: a equipe pediu para perguntar ao cliente se o corretor entrou em contato."
     : input.trigger === "after_closing"
     ? "Pós-venda R0: o cliente voltou a escrever depois de o atendimento ser encerrado."
@@ -250,7 +252,7 @@ export function r0EscalationState(input: { answeredAt: Date; humanReplyAt: Date 
 
 /** Estado da R0 guardado em `post_sale_surveys.answers.r0`. */
 export type R0SurveyState = {
-  trigger?: "no_reply" | "after_closing" | "manual";
+  trigger?: "no_reply" | "after_closing" | "manual" | "inbound";
   triggerMessageId?: string;
   category?: R0Category;
   closedKind?: "closed_elsewhere" | "gave_up" | "unknown" | null;
@@ -307,3 +309,55 @@ export const MANUAL_R0_SKIP_MESSAGES: Record<ManualR0Skip, string> = {
   source_unavailable: "O cliente escreveu por um número que a pesquisa não pode usar, como o WhatsApp do corretor ou o número da equipe.",
   window_closed: "A última mensagem do cliente no número oficial passou de 23 h. O Meta só deixa responder com modelo aprovado.",
 };
+
+/**
+ * Pergunta automática (30/11, casos Adriana e Rosângela): lead com corretor escreve e a IA não está conduzindo.
+ * A IA pergunta na hora, pelo número em que ele escreveu, se o corretor já falou com ele.
+ */
+export const R0_INBOUND = {
+  /** Chave por empresa em system_settings. Ausente = ligada; "false" desliga. */
+  settingPrefix: "post_sale_r0_inbound_",
+  /** Alguém da empresa respondeu há menos disso: a conversa está andando, a pergunta não sai. */
+  humanReplyQuietHours: 24,
+  /** No máximo uma pergunta automática por lead nesse intervalo (somando a R0 da varredura). */
+  spacingDays: 7,
+} as const;
+
+export function postSaleR0InboundSettingKey(tenantId: string) {
+  return `${R0_INBOUND.settingPrefix}${tenantId}`;
+}
+
+export function isR0InboundEnabled(raw: string | null | undefined) {
+  return (raw ?? "").trim().toLowerCase() !== "false";
+}
+
+/** Estados da conversa da IA em que ela não está conduzindo: aguardando humano, humano assumiu ou sem conversa. */
+export const R0_INBOUND_AI_STATES = ["WAITING_HUMAN", "HUMAN_ACTIVE"] as const;
+
+export type InboundR0Skip = ManualR0Skip | "disabled" | "ai_conducting" | "broker_recent_reply" | "recent_ask";
+
+export function decideInboundR0Ask(input: Parameters<typeof decideManualR0Start>[0] & {
+  enabled: boolean;
+  aiStatus: string | null;
+  lastHumanReply: { at: Date; body: string | null } | null;
+  lastAskAt: Date | null;
+}): { start: true } | { start: false; skip: InboundR0Skip } {
+  if (!input.enabled) return { start: false, skip: "disabled" };
+  if (input.aiStatus && !(R0_INBOUND_AI_STATES as readonly string[]).includes(input.aiStatus)) return { start: false, skip: "ai_conducting" };
+  const base = decideManualR0Start(input);
+  if (!base.start) return base;
+  const afterClosing = Boolean(input.lastHumanReply && isAttendanceClosingMessage(input.lastHumanReply.body));
+  if (!afterClosing && input.lastHumanReply && input.now.getTime() - input.lastHumanReply.at.getTime() < R0_INBOUND.humanReplyQuietHours * HOUR_MS) return { start: false, skip: "broker_recent_reply" };
+  if (input.lastAskAt && input.now.getTime() - input.lastAskAt.getTime() < R0_INBOUND.spacingDays * 24 * HOUR_MS) return { start: false, skip: "recent_ask" };
+  return { start: true };
+}
+
+/** Um ciclo = mensagens do cliente desde a última resposta de uma pessoa. Uma pergunta por ciclo (id fixo do survey). */
+export function r0InboundCycleKey(lastHumanReplyAt: Date | null) {
+  return `inbound:${lastHumanReplyAt ? lastHumanReplyAt.toISOString() : "none"}`;
+}
+
+/** Abertura da pergunta automática: o cliente acabou de escrever, então não supõe que já conversou com o corretor. */
+export function renderR0InboundOpening(input: { lead: string; broker: string; assistant: string; company: string }) {
+  return `Oi, ${input.lead}! Aqui é a ${input.assistant}, da ${input.company}. Recebi sua mensagem. Me conta uma coisa: ${input.broker} já falou com você e mandou a cotação?`;
+}

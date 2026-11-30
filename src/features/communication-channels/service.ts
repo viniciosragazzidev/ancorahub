@@ -460,10 +460,19 @@ export async function ingestMetaCloudWebhook(payload: MetaWebhookPayload, rawPay
           }, { tenantId: channel.tenantId, leadId: activeLeadId, channelType: "meta" });
         }
 
+        // Lead com corretor e a IA sem conduzir (30/11): a IA pergunta se o corretor já falou com ele, também na Coex.
+        let handledByBrokerCheck = false;
+        if (activeLeadId && lead?.corretorId && !unsupported && !handledByAutoSale && !handledByPostSale) {
+          const { handleBrokerContactCheckOnInbound } = await import("@/features/post-sale-audit/r0-sweep");
+          handledByBrokerCheck = await handleBrokerContactCheckOnInbound({ tenantId: channel.tenantId, leadId: activeLeadId, channelType: "meta" });
+        }
+
         if (handledByAutoSale) {
           console.info("[auto-sale] meta_inbound_routed", { tenantId: channel.tenantId, leadId: activeLeadId });
         } else if (handledByPostSale) {
           console.info("[post-sale-audit] meta_inbound_routed", { tenantId: channel.tenantId, leadId: activeLeadId });
+        } else if (handledByBrokerCheck) {
+          console.info("[post-sale-r0] meta_inbound_broker_check", { tenantId: channel.tenantId, leadId: activeLeadId });
         } else if (unsupported) {
           console.info("[ai-wpp] inbound.ignored_unsupported_message", { tenantId: channel.tenantId, leadId: activeLeadId ?? null });
         } else if (skipAiQualification && activeLeadId) {

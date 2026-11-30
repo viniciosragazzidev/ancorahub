@@ -13,7 +13,7 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { isPostSaleBusinessHours, postSaleBusinessMillisecondsBetween, r0WaitingBusinessMinutes } from "./business-calendar";
 
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
-import { decideManualR0Start, decideR0Trigger, MANUAL_R0_SKIP_MESSAGES, parseR0Settings, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, readR0State, renderR0Opening, type ManualR0Skip, type R0SkipReason } from "./r0-rules";
+import { decideInboundR0Ask, decideManualR0Start, decideR0Trigger, isR0InboundEnabled, MANUAL_R0_SKIP_MESSAGES, parseR0Settings, postSaleR0InboundSettingKey, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, r0InboundCycleKey, readR0State, renderR0InboundOpening, renderR0Opening, type InboundR0Skip, type ManualR0Skip, type R0SkipReason } from "./r0-rules";
 import { firstName, isPostSaleWahaNumberAllowed } from "./rules";
 import { getTeamCompanyNumberId } from "@/features/team-notices/service";
 
@@ -426,17 +426,25 @@ export function r0ManualCampaignId(tenantId: string, now: Date) {
   return `post-sale-r0-manual-${createHash("sha256").update(`${tenantId}|${saoPauloDay(now)}`).digest("hex").slice(0, 24)}`;
 }
 
-async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: Date) {
-  const id = r0ManualCampaignId(tenantId, now);
+/** Campanha da pergunta automática na chegada da mensagem (30/11): uma por dia e por empresa, chave de envio própria. */
+export function r0InboundCampaignId(tenantId: string, now: Date) {
+  return `post-sale-r0-inbound-${createHash("sha256").update(`${tenantId}|${saoPauloDay(now)}`).digest("hex").slice(0, 24)}`;
+}
+
+async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: Date, mode: "manual" | "inbound" = "manual") {
+  const id = mode === "inbound" ? r0InboundCampaignId(tenantId, now) : r0ManualCampaignId(tenantId, now);
   const day = saoPauloDay(now);
+  const date = `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
   await getDatabase().insert(schema.postSaleCampaigns).values({
     id,
     tenantId,
-    name: `Pergunta sobre o corretor pedida pela equipe ${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`,
+    name: mode === "inbound" ? `Cliente com corretor escreveu ${date}` : `Pergunta sobre o corretor pedida pela equipe ${date}`,
     audience: { kind: "rule", ruleKey: R0_RULE_KEY },
     kind: "auto",
     ruleKey: R0_RULE_KEY,
-    openingMessage: "Oi, {{nome}}! Aqui é a {{assistente}}, da equipe de qualidade da {{empresa}}. Vi que você já conversou com {{corretor}}. Me conta o que rolou: você chegou a ser atendido e recebeu a cotação?",
+    openingMessage: mode === "inbound"
+      ? "Oi, {{nome}}! Aqui é a {{assistente}}, da {{empresa}}. Recebi sua mensagem. Me conta uma coisa: {{corretor}} já falou com você e mandou a cotação?"
+      : "Oi, {{nome}}! Aqui é a {{assistente}}, da equipe de qualidade da {{empresa}}. Vi que você já conversou com {{corretor}}. Me conta o que rolou: você chegou a ser atendido e recebeu a cotação?",
     createdBy,
     status: "running",
     totals: {},
@@ -446,19 +454,52 @@ async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: 
   return id;
 }
 
+type R0StartSkip = ManualR0Skip | InboundR0Skip | "already_started" | "enqueue_failed";
+
 export type ManualR0Result =
   | { started: true; surveyId: string; channelType: "meta" | "waha" }
-  | { started: false; skip: ManualR0Skip | "already_started" | "enqueue_failed"; message: string };
+  | { started: false; skip: R0StartSkip; message: string };
+
+/**
+ * Lead com corretor escreve e a IA não está conduzindo (30/11, casos Adriana e Rosângela): a IA pergunta na hora,
+ * pelo número em que ele escreveu, se o corretor já falou com ele. Chamado pelos webhooks Meta e WAHA depois da
+ * venda automatizada e do pós-venda. Atrás de post_sale_r0_inbound_<tenantId> (ausente = ligada).
+ */
+export async function askBrokerContactOnInbound(input: { tenantId: string; leadId: string; now?: Date }): Promise<ManualR0Result> {
+  return startPostSaleR0ForLead({ ...input, actorUserId: null, mode: "inbound" });
+}
+
+/**
+ * Para os webhooks: true quando a mensagem fica com o pós-venda (a pergunta saiu, ou já há uma conversa de pós-venda
+ * aguardando envio) e a IA de qualificação não deve responder por cima. Falha nunca derruba o webhook.
+ */
+export async function handleBrokerContactCheckOnInbound(input: { tenantId: string; leadId: string; channelType: "meta" | "waha" }) {
+  try {
+    const result = await askBrokerContactOnInbound({ tenantId: input.tenantId, leadId: input.leadId });
+    if (result.started) {
+      console.info("[post-sale-r0] inbound_ask_started", { tenantId: input.tenantId, leadId: input.leadId, channelType: result.channelType });
+      return true;
+    }
+    console.info("[post-sale-r0] inbound_ask_skipped", { tenantId: input.tenantId, leadId: input.leadId, channelType: input.channelType, skip: result.skip });
+    // Pergunta ainda na fila de envio: o cliente mandou a segunda mensagem antes dela sair; a IA não fala por cima.
+    return result.skip === "active_survey";
+  } catch (error) {
+    console.warn("[post-sale-r0] inbound_ask_failed", { tenantId: input.tenantId, leadId: input.leadId, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" });
+    return false;
+  }
+}
 
 /**
  * "Continuar Atendimento IA" num lead com corretor (30/11, caso Adriana): abre na hora a conversa R0, que pergunta
  * ao cliente se o corretor entrou em contato, pelo mesmo número em que ele escreveu. A resposta segue o fluxo
  * normal da R0 (handlePostSaleInbound) e a escalada de 15 min da varredura. A troca de corretor continua atrás
- * de post_sale_handoff_<tenantId>.
+ * de post_sale_handoff_<tenantId>. Com mode "inbound" é a pergunta automática na chegada da mensagem, com as
+ * proteções a mais de decideInboundR0Ask.
  */
-export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: string; actorUserId: string; now?: Date }): Promise<ManualR0Result> {
+export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: string; actorUserId: string | null; now?: Date; mode?: "manual" | "inbound" }): Promise<ManualR0Result> {
   const db = getDatabase();
   const now = input.now ?? new Date();
+  const mode = input.mode ?? "manual";
   const [lead] = await db.select({
     id: schema.leads.id,
     name: schema.leads.nome,
@@ -476,11 +517,12 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
     .leftJoin(schema.tenants, eq(schema.tenants.id, schema.leads.tenantId))
     .where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId), isNull(schema.leads.deletedAt)))
     .limit(1);
-  const fail = (skip: ManualR0Skip | "already_started" | "enqueue_failed", message?: string): ManualR0Result => ({
+  const fail = (skip: R0StartSkip, message?: string): ManualR0Result => ({
     started: false,
     skip,
-    message: message ?? (skip === "already_started" ? "A pergunta sobre o corretor já foi enviada para esta mensagem do cliente." : skip === "enqueue_failed" ? "Não foi possível enviar pelo número em que o cliente escreveu." : MANUAL_R0_SKIP_MESSAGES[skip]),
+    message: message ?? (skip === "already_started" ? "A pergunta sobre o corretor já foi enviada para esta mensagem do cliente." : skip === "enqueue_failed" ? "Não foi possível enviar pelo número em que o cliente escreveu." : skip in MANUAL_R0_SKIP_MESSAGES ? MANUAL_R0_SKIP_MESSAGES[skip as ManualR0Skip] : skip),
   });
+  if (mode === "inbound" && !isR0InboundEnabled(await getSystemSetting(postSaleR0InboundSettingKey(input.tenantId)).catch(() => null))) return fail("disabled");
   if (!lead?.phone) return fail("no_customer_message", "Este lead não tem telefone.");
 
   const [trigger] = await db.select({
@@ -506,23 +548,46 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
     gte(schema.postSaleSurveys.createdAt, new Date(now.getTime() - 5 * 86_400_000)),
   )).limit(1);
   const source = trigger ? await resolveTriggerSource(input.tenantId, lead.branchId, trigger) : null;
-
-  const decision = decideManualR0Start({
+  const base = {
     lead: { status: lead.status, brokerId: lead.brokerId },
     optedOut: Boolean(optOut || conversationOptOut),
     activeSurvey: Boolean(activeSurvey),
     trigger: trigger ? { sentAt: trigger.sentAt } : null,
     source,
     now,
-  });
+  };
+
+  let lastHumanAt: Date | null = null;
+  let decision: { start: true } | { start: false; skip: R0StartSkip };
+  if (mode === "inbound") {
+    const [conversation] = await db.select({ status: schema.aiConversations.status }).from(schema.aiConversations)
+      .where(and(eq(schema.aiConversations.tenantId, input.tenantId), eq(schema.aiConversations.leadId, lead.id))).limit(1);
+    const [lastHuman] = await db.select({ at: schema.whatsappMessages.sentAt, body: schema.whatsappMessages.body })
+      .from(schema.whatsappMessages)
+      .where(and(eq(schema.whatsappMessages.tenantId, input.tenantId), eq(schema.whatsappMessages.leadId, lead.id), HUMAN_REPLY))
+      .orderBy(desc(schema.whatsappMessages.sentAt)).limit(1);
+    const [lastAsk] = await db.select({ createdAt: schema.postSaleSurveys.createdAt }).from(schema.postSaleSurveys).where(and(
+      eq(schema.postSaleSurveys.tenantId, input.tenantId),
+      eq(schema.postSaleSurveys.leadId, lead.id),
+      eq(schema.postSaleSurveys.ruleKey, R0_RULE_KEY),
+      notInArray(schema.postSaleSurveys.status, ["failed", "skipped"]),
+    )).orderBy(desc(schema.postSaleSurveys.createdAt)).limit(1);
+    lastHumanAt = lastHuman?.at ?? null;
+    decision = decideInboundR0Ask({ ...base, enabled: true, aiStatus: conversation?.status ?? null, lastHumanReply: lastHuman ? { at: lastHuman.at, body: lastHuman.body } : null, lastAskAt: lastAsk?.createdAt ?? null });
+  } else {
+    decision = decideManualR0Start(base);
+  }
   if (!decision.start) return fail(decision.skip);
   if (!trigger || !source || !lead.brokerId) return fail("source_unavailable");
 
   const systemUserId = await resolveSystemUserId(input.tenantId);
+  const actorUserId = input.actorUserId ?? systemUserId;
   const [config] = await db.select({ assistantName: schema.aiQualificationConfigs.assistantName }).from(schema.aiQualificationConfigs).where(eq(schema.aiQualificationConfigs.tenantId, input.tenantId)).limit(1);
-  const opening = renderR0Opening({ lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: config?.assistantName?.trim() || "assistente", company: lead.tenantName?.trim() || "nossa equipe", leadType: lead.tipo });
-  const campaignId = await ensureR0ManualCampaign(input.tenantId, systemUserId, now);
-  const surveyId = r0SurveyId(input.tenantId, lead.id, `manual:${trigger.id}`);
+  const names = { lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: config?.assistantName?.trim() || "assistente", company: lead.tenantName?.trim() || "nossa equipe" };
+  const opening = mode === "inbound" ? renderR0InboundOpening(names) : renderR0Opening({ ...names, leadType: lead.tipo });
+  const campaignId = await ensureR0ManualCampaign(input.tenantId, systemUserId, now, mode);
+  // Pergunta automática: id fixo por ciclo (desde a última resposta de uma pessoa), nunca duas no mesmo ciclo.
+  const surveyId = r0SurveyId(input.tenantId, lead.id, mode === "inbound" ? r0InboundCycleKey(lastHumanAt) : `manual:${trigger.id}`);
   const [inserted] = await db.insert(schema.postSaleSurveys).values({
     id: surveyId,
     tenantId: input.tenantId,
@@ -532,7 +597,7 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
     phone: lead.phone,
     status: "queued",
     step: 0,
-    answers: { r0: { trigger: "manual", triggerMessageId: trigger.id, triggerAt: trigger.sentAt.toISOString(), opening, requestedBy: input.actorUserId } },
+    answers: { r0: { trigger: mode, triggerMessageId: trigger.id, triggerAt: trigger.sentAt.toISOString(), opening, requestedBy: actorUserId } },
     channelType: source.type,
     channelRef: source.ref,
     ruleKey: R0_RULE_KEY,
@@ -563,11 +628,11 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
   }).where(and(eq(schema.postSaleCampaigns.id, campaignId), eq(schema.postSaleCampaigns.tenantId, input.tenantId)));
   await db.insert(schema.auditLogs).values({
     id: randomUUID(),
-    userId: input.actorUserId,
+    userId: actorUserId,
     entidade: "lead",
     entidadeId: lead.id,
     acao: "post_sale.r0.started",
-    metadata: { surveyId, campaignId, trigger: "manual", channelType: source.type },
+    metadata: { surveyId, campaignId, trigger: mode, channelType: source.type, brokerId: lead.brokerId },
     createdAt: now,
   });
   return { started: true, surveyId, channelType: source.type };
