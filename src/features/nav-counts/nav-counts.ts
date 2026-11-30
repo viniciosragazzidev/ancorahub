@@ -4,6 +4,7 @@ import { and, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { countOpenDirectionQuestions } from "@/features/ai-qualification/direction-questions-service";
 import { countWaitingLeads } from "@/features/customer-waiting/waiting-list";
+import { countInternalChatUnread } from "@/features/internal-chat/unread";
 import { resolveReportDataScope } from "@/features/reports/metrics/metric-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
@@ -30,6 +31,8 @@ export async function getNavCounts(context: TenantContext): Promise<NavCounts> {
     isNull(schema.leads.archivedAt),
     scope.leadScope,
   );
+  // Chat interno (30/11/2026): não lidas de quem pede. Sem chave, sem tabelas ou fora da equipe administrativa: zero.
+  const chatUnread = countInternalChatUnread(context).catch(() => 0);
   const [[waiting], [withoutFirstContact], directionQuestions] = await Promise.all([
     db.select({ value: count() }).from(schema.leads).where(and(alive, isNull(schema.leads.corretorId), inArray(schema.leads.distributionStatus, [...WAITING_STATES]))),
     db.select({ value: count() }).from(schema.leads).where(and(alive, isNotNull(schema.leads.corretorId), inArray(schema.leads.status, ["new", "distributed"]), isNull(schema.leads.serviceStartedAt))),
@@ -41,5 +44,6 @@ export async function getNavCounts(context: TenantContext): Promise<NavCounts> {
     distribuicao: Number(waiting?.value ?? 0),
     "atendimento-ia": directionQuestions,
     "esperando-resposta": await waitingReply,
+    "chat-interno": await chatUnread,
   };
 }

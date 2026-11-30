@@ -28,5 +28,7 @@ export const AreaIconFinanceiro = makeAreaIcon("M12 2v20M17 6.5A4.5 4.5 0 0 0 12
 export const AreaIconErp = makeAreaIcon("M4 20V10M10 20V4M16 20v-7M22 20H2", "AreaIconErp");
 export const AreaIconIa = makeAreaIcon("M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z", "AreaIconIa");
 export const AreaIconMarketing = makeAreaIcon("M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1ZM16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14", "AreaIconMarketing");
+/** Chat interno (30/11/2026): dois balões, o da equipe; diferente do balão único de Conversas (clientes). */
+export const AreaIconChat = makeAreaIcon("M14 9.5a5.5 5.5 0 1 0-10.3 2.7L3 15.5l3.4-.8A5.5 5.5 0 0 0 14 9.5ZM10.2 17.6A5.5 5.5 0 0 0 17.6 19l3.4.8-.7-3.3a5.5 5.5 0 0 0-3.4-7.7", "AreaIconChat");
 export const AreaIconEquipe = makeAreaIcon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0", "AreaIconEquipe");
 export const AreaIconConfig = makeAreaIcon("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z", "AreaIconConfig");

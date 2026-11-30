@@ -17,7 +17,7 @@ import {
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
 } from "lucide-react";
 
-import { AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
+import { AreaIconChat, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NavPending } from "@/components/nav-pending";
@@ -58,6 +58,7 @@ const TAB_ICONS: Record<string, IconType> = {
 const GROUP_RAIL: Record<string, { label: string; icon: ComponentType<{ className?: string; weight?: "fill" | "regular" }> }> = {
   inicio: { label: "Início", icon: AreaIconInicio },
   conversas: { label: "Conversas", icon: AreaIconConversas },
+  chat: { label: "Chat", icon: AreaIconChat },
   leads: { label: "Leads", icon: AreaIconLeads },
   comercial: { label: "Comercial", icon: AreaIconComercial },
   crescimento: { label: "Crescimento", icon: AreaIconIa },

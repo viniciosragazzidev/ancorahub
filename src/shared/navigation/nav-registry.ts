@@ -357,10 +357,11 @@ export type NavGroup = { id: string; label: string; areas: readonly NavAreaId[] 
 export const NAV_GROUPS: readonly NavGroup[] = [
   { id: "inicio", label: "Início", areas: ["inicio"] },
   { id: "conversas", label: "Conversas", areas: ["conversas"] },
+  { id: "chat", label: "Chat", areas: ["chat-interno"] },
   { id: "leads", label: "Leads", areas: ["leads", "distribuicao"] },
   { id: "comercial", label: "Comercial", areas: ["comercial", "financeiro", "erp"] },
   { id: "crescimento", label: "Crescimento", areas: ["atendimento-ia", "marketing"] },
-  { id: "equipe", label: "Equipe", areas: ["equipe", "chat-interno"] },
+  { id: "equipe", label: "Equipe", areas: ["equipe"] },
   { id: "configuracoes", label: "Configurações", areas: ["configuracoes"] },
 ];
 
