@@ -23,6 +23,7 @@ import { shouldUseDirectorLiteStyle } from "@/features/director-lite/style-flag"
 import { DirectorLiteDashboard } from "@/features/dashboard/components/director-lite/director-lite-dashboard";
 import { DirectorLiteQualificationFunnelPage } from "@/features/dashboard/components/director-lite/qualification-funnel-page";
 import { getEssentialDashboard } from "@/features/dashboard/essential/essential-data";
+import { getDutyWhatsAppToday } from "@/features/whatsapp-equipe/plantao-hoje-queries";
 import { attentionItems } from "@/features/dashboard/components/director-lite/attention";
 import { parseCustomRange, renderDirectorLiteQuality } from "@/features/dashboard/director-lite-quality-page";
 import { customRangeLabel } from "@/features/dashboard/components/director-lite/custom-range";
@@ -151,16 +152,18 @@ export default async function DashboardPage({
       const range = customRange ? parseLeadQualityPeriod(singleParam(resolvedSearchParams.periodo)) : null;
       const bounds = range ? leadQualityWindow(range) : null;
       const window = bounds && customRange ? { since: bounds.since, until: bounds.until ?? new Date(), label: `entre ${customRangeLabel(customRange)}` } : null;
-      const [data, liteReporting, entries] = await Promise.all([
+      const [data, liteReporting, entries, dutyWhatsApp] = await Promise.all([
         getEssentialDashboard(context, { period, branchId: null, queueId, window }),
         canReadQuality ? getFeatureFlag(FEATURE_FLAGS.REPORTING_CENTER) : Promise.resolve("false"),
         getEntriesByTurn(context, range ? { range, queueId } : { period, queueId }).catch(() => null),
+        // WhatsApp do plantão de hoje (30/11/2026): uma falha aqui não derruba o Painel.
+        getDutyWhatsAppToday(context).catch(() => null),
       ]);
       // Abas como no legado: Qualidade e Funil só com a central de qualidade E a central de relatórios ligada.
       const showQualityTabs = canReadQuality && liteReporting !== "false";
       // Só as abas e os links que a tela de hoje já libera para o papel (o visual Lite vale para todo o modo normal).
       const canOpenConversations = hasPermission(context.role, "acessar_conversas") && context.jobTitle !== "marketing";
-      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} canOpenConversations={canOpenConversations} />;
+      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} />;
     }
 
     const [data, reportingEnabled] = await Promise.all([

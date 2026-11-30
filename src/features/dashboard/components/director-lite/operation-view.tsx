@@ -20,6 +20,8 @@ import {
 } from "@/components/lite/vivo";
 import type { EssentialDashboard } from "@/features/dashboard/essential/essential-data";
 import { compareNote, emptyPulse, PULSE_FIRST_HOUR } from "@/features/dashboard/essential/pulse-core";
+import { DutyWhatsAppCard } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
+import type { WhatsAppDoPlantao } from "@/features/whatsapp-equipe/plantao-hoje";
 
 import styles from "./painel.module.css";
 import { n, plural } from "./format";
@@ -88,7 +90,7 @@ function DutyRow({ duty }: { duty: Duty }) {
   );
 }
 
-export function OperationView({ data, canOpenConversations = true, period = "today", current = true, now = new Date() }: {
+export function OperationView({ data, canOpenConversations = true, period = "today", current = true, now = new Date(), dutyWhatsApp = null }: {
   data: EssentialDashboard;
   canOpenConversations?: boolean;
   /** Período do topo: muda a comparação ("sobre ontem", "a semana anterior"). */
@@ -96,6 +98,8 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
   /** Falso no intervalo personalizado: sem a hora de agora nem comparação. */
   current?: boolean;
   now?: Date;
+  /** Card "WhatsApp do plantão de hoje" (30/11/2026), logo abaixo dos números. */
+  dutyWhatsApp?: WhatsAppDoPlantao | null;
 }) {
   const { totals, rows } = data.queues;
   const { whatsapp, duties } = data;
@@ -270,6 +274,8 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
           />
         ))}
       </section>
+
+      {dutyWhatsApp ? <DutyWhatsAppCard data={dutyWhatsApp} className={styles.in} style={{ animationDelay: "240ms" }} /> : null}
 
       <div className={styles.mobileOnly}>
         {dutiesSection("m-plantoes", "260ms")}

@@ -1,3 +1,4 @@
+import { dutyWhatsAppFixture } from "./duty-whatsapp-fixture";
 import { notFound } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -281,6 +282,7 @@ export default async function DirectorShellRealPage({
       now={caseNow}
       availableTabs={papel?.tabs}
       canOpenConversations={papel?.canOpenConversations}
+      dutyWhatsApp={dutyWhatsAppFixture()}
     />
   );
   const previewUser: UserDisplayInfo = {

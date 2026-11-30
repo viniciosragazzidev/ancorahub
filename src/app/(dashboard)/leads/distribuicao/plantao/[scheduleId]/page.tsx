@@ -55,6 +55,8 @@ import type { LeadWorkspaceItem } from "@/features/leads/components/lead-workspa
 import { dutyShifts, worksInShift } from "@/features/lead-distribution/duty-shifts";
 import { getDutyLeadQueueTabs, resolveDutyLeadQueueId, selectDutyLeadsForQueue } from "@/features/lead-distribution/duty-lead-queue-tabs";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
+import { DutyWhatsAppCard } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
+import { getDutyWhatsAppToday } from "@/features/whatsapp-equipe/plantao-hoje-queries";
 import { DirectorDutyLeads, type DutyLeadRecord } from "../_components/director-duty-leads";
 import directorDutyStyles from "../_components/director-duty-schedule.module.css";
 import { DirectorDutyHeaderActions } from "../_components/director-duty-header-actions";
@@ -527,8 +529,11 @@ export default async function DutyScheduleProfilePage({ params, searchParams }: 
       preconfirm: preconfirmTargets.get(entry.id) ? { targetAssignmentId: preconfirmTargets.get(entry.id)!.assignmentId, targetScheduleName: preconfirmTargets.get(entry.id)!.scheduleName } : null,
     });
     const sortable = turnState && liveWindow && context.role === "director" ? { scheduleId: schedule.id, dutyDate: liveWindow.dutyDate, order: turnState.order, queue: turnState.queue } : null;
+    // WhatsApp do plantão de hoje (30/11/2026): só quando este plantão tem gente escalada hoje.
+    const dutyWhatsApp = await getDutyWhatsAppToday(context, { scheduleId: schedule.id }).catch(() => null);
     return (
       <PlantaoPagina1a1
+        topSlot={dutyWhatsApp && dutyWhatsApp.total > 0 ? <DutyWhatsAppCard data={dutyWhatsApp} scheduleId={schedule.id} /> : null}
         backHref="/distribuicao?view=plantao"
         header={{
           state: liveNow ? { label: "Em andamento", tone: "good", live: true }

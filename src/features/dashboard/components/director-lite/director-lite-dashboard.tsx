@@ -5,6 +5,8 @@ import type { EssentialDashboard } from "@/features/dashboard/essential/essentia
 import type { OverviewPeriod } from "@/features/dashboard/overview-filter";
 
 import { DirectorLiteChrome, type DashboardBranch, type DirectorLiteTab } from "./director-lite-chrome";
+import type { WhatsAppDoPlantao } from "@/features/whatsapp-equipe/plantao-hoje";
+
 import { OperationView } from "./operation-view";
 import { AttentionDrawerButton } from "./attention-drawer";
 import { attentionItems } from "./attention";
@@ -13,7 +15,7 @@ import type { EntriesByTurn } from "@/features/dashboard/entries/entries-by-turn
 
 export type { DashboardBranch };
 
-export function DirectorLiteDashboard({ data, period, branchId, branches, now, availableTabs, canOpenConversations = true, queues, queueId = null, entries = null, customRange = null }: {
+export function DirectorLiteDashboard({ data, period, branchId, branches, now, availableTabs, canOpenConversations = true, queues, queueId = null, entries = null, customRange = null, dutyWhatsApp = null }: {
   data: EssentialDashboard;
   period: OverviewPeriod;
   /** Unidade escolhida já validada contra as unidades do tenant; null = todas. */
@@ -31,6 +33,8 @@ export function DirectorLiteDashboard({ data, period, branchId, branches, now, a
   entries?: EntriesByTurn | null;
   /** Intervalo personalizado ativo (data e hora). */
   customRange?: CustomRange | null;
+  /** WhatsApp do plantão de hoje (30/11/2026): escalados, conectados e sem WhatsApp. Null quando o papel não vê. */
+  dutyWhatsApp?: WhatsAppDoPlantao | null;
 }) {
   const queueName = queues?.find((queue) => queue.id === queueId)?.name ?? null;
   const attention = attentionItems(data);
@@ -43,7 +47,7 @@ export function DirectorLiteDashboard({ data, period, branchId, branches, now, a
     <DirectorLiteChrome now={now} tab="overview" period={period} branchId={branchId} branches={branches} firstName={data.firstName} availableTabs={availableTabs} queues={queues} queueId={queueId} customRange={customRange} allowCustomRange headline={headline} action={<AttentionDrawerButton items={attention} />}>
       {/* Cópia 1:1 do artifact (27/11/2026): "Entradas por hora" (WhatsApp x formulário) fica dentro da visão; a
           antiga tabela por turno saiu da tela. `entries` segue aceito para não mudar a página. */}
-      <OperationView data={data} canOpenConversations={canOpenConversations} period={period} current={!customRange} now={now} />
+      <OperationView data={data} canOpenConversations={canOpenConversations} period={period} current={!customRange} now={now} dutyWhatsApp={dutyWhatsApp} />
     </DirectorLiteChrome>
   );
 }

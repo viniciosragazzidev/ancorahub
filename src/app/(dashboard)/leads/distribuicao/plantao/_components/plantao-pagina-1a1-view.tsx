@@ -106,7 +106,7 @@ export type PlantaoPaginaHistory = {
 const SORTABLE = { wrap: pp.sortWrap, over: pp.sortWrapOver, drag: pp.sortWrapDrag, grip: pp.sortGrip, overlay: pp.dragOverlay, withGrip: pp.withGrip };
 
 
-export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage, occurrences, stats, escala, leads, history, managerNote }: {
+export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage, occurrences, stats, escala, leads, history, managerNote, topSlot }: {
   backHref: string;
   header: PlantaoPaginaHeader;
   actions: { scheduleId: string; canExport: boolean; reportDate?: string | null; escalar: EscalarInput };
@@ -117,6 +117,8 @@ export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage
   leads?: PlantaoPaginaLeads;
   history?: PlantaoPaginaHistory;
   managerNote: boolean;
+  /** Bloco próprio logo abaixo do cabeçalho: o card "WhatsApp do plantão de hoje" (30/11/2026). */
+  topSlot?: ReactNode;
 }) {
   return (
     <main className={cn("arc-venancor", pl.gx, pp.page)} data-skin="diretor">
@@ -137,6 +139,8 @@ export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage
       </header>
 
       {invalidDateMessage ? <p role="alert" className={pp.alert}>{invalidDateMessage}</p> : null}
+
+      {topSlot}
 
       {occurrences ? (
         <section className={cn(pp.occRow, pl.in)} aria-label="Ocorrências" style={{ animationDelay: "40ms" }}>

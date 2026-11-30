@@ -1,0 +1,90 @@
+/*
+ * Card "WhatsApp do plantão de hoje" (30/11/2026), 1:1 com o artifact https://claude.ai/artifact/BKcPK7ja51cQ7WUoErx7F8.
+ * Tokens do Lite (.arc-venancor). Verde, âmbar e vermelho só como status, sempre com texto; azul de ação só no botão.
+ */
+.card { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--radius-panel, 1.5rem); padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.titles { flex: 1; min-width: 0; }
+.titles h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.titles span { color: var(--text-muted); font-size: 12px; }
+.btn { min-height: 44px; padding: 0 18px; border-radius: var(--radius-control, 9999px); border: 0; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cta { background: var(--chat-action); color: #fff; }
+.cta:disabled { background: var(--surface-muted); color: var(--text-muted); cursor: default; }
+.quiet { background: var(--surface-muted); color: var(--foreground); }
+.btn svg { width: 16px; height: 16px; flex: none; }
+
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 1rem; }
+.fig { padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fig + .fig { border-left: 1px solid var(--border); }
+.fl { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.fv { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fv small { font-size: 14px; color: var(--text-muted); font-weight: 400; margin-left: 4px; }
+.flShort { display: none; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.dot[data-tone="ok"] { background: var(--success); }
+.dot[data-tone="caiu"] { background: var(--danger); }
+.dot[data-tone="qr"] { background: var(--warning); }
+.dot[data-tone="nunca"] { background: var(--text-muted); }
+
+.bar { display: flex; height: 8px; border-radius: 9999px; overflow: hidden; background: var(--surface-muted); }
+.bar i { display: block; height: 100%; }
+.bar i[data-tone="ok"] { background: var(--success); }
+.bar i[data-tone="caiu"] { background: var(--danger); }
+.bar i[data-tone="qr"] { background: var(--warning); }
+.bar i[data-tone="nunca"] { background: var(--text-muted); opacity: 0.45; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+
+.listTitle { margin: 0; font-size: 14px; font-weight: 500; }
+.rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.card .row, .sheetList .row { color: var(--foreground); }
+.row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; min-height: 52px; padding: 6px 4px; border-top: 1px solid var(--border); color: inherit; text-decoration: none; border-radius: 12px; }
+.rows > li:first-child > .row { border-top: 0; }
+.row:hover { background: var(--surface-muted); }
+.av { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-muted); display: grid; place-items: center; font-size: 12px; color: var(--text-secondary); }
+.who { min-width: 0; }
+.who b { color: var(--foreground); font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who > span { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.who .reasonInline { display: none; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px; font-size: 12px; white-space: nowrap; }
+.pill[data-tone="caiu"] { background: color-mix(in oklab, var(--danger) 10%, transparent); color: var(--danger); }
+.pill[data-tone="qr"] { background: color-mix(in oklab, var(--warning) 12%, transparent); color: var(--warning); }
+.pill[data-tone="nunca"] { background: var(--surface-muted); color: var(--text-secondary); }
+.pill[data-tone="ok"] { background: color-mix(in oklab, var(--success) 10%, transparent); color: var(--success); }
+
+.more { align-self: flex-start; }
+.empty { margin: 0; color: var(--text-secondary); }
+.done { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--success); }
+.done svg { width: 16px; height: 16px; flex: none; }
+.mobileButton { display: none; }
+
+/* Confirmação */
+.scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: color-mix(in oklab, var(--foreground) 24%, transparent); }
+.dialog { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--radius-panel, 1.5rem); padding: 24px; display: flex; flex-direction: column; gap: 14px; width: min(440px, 100%); font-family: var(--font-inter), Inter, system-ui, sans-serif; color: var(--foreground); }
+.dialog h3 { margin: 0; font-size: 18px; font-weight: 500; }
+.dialog p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow-y: auto; }
+.chip { padding: 4px 10px; border-radius: 9999px; background: var(--surface-muted); font-size: 12px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+
+/* Gaveta "Ver todos" */
+.sheetGroup { margin: 10px 4px 4px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+
+@media (max-width: 767px) {
+  .card { padding: 16px; }
+  .fig { padding: 10px 12px; }
+  .fv { font-size: 22px; }
+  .fv small { display: none; }
+  .fl { font-size: 11px; }
+  .flLong { display: none; }
+  .flShort { display: inline; }
+  .row { grid-template-columns: 32px minmax(0, 1fr) 16px; }
+  .row .pill { display: none; }
+  .who .reasonInline { display: inline; }
+  .who .reasonInline[data-tone="caiu"] { color: var(--danger); }
+  .headButton { display: none; }
+  .mobileButton { display: inline-flex; width: 100%; }
+  .legend { display: none; }
+}
+.sheetList { min-width: 0; }

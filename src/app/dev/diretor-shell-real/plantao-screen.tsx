@@ -1,6 +1,8 @@
 
 /** ?tela=plantao: a página de um plantão 1:1 (27/11/2026) com dados de exemplo, na moldura real. ?historico=1 mostra uma ocorrência encerrada. */
 
+import { DutyWhatsAppCard } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
+import { dutyWhatsAppFixture } from "./duty-whatsapp-fixture";
 import { PlantaoPagina1a1 } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantao-pagina-1a1-view";
 import type { BrokerOccurrence1a1Props } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/broker-occurrence-1a1";
 import type { PlantaoLeadRow } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantao-pagina-1a1";
@@ -96,6 +98,7 @@ export function PlantaoShellScreen({ search }: { search: Record<string, string |
   }
   return (
     <PlantaoPagina1a1
+      topSlot={<DutyWhatsAppCard data={dutyWhatsAppFixture({ scheduleOnly: true })} scheduleId={SCHEDULE} />}
       backHref="/dev/diretor-shell-real?tela=plantoes"
       header={header}
       actions={{ scheduleId: SCHEDULE, canExport: true, escalar: { scheduleId: SCHEDULE, scheduleName: "Adesão Online", date: "2026-11-27", brokers: [] } }}
