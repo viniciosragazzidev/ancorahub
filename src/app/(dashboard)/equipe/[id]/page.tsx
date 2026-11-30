@@ -32,6 +32,8 @@ import { getBrokerMetricTimeline } from "@/features/reports/metrics/team-metric-
 import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { MemberProfileLite } from "./_components/member-profile-lite";
+import { getBrokerBond, isBrokerBondReady } from "@/features/erp/rules/advance-rules-server";
+import { getDatabase } from "@/shared/db";
 import { ManagerProfile1a1, OtherProfile1a1, SupervisorProfile1a1, type RoleProfileMember } from "./_components/member-role-profile-1a1";
 import { getManagerRoleProfile, getMemberAccess, getSupervisorName, getSupervisorRoleProfile } from "@/features/team/member-role-profile";
 import { getLastAccessByUser } from "@/features/team/last-access-query";
@@ -273,11 +275,14 @@ export default async function TeamMemberProfilePage({
       }
       return <OtherProfile1a1 member={roleMember} access={access} now={now.toISOString()} />;
     }
-    const [supervisorName, lastAccess] = await Promise.all([
+    const [supervisorName, lastAccess, bondReady] = await Promise.all([
       getSupervisorName(context, member.supervisorId ?? null).catch(() => null),
       // Capa do perfil (Equipe vivo, 29/11/2026): o último acesso do corretor, como na lista da equipe.
       getLastAccessByUser([member.userId], "perfil").catch(() => null),
+      isBrokerBondReady().catch(() => false),
     ]);
+    // Vínculo interno/externo (regras de adiantamento, 30/11/2026): sem a migração 0247, fica null e o controle avisa.
+    const bondValue = isBroker && bondReady ? await getBrokerBond(getDatabase(), context.tenantId, member.userId).catch(() => null) : null;
     const supervisor = member.supervisorId && supervisorName
       ? { name: supervisorName, href: context.role === "director" ? `/equipe/${encodeURIComponent(member.supervisorId)}` : null }
       : null;
@@ -296,6 +301,7 @@ export default async function TeamMemberProfilePage({
           postSaleEvaluation={postSaleSummary?.ok && postSaleSummary.data ? <PostSaleEvaluationCard report={postSaleSummary.data} variant="lite" /> : undefined}
           whatsapp={whatsapp}
           lastAccessAt={lastAccess?.get(member.userId) ?? null}
+          bond={isBroker ? { value: bondValue, ready: bondReady, canEdit: (context.role === "director" || context.role === "manager") && !context.viewAs } : null}
           now={new Date().toISOString()}
         />
       </>
