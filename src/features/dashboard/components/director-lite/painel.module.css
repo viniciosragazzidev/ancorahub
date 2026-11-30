@@ -98,10 +98,10 @@
 .unit select { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; outline: none; max-width: 220px; }
 
 .calendar { position: relative; }
-.calendarPanel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 300px; padding: 16px; border-radius: 1.5rem; background: var(--p-surface); border: 1px solid var(--p-border); box-shadow: 0 16px 40px rgb(16 16 40 / 0.14); display: flex; flex-direction: column; gap: 12px; }
+.calendarPanel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 340px; padding: 16px; border-radius: 1.5rem; background: var(--p-surface); border: 1px solid var(--p-border); box-shadow: 0 16px 40px rgb(16 16 40 / 0.14); display: flex; flex-direction: column; gap: 12px; }
 .calendarTitle { font-size: 16px; font-weight: 500; }
-.rangeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.rangeField { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--p-text-muted); }
+.rangeGrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 10px 8px; }
+.rangeField { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 12px; color: var(--p-text-muted); }
 .rangeField input { min-height: 44px; padding: 0 12px; border-radius: 9999px; border: 1px solid var(--p-border); background: var(--p-surface-muted); font: inherit; font-size: 14px; color: var(--p-foreground); width: 100%; }
 .rangeHint { margin: 0; font-size: 12px; color: var(--p-text-muted); }
 .rangeActions { display: flex; justify-content: flex-end; gap: 8px; }

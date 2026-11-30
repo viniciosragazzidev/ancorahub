@@ -52,7 +52,7 @@ function CalendarIcon() {
   );
 }
 
-/** Calendário: intervalo personalizado (sem hora, o dia vai das 19h às 19h); no celular, também o período e a unidade. */
+/** Calendário: intervalo personalizado com data e hora (sem hora, o dia vai das 19h às 19h); no celular, também o período e a unidade. */
 function PeriodCalendar({ active, onApply, phoneExtras }: { active: CustomRange | null; onApply?: (range: CustomRange) => void; phoneExtras: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -93,15 +93,18 @@ function PeriodCalendar({ active, onApply, phoneExtras }: { active: CustomRange 
                 const data = new FormData(event.currentTarget);
                 const read = (name: string) => String(data.get(name) ?? "").trim();
                 if (!read("from") || !read("to")) return;
-                onApply({ from: read("from"), fromTime: null, to: read("to"), toTime: null });
+                onApply({ from: read("from"), fromTime: read("fromTime") || null, to: read("to"), toTime: read("toTime") || null });
                 setOpen(false);
               }}
             >
               <span className={styles.calendarTitle}>Período personalizado</span>
               <div className={styles.rangeGrid}>
                 <label className={styles.rangeField}>De<input className={styles.num} type="date" name="from" required defaultValue={active?.from} /></label>
+                <label className={styles.rangeField}>Hora<input className={styles.num} type="time" name="fromTime" defaultValue={active?.fromTime ?? ""} /></label>
                 <label className={styles.rangeField}>Até<input className={styles.num} type="date" name="to" required defaultValue={active?.to} /></label>
+                <label className={styles.rangeField}>Hora<input className={styles.num} type="time" name="toTime" defaultValue={active?.toTime ?? ""} /></label>
               </div>
+              <p className={styles.rangeHint}>Sem hora, o dia conta das 19h do dia anterior às 19h.</p>
               <div className={styles.rangeActions}>
                 <button type="button" className={`${styles.pill} ${styles.pillQuiet}`} onClick={() => setOpen(false)}>Cancelar</button>
                 <button type="submit" className={`${styles.pill} ${styles.pillPrimary}`}>Aplicar</button>
