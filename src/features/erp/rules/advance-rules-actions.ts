@@ -22,7 +22,7 @@ import {
   type AdvanceRule,
   type BrokerBond,
 } from "./advance-rules";
-import { evaluateAdvanceForSale, getAdvanceRules, getBrokerBond, getCarrierCatalog, isBrokerBondReady, saveAdvanceRules, setBrokerBond } from "./advance-rules-server";
+import { evaluateAdvanceForSale, getAdvanceRules, getBrokerBond, getRuleCatalog, isBrokerBondReady, saveAdvanceRules, setBrokerBond } from "./advance-rules-server";
 
 type Fail = { ok: false; message: string };
 function fail(error: unknown, fallback: string): Fail {
@@ -34,7 +34,9 @@ function fail(error: unknown, fallback: string): Fail {
 
 export type AdvanceRulesData = {
   rules: AdvanceRule[];
-  catalog: Awaited<ReturnType<typeof getCarrierCatalog>>;
+  catalog: Awaited<ReturnType<typeof getRuleCatalog>>;
+  /** Quem pode abrir a tela de cadastro de operadoras (Materiais das operadoras: só o diretor). */
+  canOpenCatalog: boolean;
   canEdit: boolean;
   bondReady: boolean;
 };
@@ -44,8 +46,8 @@ export async function loadAdvanceRulesAction(): Promise<{ ok: true; data: Advanc
   try {
     const auth = await requireErpAccess("finance", "erp_view_finance");
     const tenantId = auth.context.tenantId;
-    const [rules, catalog, bondReady] = await Promise.all([getAdvanceRules(tenantId), getCarrierCatalog(tenantId), isBrokerBondReady()]);
-    return { ok: true, data: { rules, catalog, canEdit: auth.context.role === "director" && !auth.context.viewAs, bondReady } };
+    const [rules, catalog, bondReady] = await Promise.all([getAdvanceRules(tenantId), getRuleCatalog(auth.context), isBrokerBondReady()]);
+    return { ok: true, data: { rules, catalog, canEdit: auth.context.role === "director" && !auth.context.viewAs, bondReady, canOpenCatalog: auth.context.role === "director" } };
   } catch (error) {
     return fail(error, "Não deu para carregar as regras agora.");
   }
@@ -62,7 +64,7 @@ export async function saveAdvanceRuleAction(raw: unknown): Promise<{ ok: true; r
     const auth = await requireRuleEditor();
     const input = advanceRuleInputSchema.parse(raw);
     const tenantId = auth.context.tenantId;
-    const catalog = await getCarrierCatalog(tenantId);
+    const catalog = await getRuleCatalog(auth.context);
     const carrier = catalog.find((item) => item.id === input.carrierId);
     if (!carrier) throw new ErpError("Operadora não encontrada nesta empresa.");
     const plan = input.planId ? carrier.plans.find((item) => item.id === input.planId) : null;
@@ -73,6 +75,7 @@ export async function saveAdvanceRuleAction(raw: unknown): Promise<{ ok: true; r
       carrierName: carrier.name,
       planId: plan?.id ?? null,
       planName: plan?.name ?? null,
+      carrierSource: carrier.source,
       audience: input.audience,
       effect: input.effect,
       updatedAt: new Date().toISOString(),
@@ -112,6 +115,14 @@ export type AdvancePreview = {
   limitCents: number | null;
   canException: boolean;
   bondLabel: string | null;
+  /** A venda não tem operadora em nenhum catálogo nem nas notas: as regras não se aplicam. */
+  saleWithoutCarrier: boolean;
+  /** "pelo plano do lead" / "pelas notas da venda": a operadora não veio da ligação direta da venda. */
+  carrierSourceNote: string | null;
+  saleId: string;
+  /** O corretor cujo vínculo vale (quem recebe, ou o da venda) e se quem vê pode definir o vínculo dele. */
+  bondUserId: string | null;
+  canSetBond: boolean;
 };
 
 const previewSchema = z.object({
@@ -143,6 +154,11 @@ export async function previewAdvanceForSaleAction(raw: unknown): Promise<{ ok: t
         limitCents: check.status === "livre" ? null : check.limitCents,
         canException: auth.context.role === "director" && !auth.context.viewAs,
         bondLabel: evaluation.bond ? (evaluation.bond === "interno" ? "interno" : "externo") : null,
+        saleWithoutCarrier: evaluation.sale.carrierSource === null,
+        carrierSourceNote: evaluation.sale.carrierSource === "lead" ? "Operadora pelo plano escolhido no lead." : evaluation.sale.carrierSource === "notas" ? "Operadora pelo nome registrado na venda." : null,
+        saleId: input.saleId,
+        bondUserId: input.beneficiaryId ?? evaluation.sale.brokerId,
+        canSetBond: (auth.context.role === "director" || auth.context.role === "manager") && !auth.context.viewAs,
       },
     };
   } catch (error) {
@@ -165,7 +181,7 @@ export async function setBrokerBondAction(raw: unknown): Promise<{ ok: true; bon
     if (!member || member.role !== "broker") throw new ErpError("Corretor não encontrado nesta empresa.");
     if (context.role === "manager" && member.branchId !== context.branchId) throw new ErpError("Este corretor é de outra unidade.");
     const saved = await setBrokerBond(context.tenantId, input.userId, input.bond);
-    if (!saved) throw new ErpError("O vínculo ainda não está disponível: falta rodar a atualização do banco (migração 0247).");
+    if (!saved) throw new ErpError("O vínculo ainda não está disponível: falta rodar a atualização do banco (migração 0248).");
     await auditErp(getDatabase(), { tenantId: context.tenantId, actorId: auditActor(context), action: "team.broker_bond_updated", entityType: "broker_profile", entityId: input.userId, metadata: { bond: input.bond } });
     revalidatePath(`/equipe/${input.userId}`);
     revalidatePath("/equipe");

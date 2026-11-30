@@ -51,6 +51,9 @@
 .formActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .feedback { margin: 0; font-size: 13px; color: var(--text-secondary, #5b5b70); }
 .feedbackError { color: var(--danger, #d92d20); }
+/* Link direto para a tela que resolve o aviso (30/11/2026): azul de ação, sublinhado só no hover. */
+.inlineLink { color: var(--chat-action, oklch(62% 0.2 255)); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.inlineLink:hover, .inlineLink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Prévia do limite no formulário "Novo adiantamento". */
 .preview {

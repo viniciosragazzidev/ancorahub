@@ -4,6 +4,7 @@
  * (só diretor). Apagar pede segurar o botão. Os dados chegam quando a gaveta abre.
  */
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 import { LiteActionButton } from "@/components/lite/controls/action-button";
 import { HoldConfirmButton, SegmentedIndicator } from "@/components/lite/vivo";
@@ -37,6 +38,22 @@ export function AdvanceRulesButton({ initialCount, fixture }: { initialCount: nu
     >
       <AdvanceRulesContent onCount={setCount} fixture={fixture} />
     </ErpRulesButton>
+  );
+}
+
+/**
+ * Onde operadora e plano entram hoje (30/11/2026): Materiais das operadoras. Importar o material de uma operadora cria
+ * a operadora e os planos no catálogo; o catálogo global vem do super-admin. A tela é só do diretor.
+ */
+export const CATALOG_HREF = "/ferramentas/materiais-operadoras?importar=1";
+
+function CatalogHint({ canOpen, empty = false }: { canOpen: boolean; empty?: boolean }) {
+  const lead = empty ? "Nenhuma operadora no catálogo ainda." : "Falta operadora ou plano?";
+  if (!canOpen) return <span className={s.feedback}>{lead} Só a direção cadastra, importando o material da operadora em Materiais das operadoras.</span>;
+  return (
+    <span className={s.feedback}>
+      {lead} Importe o material da operadora (o catálogo cria a operadora) e aprove os planos na aba Revisão. <Link className={s.inlineLink} href={CATALOG_HREF}>Importar material</Link>
+    </span>
   );
 }
 
@@ -139,7 +156,7 @@ function AdvanceRulesContent({ onCount, fixture }: { onCount: (count: number) =>
           <button type="button" className={s.linkBtn} onClick={() => { setNotice(null); setDraft({ ...EMPTY_DRAFT, carrierId: data.catalog[0]?.id ?? "" }); }} disabled={!data.catalog.length}>
             + Nova regra
           </button>
-          {!data.catalog.length ? <span className={s.feedback}>Cadastre uma operadora antes de criar regras.</span> : null}
+          {!data.catalog.length ? <CatalogHint canOpen={data.canOpenCatalog} empty /> : null}
         </div>
       ) : null}
       {!data.canEdit ? <p className={s.feedback}>Só o diretor cria, muda ou apaga regras.</p> : null}
@@ -160,6 +177,7 @@ function AdvanceRulesContent({ onCount, fixture }: { onCount: (count: number) =>
               {(carrier?.plans ?? []).map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
             </select>
           </label>
+          <CatalogHint canOpen={data.canOpenCatalog} />
           <div className={s.field}>
             Para quem
             <SegmentedIndicator

@@ -5,8 +5,15 @@
  * quanto da comissão da venda pode ser adiantado: tudo ("total"), só a 1ª parcela ("primeira") ou nada ("nenhum").
  * Precedência: plano vence operadora (2 pontos) e interno/externo vence "todos" (1 ponto); empate, a mais recente.
  * Sem regra aplicável o adiantamento fica livre, como antes das regras.
+ *
+ * Catálogo (30/11/2026): as operadoras e os planos vêm do mesmo catálogo do registro de venda (antigo `carriers` +
+ * global liberado + privado da empresa, juntos pelo nome; `loadSaleCatalog`). Por isso a regra casa com a venda pelo
+ * id OU pelo nome normalizado da operadora e do plano: a venda pode ter o plano no catálogo antigo, no novo ou só o
+ * nome nas notas. Regras salvas antes (só id do catálogo antigo e nome) continuam valendo sem conversão.
  */
 import { z } from "zod";
+
+import type { SaleCatalog } from "@/features/post-sale/conversation-sale-core";
 
 export const ADVANCE_EFFECTS = ["total", "primeira", "nenhum"] as const;
 export type AdvanceEffect = (typeof ADVANCE_EFFECTS)[number];
@@ -33,6 +40,8 @@ export const advanceRuleSchema = z.object({
   /** null: a operadora inteira. */
   planId: id.nullable(),
   planName: z.string().trim().max(200).nullable().default(null),
+  /** De onde veio a operadora escolhida: catálogo antigo ou novo (global/privado). Regras antigas não têm. */
+  carrierSource: z.enum(["legacy", "catalog"]).optional(),
   audience: z.enum(RULE_AUDIENCES),
   effect: z.enum(ADVANCE_EFFECTS),
   updatedAt: z.string().min(1).max(40),
@@ -83,15 +92,64 @@ export function upsertAdvanceRule(rules: readonly AdvanceRule[], rule: AdvanceRu
   return [...rest, rule];
 }
 
-export type SaleAdvanceTarget = { carrierId: string | null; planId: string | null };
+/** Nome comparável: sem acento, minúsculo, só letras e números ("Amil  Saúde!" = "amil saude"). */
+export function normalizarNome(text: string | null | undefined) {
+  return (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const mesmoNome = (a: string | null | undefined, b: string | null | undefined) => {
+  const left = normalizarNome(a);
+  return left.length > 0 && left === normalizarNome(b);
+};
+
+/** A operadora e o plano da venda, pelo id (de qualquer catálogo) e pelo nome. */
+export type SaleAdvanceTarget = { carrierId: string | null; planId: string | null; carrierName?: string | null; planName?: string | null };
+
+/** De onde a operadora da venda foi identificada (para a tela dizer). */
+export type SaleCarrierSource = "venda" | "lead" | "notas";
+export type SaleCarrierLookup = { carrierId: string | null; planId: string | null; carrierName: string | null; planName: string | null; source: SaleCarrierSource | null };
+type CatalogPick = { carrierId: string | null; carrierName: string | null; planId: string | null; planName: string | null };
+
+/**
+ * "Registrada pela conversa... Operadora: Amil, plano Amil 400." (notas da venda, post-sale/actions.ts): o único lugar
+ * onde fica a operadora escolhida quando ela não está em nenhum catálogo ligado à venda.
+ */
+export function lerOperadoraDasNotas(notes: string | null | undefined): { carrierName: string; planName: string | null } | null {
+  const match = /Operadora:\s*([^,.\n]+?)(?:,\s*plano\s+([^.\n]+?))?\.(?:\s|$)/i.exec(notes ?? "");
+  const carrierName = match?.[1]?.trim();
+  if (!carrierName) return null;
+  return { carrierName, planName: match?.[2]?.trim() || null };
+}
+
+/**
+ * A operadora e o plano da venda, na ordem em que a venda os guarda (30/11/2026):
+ * 1) `sales.carrier_plan_id` (catálogo antigo, a FK que liga as comissões);
+ * 2) `leads.plan_id` (plano escolhido em qualquer catálogo no registro: privado, global ou antigo);
+ * 3) o nome da operadora nas notas da venda.
+ * Nada disso: sem operadora identificável (as regras não se aplicam e o valor fica livre).
+ */
+export function identificarOperadoraDaVenda(input: { venda: CatalogPick | null; planoDoLead: CatalogPick | null; notas: string | null }): SaleCarrierLookup {
+  const usable = (pick: CatalogPick | null) => Boolean(pick && (pick.carrierId || pick.carrierName));
+  if (usable(input.venda)) return { ...input.venda!, source: "venda" };
+  if (usable(input.planoDoLead)) return { ...input.planoDoLead!, source: "lead" };
+  const fromNotes = lerOperadoraDasNotas(input.notas);
+  if (fromNotes) return { carrierId: null, carrierName: fromNotes.carrierName, planId: null, planName: fromNotes.planName, source: "notas" };
+  return { carrierId: null, carrierName: null, planId: null, planName: null, source: null };
+}
+
+/** A venda tem operadora para casar com as regras? */
+export function vendaTemOperadora(sale: SaleAdvanceTarget) {
+  return Boolean(sale.carrierId || normalizarNome(sale.carrierName));
+}
 
 /** A regra que vale para a venda e o vínculo do corretor, ou null (livre). Sem vínculo, só pegam regras "todos". */
 export function resolverRegraAdiantamento(rules: readonly AdvanceRule[], sale: SaleAdvanceTarget, bond: BrokerBond | null): AdvanceRule | null {
-  if (!sale.carrierId) return null;
+  if (!vendaTemOperadora(sale)) return null;
   let best: { rule: AdvanceRule; score: number } | null = null;
   for (const rule of rules) {
-    if (rule.carrierId !== sale.carrierId) continue;
-    if (rule.planId !== null && rule.planId !== sale.planId) continue;
+    const sameCarrier = (sale.carrierId !== null && rule.carrierId === sale.carrierId) || mesmoNome(rule.carrierName, sale.carrierName);
+    if (!sameCarrier) continue;
+    if (rule.planId !== null && rule.planId !== sale.planId && !mesmoNome(rule.planName, sale.planName)) continue;
     if (rule.audience !== "todos" && rule.audience !== bond) continue;
     const score = (rule.planId !== null ? 2 : 0) + (rule.audience !== "todos" ? 1 : 0);
     if (!best || score > best.score || (score === best.score && rule.updatedAt > best.rule.updatedAt)) best = { rule, score };
@@ -165,6 +223,31 @@ export function normalizarExcecao(raw: unknown): string | null {
   const text = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
   if (text.length < EXCEPTION_MIN) return null;
   return text.slice(0, EXCEPTION_MAX);
+}
+
+export type RuleCatalogCarrier = { id: string; name: string; source: "legacy" | "catalog"; plans: Array<{ id: string; name: string }> };
+
+/**
+ * As operadoras e os planos que as regras oferecem: o catálogo do registro de venda (antigo + global liberado +
+ * privado, juntos pelo nome em `mergeSaleCatalog`). Operadora só do catálogo novo vem com id `catalog:<id>`.
+ */
+export function catalogoDasRegras(catalog: SaleCatalog, privateCarriers: ReadonlyArray<{ id: string; name: string }> = []): RuleCatalogCarrier[] {
+  const carriers: RuleCatalogCarrier[] = catalog.carriers.map((carrier) => ({
+    id: carrier.id,
+    name: carrier.name,
+    source: carrier.legacyId ? "legacy" : "catalog",
+    plans: carrier.plans.map((plan) => ({ id: plan.id, name: plan.name })),
+  }));
+  // Operadora privada sem plano ativo (planos importados ficam em rascunho até a Revisão) não vem do catálogo da venda,
+  // mas a regra "operadora inteira" vale para ela: entra sem planos, pelo nome, sem repetir.
+  const known = new Set(carriers.map((carrier) => normalizarNome(carrier.name)));
+  for (const carrier of privateCarriers) {
+    const key = normalizarNome(carrier.name);
+    if (!key || known.has(key)) continue;
+    known.add(key);
+    carriers.push({ id: `catalog:${carrier.id}`, name: carrier.name.trim(), source: "catalog", plans: [] });
+  }
+  return carriers.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
 /** Vínculo guardado no banco (texto livre na coluna) para o tipo: só "interno" ou "externo" valem. */

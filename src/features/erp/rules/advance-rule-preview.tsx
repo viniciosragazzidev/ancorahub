@@ -5,6 +5,7 @@
  * segue no formulário como `advanceException`. A decisão de verdade é do servidor ao preparar.
  */
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import { IconTile } from "@/components/lite/vivo";
 
@@ -58,13 +59,35 @@ export function AdvanceRulePreview({ saleId, beneficiaryId, amountText, fixture 
   if (!preview) return <p className={s.feedback} role="status">Conferindo a regra desta venda…</p>;
 
   const blocked = preview.status === "bloqueado";
+  if (preview.saleWithoutCarrier) {
+    return (
+      <div className={s.preview} role="status" aria-live="polite">
+        <IconTile tone="neutral"><span style={{ fontSize: 13 }}>i</span></IconTile>
+        <span className={s.previewText}>
+          <span>Esta venda não tem operadora identificada: as regras não se aplicam e o valor é livre.</span>
+          <span className={s.previewSub}>
+            Informe a operadora e o plano na venda para a regra valer. <Link className={s.inlineLink} href={`/vendas/${encodeURIComponent(preview.saleId)}`}>Abrir a venda</Link>
+          </span>
+        </span>
+      </div>
+    );
+  }
+  const bondHint = preview.bondLabel
+    ? <span className={s.previewSub}>Corretor {preview.bondLabel}.</span>
+    : (
+      <span className={s.previewSub}>
+        Corretor sem vínculo definido: valem só as regras para todos.
+        {preview.canSetBond && preview.bondUserId ? <> <Link className={s.inlineLink} href={`/equipe/${encodeURIComponent(preview.bondUserId)}`}>Definir o vínculo</Link></> : " A direção ou a gestão define o vínculo no perfil do corretor."}
+      </span>
+    );
   return (
     <>
       <div className={s.preview} role="status" aria-live="polite">
         <IconTile tone="blue"><span style={{ fontSize: 13 }}>R</span></IconTile>
         <span className={s.previewText}>
           <span>{preview.description}</span>
-          {preview.bondLabel ? <span className={s.previewSub}>Corretor {preview.bondLabel}.</span> : <span className={s.previewSub}>Corretor sem vínculo definido: valem só as regras para todos.</span>}
+          {preview.carrierSourceNote ? <span className={s.previewSub}>{preview.carrierSourceNote}</span> : null}
+          {bondHint}
         </span>
       </div>
       {blocked ? (

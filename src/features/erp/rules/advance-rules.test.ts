@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/shared/db", () => ({ getDatabase: vi.fn(), schema: {} }));
 vi.mock("@/features/system-settings/queries", () => ({ getSystemSetting: vi.fn(), setSystemSetting: vi.fn() }));
+vi.mock("@/features/post-sale/conversation-sale-queries", () => ({ loadSaleCatalog: vi.fn() }));
+vi.mock("@/features/operator-catalog/queries", () => ({ listCarriersForSelect: vi.fn() }));
 
 import {
   avaliarAdiantamento,

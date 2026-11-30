@@ -12,11 +12,12 @@ const count = (value: number, one: string, many: string) => `${value.toLocaleStr
 export const dynamic = "force-dynamic";
 
 /** Operator material catalog: director only (it changes what the quote assistant answers). */
-export default async function MateriaisOperadorasPage() {
+export default async function MateriaisOperadorasPage({ searchParams }: { searchParams: Promise<{ importar?: string }> }) {
   const context = await getRequiredTenantContext();
   await requireCapability(context, "acessar_ferramentas");
   if (context.role !== "director") redirect("/ferramentas");
 
+  const openImport = (await searchParams).importar === "1";
   const [materials, queue, overview, carrierOptions] = await Promise.all([
     listOperatorMaterials(context.tenantId),
     getReviewQueue(context.tenantId),
@@ -43,6 +44,7 @@ export default async function MateriaisOperadorasPage() {
           areas={overview.areas}
           carrierOptions={carrierOptions}
           semanticSearch={overview.semanticSearch}
+          openImport={openImport}
         />
       </main>
     </>

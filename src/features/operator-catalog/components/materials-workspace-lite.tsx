@@ -25,18 +25,20 @@ import { ReviewPanel } from "./review-panel";
 
 type Tab = "materials" | "review" | "catalog";
 
-export function MaterialsWorkspaceLite({ materials, queue, carriers, areas, carrierOptions, semanticSearch }: {
+export function MaterialsWorkspaceLite({ materials, queue, carriers, areas, carrierOptions, semanticSearch, openImport = false }: {
   materials: MaterialRow[];
   queue: ReviewQueue;
   carriers: CarrierOverview[];
   areas: AreaInfo[];
   carrierOptions: Array<{ id: string; name: string }>;
   semanticSearch: boolean;
+  /** `?importar=1` (link das Regras de adiantamento e de outros avisos): abre direto o Importar materiais. */
+  openImport?: boolean;
 }) {
   const router = useRouter();
   const reviewCount = queue.pendingFacts.length + queue.draftPlans.length + queue.missingFacts.length + queue.suggestions.length;
   const [tab, setTab] = useState<Tab>(reviewCount ? "review" : "materials");
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(openImport);
   const [areasOpen, setAreasOpen] = useState(false);
   const [quotesOpen, setQuotesOpen] = useState(false);
   const waiting = materials.filter((material) => material.status === "pending" || material.status === "processing").length;
