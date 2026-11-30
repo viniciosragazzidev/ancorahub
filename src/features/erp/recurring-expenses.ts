@@ -4,7 +4,7 @@ import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { getDatabase, schema } from "@/shared/db";
 import { auditActor, auditErp, hasAgencyScope, requireErpAccess, type ErpTransaction } from "./access";
 import { ErpError } from "./contracts";
-import { financialTransaction, lockErpTenant, prepareFinancialEntryInTransaction } from "./finance";
+import { financialTransaction, lockErpTenant, prepareFinancialEntryInTransaction, type PrepareEntryOptions } from "./finance";
 import { scopedFinancialEntry, type ErpAccess } from "./records";
 import { isRecurringExpensesReady } from "./recurring-flags";
 import { canRepeatMonthly, competenceOf, firstRecurringCompetence, planRecurringExpenses } from "./recurring-expenses-core";
@@ -52,9 +52,9 @@ export async function startRecurringExpense(entryId: string) {
 }
 
 /** Prepara a despesa e, se pedido, já liga a repetição na mesma transação. */
-export async function prepareFinancialEntryWithRecurrence(raw: unknown, repeatMonthly: boolean) {
+export async function prepareFinancialEntryWithRecurrence(raw: unknown, repeatMonthly: boolean, options: PrepareEntryOptions = {}) {
   return financialTransaction("erp_prepare_finance", async (tx, auth) => {
-    const id = await prepareFinancialEntryInTransaction(tx, auth, raw);
+    const id = await prepareFinancialEntryInTransaction(tx, auth, raw, null, auth.context.userId, options);
     if (repeatMonthly) await startRecurringInTransaction(tx, auth, id);
     return id;
   });

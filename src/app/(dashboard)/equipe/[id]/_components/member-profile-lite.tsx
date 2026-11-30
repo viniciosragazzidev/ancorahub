@@ -11,6 +11,8 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Hourglass, ListChecks, ShoppingBag, UsersRound } from "lucide-react";
 
+import { BrokerBondControl } from "@/features/erp/rules/broker-bond-control";
+import type { BrokerBond } from "@/features/erp/rules/advance-rules";
 import { CoverChip, ProfileCover, ProgressRing, StatusDot, UpcomingList, type CoverFact, type StatusTone, type UpcomingItem } from "@/components/lite/vivo";
 import { FilterTabs, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
 import { formatLastAccess, formatLastAccessDetail } from "@/features/team/last-access";
@@ -224,7 +226,9 @@ function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   );
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, now }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now }: {
+  /** Vínculo interno/externo (regras de adiantamento, 30/11/2026). null: não mostra (não é corretor). */
+  bond?: { value: BrokerBond | null; ready: boolean; canEdit: boolean } | null;
   /** Último acesso (lista da equipe), para a capa. */
   lastAccessAt?: string | null;
   profile: Profile;
@@ -401,6 +405,12 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
                   {member.brokerCode ? <div><dt>Código</dt><dd className={page.numeric}>{member.brokerCode}</dd></div> : null}
                   {member.brokerLifecycleStatus ? <div><dt>Cadastro</dt><dd>{sentence(member.brokerLifecycleStatus.replace(/_/g, " "))}</dd></div> : null}
                 </dl>
+              </section>
+            ) : null}
+            {isBroker && bond ? (
+              <section className={page.card} aria-labelledby="membro-vinculo">
+                <div className={page.cardHead}><h2 id="membro-vinculo" className={page.sectionTitle}>Vínculo</h2></div>
+                <BrokerBondControl userId={member.userId} initial={bond.value} ready={bond.ready} canEdit={bond.canEdit} />
               </section>
             ) : null}
             {isBroker && ranking ? (

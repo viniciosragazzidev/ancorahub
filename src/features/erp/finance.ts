@@ -13,6 +13,8 @@ import { syncLegacyInstallment } from "./legacy-sync";
 import { confirmedSettledSql, openBalanceSql } from "./balances";
 import { PAGE_SIZE, pageSchema, periodSchema, uuidSchema } from "./shared";
 import { recurringEntryIds } from "./recurring-flags";
+import { decidirPreparoAdiantamento } from "./rules/advance-rules";
+import { ADVANCE_EXCEPTION_ACTION, evaluateAdvanceForSale, getAdvanceExceptions } from "./rules/advance-rules-server";
 
 export async function activePayoutFor(db: ErpDatabase, tenantId: string, entryId: string) {
   const [row] = await db.select({ id: schema.erpPayouts.id }).from(schema.erpPayoutItems).innerJoin(schema.erpPayouts, and(eq(schema.erpPayouts.tenantId, tenantId), eq(schema.erpPayouts.id, schema.erpPayoutItems.payoutId)))
@@ -70,18 +72,34 @@ export async function resolveEntryParties(db: ErpDatabase, auth: ErpAccess, inpu
   return { branchId, ownerId };
 }
 
+/** Exceção às regras de adiantamento (30/11/2026): só o diretor, com motivo. */
+export type PrepareEntryOptions = { advanceException?: unknown };
+
 /** `preparedBy` is the person who authored the values (e.g. the import author), kept apart from the approver. */
-export async function prepareFinancialEntryInTransaction(tx: ErpTransaction, auth: ErpAccess, raw: unknown, originCommissionId: string | null = null, preparedBy: string = auth.context.userId) {
+export async function prepareFinancialEntryInTransaction(tx: ErpTransaction, auth: ErpAccess, raw: unknown, originCommissionId: string | null = null, preparedBy: string = auth.context.userId, options: PrepareEntryOptions = {}) {
   const input = financialInputSchema.parse(raw);
   const [existing] = await tx.select({ id: schema.erpFinancialEntries.id, requestId: schema.erpFinancialEntries.requestId }).from(schema.erpFinancialEntries)
     .where(and(eq(schema.erpFinancialEntries.tenantId, auth.context.tenantId), or(eq(schema.erpFinancialEntries.requestId, input.requestId), and(eq(schema.erpFinancialEntries.reference, input.reference), eq(schema.erpFinancialEntries.kind, input.kind))))).limit(1);
   if (existing) { requireSameRequest(existing, input.requestId); await scopedFinancialEntry(tx, auth, existing.id); return existing.id; }
   await assertOpenPeriods(tx, auth.context.tenantId, [input.competence]);
   const parties = await resolveEntryParties(tx, auth, input); const id = crypto.randomUUID();
+  // Regras de adiantamento: com a venda ligada, o valor respeita a regra da operadora/plano e do vínculo do corretor.
+  let exception: { reason: string; metadata: Record<string, unknown> } | null = null;
+  if (input.kind === "advance" && input.saleId) {
+    const evaluation = await evaluateAdvanceForSale(tx, auth.context.tenantId, { saleId: input.saleId, beneficiaryId: input.beneficiaryId, amountCents: input.amountCents });
+    if (evaluation) {
+      const decision = decidirPreparoAdiantamento({ check: evaluation.check, director: auth.context.role === "director" && !auth.context.viewAs, exception: options.advanceException });
+      if (!decision.ok) throw new ErpError(decision.message);
+      if (decision.exception && evaluation.check.status === "bloqueado") {
+        exception = { reason: decision.exception, metadata: { reason: decision.exception, ruleId: evaluation.rule?.id ?? null, effect: evaluation.rule?.effect ?? null, limitCents: evaluation.check.limitCents, amountCents: input.amountCents, blockedBy: evaluation.check.motivo, saleId: input.saleId } };
+      }
+    }
+  }
   // Evidence is uploaded against the newly created entry, then checked at approval.
   if (input.evidenceDocumentId) throw new ErpError("Prepare o lançamento e envie a evidência na ficha financeira.");
   await tx.insert(schema.erpFinancialEntries).values({ id, tenantId: auth.context.tenantId, ...input, ...parties, originCommissionId, createdBy: preparedBy });
   await auditErp(tx, { tenantId: auth.context.tenantId, actorId: auth.context.userId, action: "erp.finance.prepared", entityType: "erp_financial_entry", entityId: id, metadata: { kind: input.kind, amountCents: input.amountCents, competence: input.competence, source: originCommissionId ? "legacy_schedule_conferred" : "conferred" } });
+  if (exception) await auditErp(tx, { tenantId: auth.context.tenantId, actorId: auth.context.userId, action: ADVANCE_EXCEPTION_ACTION, entityType: "erp_financial_entry", entityId: id, metadata: exception.metadata });
   return id;
 }
 export async function prepareFinancialEntry(raw: unknown) { return financialTransaction("erp_prepare_finance", (tx, auth) => prepareFinancialEntryInTransaction(tx, auth, raw)); }
@@ -243,6 +261,8 @@ export async function getFinancialEntries(raw: unknown) {
   ]);
   // O selo "Todo mês" só existe nos livros da corretora; sem a migração 0242 nenhuma linha se repete.
   const recurring = agency ? await recurringEntryIds(db, tenantId, rows.filter(({ entry }) => entry.kind === "expense").map(({ entry }) => entry.id)) : new Set<string>();
+  // Exceções às regras de adiantamento (30/11/2026): o selo e o motivo aparecem na lista.
+  const exceptions = await getAdvanceExceptions(db, tenantId, rows.filter(({ entry }) => entry.kind === "advance").map(({ entry }) => entry.id)).catch(() => new Map<string, string>());
   await auditErp(db, {
     tenantId: auth.context.tenantId, actorId: auditActor(auth.context), action: "erp.finance.viewed", entityType: "erp_access",
     entityId: "financial_entries", metadata: { count: rows.length, page: filters.page },
@@ -254,7 +274,7 @@ export async function getFinancialEntries(raw: unknown) {
     rows: rows.map(({ entry, beneficiaryName, settledCents: settled }) => ({
       id: entry.id, kind: z.enum(FINANCIAL_KINDS).parse(entry.kind), reference: entry.reference, description: entry.description, beneficiaryName,
       amountCents: entry.amountCents, dueOn: entry.dueOn, competence: entry.competence, status: entry.status, version: entry.version,
-      settledCents: checkedCents(settled), recurring: recurring.has(entry.id),
+      settledCents: checkedCents(settled), recurring: recurring.has(entry.id), ruleException: exceptions.get(entry.id) ?? null,
     })),
   };
 }

@@ -1,0 +1,67 @@
+/* Regras no Comercial (30/11/2026): botão "Regras" e gaveta com a lista e o editor. Tokens do Lite. */
+.count {
+  min-width: 20px; height: 20px; padding: 0 7px; border-radius: 9999px; display: inline-grid; place-items: center;
+  background: var(--surface-muted, #f8f8f9); color: var(--text-secondary, #5b5b70); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.trigger { display: inline-flex; align-items: center; gap: 8px; }
+
+.intro { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary, #5b5b70); }
+.block { display: flex; flex-direction: column; gap: 12px; }
+.blockTitle { margin: 0; font-size: 14px; font-weight: 500; color: var(--foreground, #101028); }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--border, rgb(16 16 40 / 0.08)); min-width: 0; }
+.row:first-child { border-top: 0; }
+.rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rowTitle { font-size: 14px; line-height: 1.35; color: var(--foreground, #101028); }
+.rowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rowSub { font-size: 12px; color: var(--text-secondary, #5b5b70); }
+.pill {
+  flex: none; font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 9999px;
+  background: color-mix(in oklab, var(--chat-action, #2f7bf5) 10%, white); color: var(--chat-action, #2f7bf5);
+}
+/* As ações descem para a linha de baixo, alinhadas ao texto (a gaveta é estreita). */
+.rowActions { display: flex; align-items: center; gap: 4px; width: 100%; padding-left: 44px; }
+.holdDanger { min-height: 36px; padding: 0 12px; border: 0; border-radius: 9999px; background: transparent; font: inherit; font-size: 13px; color: var(--danger, #d92d20); cursor: pointer; }
+.holdDanger:hover { background: color-mix(in oklab, var(--danger, #d92d20) 8%, white); }
+.linkBtn {
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 9999px; background: transparent; font: inherit; font-size: 13px;
+  color: var(--chat-action, #2f7bf5); cursor: pointer;
+}
+.linkBtn:hover { background: var(--surface-muted, #f8f8f9); }
+.danger { color: var(--danger, #d92d20); }
+
+.empty { margin: 0; font-size: 13px; color: var(--text-secondary, #5b5b70); padding: 8px 0; }
+.note {
+  margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--surface-muted, #f8f8f9);
+  font-size: 13px; line-height: 1.45; color: var(--text-secondary, #5b5b70);
+}
+.noteWarn { background: color-mix(in oklab, var(--warning, #b54708) 8%, white); color: var(--foreground, #101028); }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-secondary, #5b5b70); min-width: 0; }
+.select {
+  min-height: 44px; width: 100%; padding: 0 14px; border-radius: 9999px; border: 1px solid var(--border, rgb(16 16 40 / 0.08));
+  background: var(--surface, #fff); font: inherit; font-size: 14px; color: var(--foreground, #101028);
+}
+.select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--accent, #3b2dff); outline-offset: 1px; }
+.textarea {
+  width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--border, rgb(16 16 40 / 0.08));
+  background: var(--surface, #fff); font: inherit; font-size: 14px; color: var(--foreground, #101028); resize: vertical;
+}
+.formActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.feedback { margin: 0; font-size: 13px; color: var(--text-secondary, #5b5b70); }
+.feedbackError { color: var(--danger, #d92d20); }
+
+/* Prévia do limite no formulário "Novo adiantamento". */
+.preview {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px;
+  border: 1px solid var(--border, rgb(16 16 40 / 0.08)); background: var(--surface, #fff);
+}
+.previewText { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 14px; color: var(--foreground, #101028); }
+.previewSub { font-size: 12px; color: var(--text-secondary, #5b5b70); }
+.blocked { border-color: color-mix(in oklab, var(--danger, #d92d20) 30%, transparent); }
+.blockedTitle { color: var(--danger, #d92d20); }
+
+@media (max-width: 767px) {
+  .select, .textarea { font-size: 16px; }
+}

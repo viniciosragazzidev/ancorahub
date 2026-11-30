@@ -29,6 +29,7 @@ import { ONDA3_SCREENS } from "./onda3-registry";
 import { DistribuicaoShellScreen } from "./distribuicao-screen";
 import { AbasShellScreen } from "./abas-screen";
 import { ErpShellScreen } from "./erp-screen";
+import { ErpRegrasShellScreen } from "./erp-regras-screen";
 import { PlantoesShellScreen } from "./plantoes-screen";
 import { PlantaoShellScreen } from "./plantao-screen";
 import { LeadPerfilShellScreen } from "./lead-perfil-screen";
@@ -368,6 +369,8 @@ export default async function DirectorShellRealPage({
         <AbasShellScreen tab={screen} />
       ) : screen === "financeiro" ? (
         <ErpShellScreen />
+      ) : screen === "adiantamentos-regras" ? (
+        <ErpRegrasShellScreen />
       ) : screen === "lead-perfil" ? (
         <LeadPerfilShellScreen />
       ) : screen === "lead" ? (

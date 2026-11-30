@@ -7,6 +7,7 @@
  * Feedback (FEEDBACK.md, nível 1): o botão mostra o envio; depois que o servidor confirma, o painel fecha e
  * `onDone` leva a confirmação para a lista (o objeto). A falha fica no painel, com a causa e "Tentar de novo".
  */
+import { BrokerBondLazy } from "@/features/erp/rules/broker-bond-control";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, KeyRound } from "lucide-react";
@@ -168,6 +169,12 @@ export function EditMemberLite({ member, open, onOpenChange, branches, currentRo
               <span className={page.numeric}>{formatLastAccessDetail(member.lastAccessAt)}</span>
               {member.lastAccessAt ? <span>&nbsp;· {formatLastAccess(member.lastAccessAt)}</span> : null}
             </span>
+          </div>
+        ) : null}
+        {member.role === "broker" && member.userId ? (
+          <div className={form.field}>
+            <span className={form.label}>Vínculo (regras de adiantamento)</span>
+            <BrokerBondLazy userId={member.userId} />
           </div>
         ) : null}
         <label className={form.field}>

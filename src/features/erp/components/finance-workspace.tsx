@@ -21,6 +21,7 @@ import type { getFinancialEntries, getFinancialEntry, getFinanceSelectors, searc
 import { ErpCell, ErpList, ErpMonthField, ErpNote, ErpPager, ErpPanel, ErpRowMenu, ErpStatus, useUrlPanel, type ErpColumn, type ErpMenuItem, type ErpTone } from "../ui/erp-kit";
 import { formatCompetence, formatDay } from "../ui/format";
 import { ServerSearchPick, type PickedRecord } from "./ledger-search-pick";
+import { AdvanceRulePreview } from "../rules/advance-rule-preview";
 
 export const INITIAL_RESULT: ErpActionResult = { ok: true, message: "" };
 export const FORM_STACK = "flex flex-col gap-3";
@@ -61,6 +62,7 @@ export function NewEntryForm({ branches, defaultKind, onCreated }: {
   const [kind, setKind] = useState<FinancialKind>(defaultKind);
   const [sale, setSale] = useState<{ record: PickedRecord; row: SaleRow } | null>(null);
   const [beneficiary, setBeneficiary] = useState<PickedRecord | null>(null);
+  const [amountText, setAmountText] = useState("");
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState(INITIAL_RESULT);
 
@@ -98,7 +100,8 @@ export function NewEntryForm({ branches, defaultKind, onCreated }: {
         value={beneficiary} onChange={(record) => setBeneficiary(record)} search={searchFinanceBeneficiariesAction} disabled={pending}
         toRecord={(row) => ({ id: row.id, label: row.name })} /></Field>
     <Field><FieldLabel htmlFor="finance-amount">Valor conferido (R$)</FieldLabel>
-      <Input id="finance-amount" name="amount" inputMode="decimal" required placeholder="0,00" /></Field>
+      <Input id="finance-amount" name="amount" inputMode="decimal" required placeholder="0,00" value={amountText} onChange={(event) => setAmountText(event.target.value)} /></Field>
+    {kind === "advance" ? <AdvanceRulePreview saleId={sale?.row.id ?? null} beneficiaryId={beneficiary?.id ?? null} amountText={amountText} /> : null}
     <Field><FieldLabel htmlFor="finance-due">Vencimento</FieldLabel><Input id="finance-due" name="dueOn" type="date" required /></Field>
     <Field><FieldLabel htmlFor="finance-period">Competência</FieldLabel><ErpMonthField id="finance-period" name="competence" /></Field>
     {kind === "client_premium" ? <ErpNote>Pagamento do cliente à operadora. Este fato não movimenta o caixa da Âncora.</ErpNote> : null}
@@ -306,7 +309,7 @@ type Entries = Awaited<ReturnType<typeof getFinancialEntries>>;
 type EntryRow = Entries["rows"][number];
 const ENTRY_COLUMNS: ErpColumn<EntryRow>[] = [
   { id: "description", label: "Lançamento", primary: true, render: (row) => <ErpCell
-    title={row.recurring ? <>{row.description} <ErpStatus>Todo mês</ErpStatus></> : row.description}
+    title={row.recurring ? <>{row.description} <ErpStatus>Todo mês</ErpStatus></> : row.ruleException ? <>{row.description} <span title={`Exceção à regra: ${row.ruleException}`}><ErpStatus tone="warning">Exceção à regra</ErpStatus></span></> : row.description}
     sub={`${FINANCIAL_LABELS[row.kind]} · Ref. ${row.reference}`} /> },
   { id: "beneficiary", label: "Beneficiário", nowrap: true, render: (row) => row.beneficiaryName ?? "Sem beneficiário" },
   { id: "competence", label: "Competência", nowrap: true, render: (row) => formatCompetence(row.competence) },

@@ -4,6 +4,8 @@ import { formatCents } from "@/features/erp/contracts";
 import { FinanceLedger } from "@/features/erp/components/finance-workspace";
 import { OffsetPreparePanel, OffsetsList } from "@/features/erp/components/finance-controls";
 import { ErpPage } from "@/features/erp/ui/erp-page";
+import { AdvanceRulesButton } from "@/features/erp/rules/advance-rules-panel";
+import { countAdvanceRulesForViewer } from "@/features/erp/rules/advance-rules-server";
 import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
 
 const VIEW_OPTIONS = [
@@ -17,9 +19,10 @@ type Search = { view?: string; q?: string; page?: string };
 export default async function AdvancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const raw = await searchParams;
   const view = raw.view === "offsets" ? "offsets" : "advances";
-  const [offsets, entries] = await Promise.all([
+  const [offsets, entries, rulesCount] = await Promise.all([
     getOffsets({ page: view === "offsets" ? raw.page : undefined }),
     getFinancialEntries({ kind: "advance", q: view === "advances" ? raw.q : undefined, page: view === "advances" ? raw.page : undefined }),
+    countAdvanceRulesForViewer(),
   ]);
   const selectors = entries.canPrepare ? await getFinanceSelectors() : null;
   const primary = view === "advances"
@@ -30,7 +33,9 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       <p>A concessão do adiantamento altera o caixa quando liquidada, como qualquer saída conferida.</p>
       <p>A compensação usa o saldo comprovado do adiantamento e reduz o valor a repassar ao corretor, sem uma segunda saída de caixa.</p>
       <p>Toda compensação é conferida por outra pessoa autorizada e pode ser estornada com motivo; nada é apagado.</p>
+      <p>Regras: com a venda ligada, o valor respeita a regra da operadora ou do plano e do vínculo do corretor (total, só a 1ª parcela ou sem adiantamento). Acima do limite, só o diretor libera, escrevendo o motivo.</p>
     </ErpHelp>
+    <AdvanceRulesButton initialCount={rulesCount} />
     {primary}
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/adiantamentos" breadcrumb="Financeiro" title="Adiantamentos" actions={actions}>
