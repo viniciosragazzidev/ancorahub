@@ -5,6 +5,8 @@ import { and, eq, gt, gte, isNotNull, lte } from "drizzle-orm";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { getDatabase, schema } from "@/shared/db";
 import { getDutyPhotoReviewers } from "./duty-presence";
+import { oldestBornAt, REMINDER_MAX_AGE_HOURS } from "@/features/notifications/reminder-guard-core";
+import { existingNotificationKeys, getRemindersSince } from "@/features/notifications/reminder-guard";
 
 /** A presencial photo waiting this long for approval gets a second notice to the approvers (30/10). */
 export const DUTY_PHOTO_REMINDER_AFTER_MINUTES = 5;
@@ -15,10 +17,13 @@ const LOOKBACK_HOURS = 3;
  * keeps the turn by the photo time, but receives no lead until approved. Once per photo and
  * approver. Runs in the reminders job; never throws.
  */
-export async function remindPendingDutyPhotos(now = new Date()) {
-  const result = { photos: 0, notified: 0 };
+export async function remindPendingDutyPhotos(now = new Date(), options: { since?: Date } = {}) {
+  const result = { photos: 0, notified: 0, alreadySent: 0 };
   try {
     const db = getDatabase();
+    // 30/11: nada antes da marca "desde" da tarefa de lembretes (sem acumulado antigo).
+    const since = options.since ?? await getRemindersSince(now);
+    const floor = oldestBornAt(since, now, Math.min(LOOKBACK_HOURS, REMINDER_MAX_AGE_HOURS.dutyPhoto));
     const rows = await db
       .select({
         id: schema.dutyPresenceConfirmations.id,
@@ -33,7 +38,7 @@ export async function remindPendingDutyPhotos(now = new Date()) {
         eq(schema.dutyPresenceConfirmations.status, "pending"),
         isNotNull(schema.dutyPresenceConfirmations.photoStorageKey),
         lte(schema.dutyPresenceConfirmations.photoTakenAt, new Date(now.getTime() - DUTY_PHOTO_REMINDER_AFTER_MINUTES * 60_000)),
-        gte(schema.dutyPresenceConfirmations.photoTakenAt, new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60_000)),
+        gte(schema.dutyPresenceConfirmations.photoTakenAt, floor),
         gt(schema.dutyPresenceConfirmations.shiftEndsAt, now),
       ))
       .limit(100);
@@ -42,7 +47,12 @@ export async function remindPendingDutyPhotos(now = new Date()) {
       const { reviewerIds, scheduleName } = await getDutyPhotoReviewers(row.tenantId, row.scheduleId);
       const firstName = row.brokerName.split(/\s+/)[0] || "O corretor";
       const minutes = row.photoTakenAt ? Math.max(DUTY_PHOTO_REMINDER_AFTER_MINUTES, Math.round((now.getTime() - row.photoTakenAt.getTime()) / 60_000)) : DUTY_PHOTO_REMINDER_AFTER_MINUTES;
-      const sent = await Promise.all(reviewerIds.map((recipientUserId) => publishNotification({
+      // Conta só aviso novo: publishNotification devolve true também quando a chave já existia (30/11).
+      const keys = reviewerIds.map((recipientUserId) => `duty-photo-reminder:${row.id}:${recipientUserId}`);
+      const existing = await existingNotificationKeys(row.tenantId, keys);
+      const pending = reviewerIds.filter((recipientUserId) => !existing.has(`duty-photo-reminder:${row.id}:${recipientUserId}`));
+      result.alreadySent += reviewerIds.length - pending.length;
+      const sent = await Promise.all(pending.map((recipientUserId) => publishNotification({
         capability: "duty_presence_photo",
         tenantId: row.tenantId,
         recipientUserId,

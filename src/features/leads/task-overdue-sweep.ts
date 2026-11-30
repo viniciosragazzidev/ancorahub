@@ -1,42 +1,46 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-import { and, count, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gte, isNull, lt } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 import { isNotificationCapabilityEnabled } from "@/features/notifications/queries";
 import { publishNotification } from "@/features/notifications/send-push-helper";
+import { applyCap, oldestBornAt, REMINDER_CAPS, REMINDER_MAX_AGE_HOURS, taskOverdueKey } from "@/features/notifications/reminder-guard-core";
+import { existingNotificationKeys, getRemindersSince } from "@/features/notifications/reminder-guard";
 
 export type TaskOverdueSweepResult = {
   tenants: number;
+  /** Tarefas vencidas dentro da janela (depois da marca "desde" e há no máximo 24 h). */
   overdue: number;
+  /** Avisos enviados nesta rodada. */
   notifications: number;
+  alreadySent: number;
+  deferred: number;
 };
 
 /**
- * Sweep for overdue tasks and notify assignees.
+ * Aviso de tarefa vencida ao responsável (sino + push), UMA vez por tarefa.
  *
- * Processes each tenant independently. When `tenantId` is provided,
- * only that tenant is processed.
+ * 30/11/2026: na primeira rodada em produção saíram 263 avisos de tarefas vencidas havia semanas. Agora só vale
+ * tarefa que venceu depois da marca "desde" e há no máximo 24 h, com chave idempotente por tarefa e responsável.
  */
-export async function runTaskOverdueSweep(tenantId?: string): Promise<TaskOverdueSweepResult> {
-  if (!(await isNotificationCapabilityEnabled("task_overdue"))) {
-    return { tenants: 0, overdue: 0, notifications: 0 };
-  }
+export async function runTaskOverdueSweep(tenantId?: string, options: { now?: Date; since?: Date } = {}): Promise<TaskOverdueSweepResult> {
+  const empty: TaskOverdueSweepResult = { tenants: 0, overdue: 0, notifications: 0, alreadySent: 0, deferred: 0 };
+  if (!(await isNotificationCapabilityEnabled("task_overdue"))) return empty;
 
   const db = getDatabase();
-  const now = new Date();
+  const now = options.now ?? new Date();
+  const since = options.since ?? await getRemindersSince(now);
+  const floor = oldestBornAt(since, now, REMINDER_MAX_AGE_HOURS.taskOverdue);
 
   const tenants = await db
     .select({ id: schema.tenants.id })
     .from(schema.tenants)
     .where(tenantId ? eq(schema.tenants.id, tenantId) : eq(schema.tenants.status, "active"));
 
-  let totalOverdue = 0;
-  let totalNotifications = 0;
+  const result: TaskOverdueSweepResult = { ...empty, tenants: tenants.length };
 
   for (const tenant of tenants) {
-    // Find all overdue tasks (dueAt in the past, not completed)
     const overdueTasks = await db
       .select({
         id: schema.leadTasks.id,
@@ -47,68 +51,40 @@ export async function runTaskOverdueSweep(tenantId?: string): Promise<TaskOverdu
       })
       .from(schema.leadTasks)
       .innerJoin(schema.leads, eq(schema.leadTasks.leadId, schema.leads.id))
-      .where(
-        and(
-          eq(schema.leadTasks.tenantId, tenant.id),
-          isNull(schema.leadTasks.completedAt),
-          lt(schema.leadTasks.dueAt, now),
-        ),
-      );
-
+      .where(and(
+        eq(schema.leadTasks.tenantId, tenant.id),
+        isNull(schema.leadTasks.completedAt),
+        lt(schema.leadTasks.dueAt, now),
+        gte(schema.leadTasks.dueAt, floor),
+      ));
     if (!overdueTasks.length) continue;
+    result.overdue += overdueTasks.length;
 
-    totalOverdue += overdueTasks.length;
+    const candidates = overdueTasks
+      .filter((task): task is typeof task & { assignedTo: string } => Boolean(task.assignedTo))
+      .map((task) => ({ ...task, key: taskOverdueKey(task.id, task.assignedTo) }));
+    const existing = await existingNotificationKeys(tenant.id, candidates.map((task) => task.key));
+    const fresh = candidates.filter((task) => !existing.has(task.key));
+    result.alreadySent += candidates.length - fresh.length;
 
-    // Deduplicate — check if we already sent a notification in the last 24h
-    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const existing = await db
-      .select({
-        leadId: schema.notifications.leadId,
-        recipientUserId: schema.notifications.recipientUserId,
-        count: count(schema.notifications.id),
-      })
-      .from(schema.notifications)
-      .where(
-        and(
-          eq(schema.notifications.type, "task_overdue"),
-          eq(schema.notifications.tenantId, tenant.id),
-          inArray(
-            schema.notifications.leadId,
-            overdueTasks.map((t) => t.leadId),
-          ),
-          gte(schema.notifications.createdAt, twentyFourHoursAgo),
-        ),
-      )
-      .groupBy(schema.notifications.leadId, schema.notifications.recipientUserId);
-
-    const recentKeys = new Set(
-      existing.map((r) => `${r.leadId}:${r.recipientUserId}`),
-    );
-
-    // Notify each assignee (only if not already notified in the last 24h)
-    for (const task of overdueTasks) {
-      if (!task.assignedTo) continue;
-      const key = `${task.leadId}:${task.assignedTo}`;
-      if (recentKeys.has(key)) continue;
-      recentKeys.add(key);
-
-      void publishNotification({
-        capability: "task_overdue",
-        tenantId: tenant.id,
-        recipientUserId: task.assignedTo,
-        leadId: task.leadId,
-        type: "task_overdue",
-        title: "Tarefa vencida ⏰",
-        message: `A tarefa \"${task.title}\" do lead ${task.leadName} está com prazo vencido.`,
-        pushTitle: "Tarefa Vencida! ⏰",
-        pushBody: `\"${task.title}\" — ${task.leadName}. Prazo expirado.`,
-        url: `/leads/${task.leadId}`,
-        tag: `task-${task.id}`,
-      }).catch(() => { /* non-blocking */ });
-
-      totalNotifications += 1;
-    }
+    const capped = applyCap(fresh, REMINDER_CAPS.notificationsPerTenant);
+    result.deferred += capped.deferred;
+    const sent = await Promise.all(capped.now.map((task) => publishNotification({
+      capability: "task_overdue",
+      tenantId: tenant.id,
+      recipientUserId: task.assignedTo,
+      leadId: task.leadId,
+      type: "task_overdue",
+      title: "Tarefa vencida ⏰",
+      message: `A tarefa \"${task.title}\" do lead ${task.leadName} está com prazo vencido.`,
+      pushTitle: "Tarefa Vencida! ⏰",
+      pushBody: `\"${task.title}\" — ${task.leadName}. Prazo expirado.`,
+      url: `/leads/${task.leadId}`,
+      tag: `task-${task.id}`,
+      idempotencyKey: task.key,
+    }).catch(() => false)));
+    result.notifications += sent.filter(Boolean).length;
   }
 
-  return { tenants: tenants.length, overdue: totalOverdue, notifications: totalNotifications };
+  return result;
 }

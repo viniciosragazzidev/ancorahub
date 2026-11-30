@@ -10,6 +10,7 @@ import { getUserNotificationPreferences } from "@/features/notifications/prefere
 import { shouldDeliverNotification } from "@/features/notifications/preferences-core";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { getDatabase, schema } from "@/shared/db";
+import { getRemindersSince } from "@/features/notifications/reminder-guard";
 import {
   assignedDayLabel,
   CLIENT_RETURNED_AFTER_HOURS,
@@ -28,12 +29,14 @@ export type ClientReturnedResult = { checked: number; notified: number; failed: 
  * WhatsApp notice ("Cliente voltou a chamar", channel chosen in Avisos da equipe) plus the in-app
  * notice. Once per lead, ever. Runs in the reminders job; never throws.
  */
-export async function runClientReturnedAlerts(now = new Date()): Promise<ClientReturnedResult> {
+export async function runClientReturnedAlerts(now = new Date(), options: { since?: Date } = {}): Promise<ClientReturnedResult> {
   const result: ClientReturnedResult = { checked: 0, notified: 0, failed: 0 };
   try {
     if (!(await isNotificationCapabilityEnabled("lead_client_returned"))) return result;
     const db = getDatabase();
-    const since = new Date(now.getTime() - CLIENT_RETURNED_LOOKBACK_MINUTES * 60_000);
+    // 30/11: nem antes da marca "desde" da tarefa de lembretes (sem acumulado antigo).
+    const jobSince = options.since ?? await getRemindersSince(now);
+    const since = new Date(Math.max(jobSince.getTime(), now.getTime() - CLIENT_RETURNED_LOOKBACK_MINUTES * 60_000));
     const rows = await db
       .select({
         tenantId: schema.whatsappMessages.tenantId,

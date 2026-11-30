@@ -7,6 +7,7 @@ import { remindPendingDutyPhotos } from "@/features/lead-distribution/duty-photo
 import { backgroundRoute } from "@/shared/db/background-pool";
 import { withJobHeartbeat } from "@/features/live-status/heartbeat";
 import { isBearerAuthorized } from "@/shared/http/bearer-auth";
+import { getRemindersSince } from "@/features/notifications/reminder-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,14 +19,18 @@ async function handleGET(request: Request) {
     if (!isBearerAuthorized(request, secret)) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
+    // 30/11/2026: marca "desde" da tarefa. Na primeira rodada ela é gravada agora e nada nascido antes sai
+    // (sem o acumulado antigo); cada passo ainda tem idade máxima, chave idempotente e teto por rodada.
+    const now = new Date();
+    const since = await getRemindersSince(now);
     const [feedback, renewal, overdueTasks, clientReturned, dutyPhotos] = await Promise.all([
-      createLeadFeedbackReminders(),
-      createClientRenewalReminders(),
-      runTaskOverdueSweep(),
-      runClientReturnedAlerts(),
-      remindPendingDutyPhotos(),
+      createLeadFeedbackReminders(undefined, { now, since }),
+      createClientRenewalReminders(now),
+      runTaskOverdueSweep(undefined, { now, since }),
+      runClientReturnedAlerts(now, { since }),
+      remindPendingDutyPhotos(now, { since }),
     ]);
-    return NextResponse.json({ success: true, feedback, renewal, overdueTasks, clientReturned, dutyPhotos });
+    return NextResponse.json({ success: true, since: since.toISOString(), feedback, renewal, overdueTasks, clientReturned, dutyPhotos });
   } catch (error) {
     console.error("[Reminders cron] failed", error instanceof Error ? error.message : "unknown_error");
     return NextResponse.json({ success: false, error: "Reminders unavailable" }, { status: 500 });

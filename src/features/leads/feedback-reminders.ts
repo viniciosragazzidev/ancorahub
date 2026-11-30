@@ -6,32 +6,52 @@ import { isNotificationCapabilityEnabled } from "@/features/notifications/querie
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { enqueueMetaTemplateMessage } from "@/features/communication-channels/outbound-service";
 import { resolveSystemUserId } from "@/shared/tenant/system-user";
+import {
+  applyCap,
+  escalationSummaryKey,
+  oldestBornAt,
+  planFeedbackNotices,
+  REMINDER_CAPS,
+  REMINDER_MAX_AGE_HOURS,
+  type FeedbackHistory,
+  type FeedbackLead,
+} from "@/features/notifications/reminder-guard-core";
+import { getRemindersSince, isFeedbackWhatsAppEnabled } from "@/features/notifications/reminder-guard";
 
 const activeStatuses = ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
 const MAX_DAILY_FEEDBACK_REMINDERS = 2;
 
 export type FeedbackReminderResult = {
+  /** Lembretes enviados nesta rodada (sino + push). */
   reminders: number;
   tenants: number;
   skipped: number;
+  /** Escaladas novas nesta rodada (cada lead escala uma vez por etapa). */
   escalated: number;
+  /** Já tinham saído (mesma chave ou dentro do intervalo). */
+  alreadySent: number;
+  /** Motivo antes da marca "desde" ou mais velho que a idade máxima. */
+  tooOld: number;
+  /** Passaram do teto da rodada e esperam a próxima. */
+  deferred: number;
+  /** Mensagens de WhatsApp enfileiradas (só com a chave da empresa ligada). */
+  whatsapp: number;
 };
 
 /**
- * Create feedback reminders for leads that haven't been updated recently.
+ * Lembretes de feedback dos leads parados (sino + push; WhatsApp só com a chave da empresa).
  *
- * Processes each tenant independently with its own configurable interval,
- * max attempt count, and channel flags (push / toast).
- *
- * When `tenantId` is provided, only that tenant is processed.
+ * 30/11/2026: a tarefa nunca tinha rodado em produção e, quando ligou, mandou o acumulado de um mês e repetiu as
+ * escaladas a cada 5 minutos. Agora: nada antes da marca "desde" nem mais velho que a idade máxima, um lembrete
+ * por intervalo com chave idempotente, escalada uma vez por lead e etapa, e teto por rodada.
  */
-export async function createLeadFeedbackReminders(tenantId?: string): Promise<FeedbackReminderResult> {
-  if (!(await isNotificationCapabilityEnabled("lead_feedback_reminder"))) {
-    return { reminders: 0, tenants: 0, skipped: 0, escalated: 0 };
-  }
+export async function createLeadFeedbackReminders(tenantId?: string, options: { now?: Date; since?: Date } = {}): Promise<FeedbackReminderResult> {
+  const empty: FeedbackReminderResult = { reminders: 0, tenants: 0, skipped: 0, escalated: 0, alreadySent: 0, tooOld: 0, deferred: 0, whatsapp: 0 };
+  if (!(await isNotificationCapabilityEnabled("lead_feedback_reminder"))) return empty;
 
   const db = getDatabase();
-  const now = new Date();
+  const now = options.now ?? new Date();
+  const since = options.since ?? await getRemindersSince(now);
 
   const tenants = await db
     .select({
@@ -45,197 +65,134 @@ export async function createLeadFeedbackReminders(tenantId?: string): Promise<Fe
     .from(schema.tenants)
     .where(tenantId ? eq(schema.tenants.id, tenantId) : eq(schema.tenants.status, "active"));
 
-  let totalReminders = 0;
-  let totalSkipped = 0;
-  let totalEscalated = 0;
+  const result: FeedbackReminderResult = { ...empty, tenants: tenants.length };
 
   for (const tenant of tenants) {
     if (!tenant.toastEnabled && !tenant.pushEnabled) {
-      totalSkipped += 1;
+      result.skipped += 1;
       continue;
     }
 
     const intervalMinutes = Math.max(Number.parseInt(tenant.reminderIntervalMinutes, 10) || 30, 1);
     const maxAttempts = Math.max(tenant.maxAttempts || 5, 1);
     const slaFirstContactMinutes = Math.max(Number.parseInt(tenant.slaFirstContactMinutes, 10) || 15, 1);
-    // For unworked (distributed) leads, use a shorter interval so the
-    // reminder fires BEFORE the SLA sweep redistributes the lead.
-    const distributedIntervalMinutes = Math.max(1, Math.floor(slaFirstContactMinutes / 2));
-    const distributedMaxAttempts = 2; // only 2 reminders before SLA expires
-    let tenantEscalated = 0;
+    // Lead entregue sem primeiro contato: intervalo menor, para o aviso sair ANTES do SLA redistribuir.
+    const firstContactIntervalMinutes = Math.max(1, Math.floor(slaFirstContactMinutes / 2));
+    const settings = { intervalMinutes, maxAttempts, firstContactIntervalMinutes, firstContactMaxAttempts: 2, slaFirstContactMinutes };
 
-    const cutoff = new Date(now.getTime() - intervalMinutes * 60 * 1000);
-    const distributedCutoff = new Date(now.getTime() - distributedIntervalMinutes * 60 * 1000);
+    // Só motivos recentes: a consulta já corta o acumulado antigo (marca "desde" e idade máxima).
+    const activeFloor = new Date(oldestBornAt(since, now, REMINDER_MAX_AGE_HOURS.feedback).getTime() - intervalMinutes * 60_000);
+    const firstContactFloor = new Date(oldestBornAt(since, now, REMINDER_MAX_AGE_HOURS.firstContact).getTime() - firstContactIntervalMinutes * 60_000);
 
-    // Leads in active statuses (post-first-contact) — regular feedback reminders
     const activeLeads = await db
-      .select({
-        id: schema.leads.id,
-        nome: schema.leads.nome,
-        corretorId: schema.leads.corretorId,
-        tenantId: schema.leads.tenantId,
-        status: schema.leads.status,
-      })
+      .select({ id: schema.leads.id, nome: schema.leads.nome, corretorId: schema.leads.corretorId, status: schema.leads.status, startedAt: schema.leads.stageEnteredAt })
       .from(schema.leads)
-      .where(
-        and(
-          eq(schema.leads.tenantId, tenant.id),
-          inArray(schema.leads.status, [...activeStatuses]),
-          isNotNull(schema.leads.corretorId),
-          lt(schema.leads.stageEnteredAt, cutoff),
-        ),
-      );
+      .where(and(
+        eq(schema.leads.tenantId, tenant.id),
+        inArray(schema.leads.status, [...activeStatuses]),
+        isNotNull(schema.leads.corretorId),
+        lt(schema.leads.stageEnteredAt, new Date(now.getTime() - intervalMinutes * 60_000)),
+        gte(schema.leads.stageEnteredAt, activeFloor),
+      ));
 
-    // Leads in distributed status (pre-first-contact) — SLA warnings
-    const distributedLeads = await db
-      .select({
-        id: schema.leads.id,
-        nome: schema.leads.nome,
-        corretorId: schema.leads.corretorId,
-        tenantId: schema.leads.tenantId,
-        status: schema.leads.status,
-      })
+    const firstContactLeads = await db
+      .select({ id: schema.leads.id, nome: schema.leads.nome, corretorId: schema.leads.corretorId, status: schema.leads.status, startedAt: schema.leads.assignedAt })
       .from(schema.leads)
-      .where(
-        and(
-          eq(schema.leads.tenantId, tenant.id),
-          eq(schema.leads.status, "distributed"),
-          isNotNull(schema.leads.corretorId),
-          isNotNull(schema.leads.assignedAt),
-          lt(schema.leads.assignedAt, distributedCutoff),
-        ),
-      );
+      .where(and(
+        eq(schema.leads.tenantId, tenant.id),
+        eq(schema.leads.status, "distributed"),
+        isNotNull(schema.leads.corretorId),
+        isNotNull(schema.leads.assignedAt),
+        lt(schema.leads.assignedAt, new Date(now.getTime() - firstContactIntervalMinutes * 60_000)),
+        gte(schema.leads.assignedAt, firstContactFloor),
+      ));
 
-    const leads = [...activeLeads, ...distributedLeads];
-
+    const leads: FeedbackLead[] = [...activeLeads, ...firstContactLeads]
+      .filter((lead): lead is typeof lead & { corretorId: string; startedAt: Date } => Boolean(lead.corretorId && lead.startedAt))
+      .map((lead) => ({ id: lead.id, nome: lead.nome, corretorId: lead.corretorId, status: lead.status, startedAt: lead.startedAt }));
     if (!leads.length) continue;
 
-    // Count existing reminders sent within a window wide enough for
-    // maxAttempts reminders to accumulate (intervalMinutes × maxAttempts).
-    // Without this, active leads (maxAttempts=5) would never escalate because
-    // only 2-3 reminders fit inside the interval window with a 15-minute cron.
-    const reminderCountWindow = intervalMinutes * maxAttempts;
-    const existingReminders = await db
-      .select({
-        leadId: schema.notifications.leadId,
-        recipientUserId: schema.notifications.recipientUserId,
-        count: count(schema.notifications.id),
-      })
+    // Histórico de lembretes por lead e corretor, desde o começo do motivo (nova etapa zera a contagem).
+    const oldestStart = new Date(Math.min(...leads.map((lead) => lead.startedAt.getTime())));
+    const sentRows = await db
+      .select({ leadId: schema.notifications.leadId, recipientUserId: schema.notifications.recipientUserId, createdAt: schema.notifications.createdAt, key: schema.notifications.idempotencyKey })
       .from(schema.notifications)
-      .where(
-        and(
-          eq(schema.notifications.type, "lead_feedback_reminder"),
-          eq(schema.notifications.tenantId, tenant.id),
-          inArray(
-            schema.notifications.leadId,
-            leads.map((l) => l.id),
-          ),
-          gte(schema.notifications.createdAt, new Date(now.getTime() - reminderCountWindow * 60 * 1000)),
-        ),
-      )
-      .groupBy(schema.notifications.leadId, schema.notifications.recipientUserId);
+      .where(and(
+        eq(schema.notifications.type, "lead_feedback_reminder"),
+        eq(schema.notifications.tenantId, tenant.id),
+        inArray(schema.notifications.leadId, leads.map((lead) => lead.id)),
+        gte(schema.notifications.createdAt, oldestStart),
+      ));
+    const startedByLead = new Map(leads.map((lead) => [`${lead.id}:${lead.corretorId}`, lead.startedAt]));
+    const history = new Map<string, FeedbackHistory>();
+    const existingKeys = new Set<string>();
+    for (const row of sentRows) {
+      if (row.key) existingKeys.add(row.key);
+      const key = `${row.leadId}:${row.recipientUserId}`;
+      const started = startedByLead.get(key);
+      if (!started || !row.createdAt || row.createdAt < started) continue;
+      const current = history.get(key) ?? { count: 0, lastSentAt: null };
+      history.set(key, {
+        count: current.count + 1,
+        lastSentAt: !current.lastSentAt || row.createdAt > current.lastSentAt ? row.createdAt : current.lastSentAt,
+      });
+    }
 
-    const sentCounts = new Map(
-      existingReminders.map((r) => [`${r.leadId}:${r.recipientUserId}`, Number(r.count)]),
-    );    const toNotify: Array<{
-      tenantId: string;
-      recipientUserId: string;
-      leadId: string | null;
-      type: string;
-      title: string;
-      message: string;
-    }> = [];
+    const plan = planFeedbackNotices({ leads, history, existingKeys, settings, since, now });
+    result.alreadySent += plan.counts.alreadySent;
+    result.tooOld += plan.counts.tooOld;
+
+    // No máximo 2 lembretes de feedback (pós-contato) por corretor por dia, como antes.
     const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const dailyReminders = await db.select({ recipientUserId: schema.notifications.recipientUserId, count: count(schema.notifications.id) })
+    const dailyRows = await db.select({ recipientUserId: schema.notifications.recipientUserId, count: count(schema.notifications.id) })
       .from(schema.notifications)
       .where(and(
         eq(schema.notifications.type, "lead_feedback_reminder"),
         eq(schema.notifications.tenantId, tenant.id),
         gte(schema.notifications.createdAt, dayStart),
-        inArray(schema.notifications.recipientUserId, leads.map((lead) => lead.corretorId!).filter(Boolean)),
+        inArray(schema.notifications.recipientUserId, [...new Set(leads.map((lead) => lead.corretorId))]),
       ))
       .groupBy(schema.notifications.recipientUserId);
-    const dailyCounts = new Map(dailyReminders.map((row) => [row.recipientUserId, Number(row.count)]));
+    const dailyCounts = new Map(dailyRows.map((row) => [row.recipientUserId, Number(row.count)]));
+    const allowed = plan.notices.filter((notice) => {
+      if (notice.kind !== "feedback") return true;
+      const sent = dailyCounts.get(notice.recipientUserId) ?? 0;
+      if (sent >= MAX_DAILY_FEEDBACK_REMINDERS) return false;
+      dailyCounts.set(notice.recipientUserId, sent + 1);
+      return true;
+    });
 
-    for (const lead of leads) {
-      if (!lead.corretorId) continue;
-      const key = `${lead.id}:${lead.corretorId}`;
-      const attemptCount = sentCounts.get(key) ?? 0;
+    const capped = applyCap(allowed, REMINDER_CAPS.notificationsPerTenant);
+    result.deferred += capped.deferred;
+    const leadById = new Map(leads.map((lead) => [lead.id, lead]));
 
-      if (lead.status === "distributed") {
-        // Distributed leads (pre-first-contact) — warn about impending SLA
-        if (attemptCount >= distributedMaxAttempts) {
-          tenantEscalated += 1;
-          toNotify.push({
-            tenantId: tenant.id,
-            recipientUserId: lead.corretorId,
-            leadId: lead.id,
-            type: "lead_feedback_reminder",
-            title: "⚠️ Primeiro contato urgente",
-            message: `O lead ${lead.nome} está sem primeiro contato há mais de ${slaFirstContactMinutes} minutos. Será redistribuído em breve.`,
-          });
-          continue;
-        }
+    const delivered = await Promise.all(capped.now.map(async (notice) => {
+      const ok = await publishNotification({
+        capability: "lead_feedback_reminder",
+        tenantId: tenant.id,
+        recipientUserId: notice.recipientUserId,
+        leadId: notice.leadId,
+        type: "lead_feedback_reminder",
+        title: notice.title,
+        message: notice.message,
+        pushBody: notice.message,
+        url: `/leads/${notice.leadId}`,
+        tag: `feedback-${notice.leadId}`,
+        idempotencyKey: notice.idempotencyKey,
+      }).catch(() => false);
+      return ok ? notice : null;
+    }));
+    const sent = delivered.filter((notice): notice is NonNullable<typeof notice> => Boolean(notice));
+    result.reminders += sent.length;
+    const newEscalations = sent.filter((notice) => notice.kind === "feedback_urgent" || notice.kind === "first_contact_urgent").length;
+    result.escalated += newEscalations;
 
-        toNotify.push({
-          tenantId: tenant.id,
-          recipientUserId: lead.corretorId,
-          leadId: lead.id,
-          type: "lead_feedback_reminder",
-          title: "⚡ Faça o primeiro contato",
-          message: `Você recebeu ${lead.nome} há mais de ${distributedIntervalMinutes} min. Inicie o atendimento para não perder o lead (${attemptCount + 1}/${distributedMaxAttempts}).`,
-        });
-      } else {
-        // Active status leads (post-first-contact) — regular feedback reminders
-        if ((dailyCounts.get(lead.corretorId) ?? 0) >= MAX_DAILY_FEEDBACK_REMINDERS) continue;
-        if (attemptCount >= maxAttempts) {
-          tenantEscalated += 1;
-          toNotify.push({
-            tenantId: tenant.id,
-            recipientUserId: lead.corretorId,
-            leadId: lead.id,
-            type: "lead_feedback_reminder",
-            title: "⚠️ Feedback urgente",
-            message: `O lead ${lead.nome} precisa de feedback há mais de ${maxAttempts} períodos. Registre agora para evitar redistribuição.`,
-          });
-          continue;
-        }
-
-        toNotify.push({
-          tenantId: tenant.id,
-          recipientUserId: lead.corretorId,
-          leadId: lead.id,
-          type: "lead_feedback_reminder",
-          title: "Atualize o atendimento",
-          message: `Registre um feedback sobre ${lead.nome} e atualize o status (${attemptCount + 1}/${maxAttempts}).`,
-        });
-        dailyCounts.set(lead.corretorId, (dailyCounts.get(lead.corretorId) ?? 0) + 1);
-      }
-    }
-
-    if (!toNotify.length) continue;
-
-    // Publish notifications (handles both in-app insert + push, respects capability)
-    await Promise.allSettled(
-      toNotify.map((n) =>
-        publishNotification({
-          capability: "lead_feedback_reminder",
-          tenantId: n.tenantId,
-          recipientUserId: n.recipientUserId,
-          leadId: n.leadId,
-          type: "lead_feedback_reminder",
-          title: n.title,
-          message: n.message,
-          pushBody: n.message,
-          url: `/leads/${n.leadId}`,
-          tag: `feedback-${n.leadId}`,
-        }).catch(() => { /* non-blocking */ }),
-      ),
-    );
-
-    const feedbackNotices = toNotify.filter((notice) => notice.leadId && notice.message.startsWith("Registre um feedback"));
-    if (feedbackNotices.length) {
-      const brokerIds = [...new Set(feedbackNotices.map((notice) => notice.recipientUserId))];
+    // WhatsApp do lembrete de feedback: desligado por padrão (lembrete interno vai por sino e push).
+    const feedbackForWhatsApp = sent.filter((notice) => notice.kind === "feedback");
+    if (feedbackForWhatsApp.length && await isFeedbackWhatsAppEnabled(tenant.id)) {
+      const whatsappCap = applyCap(feedbackForWhatsApp, REMINDER_CAPS.whatsappPerTenant);
+      result.deferred += whatsappCap.deferred;
+      const brokerIds = [...new Set(whatsappCap.now.map((notice) => notice.recipientUserId))];
       const brokers = await db.select({ userId: schema.user.id, name: schema.user.name, phone: schema.brokerProfiles.phone })
         .from(schema.tenantMemberships)
         .innerJoin(schema.user, eq(schema.tenantMemberships.userId, schema.user.id))
@@ -243,11 +200,11 @@ export async function createLeadFeedbackReminders(tenantId?: string): Promise<Fe
         .where(and(eq(schema.tenantMemberships.tenantId, tenant.id), eq(schema.tenantMemberships.status, "active"), inArray(schema.tenantMemberships.userId, brokerIds)));
       const brokerMap = new Map(brokers.map((broker) => [broker.userId, broker]));
       const requestedBy = await resolveSystemUserId(tenant.id);
-      await Promise.allSettled(feedbackNotices.map(async (notice) => {
+      const queued = await Promise.allSettled(whatsappCap.now.map(async (notice) => {
         const broker = brokerMap.get(notice.recipientUserId);
-        const lead = leads.find((item) => item.id === notice.leadId);
+        const lead = leadById.get(notice.leadId);
         const phone = broker?.phone?.trim();
-        if (!broker || !lead || !phone || !notice.leadId) return;
+        if (!broker || !lead || !phone) return false;
         await enqueueMetaTemplateMessage({
           tenantId: tenant.id,
           recipientType: "user",
@@ -256,47 +213,40 @@ export async function createLeadFeedbackReminders(tenantId?: string): Promise<Fe
           purpose: "leadFeedbackReminder",
           variables: [broker.name?.trim() || "Corretor(a)", lead.nome],
           requestedBy,
-          idempotencyKey: `feedback-reminder:${lead.id}:${broker.userId}:${dayStart.toISOString()}:${dailyCounts.get(broker.userId) ?? 1}`,
+          idempotencyKey: `${notice.idempotencyKey}:whatsapp`,
         });
+        return true;
       }));
+      result.whatsapp += queued.filter((item) => item.status === "fulfilled" && item.value).length;
     }
 
-    totalReminders += toNotify.length;
-
-    // Escalate overdue leads to manager/director
-    if (tenantEscalated > 0) {
-      const supervisors = await db
+    // Resumo à direção: só com escalada nova, no máximo um por hora.
+    if (newEscalations > 0) {
+      const directors = await db
         .select({ userId: schema.tenantMemberships.userId })
         .from(schema.tenantMemberships)
-        .where(
-          and(
-            eq(schema.tenantMemberships.tenantId, tenant.id),
-            eq(schema.tenantMemberships.status, "active"),
-            // Contagem da empresa toda: só o diretor (o gestor só vê a própria unidade desde 10/11).
-            eq(schema.tenantMemberships.role, "director"),
-          ),
-        )
+        .where(and(
+          eq(schema.tenantMemberships.tenantId, tenant.id),
+          eq(schema.tenantMemberships.status, "active"),
+          // Contagem da empresa toda: só o diretor (o gestor só vê a própria unidade desde 10/11).
+          eq(schema.tenantMemberships.role, "director"),
+        ))
         .groupBy(schema.tenantMemberships.userId)
         .limit(5);
-
-      await Promise.allSettled(
-        supervisors.map((sup) =>
-          publishNotification({
-            capability: "lead_feedback_reminder",
-            tenantId: tenant.id,
-            recipientUserId: sup.userId,
-            type: "lead_feedback_reminder",
-            title: "Corretor não registrou feedback",
-            message: `${tenantEscalated} lead(s) com feedback pendente acima do limite de tentativas. Verifique a operação.`,
-            pushBody: `${tenantEscalated} lead(s) precisam de atenção — feedback pendente há mais de ${maxAttempts} períodos.`,
-            url: "/minha-fila",
-            tag: "feedback-escalated",
-          }).catch(() => { /* non-blocking */ }),
-        ),
-      );
-      totalEscalated += tenantEscalated;
+      await Promise.allSettled(directors.map((director) => publishNotification({
+        capability: "lead_feedback_reminder",
+        tenantId: tenant.id,
+        recipientUserId: director.userId,
+        type: "lead_feedback_reminder",
+        title: "Corretor não registrou feedback",
+        message: `${newEscalations} lead(s) com feedback pendente acima do limite de tentativas. Verifique a operação.`,
+        pushBody: `${newEscalations} lead(s) precisam de atenção — feedback pendente há mais de ${maxAttempts} períodos.`,
+        url: "/minha-fila",
+        tag: "feedback-escalated",
+        idempotencyKey: escalationSummaryKey(tenant.id, director.userId, now),
+      }).catch(() => false)));
     }
   }
 
-  return { reminders: totalReminders, tenants: tenants.length, skipped: totalSkipped, escalated: totalEscalated };
+  return result;
 }
