@@ -4,8 +4,7 @@
  * Dev-only: /relacionamento Lite na moldura real, com dados de exemplo. As ações da jornada aqui só respondem "ok"
  * no navegador (nada vai ao servidor); a página real passa as Server Actions de verdade.
  */
-import { DashboardHeader } from "@/components/dashboard-header";
-import litePage from "@/components/lite/page/lite-page.module.css";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import type { DirectorJourneyActions } from "@/features/journey/components/director/director-journey-panel";
 import { journeyDataFixture, relationshipHistoryFixture, relationshipOptionsFixture } from "@/features/relationship/components/director-lite/fixtures";
 import { RelationshipJourneyLite } from "@/features/relationship/components/director-lite/relationship-journey-lite";
@@ -21,8 +20,7 @@ const fixtureActions: DirectorJourneyActions = {
 export function RelacionamentoShellScreen() {
   return (
     <>
-      <DashboardHeader breadcrumb="Relacionamento" title="Central de relacionamento" />
-      <main className={litePage.stack}>
+      <ComercialPage title="Central de relacionamento" summary="12 mensagens enviadas">
         <RelationshipJourneyLite
           relationshipEnabled
           journeyEnabled
@@ -32,7 +30,7 @@ export function RelacionamentoShellScreen() {
           actions={fixtureActions}
           today="2026-10-24"
         />
-      </main>
+      </ComercialPage>
     </>
   );
 }

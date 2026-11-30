@@ -1,4 +1,5 @@
 import { DashboardHeader } from "@/components/dashboard-header";
+import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import Link from "next/link";
 import { canSend, getAudienceOptions } from "@/features/relationship/audience";
 import { BrokerMural } from "@/features/relationship/components/broker-mural";
@@ -18,7 +19,6 @@ import { createCampaign, pauseCampaign } from "@/features/journey/campaign-actio
 import { updateRule, restoreRules, reverseEvent } from "@/features/journey/director-actions";
 import { RelationshipJourneyLite } from "@/features/relationship/components/director-lite/relationship-journey-lite";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
-import litePage from "@/components/lite/page/lite-page.module.css";
 import { getHomeAnnouncement, todayInSaoPaulo } from "@/features/home-announcement/service";
 
 export const dynamic = "force-dynamic";
@@ -47,9 +47,7 @@ export default async function RelationshipPage({ searchParams }: { searchParams:
     if (await isDirectorLitePageOnServer(context, "/relacionamento")) {
       const summary = enabled ? `${historyItems.length.toLocaleString("pt-BR")} ${historyItems.length === 1 ? "mensagem enviada" : "mensagens enviadas"}` : undefined;
       return (
-        <>
-          <DashboardHeader breadcrumb="Relacionamento" title="Central de relacionamento" summary={summary} />
-          <main className={litePage.stack}>
+        <ComercialPage title="Central de relacionamento" summary={summary}>
             <RelationshipJourneyLite
               relationshipEnabled={enabled}
               journeyEnabled={journeyEnabled}
@@ -60,8 +58,7 @@ export default async function RelationshipPage({ searchParams }: { searchParams:
               today={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}
               announcement={announcement}
             />
-          </main>
-        </>
+        </ComercialPage>
       );
     }
     return (
