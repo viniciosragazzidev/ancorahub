@@ -3,7 +3,8 @@
 /**
  * "WhatsApp do plantão de hoje" (30/11/2026), no Painel e no topo da página do plantão. 1:1 com o artifact
  * https://claude.ai/artifact/BKcPK7ja51cQ7WUoErx7F8: escalados de hoje, conectados, sem WhatsApp (com o motivo) e
- * "Avisar para conectar", que avisa todos os sem WhatsApp de uma vez (no app e push; janela de 15 min).
+ * "Avisar para conectar", que avisa todos os sem WhatsApp de uma vez (no app com push e no WhatsApp da empresa;
+ * janela de 15 min).
  */
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +18,7 @@ import { ChevronButton, IconTile, RowChevron } from "@/components/lite/vivo";
 
 import { avisarPlantonistasSemWhatsappAction, tentarReconectarAction } from "../actions";
 import type { PlantonistaWhatsApp, WhatsAppDoPlantao } from "../plantao-hoje";
+import { canalDoAviso } from "../aviso-whatsapp";
 import { frasesDaReconexao, precisaDoCorretor, saiuDaLista, type ResultadoReconexao } from "../reconectar";
 import type { SituacaoWhatsApp } from "../situacao";
 
@@ -106,7 +108,7 @@ function Linha({ linha, nota, reconectar, onAvisar }: {
   );
 }
 
-type Resultado = { avisados: number; jaAvisados: number; em: string };
+type Resultado = { avisados: number; jaAvisados: number; em: string; resumo: string };
 
 export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: {
   data: WhatsAppDoPlantao;
@@ -249,7 +251,7 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
             <p className={s.done} role="status">
               <Check aria-hidden="true" />
               {resultado.avisados
-                ? `Aviso enviado para ${n(resultado.avisados)} ${resultado.avisados === 1 ? "corretor" : "corretores"} às ${resultado.em}.${resultado.jaAvisados ? ` ${n(resultado.jaAvisados)} já tinham sido avisados há pouco.` : ""} Um novo aviso libera em 15 min.`
+                ? `${resultado.resumo} Às ${resultado.em}. Um novo aviso libera em 15 min.`
                 : `Todos já tinham sido avisados há menos de 15 minutos. Um novo aviso libera depois disso.`}
             </p>
           ) : null}
@@ -263,7 +265,7 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
         <div className={`arc-venancor ${s.scrim}`} data-skin="diretor" onClick={(event) => { if (event.target === event.currentTarget) setConfirmando(false); }}>
           <div role="alertdialog" aria-modal="true" aria-labelledby="avisar-titulo" aria-describedby="avisar-texto" className={s.dialog}>
             <h3 id="avisar-titulo">Avisar {n(sem.length)} {sem.length === 1 ? "corretor" : "corretores"}?</h3>
-            <p id="avisar-texto">{sem.length === 1 ? "Ele recebe" : "Eles recebem"} um aviso no app e no celular pedindo para conectar o WhatsApp agora. Quem já foi avisado nos últimos 15 minutos não recebe de novo.</p>
+            <p id="avisar-texto">{sem.length === 1 ? "Ele recebe" : "Eles recebem"} o pedido para conectar o WhatsApp agora {data.numeroEmpresa === undefined ? "pelo app e pelo WhatsApp da empresa." : canalDoAviso(data.numeroEmpresa)} Quem já foi avisado nos últimos 15 minutos não recebe de novo.</p>
             <div className={s.chips}>{sem.map((linha) => <span key={linha.corretorId} className={s.chip}>{linha.nome}</span>)}</div>
             <div className={s.actions}>
               <button type="button" className={`${s.btn} ${s.quiet}`} onClick={() => setConfirmando(false)}>Cancelar</button>
@@ -277,7 +279,7 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
                 onAction={async () => {
                   const resposta = await avisarPlantonistasSemWhatsappAction({ scheduleId });
                   if (!resposta.success) return { ok: false, message: resposta.error };
-                  setResultado({ avisados: resposta.avisados, jaAvisados: resposta.jaAvisados, em: new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date()) });
+                  setResultado({ avisados: resposta.avisados, jaAvisados: resposta.jaAvisados, resumo: resposta.resumo, em: new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date()) });
                   return { ok: true };
                 }}
                 onDone={() => window.setTimeout(() => setConfirmando(false), 900)}

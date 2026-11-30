@@ -33,17 +33,18 @@ describe("avisarPlantonistasSemWhatsappAction", () => {
 
   it("refaz a lista no servidor e avisa todos os sem WhatsApp, só do plantão pedido", async () => {
     getDutyWhatsAppToday.mockResolvedValue({ data: "2026-11-30", total: 3, conectados: [], semWhatsApp: sem });
-    enviarPedidosDeReconexao.mockResolvedValue({ ok: true, avisados: ["b1", "b2"], jaAvisados: [] });
+    enviarPedidosDeReconexao.mockResolvedValue({ ok: true, avisados: ["b1", "b2"], jaAvisados: [], canais: { b1: "enviado", b2: "sem_telefone" }, numeroEmpresa: { final: "4925", conectado: true } });
     const resultado = await avisarPlantonistasSemWhatsappAction({ scheduleId: "s1" });
     expect(getDutyWhatsAppToday).toHaveBeenCalledWith(expect.anything(), { scheduleId: "s1" });
     expect(enviarPedidosDeReconexao.mock.calls[0][0].pedidos.map((pedido: { corretorId: string }) => pedido.corretorId)).toEqual(["b1", "b2"]);
-    expect(resultado).toEqual({ success: true, avisados: 2, jaAvisados: 0, nomes: ["Ana", "Bruno"] });
+    expect(enviarPedidosDeReconexao.mock.calls[0][0]).toMatchObject({ requestedBy: "u1", pedidos: [{ nome: "Ana" }, { nome: "Bruno" }] });
+    expect(resultado).toEqual({ success: true, avisados: 2, jaAvisados: 0, nomes: ["Ana", "Bruno"], resumo: "Avisados 2: 1 pelo WhatsApp e pelo app, 1 só pelo app (sem telefone)." });
   });
 
   it("dentro da janela de 15 minutos conta como já avisado", async () => {
     getDutyWhatsAppToday.mockResolvedValue({ data: "2026-11-30", total: 2, conectados: [], semWhatsApp: sem });
-    enviarPedidosDeReconexao.mockResolvedValue({ ok: true, avisados: [], jaAvisados: ["b1", "b2"] });
-    expect(await avisarPlantonistasSemWhatsappAction()).toEqual({ success: true, avisados: 0, jaAvisados: 2, nomes: [] });
+    enviarPedidosDeReconexao.mockResolvedValue({ ok: true, avisados: [], jaAvisados: ["b1", "b2"], canais: {}, numeroEmpresa: null });
+    expect(await avisarPlantonistasSemWhatsappAction()).toEqual({ success: true, avisados: 0, jaAvisados: 2, nomes: [], resumo: "2 já tinham sido avisados há pouco." });
   });
 
   it("papel fora do escopo não avisa", async () => {
@@ -62,7 +63,7 @@ describe("avisarPlantonistasSemWhatsappAction", () => {
 
   it("sem ninguém desconectado, não dispara", async () => {
     getDutyWhatsAppToday.mockResolvedValue({ data: "2026-11-30", total: 2, conectados: sem, semWhatsApp: [] });
-    expect(await avisarPlantonistasSemWhatsappAction()).toEqual({ success: true, avisados: 0, jaAvisados: 0, nomes: [] });
+    expect(await avisarPlantonistasSemWhatsappAction()).toEqual({ success: true, avisados: 0, jaAvisados: 0, nomes: [], resumo: "Ninguém para avisar." });
     expect(enviarPedidosDeReconexao).not.toHaveBeenCalled();
   });
 });

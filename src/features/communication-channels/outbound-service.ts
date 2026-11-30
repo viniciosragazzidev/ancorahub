@@ -993,7 +993,8 @@ export async function enqueuePostSaleTestWahaMessage(input: {
   return { id: inserted?.id ?? id, status: "queued" as WhatsAppOutboundStatus, duplicate: !inserted };
 }
 
-function textBaseUrl() {
+/** Endereço público do CRM, o mesmo dos links dos avisos da equipe. */
+export function textBaseUrl() {
   return process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim() || "https://crm.ancorasaude.cloud";
 }
 

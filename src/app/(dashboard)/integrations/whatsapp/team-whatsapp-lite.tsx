@@ -25,7 +25,7 @@ import { MessageCircle, TriangleAlert, QrCode, UserRound } from "lucide-react";
 import { useRefresher } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
 
 export type TeamWhatsAppServices = {
-  pedirReconexao: (corretorId: string) => Promise<{ success: true } | { success: false; error: string }>;
+  pedirReconexao: (corretorId: string) => Promise<{ success: true; resumo?: string } | { success: false; error: string }>;
   /** "Tentar reconectar" (30/11/2026): start no servidor do WhatsApp para quem caiu. */
   tentarReconectar?: (corretorIds: string[]) => Promise<ReconexaoResultado>;
 };
@@ -54,6 +54,7 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
   const pedir = async (linha: LinhaWhatsAppEquipe) => {
     const result = await services.pedirReconexao(linha.corretorId);
     if (!result.success) throw new Error(result.error);
+    return result.resumo ?? null;
   };
 
   const router = useRefresher();
@@ -83,8 +84,8 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
   const pedirPeloMenu = async (linha: LinhaWhatsAppEquipe) => {
     notice.tap();
     try {
-      await pedir(linha);
-      notice.succeed(`Aviso enviado para ${linha.nome}.`);
+      const resumo = await pedir(linha);
+      notice.succeed(resumo ? `${linha.nome}: ${resumo}` : `Aviso enviado para ${linha.nome}.`);
     } catch (error) {
       notice.fail(error, { fallback: "Não deu para mandar o aviso agora.", retry: () => void pedirPeloMenu(linha) });
     }
@@ -191,7 +192,7 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
               ) : null}
               {notaGaveta && notaGaveta.id === open.corretorId ? <p className={styles.drawerText} role="status">{notaGaveta.texto}</p> : null}
               {semWhatsApp(open) ? (
-                <LiteActionButton key={open.corretorId} tone="secondary" busyLabel="Enviando…" doneLabel="Aviso enviado" errorFallback="Não deu para mandar o aviso agora." onAction={() => pedir(open)}>
+                <LiteActionButton key={open.corretorId} tone="secondary" busyLabel="Enviando…" doneLabel="Aviso enviado" errorFallback="Não deu para mandar o aviso agora." onAction={async () => { await pedir(open); }}>
                   Pedir para reconectar
                 </LiteActionButton>
               ) : null}

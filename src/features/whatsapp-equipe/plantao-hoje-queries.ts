@@ -7,6 +7,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
 import { plantonistasDeHoje, resumirWhatsAppDoPlantao, type ConexaoDoCorretor, type WhatsAppDoPlantao } from "./plantao-hoje";
+import { numeroEmpresaDoAviso } from "./reconexao";
 import { escopoCorretores } from "./queries";
 import { classificarSituacao } from "./situacao";
 
@@ -92,5 +93,5 @@ export async function getDutyWhatsAppToday(context: TenantContext, options: { sc
       }
     }
   }
-  return resumirWhatsAppDoPlantao(hoje, plantonistas, conexoes);
+  return { ...resumirWhatsAppDoPlantao(hoje, plantonistas, conexoes), numeroEmpresa: await numeroEmpresaDoAviso(context.tenantId) };
 }

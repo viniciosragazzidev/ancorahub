@@ -6,6 +6,7 @@
 import { filterPausedDutyAssignmentsBeforeResolution, selectEffectiveDutyAssignments } from "@/features/lead-distribution/dated-duty-roster";
 import { getDutyWindowOnDate } from "@/features/lead-distribution/duty-presence-domain";
 
+import type { NumeroEmpresaAviso } from "./aviso-whatsapp";
 import { classificarSituacao, ordenarLinhas, type ConexaoSalva, type SituacaoWhatsApp } from "./situacao";
 
 export type EscalaHojeLinha = {
@@ -62,6 +63,8 @@ export type WhatsAppDoPlantao = {
   conectados: PlantonistaWhatsApp[];
   /** Caiu, esperando o QR ou nunca conectou; quem caiu primeiro. */
   semWhatsApp: PlantonistaWhatsApp[];
+  /** O WhatsApp da empresa, por onde o "Avisar para conectar" também sai (30/11/2026). Ausente: não consultado. */
+  numeroEmpresa?: NumeroEmpresaAviso;
 };
 
 export type ConexaoDoCorretor = NonNullable<ConexaoSalva> & { updatedAt: Date | string | null };
