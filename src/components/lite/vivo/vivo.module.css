@@ -267,6 +267,8 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
 .coverBand { height: 112px; background: radial-gradient(55% 130% at 90% 0%, var(--cat-pink-soft), transparent 70%), linear-gradient(115deg, var(--cat-violet-soft) 0%, var(--cat-blue-soft) 52%, var(--cat-teal-soft) 100%); }
 .coverBody { display: flex; align-items: flex-start; gap: 20px; padding: 0 24px 20px; min-width: 0; }
 .coverAvatar { width: 88px; height: 88px; flex: none; margin-top: -44px; border-radius: 9999px; background: var(--surface-muted); border: 4px solid var(--surface, #fff); display: grid; place-items: center; font-size: 28px; font-weight: 500; color: var(--text-secondary); }
+.coverAvatar { overflow: hidden; }
+.coverAvatar > img { width: 100%; height: 100%; object-fit: cover; }
 .coverId { flex: 1; min-width: 0; padding-top: 14px; }
 .coverId h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
 .coverLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; color: var(--text-muted); }
@@ -298,6 +300,7 @@ a.chev.chevQuiet:hover { color: var(--foreground); }
   .coverActions { padding-top: 0; width: 100%; flex-wrap: nowrap; }
   .coverActions > * { flex: 1; }
   .coverFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px; }
+  .coverFactDesk { display: none; }
   .coverFact { padding: 12px 14px; }
   .coverFactValue { font-size: 14px; }
 }

@@ -16,6 +16,7 @@ import {
   ValidadorShellScreen,
   WebhookShellScreen,
 } from "./onda78-screens";
+import { EquipeDetalheShellScreen } from "./equipe-detalhe-screen";
 
 export const ONDA78_SCREENS: Record<string, { path: string; render: () => ReactNode }> = {
   campanhas: { path: "/marketing/campanhas", render: () => <CampanhasShellScreen /> },
@@ -32,4 +33,6 @@ export const ONDA78_SCREENS: Record<string, { path: string; render: () => ReactN
   "boas-vindas": { path: "/welcome", render: () => <BoasVindasShellScreen /> },
   gestao: { path: "/gestao", render: () => <GestaoShellScreen /> },
   "gestao-equipe": { path: "/gestao/equipes/sup-ana", render: () => <GestaoEquipeShellScreen /> },
+  "equipe-detalhe": { path: "/equipe/equipes/sup-rafael", render: () => <EquipeDetalheShellScreen /> },
+  "equipe-detalhe-empresa": { path: "/equipe/equipes/sup-rafael", render: () => <EquipeDetalheShellScreen tab="empresa" /> },
 };

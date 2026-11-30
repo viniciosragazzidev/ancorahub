@@ -623,7 +623,7 @@ export function ResizeHandle({ value, min, max, onChange, onCommit, label, class
 // Cópia 1:1 do artifact "Equipe vivo" (https://claude.ai/artifact/FJB7SAJ5mMCQVsoa37K19P). O degradê da capa é um dos
 // dois lugares liberados (regra de 29/11/2026): só os tons suaves da paleta (--cat-*-soft), nunca arco-íris forte.
 
-export type CoverFact = { label: string; value: ReactNode; detail?: ReactNode };
+export type CoverFact = { label: string; value: ReactNode; detail?: ReactNode; /** Some no celular (o dado já aparece na linha da capa). */ hideOnPhone?: boolean };
 
 /** Selo neutro da linha da capa (função, unidade). */
 export function CoverChip({ children }: { children: ReactNode }) {
@@ -634,13 +634,13 @@ export function CoverChip({ children }: { children: ReactNode }) {
  * Capa do perfil do membro: faixa em degradê suave, avatar sobreposto (iniciais), nome, linha de selos, ações à
  * direita e os fatos em tiles (até 4 por linha; 2 no celular). Sem dado, o fato nem entra: quem chama decide.
  */
-export function ProfileCover({ name, line, actions, facts }: { name: string; line?: ReactNode; actions?: ReactNode; facts?: readonly CoverFact[] }) {
+export function ProfileCover({ name, line, actions, facts, avatar }: { name: string; line?: ReactNode; actions?: ReactNode; facts?: readonly CoverFact[]; /** No lugar das iniciais (o logo da equipe, 30/11/2026). */ avatar?: ReactNode }) {
   const shown = facts ?? [];
   return (
     <section className={s.cover} aria-label={name}>
       <div className={s.coverBand} aria-hidden="true" />
       <div className={s.coverBody}>
-        <span className={s.coverAvatar} aria-hidden="true">{initialsOf(name)}</span>
+        <span className={s.coverAvatar} aria-hidden="true">{avatar ?? initialsOf(name)}</span>
         <div className={s.coverId}>
           <h1>{name}</h1>
           {line ? <div className={s.coverLine}>{line}</div> : null}
@@ -650,7 +650,7 @@ export function ProfileCover({ name, line, actions, facts }: { name: string; lin
       {shown.length ? (
         <div className={s.coverFacts} style={{ ["--cover-cols" as string]: Math.min(4, shown.length) }}>
           {shown.map((fact) => (
-            <div key={fact.label} className={s.coverFact}>
+            <div key={fact.label} className={cx(s.coverFact, fact.hideOnPhone && s.coverFactDesk)}>
               <span className={s.coverFactLabel}>{fact.label}</span>
               <span className={s.coverFactValue}>{fact.value}</span>
               {fact.detail ? <span className={s.coverFactDetail}>{fact.detail}</span> : null}

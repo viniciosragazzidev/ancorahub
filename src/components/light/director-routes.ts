@@ -37,6 +37,8 @@ const ROUTES: readonly RouteRule[] = [
   detailSegment(/^\/vendas\/(?!dashboard$|automatizada$)[^/]+$/, "Venda", "/vendas"),
   detailSegment(/^\/equipe\/(?!cargos$|convidar$|recuperacoes$|desempenho$|plantao$|repassar$|transferencia$|minha$|dashboard$)[^/]+$/, "Perfil do corretor", "/equipe"),
   detail(/^\/gestao\/equipes\/[^/]+$/, "Equipe", () => "/gestao"),
+  // Página de uma equipe (30/11/2026): no celular, o voltar da barra leva à lista de equipes.
+  detail(/^\/equipe\/equipes\/[^/]+$/, "Equipe", () => "/equipe?visao=equipes"),
   detail(/^\/unidades\/[^/]+$/, "Unidade", () => "/equipe?visao=unidades"),
   detail(/^\/marketing\/campanhas\/[^/]+$/, "Campanha", () => "/marketing/campanhas"),
   detail(/^\/relatorios\/drill\/[^/]+$/, "Detalhe do relatório", () => "/relatorios"),
