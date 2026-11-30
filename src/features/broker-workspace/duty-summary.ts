@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, gt, isNotNull, lt, lte, or, sql, isNull } from "drizzle-orm";
 
-import { effectiveAttendanceMode, getDutyWindowOnDate } from "@/features/lead-distribution/duty-presence-domain";
+import { effectiveAttendanceMode, getDutyWindowOnDate, SELF_CONFIRM_OPENS_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
 import { getSaoPauloDateKey, resolveEffectiveDutyAssignments } from "@/features/lead-distribution/dated-duty-roster";
 import { getDatabase, schema } from "@/shared/db";
 import { loadDutyPhotoRules, type DutyPhotoRules } from "@/features/lead-distribution/duty-photo-setting";
@@ -60,8 +60,8 @@ export async function loadBrokerDutyRows(input: { tenantId: string; brokerId: st
       .leftJoin(schema.dutyPresenceConfirmations, and(
         eq(schema.dutyPresenceConfirmations.assignmentId, schema.dutyRosterAssignments.id),
         eq(schema.dutyPresenceConfirmations.tenantId, tenantId),
-        // Includes the shift starting within 30 min (it can already be confirmed).
-        lte(schema.dutyPresenceConfirmations.shiftStartsAt, new Date(now.getTime() + 30 * 60_000)),
+        // Includes the shift starting within SELF_CONFIRM_OPENS_MINUTES (it can already be confirmed).
+        lte(schema.dutyPresenceConfirmations.shiftStartsAt, new Date(now.getTime() + SELF_CONFIRM_OPENS_MINUTES * 60_000)),
         gt(schema.dutyPresenceConfirmations.shiftEndsAt, now),
       ))
       .where(and(
@@ -185,10 +185,10 @@ export function buildDutySummary(input: {
         : occurrence.row.attendanceMode === "presencial" || input.presenceRequired
           ? "pending" as const
           : "not_required" as const;
-    // To confirm: a shift in progress, or one starting within 30 minutes. With two
+    // To confirm: a shift in progress, or one starting within SELF_CONFIRM_OPENS_MINUTES. With two
     // at once (PME online + Presencial), the one still waiting for confirmation
     // comes first: asking the already confirmed PME hid the Presencial photo.
-    const startingSoon = allOccurrences.filter((occurrence) => occurrence.startsAt > input.now && occurrence.startsAt.getTime() - input.now.getTime() <= 30 * 60_000)
+    const startingSoon = allOccurrences.filter((occurrence) => occurrence.startsAt > input.now && occurrence.startsAt.getTime() - input.now.getTime() <= SELF_CONFIRM_OPENS_MINUTES * 60_000)
       .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
     const presenceCandidates = [...activeOccurrences, ...startingSoon];
     const presences = presenceCandidates

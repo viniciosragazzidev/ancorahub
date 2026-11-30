@@ -9,7 +9,7 @@ import { selectEffectiveDutyAssignments } from "./dated-duty-roster";
 import { loadDutyPhotoRules } from "./duty-photo-setting";
 import { exclusiveScheduleIdsForManager } from "./manager-unit-scope-server";
 import { getSystemSetting } from "@/features/system-settings/queries";
-import { dutyLeadsCutSettingKey, dutyLeadsSinceStart, parseDutyLeadsCut, effectiveAttendanceMode, getDutyOccurrenceLeadWindow, getDutyWindowOnDate, getRelevantDutyWindow, presenceOccurrenceKey, resolveDutyLeadWindowBounds, type DutyLeadsSinceOption } from "./duty-presence-domain";
+import { dutyLeadsCutSettingKey, dutyLeadsSinceStart, parseDutyLeadsCut, effectiveAttendanceMode, getDutyOccurrenceLeadWindow, getDutyWindowOnDate, getRelevantDutyWindow, SELF_CONFIRM_OPENS_MINUTES, presenceOccurrenceKey, resolveDutyLeadWindowBounds, type DutyLeadsSinceOption } from "./duty-presence-domain";
 import { getSaoPauloDateKey } from "./dated-duty-roster";
 import { firstValidShift } from "./monthly-duty-plan";
 import { normalizeOfferPacing } from "./offer-pacing";
@@ -545,8 +545,8 @@ export async function getDutyScheduleProfile(context: TenantContext, scheduleId:
       const absent = presence?.status === "absent";
       // Presencial starts paused (2026-10-12): paused until the photo of the place (or the manager) releases the broker.
       const onSitePending = confirmMode === "presencial" && Boolean(occurrence) && (!presence || presence.status !== "confirmed" || !presence.confirmedBy);
-      // The manager can release from 30 minutes before the start (same window as the broker's own confirmation).
-      const onSiteReleaseOpen = onSitePending && Boolean(occurrence && occurrence.startsAt <= new Date(now.getTime() + 30 * 60_000));
+      // The manager can release from the same moment the broker can confirm (SELF_CONFIRM_OPENS_MINUTES before the start).
+      const onSiteReleaseOpen = onSitePending && Boolean(occurrence && occurrence.startsAt <= new Date(now.getTime() + SELF_CONFIRM_OPENS_MINUTES * 60_000));
       const liveStatus = combineLiveStatusAcrossQueues((statusQueues.length ? statusQueues : [null]).map((queue) => classifyBrokerLiveOfferStatus({
         paused: Boolean(entry.pausedAt) || onSitePending,
         blockedReason,

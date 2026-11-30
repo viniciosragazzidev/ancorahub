@@ -4,11 +4,52 @@ export type DutyWindow = {
   endsAt: Date;
 };
 
-/** The broker may confirm starting 30 minutes before the shift. */
-export const SELF_CONFIRM_OPENS_MINUTES = 30;
+/**
+ * O corretor pode confirmar a partir de 1 hora antes do plantão (29/11/2026: antes era 30 min). É também quando sai o
+ * primeiro convite pelo WhatsApp: o link só funciona com a confirmação aberta.
+ */
+export const SELF_CONFIRM_OPENS_MINUTES = 60;
+/** O plantão extra da noite manda o link quando começa e a confirmação abre 30 min antes dele: não mudou em 29/11/2026. */
+export const EXTRA_SHIFT_CONFIRM_OPENS_MINUTES = 30;
+/** Segundo convite (29/11/2026): 30 min antes, só para quem ainda não confirmou. */
+export const DUTY_PRESENCE_SECOND_INVITE_MINUTES = 30;
+/** Entre o primeiro e o segundo convite passa pelo menos isto (quem entrou na escala em cima da hora não recebe dois seguidos). */
+export const DUTY_PRESENCE_INVITE_MIN_GAP_MINUTES = 15;
+
+/**
+ * O segundo convite sai quando faltam 30 min ou menos para o início (e antes do início), a confirmação ainda está
+ * pendente, o corretor não mandou a foto do presencial e o primeiro convite já tem pelo menos 15 min.
+ */
+export function isSecondDutyPresenceInviteDue(input: {
+  startsAt: Date;
+  now: Date;
+  status: string;
+  photoStorageKey?: string | null;
+  firstInviteAt: Date | null;
+}) {
+  if (input.status !== "pending" || input.photoStorageKey || !input.firstInviteAt) return false;
+  const untilStart = input.startsAt.getTime() - input.now.getTime();
+  if (untilStart <= 0 || untilStart > DUTY_PRESENCE_SECOND_INVITE_MINUTES * 60_000) return false;
+  return input.now.getTime() - input.firstInviteAt.getTime() >= DUTY_PRESENCE_INVITE_MIN_GAP_MINUTES * 60_000;
+}
 /** Tolerância para confirmar depois do início (06/11: de 20 min para 1 hora, pedido do Vinicios). */
 export const SELF_CONFIRM_TOLERANCE_MINUTES = 60;
 export const SELF_CONFIRM_LATE_MESSAGE = "Seu plantão já passou do tempo de tolerância (1 hora após o início). Entre em contato com seu supervisor para ser liberado.";
+
+/** Decide, sem enviar nada, o que o botão "Convite para todos" faria agora. */
+export function summarizeDutyInviteTargets(targets: readonly { phone: string | null; confirmation: { status: string; photoStorageKey: string | null } | null }[]) {
+  let confirmed = 0;
+  let absent = 0;
+  let noPhone = 0;
+  let toSend = 0;
+  for (const target of targets) {
+    if (target.confirmation?.status === "absent") absent += 1;
+    else if (target.confirmation?.status === "confirmed" || target.confirmation?.photoStorageKey) confirmed += 1;
+    else if (!target.phone) noPhone += 1;
+    else toSend += 1;
+  }
+  return { total: targets.length, toSend, confirmed, absent, noPhone };
+}
 
 export type SelfDutyConfirmationWindowState = "not_open" | "available" | "late" | "ended";
 
@@ -231,8 +272,8 @@ export function listCompletedDutyWindows(input: WeeklyWindowInput & { validFrom:
   return completed;
 }
 
-/** Returns this week's matching shift if it is within its 30-minute reminder window or active. */
-export function getRelevantDutyWindow(input: WeeklyWindowInput, now: Date, leadMinutes = 30): DutyWindow | null {
+/** Returns this week's matching shift if it is within its reminder window (1 hour before, desde 29/11/2026) or active. */
+export function getRelevantDutyWindow(input: WeeklyWindowInput, now: Date, leadMinutes = SELF_CONFIRM_OPENS_MINUTES): DutyWindow | null {
   if (!Number.isInteger(input.dayOfWeek) || input.dayOfWeek < 0 || input.dayOfWeek > 6) return null;
   const localNow = zonedParts(now, input.timezone);
   const today = dateKey(localNow.year, localNow.month, localNow.day);
@@ -599,7 +640,7 @@ export function isExtraShiftRecord(input: { shiftEndsAt: Date; assignmentStartsA
 
 /** O extra não tem tolerância nem foto: dá para confirmar do início da janela até o plantão normal começar. */
 export function getExtraShiftConfirmationWindowState(input: { startsAt: Date; endsAt: Date; now: Date }): SelfDutyConfirmationWindowState {
-  if (input.now.getTime() < input.startsAt.getTime() - SELF_CONFIRM_OPENS_MINUTES * 60_000) return "not_open";
+  if (input.now.getTime() < input.startsAt.getTime() - EXTRA_SHIFT_CONFIRM_OPENS_MINUTES * 60_000) return "not_open";
   if (input.now >= input.endsAt) return "ended";
   return "available";
 }

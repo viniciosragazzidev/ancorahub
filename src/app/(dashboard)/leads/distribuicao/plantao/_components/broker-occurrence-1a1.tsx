@@ -298,7 +298,7 @@ export function BrokerOccurrence1a1(props: BrokerOccurrence1a1Props) {
             triggerLabel="Mais ações"
             trigger={<DotsIcon />}
             items={[
-              props.presenceEnabled && !presencial && !absent ? { label: "Reenviar convite de presença", onSelect: invite, disabled: busy !== null } : null,
+              props.presenceEnabled && !absent ? { label: "Reenviar convite de presença", onSelect: invite, disabled: busy !== null } : null,
               props.canSetAttendanceMode && props.scheduleAttendanceMode === "presencial" && !absent ? { label: onlineOverride ? "Voltar a presencial" : "Trocar para online neste plantão", onSelect: () => setConfirm("mode"), disabled: busy !== null } : null,
               { label: absent ? "Desfazer falta" : "Marcar falta", danger: !absent, onSelect: () => setConfirm("absence"), disabled: busy !== null },
               phone ? { label: "Ligar", onSelect: () => window.location.assign(`tel:${phone.replace(/\D/g, "")}`) } : null,

@@ -5,7 +5,7 @@ import { and, eq, gt, inArray, isNull, lte, lt, ne, or, sql } from "drizzle-orm"
 import { getFeatureFlag, FEATURE_FLAGS } from "@/features/system-settings/queries";
 import { enqueueMetaTemplateMessage, processMetaOutboundBatch } from "@/features/communication-channels/outbound-service";
 import { getDatabase, schema } from "@/shared/db";
-import { DEFAULT_EXTRA_SHIFT_STARTS_AT, effectiveAttendanceMode, extendedShiftHourLabel, extraShiftWindow, findDutyOccurrenceConfirmation, formatDutyPresenceHourLabel, getRelevantDutyWindow, getSelfDutyConfirmationWindowState, isConfirmationForActiveOccurrence, isDutyBrokerEligible, isDutyWindowActive, type DutyWindow } from "./duty-presence-domain";
+import { DEFAULT_EXTRA_SHIFT_STARTS_AT, effectiveAttendanceMode, extendedShiftHourLabel, extraShiftWindow, findDutyOccurrenceConfirmation, formatDutyPresenceHourLabel, getRelevantDutyWindow, getSelfDutyConfirmationWindowState, isConfirmationForActiveOccurrence, isDutyBrokerEligible, isDutyWindowActive, isSecondDutyPresenceInviteDue, SELF_CONFIRM_OPENS_MINUTES, summarizeDutyInviteTargets, type DutyWindow } from "./duty-presence-domain";
 import { getPublishedDutyScheduleIds, getSaoPauloDateKey, selectEffectiveDutyAssignments } from "./dated-duty-roster";
 import { saveOwnDutyPresenceAnswer, type SelfDutyPresenceAnswer } from "./duty-presence-self-confirm";
 import { loadDutyPhotoRule, loadDutyPhotoRules } from "./duty-photo-setting";
@@ -119,7 +119,7 @@ export async function getPresenceConfirmedAssignmentIds(input: Parameters<typeof
 
 /** Creates idempotent occurrence records and sends the approved Meta template before each shift. */
 export async function processDutyPresenceReminders(now = new Date()) {
-  if (!(await isDutyPresenceConfirmationEnabled())) return { enabled: false, considered: 0, queued: 0, failed: 0, expired: 0 };
+  if (!(await isDutyPresenceConfirmationEnabled())) return { enabled: false, considered: 0, queued: 0, secondQueued: 0, failed: 0, expired: 0 };
   const db = getDatabase();
   const expiredRows = await db.update(schema.dutyPresenceConfirmations)
     .set({ status: "expired", updatedAt: now })
@@ -140,7 +140,7 @@ export async function processDutyPresenceReminders(now = new Date()) {
   }).from(schema.unitDutySchedules)
     .innerJoin(schema.tenants, eq(schema.tenants.id, schema.unitDutySchedules.tenantId))
     .where(and(eq(schema.unitDutySchedules.status, "active"), eq(schema.tenants.status, "active"), lte(schema.unitDutySchedules.validFrom, now), or(isNull(schema.unitDutySchedules.validUntil), gt(schema.unitDutySchedules.validUntil, now))));
-  if (!schedules.length) return { enabled: true, considered: 0, queued: 0, failed: 0, expired: expiredRows.length };
+  if (!schedules.length) return { enabled: true, considered: 0, queued: 0, secondQueued: 0, failed: 0, expired: expiredRows.length };
 
   const assignments = await db.select({
     id: schema.dutyRosterAssignments.id,
@@ -184,6 +184,7 @@ export async function processDutyPresenceReminders(now = new Date()) {
   };
   let considered = 0;
   let queued = 0;
+  let secondQueued = 0;
   let failed = 0;
   const extraShift = await getOvernightExtraShiftSettings();
   type Assignment = (typeof assignments)[number];
@@ -191,6 +192,37 @@ export async function processDutyPresenceReminders(now = new Date()) {
   const isEffectiveOn = async (assignment: Assignment, shiftDay: string) => {
     const group = sameBrokerRows.get(`${assignment.tenantId}|${assignment.scheduleId}|${assignment.brokerId}`) ?? [assignment];
     return selectEffectiveDutyAssignments(group, shiftDay, await publishedFor(assignment.tenantId, shiftDay)).some((row) => row.id === assignment.id);
+  };
+
+  /**
+   * 2º convite (29/11/2026): 30 min antes do início, só para quem ainda não confirmou (nem mandou a foto do presencial).
+   * Mesma mensagem do primeiro, chave própria no outbox: sai uma vez por ocorrência, mesmo com o varrimento a cada 2 min.
+   */
+  const remindSecond = async (
+    assignment: Assignment,
+    record: { id: string; status: string; updatedAt: Date; photoStorageKey: string | null },
+    window: DutyWindow,
+    hourLabel: string,
+  ) => {
+    if (!isSecondDutyPresenceInviteDue({ startsAt: window.startsAt, now, status: record.status, photoStorageKey: record.photoStorageKey, firstInviteAt: record.updatedAt })) return;
+    if (!assignment.phone) return;
+    try {
+      const delivery = await enqueueMetaTemplateMessage({
+        tenantId: assignment.tenantId,
+        recipientType: "user",
+        recipientId: assignment.brokerId,
+        destinationPhone: assignment.phone,
+        purpose: "dutyPresenceConfirmation",
+        variables: [assignment.brokerName, hourLabel, record.id],
+        requestedBy: null,
+        idempotencyKey: `duty-presence-30:${record.id}`,
+      });
+      if (delivery.duplicate) return;
+      if (["failed", "cancelled", "expired"].includes(delivery.status)) { failed += 1; return; }
+      secondQueued += 1;
+    } catch {
+      failed += 1;
+    }
   };
 
   /** One idempotent confirmation per occurrence (normal or extra) and its WhatsApp link. */
@@ -212,14 +244,19 @@ export async function processDutyPresenceReminders(now = new Date()) {
       updatedAt: now,
     }).onConflictDoNothing().returning({ id: schema.dutyPresenceConfirmations.id });
     const [record] = inserted
-      ? await db.select({ id: schema.dutyPresenceConfirmations.id, status: schema.dutyPresenceConfirmations.status, notificationStatus: schema.dutyPresenceConfirmations.notificationStatus, notificationErrorCode: schema.dutyPresenceConfirmations.notificationErrorCode }).from(schema.dutyPresenceConfirmations).where(eq(schema.dutyPresenceConfirmations.id, inserted.id)).limit(1)
-      : await db.select({ id: schema.dutyPresenceConfirmations.id, status: schema.dutyPresenceConfirmations.status, notificationStatus: schema.dutyPresenceConfirmations.notificationStatus, notificationErrorCode: schema.dutyPresenceConfirmations.notificationErrorCode }).from(schema.dutyPresenceConfirmations).where(and(
+      ? await db.select({ id: schema.dutyPresenceConfirmations.id, status: schema.dutyPresenceConfirmations.status, notificationStatus: schema.dutyPresenceConfirmations.notificationStatus, notificationErrorCode: schema.dutyPresenceConfirmations.notificationErrorCode, updatedAt: schema.dutyPresenceConfirmations.updatedAt, photoStorageKey: schema.dutyPresenceConfirmations.photoStorageKey }).from(schema.dutyPresenceConfirmations).where(eq(schema.dutyPresenceConfirmations.id, inserted.id)).limit(1)
+      : await db.select({ id: schema.dutyPresenceConfirmations.id, status: schema.dutyPresenceConfirmations.status, notificationStatus: schema.dutyPresenceConfirmations.notificationStatus, notificationErrorCode: schema.dutyPresenceConfirmations.notificationErrorCode, updatedAt: schema.dutyPresenceConfirmations.updatedAt, photoStorageKey: schema.dutyPresenceConfirmations.photoStorageKey }).from(schema.dutyPresenceConfirmations).where(and(
         eq(schema.dutyPresenceConfirmations.tenantId, assignment.tenantId), eq(schema.dutyPresenceConfirmations.assignmentId, assignment.id), eq(schema.dutyPresenceConfirmations.dutyDate, window.dutyDate),
         eq(schema.dutyPresenceConfirmations.shiftStartsAt, window.startsAt), eq(schema.dutyPresenceConfirmations.shiftEndsAt, window.endsAt),
       )).limit(1);
     // Already confirmed (e.g. released by a director/manager): no invite.
-    if (!record || record.status === "confirmed" || record.status === "absent" || record.notificationStatus === "queued" || record.notificationStatus === "sent"
-      || record.notificationErrorCode === "OUTBOX_DELIVERY_FAILED"
+    if (!record || record.status === "confirmed" || record.status === "absent") return;
+    // First invite already out: only the 30-minute one can still go (pending only).
+    if (record.notificationStatus === "queued" || record.notificationStatus === "sent") {
+      await remindSecond(assignment, record, window, hourLabel);
+      return;
+    }
+    if (record.notificationErrorCode === "OUTBOX_DELIVERY_FAILED"
       || record.notificationErrorCode === "TEMPLATE_DELIVERY_FAILED") return;
     const staleDispatchCutoff = new Date(now.getTime() - 5 * 60_000);
     const [claimed] = await db.update(schema.dutyPresenceConfirmations).set({ notificationStatus: "dispatching", updatedAt: now }).where(and(
@@ -281,14 +318,14 @@ export async function processDutyPresenceReminders(now = new Date()) {
     }
 
     const window = getWindow(weekly, now);
-    // Do not create reminders outside the 30-minute pre-shift window or active shift.
+    // Do not create reminders outside the pre-shift window (1 hour, since 29/11/2026) or active shift.
     if (!window) continue;
-    const reminderOpensAt = new Date(window.startsAt.getTime() - 30 * 60_000);
+    const reminderOpensAt = new Date(window.startsAt.getTime() - SELF_CONFIRM_OPENS_MINUTES * 60_000);
     if (now < reminderOpensAt || now >= window.endsAt) continue;
     if (!(await isEffectiveOn(assignment, getSaoPauloDateKey(window.startsAt)))) continue;
     await remind(assignment, schedule, window, formatDutyPresenceHourLabel(window.startsAt, schedule.timezone, schedule.name));
   }
-  return { enabled: true, considered, queued, failed, expired: expiredRows.length };
+  return { enabled: true, considered, queued, secondQueued, failed, expired: expiredRows.length };
 }
 
 /**
@@ -465,11 +502,160 @@ export async function sendDutyPresenceInviteManually(input: { tenantId: string; 
   }
 }
 
+export type BulkDutyPresenceInviteSummary = {
+  /** Corretores na escala desta ocorrência (um por pessoa, online e presencial). */
+  total: number;
+  /** Convites enviados agora. */
+  sent: number;
+  /** Já confirmaram a presença (ou mandaram a foto do presencial): não recebem. */
+  confirmed: number;
+  /** Com falta registrada na ocorrência: não recebem. */
+  absent: number;
+  /** Sem telefone cadastrado: não dá para enviar. */
+  noPhone: number;
+  /** O envio falhou. */
+  failed: number;
+  firstFailure: string | null;
+};
+export type BulkDutyPresenceInviteResult = ({ ok: true } & BulkDutyPresenceInviteSummary) | { ok: false; reason: string };
+
+type DutyInviteTarget = {
+  assignmentId: string;
+  brokerId: string;
+  brokerName: string;
+  phone: string | null;
+  window: DutyWindow;
+  /** null: ainda não existe linha de confirmação desta ocorrência. */
+  confirmation: { status: string; photoStorageKey: string | null } | null;
+};
+
+/**
+ * Os escalados de um plantão na ocorrência atual ou na que começa em até 1 hora (a mesma janela da confirmação),
+ * online e presencial, um por corretor. Mesma regra de escala efetiva do varrimento automático.
+ */
+async function listDutyPresenceInviteTargets(tenantId: string, scheduleId: string, now: Date): Promise<DutyInviteTarget[] | { error: string }> {
+  const db = getDatabase();
+  const [schedule] = await db.select({
+    id: schema.unitDutySchedules.id,
+    timezone: schema.unitDutySchedules.timezone,
+  }).from(schema.unitDutySchedules).where(and(
+    eq(schema.unitDutySchedules.id, scheduleId),
+    eq(schema.unitDutySchedules.tenantId, tenantId),
+    eq(schema.unitDutySchedules.status, "active"),
+  )).limit(1);
+  if (!schedule) return { error: "Plantão não encontrado ou desativado." };
+
+  const rows = await db.select({
+    id: schema.dutyRosterAssignments.id,
+    tenantId: schema.dutyRosterAssignments.tenantId,
+    scheduleId: schema.dutyRosterAssignments.scheduleId,
+    brokerId: schema.dutyRosterAssignments.brokerId,
+    brokerName: schema.user.name,
+    phone: schema.brokerProfiles.phone,
+    dayOfWeek: schema.dutyRosterAssignments.dayOfWeek,
+    startsAt: schema.dutyRosterAssignments.startsAt,
+    endsAt: schema.dutyRosterAssignments.endsAt,
+    validFrom: schema.dutyRosterAssignments.validFrom,
+    validUntil: schema.dutyRosterAssignments.validUntil,
+    dutyDate: schema.dutyRosterAssignments.dutyDate,
+    attendanceMode: schema.dutyRosterAssignments.attendanceMode,
+  }).from(schema.dutyRosterAssignments)
+    .innerJoin(schema.user, eq(schema.user.id, schema.dutyRosterAssignments.brokerId))
+    .innerJoin(schema.tenantMemberships, and(eq(schema.tenantMemberships.userId, schema.dutyRosterAssignments.brokerId), eq(schema.tenantMemberships.tenantId, schema.dutyRosterAssignments.tenantId)))
+    .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, schema.dutyRosterAssignments.brokerId), eq(schema.brokerProfiles.tenantId, schema.dutyRosterAssignments.tenantId)))
+    .where(and(
+      eq(schema.dutyRosterAssignments.tenantId, tenantId),
+      eq(schema.dutyRosterAssignments.scheduleId, scheduleId),
+      eq(schema.dutyRosterAssignments.status, "active"),
+      eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active"),
+      eq(schema.user.active, true), eq(schema.user.status, "active"),
+    ));
+
+  const byBroker = new Map<string, typeof rows>();
+  for (const row of rows) byBroker.set(row.brokerId, [...(byBroker.get(row.brokerId) ?? []), row]);
+  const published = new Map<string, Set<string> | null>();
+  const publishedFor = async (day: string) => {
+    if (!published.has(day)) published.set(day, await getPublishedDutyScheduleIds(tenantId, day));
+    return published.get(day) ?? null;
+  };
+
+  const targets: DutyInviteTarget[] = [];
+  for (const [brokerId, group] of byBroker) {
+    for (const row of group) {
+      const window = getWindow({ id: scheduleId, dayOfWeek: row.dayOfWeek, startsAt: row.startsAt, endsAt: row.endsAt, timezone: schedule.timezone, validFrom: row.validFrom, validUntil: row.validUntil }, now);
+      if (!window) continue;
+      const effective = selectEffectiveDutyAssignments(group, getSaoPauloDateKey(window.startsAt), await publishedFor(getSaoPauloDateKey(window.startsAt)));
+      if (!effective.some((item) => item.id === row.id)) continue;
+      targets.push({ assignmentId: row.id, brokerId, brokerName: row.brokerName, phone: row.phone ?? null, window, confirmation: null });
+      break;
+    }
+  }
+  if (!targets.length) return targets;
+
+  const confirmations = await db.select({
+    assignmentId: schema.dutyPresenceConfirmations.assignmentId,
+    shiftStartsAt: schema.dutyPresenceConfirmations.shiftStartsAt,
+    shiftEndsAt: schema.dutyPresenceConfirmations.shiftEndsAt,
+    status: schema.dutyPresenceConfirmations.status,
+    photoStorageKey: schema.dutyPresenceConfirmations.photoStorageKey,
+  }).from(schema.dutyPresenceConfirmations).where(and(
+    eq(schema.dutyPresenceConfirmations.tenantId, tenantId),
+    eq(schema.dutyPresenceConfirmations.scheduleId, scheduleId),
+    inArray(schema.dutyPresenceConfirmations.assignmentId, targets.map((target) => target.assignmentId)),
+  ));
+  for (const target of targets) {
+    const match = confirmations.find((item) => item.assignmentId === target.assignmentId
+      && item.shiftStartsAt.getTime() === target.window.startsAt.getTime() && item.shiftEndsAt.getTime() === target.window.endsAt.getTime());
+    target.confirmation = match ? { status: match.status, photoStorageKey: match.photoStorageKey } : null;
+  }
+  return targets;
+}
+
+/** Prévia para a confirmação do botão: quantos recebem e quantos ficam de fora, sem enviar nada. */
+export async function previewDutyPresenceInvites(input: { tenantId: string; scheduleId: string }, now = new Date()): Promise<{ ok: true; total: number; toSend: number; confirmed: number; absent: number; noPhone: number } | { ok: false; reason: string }> {
+  if (!(await isDutyPresenceConfirmationEnabled())) return { ok: false, reason: "A confirmação de presença está desligada globalmente." };
+  const targets = await listDutyPresenceInviteTargets(input.tenantId, input.scheduleId, now);
+  if ("error" in targets) return { ok: false, reason: targets.error };
+  if (!targets.length) return { ok: false, reason: "Nenhum plantão está em andamento nem começa na próxima hora neste horário." };
+  return { ok: true, ...summarizeDutyInviteTargets(targets) };
+}
+
+/**
+ * "Enviar convite para todos" (29/11/2026): o mesmo convite de presença do varrimento, agora por clique e para todos
+ * os escalados da ocorrência, online e presencial. Quem já confirmou, quem tem falta e quem não tem telefone ficam de
+ * fora; o resto recebe de novo. Três de cada vez para não segurar o provedor.
+ */
+export async function sendDutyPresenceInvitesToAll(input: { tenantId: string; scheduleId: string; requestedBy: string }, now = new Date()): Promise<BulkDutyPresenceInviteResult> {
+  if (!(await isDutyPresenceConfirmationEnabled())) return { ok: false, reason: "A confirmação de presença está desligada globalmente." };
+  const targets = await listDutyPresenceInviteTargets(input.tenantId, input.scheduleId, now);
+  if ("error" in targets) return { ok: false, reason: targets.error };
+  if (!targets.length) return { ok: false, reason: "Nenhum plantão está em andamento nem começa na próxima hora neste horário." };
+
+  const summary: BulkDutyPresenceInviteSummary = { total: targets.length, sent: 0, confirmed: 0, absent: 0, noPhone: 0, failed: 0, firstFailure: null };
+  const pending: DutyInviteTarget[] = [];
+  for (const target of targets) {
+    if (target.confirmation?.status === "absent") summary.absent += 1;
+    else if (target.confirmation?.status === "confirmed" || target.confirmation?.photoStorageKey) summary.confirmed += 1;
+    else if (!target.phone) summary.noPhone += 1;
+    else pending.push(target);
+  }
+  for (let index = 0; index < pending.length; index += 3) {
+    const results = await Promise.all(pending.slice(index, index + 3).map((target) =>
+      sendDutyPresenceInviteManually({ tenantId: input.tenantId, assignmentId: target.assignmentId, requestedBy: input.requestedBy }, now)
+        .catch((): ManualDutyPresenceInviteResult => ({ ok: false, reason: "Não foi possível enviar o convite." }))));
+    for (const result of results) {
+      if (result.ok) summary.sent += 1;
+      else { summary.failed += 1; summary.firstFailure ??= result.reason; }
+    }
+  }
+  return { ok: true, ...summary };
+}
+
 export type OwnDutyOccurrence = { assignmentId: string; scheduleId: string; mode: "online" | "presencial"; window: DutyWindow; joinedAt: Date | null };
 
 /**
  * The broker's own occurrence of an assignment that can be confirmed now
- * (30 min before the start until 1 hour after it, or after he was put on a plantão
+ * (1 hour before the start until 1 hour after it, or after he was put on a plantão
  * that had already started). Scope: tenant + the broker himself.
  */
 export async function resolveOwnDutyOccurrence(input: { tenantId: string; brokerId: string; assignmentId: string; now?: Date }): Promise<{ ok: true; occurrence: OwnDutyOccurrence } | { ok: false; reason: "not_found" | "outside_window" | "late" | "absent" }> {

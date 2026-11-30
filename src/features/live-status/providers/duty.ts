@@ -3,7 +3,7 @@
  * quem ainda não confirmou presença, com a tolerância de 1 hora depois do início (duty-presence-domain.ts).
  * Fonte: as linhas de presença do dia (duty_presence_confirmations), criadas pelo robô quando o turno abre.
  */
-import { SELF_CONFIRM_TOLERANCE_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
+import { SELF_CONFIRM_OPENS_MINUTES, SELF_CONFIRM_TOLERANCE_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
 
 import { plural } from "../copy";
 import type { LiveScope, LiveStatus } from "../types";
@@ -39,7 +39,7 @@ export function buildDutyStatus(input: { rows: readonly DutyPresenceRow[]; now: 
       emptyText: own ? "Você não está de plantão agora" : "Nenhum plantão acontecendo agora",
       severity: "ok",
       nextEvent: nextStart ? { at: new Date(nextStart).toISOString(), label: "O próximo começa", dueLabel: "Começando agora" } : undefined,
-      explanation: nextStart ? "A confirmação de presença abre 30 min antes do início." : "Sem outro turno escalado para hoje.",
+      explanation: nextStart ? `A confirmação de presença abre ${SELF_CONFIRM_OPENS_MINUTES} min antes do início.` : "Sem outro turno escalado para hoje.",
     };
   }
 

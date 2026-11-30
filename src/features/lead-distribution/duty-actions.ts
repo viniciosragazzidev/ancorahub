@@ -11,7 +11,7 @@ import { isValidDutyWindow } from "./domain";
 import { buildDuplicateDutyScheduleValues, dutyScheduleInput, getAttendanceModeUpdate, parseCreateDutyScheduleInput, parseDutyScheduleInput } from "./duty-schedule-input";
 import { DEFAULT_SHIFT_SPLIT_AT, retimeAssignmentForHours, retimeAssignmentForSplit, validShiftSplit } from "./duty-shifts";
 import { dayOfWeekOf, occurrenceValidity } from "./monthly-duty-plan";
-import { releaseDutyPresenceManually, sendDutyPresenceInviteManually, type ManualDutyPresenceInviteResult } from "./duty-presence";
+import { previewDutyPresenceInvites, releaseDutyPresenceManually, sendDutyPresenceInviteManually, sendDutyPresenceInvitesToAll, type BulkDutyPresenceInviteResult, type ManualDutyPresenceInviteResult } from "./duty-presence";
 import { wakeLeadsAwaitingEligibleBroker } from "./jobs";
 import { getBrokerDayHistory, type BrokerDayHistory } from "./broker-day-history";
 import { dutyAttendanceOverrideProblem, dutyLeadsCutSettingKey, getRelevantDutyWindow, parseDutyLeadsCustomSince, parseDutyLeadsSince, parseUnitPresencePhotoDefault, presencePhotoChoiceToStore, presencePhotoRequiredToStore } from "./duty-presence-domain";
@@ -706,6 +706,30 @@ export async function sendDutyPresenceInviteManuallyAction(scheduleId: string, a
     return await sendDutyPresenceInviteManually({ tenantId: context.tenantId, assignmentId, requestedBy: context.userId });
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : "Não foi possível enviar o convite." };
+  }
+}
+
+/** Prévia do "Enviar convite para todos": quantos recebem e quantos ficam de fora. Não envia nada. */
+export async function previewDutyPresenceInvitesAction(scheduleId: string): Promise<Awaited<ReturnType<typeof previewDutyPresenceInvites>>> {
+  try {
+    const { context } = await findScheduleForMutation(z.string().uuid().parse(scheduleId));
+    return await previewDutyPresenceInvites({ tenantId: context.tenantId, scheduleId });
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : "Não foi possível conferir os plantonistas." };
+  }
+}
+
+/**
+ * "Enviar convite para todos" (29/11/2026): manda o convite de confirmar presença a todos os escalados da ocorrência
+ * do plantão, online e presencial. Quem já confirmou, tem falta ou não tem telefone fica de fora. Mesma permissão do
+ * convite individual (diretor ou gestor com o escopo da unidade).
+ */
+export async function sendDutyPresenceInvitesToAllAction(scheduleId: string): Promise<BulkDutyPresenceInviteResult> {
+  try {
+    const { context } = await findScheduleForMutation(z.string().uuid().parse(scheduleId));
+    return await sendDutyPresenceInvitesToAll({ tenantId: context.tenantId, scheduleId, requestedBy: context.userId });
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : "Não foi possível enviar os convites." };
   }
 }
 

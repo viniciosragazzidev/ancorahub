@@ -62,7 +62,7 @@ export type BrokerWorkspaceData = {
     activeAll?: BrokerActiveDuty[];
     next: { scheduleName: string; queueName: string | null; dutyDate: string; startsAt: Date; endsAt: Date; paused: boolean } | null;
     readyToReceive: boolean;
-    /** The plantão the broker must confirm now (from 30 min before until the end); null when nothing to confirm. */
+    /** The plantão the broker must confirm now (from 1 hour before until the end); null when nothing to confirm. */
     presence?: DutyPresenceAsk | null;
     /** Every active or imminent occurrence in the same confirmation window, pending first. */
     presences?: DutyPresenceAsk[];

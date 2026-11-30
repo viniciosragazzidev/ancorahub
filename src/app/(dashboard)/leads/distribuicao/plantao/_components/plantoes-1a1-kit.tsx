@@ -100,7 +100,7 @@ export function PlSheet({
  * pede segurar o botão por 1 segundo (estudo "Hold to confirm", Juan Di Nella, MIT), com a dica ao lado.
  */
 export function PlConfirm({
-  open, onOpenChange, title, description, confirmLabel, onConfirm, danger, pending, cancelLabel = "Cancelar", hold = false,
+  open, onOpenChange, title, description, confirmLabel, onConfirm, danger, pending, confirmDisabled = false, cancelLabel = "Cancelar", hold = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -110,6 +110,8 @@ export function PlConfirm({
   onConfirm: () => void;
   danger?: boolean;
   pending?: boolean;
+  /** Só o botão de confirmar fica desativado (o Cancelar continua livre). */
+  confirmDisabled?: boolean;
   cancelLabel?: string;
   hold?: boolean;
 }) {
@@ -126,8 +128,8 @@ export function PlConfirm({
             <div className={s.dialogFoot}>
               <button type="button" className={cn(s.pill, s.pillQuiet)} onClick={() => onOpenChange(false)} disabled={pending}>{cancelLabel}</button>
               {hold
-                ? <HoldConfirmButton className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onConfirm={onConfirm} disabled={pending} hintId={holdHintId}>{confirmLabel}</HoldConfirmButton>
-                : <button type="button" className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onClick={onConfirm} disabled={pending}>{confirmLabel}</button>}
+                ? <HoldConfirmButton className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onConfirm={onConfirm} disabled={pending || confirmDisabled} hintId={holdHintId}>{confirmLabel}</HoldConfirmButton>
+                : <button type="button" className={cn(s.pill, danger ? s.pillDangerSolid : s.pillPrimary)} onClick={onConfirm} disabled={pending || confirmDisabled}>{confirmLabel}</button>}
             </div>
             {hold ? <p id={holdHintId} className={s.small} style={{ margin: 0, textAlign: "right" }}>Segure o botão por 1 segundo. No teclado, segure Enter.</p> : null}
           </DialogPrimitive.Popup>

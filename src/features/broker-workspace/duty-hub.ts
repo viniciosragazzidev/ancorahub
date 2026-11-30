@@ -137,7 +137,7 @@ export function buildDutyHubCurrent(input: {
     };
   }
 
-  // Confirmação aberta antes do início (30 min): é o plantão que importa agora.
+  // Confirmação aberta antes do início (1 hora): é o plantão que importa agora.
   const ask = asks[0];
   if (ask) {
     const dutyDate = dateKeyOf(ask.startsAt);

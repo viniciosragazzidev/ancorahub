@@ -542,7 +542,7 @@ function dutyScript(data: BrokerWorkspaceData): ChatScript {
     }
     return { blocks, status: { label: "Confirme seus plantões", tone: "waiting" } };
   }
-  // Confirm first (also 30 min before the start): online with one tap, presencial with a photo of the place.
+  // Confirm first (also 1 hour before the start): online with one tap, presencial with a photo of the place.
   if (ask?.status === "awaiting_release") {
     const blocks: ChatBlock[] = active ? [dutyFacts(active)] : [];
     blocks.push(assistantMessage(`duty-presence-wait-${ask.assignmentId}`, "Sua foto chegou para o diretor. Assim que ele validar e liberar, os leads começam a chegar. Até lá você fica pausado."));

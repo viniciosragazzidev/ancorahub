@@ -9,6 +9,9 @@ import {
   effectiveAttendanceMode,
   findRunningDutySchedule,
   getSelfDutyConfirmationWindowState,
+  DUTY_PRESENCE_SECOND_INVITE_MINUTES,
+  isSecondDutyPresenceInviteDue,
+  summarizeDutyInviteTargets,
   isDutyBrokerEligible,
   parseDutyLeadsSince,
   parseDutyLeadsCustomSince,
@@ -79,18 +82,19 @@ describe("duty presence occurrence windows", () => {
     expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(541), joinedAt: atMinute(535) })).toBe("ended");
   });
 
-  it("keeps the 30-minute opening window before the shift unchanged", () => {
+  it("opens the confirmation 1 hour before the shift (since 29/11/2026)", () => {
     const startsAt = new Date("2026-10-21T12:00:00.000Z");
     const endsAt = new Date("2026-10-21T21:00:00.000Z");
     const atMinutesBefore = (minute: number) => new Date(startsAt.getTime() - minute * 60_000);
 
-    expect(SELF_CONFIRM_OPENS_MINUTES).toBe(30);
+    expect(SELF_CONFIRM_OPENS_MINUTES).toBe(60);
     expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinutesBefore(10) })).toBe("available");
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinutesBefore(31) })).toBe("not_open");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinutesBefore(59) })).toBe("available");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinutesBefore(61) })).toBe("not_open");
   });
 
-  it("opens the reminder window 30 minutes before local shift start", () => {
-    const now = new Date("2026-09-23T12:35:00.000Z"); // Wednesday, 09:35 in São Paulo
+  it("opens the reminder window 1 hour before local shift start", () => {
+    const now = new Date("2026-09-23T12:05:00.000Z"); // Wednesday, 09:05 in São Paulo, 55 min before 10:00
     const window = getRelevantDutyWindow(shift, now);
     expect(window?.dutyDate).toBe("2026-09-23");
     expect(window?.startsAt.toISOString()).toBe("2026-09-23T13:00:00.000Z");
@@ -369,5 +373,64 @@ describe("presence key of one occurrence", () => {
     expect(extra?.dutyDate).toBe(shift.dutyDate);
     expect(presenceOccurrenceKey("assignment-1", extra!)).not.toBe(presenceOccurrenceKey("assignment-1", shift));
     expect(presenceOccurrenceKey("assignment-1", { ...shift })).toBe(presenceOccurrenceKey("assignment-1", shift));
+  });
+});
+
+describe("régua do convite de presença (29/11/2026): 1 hora antes e 30 minutos antes, só quem não confirmou", () => {
+  const startsAt = new Date("2026-11-30T12:00:00.000Z");
+  const minutesBefore = (minutes: number) => new Date(startsAt.getTime() - minutes * 60_000);
+  const firstInviteAt = minutesBefore(60);
+  const pending = { startsAt, status: "pending", photoStorageKey: null, firstInviteAt };
+
+  it("o segundo convite só sai quando faltam 30 min ou menos", () => {
+    expect(DUTY_PRESENCE_SECOND_INVITE_MINUTES).toBe(30);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now: minutesBefore(59) })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now: minutesBefore(31) })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now: minutesBefore(30) })).toBe(true);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now: minutesBefore(2) })).toBe(true);
+  });
+
+  it("não sai depois do início nem para quem já confirmou, teve falta ou mandou a foto do presencial", () => {
+    const now = minutesBefore(28);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now: startsAt })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now: new Date(startsAt.getTime() + 60_000) })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now, status: "confirmed" })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now, status: "absent" })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now, status: "expired" })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now, photoStorageKey: "duty/foto.jpg" })).toBe(false);
+  });
+
+  it("sem primeiro convite não há segundo, e quem recebeu o primeiro há menos de 15 min espera", () => {
+    const now = minutesBefore(28);
+    expect(isSecondDutyPresenceInviteDue({ ...pending, now, firstInviteAt: null })).toBe(false);
+    // entrou na escala em cima da hora: o primeiro saiu aos 25 min antes; o segundo só 15 min depois
+    const late = { ...pending, firstInviteAt: minutesBefore(25) };
+    expect(isSecondDutyPresenceInviteDue({ ...late, now: minutesBefore(20) })).toBe(false);
+    expect(isSecondDutyPresenceInviteDue({ ...late, now: minutesBefore(10) })).toBe(true);
+  });
+
+  it("o varrimento a cada 2 minutos continua pedindo o segundo convite (a chave do outbox o torna único)", () => {
+    const due = [30, 28, 26, 24, 22, 20].map((minute) => isSecondDutyPresenceInviteDue({ ...pending, now: minutesBefore(minute) }));
+    expect(due.every(Boolean)).toBe(true);
+  });
+
+  it("a janela do lembrete abre 1 hora antes e o link já funciona nesse horário", () => {
+    const weekly = { dayOfWeek: 1, startsAt: "09:00", endsAt: "13:00", timezone: "America/Sao_Paulo" }; // segunda 30/11/2026, 09:00 em SP
+    expect(getRelevantDutyWindow(weekly, new Date("2026-11-30T11:00:00.000Z"))?.startsAt.toISOString()).toBe("2026-11-30T12:00:00.000Z"); // 08:00 em SP
+    expect(getRelevantDutyWindow(weekly, new Date("2026-11-30T10:59:00.000Z"))).toBeNull(); // 07:59 em SP: ainda fechado
+    const endsAt = new Date("2026-11-30T16:00:00.000Z");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: new Date("2026-11-30T11:00:00.000Z") })).toBe("available");
+  });
+
+  it("o resumo do botão de convite para todos separa confirmados, faltas, sem telefone e quem recebe", () => {
+    const summary = summarizeDutyInviteTargets([
+      { phone: "5511999990001", confirmation: null },
+      { phone: "5511999990002", confirmation: { status: "pending", photoStorageKey: null } },
+      { phone: "5511999990003", confirmation: { status: "confirmed", photoStorageKey: null } },
+      { phone: "5511999990004", confirmation: { status: "pending", photoStorageKey: "duty/foto.jpg" } },
+      { phone: "5511999990005", confirmation: { status: "absent", photoStorageKey: null } },
+      { phone: null, confirmation: null },
+    ]);
+    expect(summary).toEqual({ total: 6, toSend: 2, confirmed: 2, absent: 1, noPhone: 1 });
   });
 });

@@ -81,7 +81,7 @@ export function BrokerOccurrenceCard({ children, directorLite = false, summary, 
   /** Director: can switch this broker between online and presencial in this plantão. */
   canSetAttendanceMode?: boolean;
   onSitePending: boolean;
-  /** Presencial: the manager's "release" opens 30 min before the start (before that the broker just shows paused). */
+  /** Presencial: the manager's "release" opens 1 hour before the start (before that the broker just shows paused). */
   onSiteReleaseOpen?: boolean;
   /** Presencial released without the photo: the reason written by the manager. */
   presenceReleaseNote?: string | null;

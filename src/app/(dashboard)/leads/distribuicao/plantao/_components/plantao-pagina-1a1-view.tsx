@@ -16,6 +16,7 @@ import { DutyLeadsCutControl } from "./duty-leads-cut-control";
 import { DutyTurnAutoRefresh } from "./duty-turn-auto-refresh";
 import { DutyTurnSortableGrid } from "./duty-turn-sortable-grid";
 import { PlantaoActions, PlantaoHistoryDistributions, PlantaoLeadsTable, PlantaoPendingRoster, PlantaoSinceControl, PlantaoTabs, PlantaoTurnStrip, type PlantaoLeadRow } from "./plantao-pagina-1a1";
+import { PlantaoInviteAll1a1 } from "./plantao-invite-all-1a1";
 import { PlInfo, TypeDot } from "./plantoes-1a1-kit";
 // Este arquivo roda no servidor: as classes e funções vêm direto daqui, nunca de um módulo "use client" (lá elas chegam
 // como referência de cliente e a página saía sem estilo em produção, 27/11/2026).
@@ -47,6 +48,8 @@ type Occurrences = { items: Array<{ key: string; label: string; href: string; cu
 type EscalarInput = { scheduleId: string; scheduleName: string; date: string; brokers: Array<{ id: string; name: string; internalCode: string | null; branchId: string | null }> } | null;
 
 export type PlantaoPaginaEscala = {
+  /** Botão "Enviar convite para todos" (convite de presença a todos os escalados, online e presencial). */
+  inviteAll?: { scheduleId: string } | null;
   title: string;
   /** Celular: "Escala". */
   shortTitle: string;
@@ -171,6 +174,7 @@ export function PlantaoPagina1a1({ backHref, header, actions, invalidDateMessage
               <p className={pp.escalaSub}>{escala.ring ? `${escala.badge} · ` : ""}{escala.sub}</p>
             </div>
             {escala.turn ? <span className={pp.hideMobile}><LivePill /></span> : null}
+            {escala.inviteAll ? <PlantaoInviteAll1a1 scheduleId={escala.inviteAll.scheduleId} /> : null}
           </div>
           {escala.live ? <SegmentBar tone="teal" parts={escala.live.parts} rest={escala.live.rest} label="Como a escala está agora" /> : null}
           {escala.autoRefresh ? <DutyTurnAutoRefresh /> : null}

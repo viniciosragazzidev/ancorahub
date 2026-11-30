@@ -267,7 +267,7 @@ export default async function SuperAdminTenantDetailPage({
                     <h3 className="font-medium">Lembrete de plantão 24 h antes</h3>
                     <Badge variant={dutyShiftReminderEnabled ? "success" : "outline"}>{dutyShiftReminderEnabled ? "Ligado" : "Desligado"}</Badge>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">Envia ao corretor com conta uma mensagem pelo WhatsApp corporativo. A confirmação de presença continua sendo enviada 30 min antes.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Envia ao corretor com conta uma mensagem pelo WhatsApp corporativo. A confirmação de presença sai 1 hora antes e, se ainda não houver resposta, de novo 30 min antes.</p>
                 </div>
                 <form action={dutyShiftReminderAction}>
                   <input name="enabled" type="hidden" value={dutyShiftReminderEnabled ? "false" : "true"} />
