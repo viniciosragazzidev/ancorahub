@@ -541,6 +541,12 @@ export async function ingestWahaWebhook(event: WahaWebhookEvent, rawPayload: str
       return handlePostSaleInbound({ tenantId, leadId, channelType: "waha", channelRef: source.number.id, text: inboundMessage.body ?? "", providerMessageId, messageKind: inboundMessage.type });
     }, { tenantId, leadId, channelType: "waha" });
   }
+  // Lead com corretor e a IA sem conduzir (30/11): a IA pergunta se o corretor já falou com ele, pelo número da
+  // empresa (o número da equipe e o WhatsApp do corretor ficam de fora em resolveTriggerSource).
+  if (!handledByPostSale && !contentless && !isOutgoing && source.kind === "number" && leadId && tenantId) {
+    const { handleBrokerContactCheckOnInbound } = await import("@/features/post-sale-audit/r0-sweep");
+    handledByPostSale = await handleBrokerContactCheckOnInbound({ tenantId, leadId, channelType: "waha" });
+  }
   if (!handledByPostSale && !contentless && !isOutgoing && source.kind === "number" && leadId && (await getSystemSetting(WAHA_AI_FEATURE)) === "true") {
     const { processInboundAiResponse } =
       await import("@/features/ai-agent/conversation-state-machine");
