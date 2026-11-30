@@ -23,6 +23,7 @@ export const NAV_COUNTER_LABELS: Partial<Record<NavCounterId, { one: string; man
   distribuicao: { one: "lead esperando corretor", many: "leads esperando corretor" },
   "atendimento-ia": { one: "pergunta da IA esperando a direção", many: "perguntas da IA esperando a direção" },
   "esperando-resposta": { one: "cliente esperando resposta", many: "clientes esperando resposta" },
+  "chat-interno": { one: "mensagem não lida no chat", many: "mensagens não lidas no chat" },
 };
 
 /** Número que aparece no menu: nada no zero, "99+" acima de 99. */

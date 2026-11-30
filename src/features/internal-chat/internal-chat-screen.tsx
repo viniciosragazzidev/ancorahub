@@ -1,14 +1,22 @@
 "use client";
 
+/**
+ * Chat interno (Lite, 30/11/2026), cópia 1:1 do artifact "Chat interno da equipe"
+ * (https://claude.ai/artifact/NyZaNdaLeg3sBZBw27b24S): lista com busca e abas Todas / Não lidas / Grupos, conversa no
+ * desenho da Conversas (balões de 16px, anexos, áudio), nova conversa, novo grupo e detalhes em gaveta
+ * (LiteSidePanel, a gaveta do lead). Mesmas rotas e ações de antes; nada do que o chat fazia saiu.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "@/components/ui/sonner";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Check, File as FileIcon, FileText, MagnifyingGlass, Microphone, Paperclip, PaperPlaneTilt, UserList, UsersThree, X } from "@/components/huge-icons";
+import { ArrowLeft, ArrowRight, FileText, Info, Mic, Paperclip, Plus, Search, Users } from "lucide-react";
+
+import { AreaIconChat } from "@/components/nav-area-icons";
+import { LiteSidePanel } from "@/components/lite/data/side-panel";
 import { REALTIME_SYNC_BROWSER_EVENT, type RealtimeSyncBrowserDetail } from "@/components/providers/realtime-events";
+import { toast } from "@/components/ui/sonner";
+import { cn } from "@/lib/utils";
+
+import s from "./internal-chat.module.css";
 
 type Contact = {
   userId: string;
@@ -47,28 +55,49 @@ type ChatMessage = {
 };
 type Home = { contacts: Contact[]; conversations: Conversation[] };
 type ChatFile = { id: string; filename: string; mimeType: string; sizeBytes: number; createdAt: Date | string; kind: string; uploadedByName: string };
+type ListTab = "all" | "unread" | "groups";
+type Drawer = null | "new" | "group" | "details";
+
 const EMPTY_MESSAGES: ChatMessage[] = [];
+const TONES = ["blue", "violet", "teal", "amber"] as const;
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "?";
 }
+/** Cor do avatar estável por pessoa ou grupo (uma das quatro cores de categoria). */
+function toneOf(key: string) {
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return TONES[hash % TONES.length];
+}
 function roleName(role: string, jobTitle?: string | null) {
   if (jobTitle && jobTitle !== "broker") {
-    const names: Record<string, string> = { finance: "Financeiro", marketing: "Marketing", operations: "Operações", support: "Suporte" };
-    return names[jobTitle] ?? jobTitle;
+    const names: Record<string, string> = { finance: "Financeiro", marketing: "Marketing", operations: "Operações", support: "Suporte", manager: "Gestão", supervisor: "Supervisão", director: "Direção" };
+    if (names[jobTitle]) return names[jobTitle];
   }
-  const names: Record<string, string> = { director: "Direção", manager: "Gestor", supervisor: "Supervisor" };
+  const names: Record<string, string> = { director: "Direção", manager: "Gestão", supervisor: "Supervisão" };
   return names[role] ?? role;
 }
-function formatTime(value: Date | string) {
-  const date = new Date(value);
-  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(date);
+function availabilityLabel(status: string) {
+  return status === "available" ? "Disponível" : status === "paused" ? "Pausado" : "Fora";
 }
-function formatDate(value: Date | string) {
+function formatTime(value: Date | string) {
+  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+function dayKey(value: Date | string) {
+  return new Date(value).toDateString();
+}
+function formatDay(value: Date | string) {
   const date = new Date(value);
   const today = new Date();
-  if (date.toDateString() === today.toDateString()) return formatTime(date);
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (date.toDateString() === today.toDateString()) return "Hoje";
+  if (date.toDateString() === yesterday.toDateString()) return "Ontem";
   return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(date);
+}
+function formatListDate(value: Date | string) {
+  const label = formatDay(value);
+  return label === "Hoje" ? formatTime(value) : label;
 }
 function formatSize(value: number | null) {
   if (!value) return "";
@@ -76,6 +105,15 @@ function formatSize(value: number | null) {
 }
 function fileHref(fileId: string | null) {
   return fileId ? "/api/internal-chat/files/" + fileId : "#";
+}
+
+function ChatAvatar({ name, image, toneKey, group = false, size, online = false }: { name: string; image?: string | null; toneKey: string; group?: boolean; size?: "sm" | "xs"; online?: boolean }) {
+  return (
+    <span className={cn(s.av, size === "sm" && s.avSm, size === "xs" && s.avXs, group && s.avGroup)} data-tone={toneOf(toneKey)} aria-hidden="true">
+      {group ? <Users /> : image ? <img src={image} alt="" /> : initials(name)}
+      {online ? <span className={s.on} /> : null}
+    </span>
+  );
 }
 
 export function InternalChatScreen({
@@ -93,22 +131,27 @@ export function InternalChatScreen({
 }) {
   const router = useRouter();
 
-  const [tab, setTab] = useState<"chats" | "people">("chats");
+  const [tab, setTab] = useState<ListTab>("all");
   const [search, setSearch] = useState("");
+  const [peopleSearch, setPeopleSearch] = useState("");
   const [messages, setMessages] = useState(initialMessages);
   const [conversationFiles, setConversationFiles] = useState<ChatFile[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [showFiles, setShowFiles] = useState(false);
-  const [showGroup, setShowGroup] = useState(false);
+  const [drawer, setDrawer] = useState<Drawer>(null);
   const [groupMode, setGroupMode] = useState<"create" | "manage">("create");
   const [recording, setRecording] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [savingGroup, setSavingGroup] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const selected = home.conversations.find((item) => item.id === activeConversationId) ?? null;
+  const contactsById = useMemo(() => new Map(home.contacts.map((contact) => [contact.userId, contact])), [home.contacts]);
+  const directContact = selected?.type === "direct" ? selected.participants.find((person) => person.userId !== currentUserId) : undefined;
+  const directAvailability = directContact ? contactsById.get(directContact.userId)?.availabilityStatus : undefined;
+
   const reloadFiles = useCallback(async () => {
     if (!activeConversationId) return null;
     const response = await fetch("/api/internal-chat/" + activeConversationId + "/files", { cache: "no-store" });
@@ -116,11 +159,11 @@ export function InternalChatScreen({
   }, [activeConversationId]);
 
   useEffect(() => {
-    if (!showFiles) return;
+    if (drawer !== "details") return;
     let active = true;
     void reloadFiles().then((files) => { if (active && files) setConversationFiles(files); }).catch(() => undefined);
     return () => { active = false; };
-  }, [reloadFiles, showFiles]);
+  }, [reloadFiles, drawer]);
   useEffect(() => {
     if (!activeConversationId) return;
     void fetch("/api/internal-chat/" + activeConversationId + "/read", { method: "POST" }).then(() => router.refresh()).catch(() => undefined);
@@ -140,26 +183,31 @@ export function InternalChatScreen({
         .then(async (response) => response.ok ? response.json() as Promise<{ messages: ChatMessage[] }> : null)
         .then((payload) => {
           if (payload) setMessages(payload.messages);
-          if (showFiles) void reloadFiles().then((files) => { if (files) setConversationFiles(files); }).catch(() => undefined);
+          if (drawer === "details") void reloadFiles().then((files) => { if (files) setConversationFiles(files); }).catch(() => undefined);
         })
         .catch(() => undefined);
     };
     window.addEventListener(REALTIME_SYNC_BROWSER_EVENT, onRealtime);
     return () => window.removeEventListener(REALTIME_SYNC_BROWSER_EVENT, onRealtime);
-  }, [activeConversationId, reloadFiles, router, showFiles]);
+  }, [activeConversationId, reloadFiles, router, drawer]);
   useEffect(() => () => {
     recorderRef.current?.stream.getTracks().forEach((track) => track.stop());
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
+  const unreadTotal = home.conversations.filter((item) => item.unreadCount > 0).length;
   const filteredConversations = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("pt-BR");
-    return home.conversations.filter((item) => !query || item.name?.toLocaleLowerCase("pt-BR").includes(query) || item.lastMessage.toLocaleLowerCase("pt-BR").includes(query));
-  }, [home.conversations, search]);
+    return home.conversations.filter((item) => {
+      if (tab === "unread" && item.unreadCount === 0) return false;
+      if (tab === "groups" && item.type !== "group") return false;
+      return !query || item.name?.toLocaleLowerCase("pt-BR").includes(query) || item.lastMessage.toLocaleLowerCase("pt-BR").includes(query);
+    });
+  }, [home.conversations, search, tab]);
   const filteredContacts = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("pt-BR");
+    const query = peopleSearch.trim().toLocaleLowerCase("pt-BR");
     return home.contacts.filter((item) => !query || item.name.toLocaleLowerCase("pt-BR").includes(query) || item.email.toLocaleLowerCase("pt-BR").includes(query) || roleName(item.role, item.jobTitle).toLocaleLowerCase("pt-BR").includes(query));
-  }, [home.contacts, search]);
+  }, [home.contacts, peopleSearch]);
 
   const openDirect = useCallback(async (userId: string) => {
     try {
@@ -169,13 +217,15 @@ export function InternalChatScreen({
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Não foi possível abrir a conversa.");
+      setDrawer(null);
       router.push("/chat-interno/" + payload.conversationId);
-      setTab("chats");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível abrir a conversa.");
     } finally { setCreating(false); }
   }, [router]);
 
+  const sendTextRef = useRef<(() => Promise<void>) | null>(null);
+  // Enviar é ação frequente (FEEDBACK.md nível 0): sem som nem celebração; o texto só sai do campo depois do servidor.
   const sendText = useCallback(async () => {
     const body = draft.trim();
     if (!body || !activeConversationId || sending) return;
@@ -191,9 +241,13 @@ export function InternalChatScreen({
       if (refreshed.ok) setMessages((await refreshed.json()).messages);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível enviar a mensagem.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar a mensagem.", {
+        description: "O texto continua no campo.",
+        action: { label: "Tentar de novo", onClick: () => { void sendTextRef.current?.(); } },
+      });
     } finally { setSending(false); }
   }, [activeConversationId, draft, router, sending]);
+  useEffect(() => { sendTextRef.current = sendText; }, [sendText]);
 
   const sendFile = useCallback(async (file: File) => {
     if (!activeConversationId) return;
@@ -206,7 +260,7 @@ export function InternalChatScreen({
       if (!response.ok) throw new Error(payload.error ?? "Não foi possível enviar o arquivo.");
       const refreshed = await fetch("/api/internal-chat/" + activeConversationId + "/messages", { cache: "no-store" });
       if (refreshed.ok) setMessages((await refreshed.json()).messages);
-      if (showFiles) {
+      if (drawer === "details") {
         const files = await reloadFiles();
         if (files) setConversationFiles(files);
       }
@@ -215,7 +269,7 @@ export function InternalChatScreen({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível enviar o arquivo.");
     }
-  }, [activeConversationId, reloadFiles, router, showFiles]);
+  }, [activeConversationId, reloadFiles, router, drawer]);
 
   const toggleRecorder = useCallback(async () => {
     if (recording) {
@@ -249,19 +303,15 @@ export function InternalChatScreen({
   }, [recording, sendFile]);
 
   const createGroup = useCallback(async (name: string, memberIds: string[]) => {
-    try {
-      const response = await fetch("/api/internal-chat/groups", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, memberIds }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "Não foi possível criar o grupo.");
-      setShowGroup(false);
-      router.push("/chat-interno/" + payload.conversationId);
-      router.refresh();
-      toast.success("Grupo criado");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível criar o grupo.");
-    }
+    const response = await fetch("/api/internal-chat/groups", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, memberIds }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error ?? "Não foi possível criar o grupo.");
+    setDrawer(null);
+    router.push("/chat-interno/" + payload.conversationId);
+    router.refresh();
+    toast.success("Grupo criado");
   }, [router]);
 
   const updateGroup = useCallback(async (name: string, memberIds: string[]) => {
@@ -269,240 +319,285 @@ export function InternalChatScreen({
     const existingIds = selected.participants.map((person) => person.userId).filter((userId) => userId !== currentUserId);
     const addUserIds = memberIds.filter((id) => !existingIds.includes(id));
     const removeUserIds = existingIds.filter((id) => !memberIds.includes(id));
-    try {
-      const response = await fetch("/api/internal-chat/" + selected.id, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, addUserIds, removeUserIds }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "Não foi possível atualizar o grupo.");
-      setShowGroup(false);
-      router.refresh();
-      toast.success("Grupo atualizado");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar o grupo.");
-    }
+    const response = await fetch("/api/internal-chat/" + selected.id, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, addUserIds, removeUserIds }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error ?? "Não foi possível atualizar o grupo.");
+    setDrawer(null);
+    router.refresh();
+    toast.success("Grupo atualizado");
   }, [currentUserId, router, selected]);
 
+  // O modo da gaveta decide (antes o envio olhava o grupo aberto e "Criar grupo" editava o grupo selecionado).
   const submitGroup = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") ?? "").trim();
     const memberIds = form.getAll("members").map(String);
-    if (selected?.type === "group") await updateGroup(name, memberIds);
-    else await createGroup(name, memberIds);
+    setSavingGroup(true);
+    try {
+      if (groupMode === "manage" && selected?.type === "group") await updateGroup(name, memberIds);
+      else await createGroup(name, memberIds);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar o grupo.");
+    } finally { setSavingGroup(false); }
   };
+  const openCreateGroup = () => { setGroupMode("create"); setDrawer("group"); };
+  const openManageGroup = () => { setGroupMode("manage"); setDrawer("group"); };
+
+  const tabs: Array<{ id: ListTab; label: string; count?: number }> = [
+    { id: "all", label: "Todas" },
+    { id: "unread", label: "Não lidas", count: unreadTotal },
+    { id: "groups", label: "Grupos" },
+  ];
+  const tabIndex = tabs.findIndex((item) => item.id === tab);
+  const managing = groupMode === "manage" && selected?.type === "group";
 
   return (
-    <main className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-4 py-5 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <main className={cn("arc-venancor", s.page)} data-skin="diretor" data-open={activeConversationId ? "true" : "false"}>
+      <header className={s.head}>
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-[28px]">Chat interno</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Conversas privadas entre supervisores, gestores e direção.</p>
+          <h1>Chat</h1>
+          <p>Conversas privadas entre direção, gestão e supervisão{unreadTotal ? ` · ${unreadTotal} ${unreadTotal === 1 ? "conversa não lida" : "conversas não lidas"}` : ""}</p>
         </div>
-        {isDirector && (
-          <Button variant="outline" className="rounded-full" onClick={() => setShowGroup(true)}>
-            <UsersThree className="size-4" />
-            Criar grupo
-          </Button>
-        )}
+        <div className={s.actions}>
+          {isDirector ? (
+            <button type="button" className={s.pill} onClick={openCreateGroup}><Users aria-hidden="true" />Novo grupo</button>
+          ) : null}
+          <button type="button" className={cn(s.pill, s.pillAction, s.headWide)} onClick={() => setDrawer("new")}><Plus aria-hidden="true" />Nova conversa</button>
+        </div>
       </header>
 
-      <section className={"grid h-[min(74dvh,780px)] min-h-[560px] grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-[300px_minmax(0,1fr)] " + (showFiles ? "xl:grid-cols-[300px_minmax(0,1fr)_280px]" : "xl:grid-cols-[300px_minmax(0,1fr)]")}>
-        <aside className={activeConversationId ? "hidden min-h-0 flex-col border-r border-border lg:flex" : "flex min-h-0 flex-col border-r border-border"}>
-          <div className="border-b border-border px-4 pb-3 pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-medium text-foreground">Mensagens</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">{home.contacts.length} pessoas da equipe</p>
-              </div>
-              <div role="tablist" aria-label="Exibir conversas ou pessoas" className="flex rounded-full border border-border p-0.5">
-                <button type="button" role="tab" aria-selected={tab === "chats"} onClick={() => setTab("chats")} className={"rounded-full px-2.5 py-1 text-xs " + (tab === "chats" ? "bg-muted font-medium text-foreground" : "text-muted-foreground")}>Conversas</button>
-                <button type="button" role="tab" aria-selected={tab === "people"} onClick={() => setTab("people")} className={"rounded-full px-2.5 py-1 text-xs " + (tab === "people" ? "bg-muted font-medium text-foreground" : "text-muted-foreground")}>Pessoas</button>
-              </div>
-            </div>
-            <div className="relative mt-3">
-              <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tab === "chats" ? "Buscar conversa" : "Buscar pessoa"} className="h-10 rounded-xl pl-9" />
+      <div className={s.work} data-open={activeConversationId ? "true" : "false"}>
+        <aside className={s.list} aria-label="Conversas">
+          <div className={s.listHead}>
+            <label className={s.search}>
+              <Search aria-hidden="true" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar conversa" aria-label="Buscar conversa" />
+            </label>
+            <div className={s.seg} role="group" aria-label="Filtrar conversas">
+              <span className={s.segThumb} aria-hidden="true" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
+              {tabs.map((item) => (
+                <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>
+                  {item.label}{item.count ? <b>{item.count}</b> : null}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {tab === "chats" ? filteredConversations.map((conversation) => (
-              <button key={conversation.id} type="button" onClick={() => router.push("/chat-interno/" + conversation.id)}
-                className={"flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-muted/60 " + (conversation.id === activeConversationId ? "bg-muted" : "")}>
-                <Avatar className="size-10 shrink-0">
-                  <AvatarImage src={conversation.image ?? undefined} alt="" />
-                  <AvatarFallback className="bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-xs font-medium text-[var(--chat-action)]">{initials(conversation.name ?? "Chat")}</AvatarFallback>
-                </Avatar>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-foreground">{conversation.name}</span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{formatDate(conversation.lastMessageAt)}</span>
+          <div className={s.rows}>
+            {filteredConversations.map((conversation) => {
+              const other = conversation.type === "direct" ? conversation.participants.find((person) => person.userId !== currentUserId) : undefined;
+              const online = other ? contactsById.get(other.userId)?.availabilityStatus === "available" : false;
+              return (
+                <button
+                  key={conversation.id}
+                  type="button"
+                  className={cn(s.row, conversation.unreadCount > 0 && s.unread)}
+                  aria-current={conversation.id === activeConversationId ? "page" : undefined}
+                  onClick={() => router.push("/chat-interno/" + conversation.id)}
+                >
+                  <ChatAvatar name={conversation.name ?? "Chat"} image={conversation.image} toneKey={conversation.id} group={conversation.type === "group"} online={online} />
+                  <span className={s.rowText}>
+                    <span className={s.rowName}>{conversation.name}</span>
+                    <span className={s.rowPreview}>{conversation.lastMessage || (conversation.type === "group" ? "Grupo da equipe" : "Comece a conversa")}</span>
                   </span>
-                  <span className="mt-1 flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-muted-foreground">{conversation.lastMessage || (conversation.type === "group" ? "Grupo da equipe" : "Inicie uma conversa")}</span>
-                    {conversation.unreadCount > 0 && <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--chat-action)] text-[10px] font-medium text-white">{conversation.unreadCount > 9 ? "9+" : conversation.unreadCount}</span>}
+                  <span className={s.rowSide}>
+                    <span className={s.time}>{formatListDate(conversation.lastMessageAt)}</span>
+                    {conversation.unreadCount > 0 ? <span className={s.badge} aria-label={`${conversation.unreadCount} não lidas`}>{conversation.unreadCount > 9 ? "9+" : conversation.unreadCount}</span> : null}
                   </span>
-                </span>
-              </button>
-            )) : filteredContacts.map((contact) => (
-              <button key={contact.userId} type="button" disabled={creating} onClick={() => void openDirect(contact.userId)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-muted/60 disabled:opacity-60">
-                <Avatar className="size-10 shrink-0">
-                  <AvatarImage src={contact.image ?? undefined} alt="" />
-                  <AvatarFallback className="bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-xs font-medium text-[var(--chat-action)]">{initials(contact.name)}</AvatarFallback>
-                </Avatar>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground">{contact.name}</span>
-                  <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className={"size-1.5 rounded-full " + (contact.availabilityStatus === "offline" ? "bg-muted-foreground/40" : "bg-[var(--chat-action)]")} />
-                    {roleName(contact.role, contact.jobTitle)}
-                  </span>
-                </span>
-              </button>
-            ))}
-            {(tab === "chats" ? filteredConversations.length : filteredContacts.length) === 0 && (
-              <p className="px-4 py-10 text-center text-sm text-muted-foreground">{tab === "chats" ? "Nenhuma conversa por aqui ainda." : "Nenhuma pessoa encontrada."}</p>
-            )}
+                </button>
+              );
+            })}
+            {filteredConversations.length === 0 ? (
+              <div className={s.listEmpty}>
+                {home.conversations.length === 0 ? (
+                  <>
+                    <div className={s.emptyIcon}><AreaIconChat /></div>
+                    <p className={s.muted}>Nenhuma conversa ainda. Fale em particular com alguém da direção, gestão ou supervisão.</p>
+                    <p><button type="button" className={cn(s.pill, s.pillAction)} onClick={() => setDrawer("new")}><Plus aria-hidden="true" />Nova conversa</button></p>
+                  </>
+                ) : tab === "unread" ? "Tudo lido por aqui." : tab === "groups" ? "Nenhum grupo ainda." : "Nada encontrado com essa busca."}
+              </div>
+            ) : null}
           </div>
         </aside>
 
-        <section className={activeConversationId ? "flex min-h-0 min-w-0 flex-col" : "hidden min-h-0 min-w-0 flex-col lg:flex"}>
+        <section className={s.thread} aria-label="Conversa">
           {selected ? (
             <>
-              <header className="flex min-h-[68px] items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Voltar às conversas" onClick={() => router.push("/chat-interno")}><ArrowLeft className="size-4" /></Button>
-                  <Avatar className="size-10 shrink-0">
-                    <AvatarImage src={selected.image ?? undefined} alt="" />
-                    <AvatarFallback className="bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-xs font-medium text-[var(--chat-action)]">{initials(selected.name ?? "Chat")}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <h2 className="truncate text-sm font-medium text-foreground">{selected.name}</h2>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{selected.type === "group" ? selected.participants.length + " pessoas" : roleName(selected.role ?? "", selected.jobTitle)}</p>
-                  </div>
+              <div className={s.threadHead}>
+                <button type="button" className={cn(s.ib, s.ibBack)} aria-label="Voltar às conversas" onClick={() => router.push("/chat-interno")}><ArrowLeft aria-hidden="true" /></button>
+                <ChatAvatar name={selected.name ?? "Chat"} image={selected.image} toneKey={selected.id} group={selected.type === "group"} size="sm" online={directAvailability === "available"} />
+                <div className={s.who}>
+                  <b>{selected.name}</b>
+                  <span>{selected.type === "group" ? `${selected.participants.length} pessoas` : `${roleName(selected.role ?? "", selected.jobTitle)}${directAvailability ? ` · ${availabilityLabel(directAvailability)}` : ""}`}</span>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {isDirector && selected.type === "group" && <Button variant="ghost" size="sm" className="hidden rounded-full sm:inline-flex" onClick={() => { setGroupMode("manage"); setShowGroup(true); }}><UserList className="size-4" />Gerenciar grupo</Button>}
-                  <Button variant="ghost" size="icon" aria-label="Arquivos da conversa" title="Arquivos" onClick={() => setShowFiles((value) => !value)}><FileText className="size-4" /></Button>
-                </div>
-              </header>
-              <div role="log" aria-label="Mensagens da conversa" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+                <button type="button" className={s.ib} aria-label="Arquivos da conversa" title="Arquivos" onClick={() => setDrawer("details")}><FileText aria-hidden="true" /></button>
+                <button type="button" className={s.ib} aria-label="Detalhes da conversa" title="Detalhes" aria-pressed={drawer === "details"} onClick={() => setDrawer("details")}><Info aria-hidden="true" /></button>
+              </div>
+              <div role="log" aria-label="Mensagens da conversa" aria-live="polite" className={s.msgs}>
                 {messages.length === 0 ? (
-                  <div className="grid h-full min-h-48 place-items-center">
-                    <div className="text-center">
-                      <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]"><UsersThree className="size-5" /></div>
-                      <p className="text-sm font-medium text-foreground">Conversa iniciada</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Envie uma mensagem para começar.</p>
-                    </div>
+                  <div className={s.threadEmpty}>
+                    <div className={s.emptyIcon}><AreaIconChat /></div>
+                    <b>Conversa iniciada</b>
+                    Envie a primeira mensagem.
                   </div>
-                ) : messages.map((message) => {
+                ) : messages.map((message, index) => {
                   const own = message.senderUserId === currentUserId;
+                  const newDay = index === 0 || dayKey(messages[index - 1]!.createdAt) !== dayKey(message.createdAt);
                   return (
-                    <div key={message.id} className={"flex items-end gap-2 " + (own ? "justify-end" : "justify-start")}>
-                      {!own && <Avatar className="size-7 shrink-0"><AvatarImage src={message.senderImage ?? undefined} alt="" /><AvatarFallback className="bg-muted text-[9px]">{initials(message.senderName)}</AvatarFallback></Avatar>}
-                      <div className={"max-w-[min(78%,560px)] rounded-2xl px-3.5 py-2.5 " + (own ? "rounded-br-md bg-[var(--chat-action)] text-white" : "rounded-bl-md bg-muted text-foreground")}>
-                        {!own && selected.type === "group" && <p className="mb-1 text-[11px] font-medium text-[var(--chat-action)]">{message.senderName}</p>}
-                        {message.kind === "audio" && message.attachmentId && (
-                          <audio controls preload="none" src={fileHref(message.attachmentId)} className="mb-2 max-w-full" aria-label={"Áudio enviado por " + message.senderName} />
-                        )}
-                        {message.attachmentId && (
-                          <a href={fileHref(message.attachmentId)} target="_blank" rel="noreferrer" className={"flex items-center gap-2.5 rounded-xl border p-2.5 " + (own ? "border-white/20 bg-white/10" : "border-border bg-card")}>
-                            <span className={"grid size-9 shrink-0 place-items-center rounded-lg " + (own ? "bg-white/15" : "bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]")}>{message.kind === "audio" ? <Microphone className="size-4" /> : <FileIcon className="size-4" />}</span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block max-w-56 truncate text-xs font-medium">{message.filename}</span>
-                              <span className={"mt-0.5 block text-[10px] " + (own ? "text-white/70" : "text-muted-foreground")}>{message.kind === "audio" ? "Áudio" : formatSize(message.sizeBytes)}</span>
-                            </span>
-                          </a>
-                        )}
-                        {message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>}
-                        <p className={"mt-1 text-right text-[10px] " + (own ? "text-white/65" : "text-muted-foreground")}>{formatTime(message.createdAt)}</p>
+                    <div key={message.id} style={{ display: "contents" }}>
+                      {newDay ? <span className={s.day}>{formatDay(message.createdAt)}</span> : null}
+                      <div className={cn(s.msg, own && s.own)}>
+                        {!own ? <ChatAvatar name={message.senderName} image={message.senderImage} toneKey={message.senderUserId} size="xs" /> : null}
+                        <div className={s.bubble}>
+                          {!own && selected.type === "group" ? <span className={s.from}>{message.senderName}</span> : null}
+                          {message.kind === "audio" && message.attachmentId ? (
+                            <audio controls preload="none" src={fileHref(message.attachmentId)} className={s.audio} aria-label={"Áudio enviado por " + message.senderName} />
+                          ) : null}
+                          {message.attachmentId && message.kind !== "audio" ? (
+                            <a href={fileHref(message.attachmentId)} target="_blank" rel="noreferrer" className={s.att}>
+                              <span className={s.fileIcon}><FileText aria-hidden="true" /></span>
+                              <span><span className={s.attName}>{message.filename}</span><span className={s.attMeta}>{formatSize(message.sizeBytes)}</span></span>
+                            </a>
+                          ) : null}
+                          {message.body ? <p>{message.body}</p> : null}
+                          <span className={s.meta}>{formatTime(message.createdAt)}</span>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
                 <div ref={bottomRef} />
               </div>
-              <div className="border-t border-border p-3 sm:p-4">
-                {recording && <div aria-live="polite" className="mb-2 flex items-center justify-between rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-destructive" />Gravando áudio…</span><button type="button" onClick={() => void toggleRecorder()} className="font-medium">Finalizar</button></div>}
-                <div className="flex items-center gap-2">
-                  <input ref={fileInputRef} type="file" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void sendFile(file); event.currentTarget.value = ""; }} />
-                  <Button variant="ghost" size="icon" aria-label="Anexar arquivo" title="Anexar arquivo" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-4" /></Button>
-                  <Button variant={recording ? "secondary" : "ghost"} size="icon" aria-label={recording ? "Finalizar áudio" : "Gravar áudio"} title={recording ? "Finalizar áudio" : "Gravar áudio"} onClick={() => void toggleRecorder()}><Microphone className="size-4" /></Button>
-                  <Input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendText(); } }} placeholder="Escreva uma mensagem…" className="h-11 min-w-0 flex-1 rounded-full bg-muted/40 px-4" aria-label="Mensagem" />
-                  <Button size="icon" className="size-11 shrink-0 rounded-full" disabled={!draft.trim() || sending} aria-label="Enviar mensagem" onClick={() => void sendText()}><PaperPlaneTilt className="size-4" /></Button>
+              {recording ? (
+                <div aria-live="polite" className={s.recording}>
+                  <span><span className={s.recDot} aria-hidden="true" />Gravando áudio…</span>
+                  <button type="button" onClick={() => void toggleRecorder()}>Finalizar e enviar</button>
                 </div>
-                <p className="mt-2 pl-1 text-[10px] text-muted-foreground">Enter para enviar · Arquivos privados da equipe</p>
+              ) : null}
+              <div className={s.composer}>
+                <input ref={fileInputRef} type="file" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void sendFile(file); event.currentTarget.value = ""; }} />
+                <div className={s.field}>
+                  <input
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendText(); } }}
+                    placeholder="Escreva uma mensagem…"
+                    aria-label="Mensagem"
+                  />
+                  <button type="button" className={s.ib} aria-label="Anexar arquivo" title="Anexar arquivo" onClick={() => fileInputRef.current?.click()}><Paperclip aria-hidden="true" /></button>
+                  <button type="button" className={s.ib} aria-pressed={recording} aria-label={recording ? "Finalizar áudio" : "Gravar áudio"} title={recording ? "Finalizar áudio" : "Gravar áudio"} onClick={() => void toggleRecorder()}><Mic aria-hidden="true" /></button>
+                </div>
+                <button type="button" className={cn(s.send, sending && s.sending)} disabled={!draft.trim() || sending} aria-label={sending ? "Enviando mensagem" : "Enviar mensagem"} aria-busy={sending || undefined} onClick={() => void sendText()}><ArrowRight aria-hidden="true" /></button>
               </div>
+              <p className={s.hint}>Enter envia · arquivos só para quem está na conversa</p>
             </>
           ) : (
-            <div className="grid min-h-[560px] place-items-center">
-              <div className="max-w-xs px-6 text-center">
-                <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]"><UserList className="size-6" /></div>
-                <p className="text-base font-medium text-foreground">Seu espaço de conversa</p>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Escolha alguém da equipe ou abra uma conversa existente para falar em particular.</p>
-                <Button variant="outline" className="mt-5 rounded-full lg:hidden" onClick={() => setTab("people")}>Ver equipe</Button>
-              </div>
+            <div className={s.threadEmpty}>
+              <div className={s.emptyIcon}><AreaIconChat /></div>
+              <b>Seu espaço de conversa</b>
+              Escolha uma conversa ou fale com alguém da equipe.
+              <p><button type="button" className={cn(s.pill, s.pillAction)} onClick={() => setDrawer("new")}><Plus aria-hidden="true" />Nova conversa</button></p>
             </div>
           )}
         </section>
+      </div>
 
-        {selected && showFiles && (
-          <aside className="fixed inset-0 z-40 flex flex-col bg-card xl:static xl:z-auto xl:border-l xl:border-border">
-            <div className="flex h-[68px] items-center justify-between border-b border-border px-4">
-              <div><h3 className="text-sm font-medium">Arquivos</h3><p className="mt-0.5 text-xs text-muted-foreground">{conversationFiles.length} itens nesta conversa</p></div>
-              <Button variant="ghost" size="icon" aria-label="Fechar arquivos" onClick={() => setShowFiles(false)}><X className="size-4" /></Button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              {conversationFiles.length ? conversationFiles.map((file) => (
-                <a key={file.id} href={fileHref(file.id)} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-3 rounded-xl p-3 hover:bg-muted/60">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklab,var(--chat-action)_10%,transparent)] text-[var(--chat-action)]">{file.kind === "audio" ? <Microphone className="size-4" /> : <FileIcon className="size-4" />}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{file.filename}</span><span className="mt-1 block text-[10px] text-muted-foreground">{formatSize(file.sizeBytes)} · {formatDate(file.createdAt)}</span></span>
-                </a>
-              )) : <p className="px-3 py-10 text-center text-sm text-muted-foreground">Os arquivos enviados aqui aparecem nesta lista.</p>}
-            </div>
-            <div className="border-t border-border p-3 text-xs text-muted-foreground">Somente participantes desta conversa podem abrir os arquivos.</div>
-          </aside>
-        )}
-      </section>
+      <button type="button" className={cn(s.pill, s.pillAction, s.fab)} onClick={() => setDrawer("new")}><Plus aria-hidden="true" />Nova conversa</button>
 
-      {isDirector && (
-        <Dialog open={showGroup} onOpenChange={setShowGroup}>
-          <DialogPopup className="max-w-lg">
-            <form onSubmit={(event) => void submitGroup(event)} className="min-h-0 overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle className="text-base">{groupMode === "manage" ? "Gerenciar grupo" : "Criar grupo"}</DialogTitle>
-                <DialogDescription>{groupMode === "manage" ? "Atualize o nome e os participantes." : "Grupos são espaços privados da equipe."}</DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-2">
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-foreground">Nome do grupo</label>
-                  <Input name="name" required maxLength={80} defaultValue={groupMode === "manage" && selected?.type === "group" ? selected.name ?? "" : ""} placeholder="Ex.: Gestão comercial" className="h-11 rounded-xl" />
-                </div>
-                <div>
-                  <div className="mb-2 flex items-center justify-between"><p className="text-xs font-medium">Participantes</p><span className="text-[10px] text-muted-foreground">Membros administrativos ativos</span></div>
-                  <div className="max-h-64 overflow-y-auto rounded-xl border border-border p-1">
-                    {home.contacts.map((contact) => {
-                      const checked = groupMode === "manage" && selected?.type === "group" && selected.participants.some((person) => person.userId === contact.userId);
-                      return (
-                        <label key={contact.userId} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-muted/60">
-                          <input type="checkbox" name="members" value={contact.userId} defaultChecked={checked} className="size-4 accent-[var(--accent)]" />
-                          <Avatar className="size-8"><AvatarImage src={contact.image ?? undefined} alt="" /><AvatarFallback className="bg-muted text-[9px]">{initials(contact.name)}</AvatarFallback></Avatar>
-                          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{contact.name}</span><span className="text-xs text-muted-foreground">{roleName(contact.role, contact.jobTitle)}</span></span>
-                          {checked && <Check className="size-4 text-[var(--chat-action)]" />}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
+      <LiteSidePanel open={drawer === "new"} onOpenChange={(open) => setDrawer(open ? "new" : null)} title="Nova conversa" description="Escolha alguém da equipe administrativa">
+        <div className={s.stack}>
+          <label className={s.search}>
+            <Search aria-hidden="true" />
+            <input value={peopleSearch} onChange={(event) => setPeopleSearch(event.target.value)} placeholder="Buscar por nome, e-mail ou função" aria-label="Buscar pessoa" />
+          </label>
+          <div className={s.people}>
+            {filteredContacts.map((contact) => (
+              <button key={contact.userId} type="button" className={s.person} disabled={creating} onClick={() => void openDirect(contact.userId)}>
+                <ChatAvatar name={contact.name} image={contact.image} toneKey={contact.userId} size="sm" />
+                <span>
+                  <span className={s.personName}>{contact.name}</span>
+                  <span className={s.personMeta}><i className={s.sd} data-off={contact.availabilityStatus !== "available"} aria-hidden="true" />{roleName(contact.role, contact.jobTitle)} · {availabilityLabel(contact.availabilityStatus)}</span>
+                </span>
+                <span className={s.link}>Conversar</span>
+              </button>
+            ))}
+            {filteredContacts.length === 0 ? <p className={s.muted}>Ninguém encontrado com essa busca.</p> : null}
+          </div>
+        </div>
+      </LiteSidePanel>
+
+      {isDirector ? (
+        <LiteSidePanel open={drawer === "group"} onOpenChange={(open) => setDrawer(open ? "group" : null)} title={managing ? "Editar grupo" : "Novo grupo"} description={managing ? "Atualize o nome e os participantes" : "Grupos são espaços privados da equipe"}>
+          <form key={managing ? "manage-" + selected?.id : "create"} onSubmit={(event) => void submitGroup(event)} className={s.stack}>
+            <label className={s.stack} style={{ gap: 6 }}>
+              <span className={s.label}>Nome do grupo</span>
+              <input name="name" required maxLength={80} defaultValue={managing ? selected?.name ?? "" : ""} placeholder="Ex.: Gestão comercial" className={s.input} />
+            </label>
+            <div className={s.stack} style={{ gap: 4 }}>
+              <p className={s.cardHead}>Participantes <span>de 2 a 39 pessoas, além de você</span></p>
+              <div className={s.people}>
+                {home.contacts.map((contact) => {
+                  const checked = managing && Boolean(selected?.participants.some((person) => person.userId === contact.userId));
+                  return (
+                    <label key={contact.userId} className={s.person}>
+                      <ChatAvatar name={contact.name} image={contact.image} toneKey={contact.userId} size="sm" />
+                      <span><span className={s.personName}>{contact.name}</span><span className={s.personMeta}>{roleName(contact.role, contact.jobTitle)}</span></span>
+                      <input type="checkbox" name="members" value={contact.userId} defaultChecked={checked} className={s.check} />
+                    </label>
+                  );
+                })}
               </div>
-              <DialogFooter className="gap-2">
-                <Button type="button" variant="outline" className="rounded-full" onClick={() => setShowGroup(false)}>Cancelar</Button>
-                <Button type="submit" className="rounded-full">{groupMode === "manage" ? "Salvar alterações" : "Criar grupo"}</Button>
-              </DialogFooter>
-            </form>
-          </DialogPopup>
-        </Dialog>
-      )}    </main>
+            </div>
+            <div className={s.formActions}>
+              <button type="button" className={s.pill} onClick={() => setDrawer(null)}>Cancelar</button>
+              <button type="submit" className={cn(s.pill, s.pillAction)} disabled={savingGroup}>{savingGroup ? "Salvando…" : managing ? "Salvar alterações" : "Criar grupo"}</button>
+            </div>
+          </form>
+        </LiteSidePanel>
+      ) : null}
+
+      {selected ? (
+        <LiteSidePanel open={drawer === "details"} onOpenChange={(open) => setDrawer(open ? "details" : null)} title={selected.name ?? "Conversa"} description={selected.type === "group" ? `Grupo · ${selected.participants.length} pessoas` : roleName(selected.role ?? "", selected.jobTitle)}>
+          {selected.type === "group" ? (
+            <div className={s.stack}>
+              <p className={s.cardHead}>Membros <span>{selected.participants.length}</span></p>
+              <div className={s.people}>
+                {selected.participants.map((person) => {
+                  const status = contactsById.get(person.userId)?.availabilityStatus;
+                  return (
+                    <div key={person.userId} className={s.person}>
+                      <ChatAvatar name={person.name} image={person.image} toneKey={person.userId} size="sm" />
+                      <span>
+                        <span className={s.personName}>{person.userId === currentUserId ? "Você" : person.name}</span>
+                        <span className={s.personMeta}>{status ? <i className={s.sd} data-off={status !== "available"} aria-hidden="true" /> : null}{roleName(person.role, person.jobTitle)}{status ? ` · ${availabilityLabel(status)}` : ""}</span>
+                      </span>
+                      <span />
+                    </div>
+                  );
+                })}
+              </div>
+              {isDirector ? <div className={s.formActions}><button type="button" className={s.pill} onClick={openManageGroup}><Users aria-hidden="true" />Editar grupo</button></div> : null}
+            </div>
+          ) : null}
+          <div className={s.stack}>
+            <p className={s.cardHead}>Arquivos <span>{conversationFiles.length}</span></p>
+            {conversationFiles.length ? (
+              <div className={s.files}>
+                {conversationFiles.map((file) => (
+                  <a key={file.id} href={fileHref(file.id)} target="_blank" rel="noreferrer" className={s.file}>
+                    <span className={s.fileIcon} data-kind={file.kind === "audio" ? "audio" : undefined}>{file.kind === "audio" ? <Mic aria-hidden="true" /> : <FileText aria-hidden="true" />}</span>
+                    <span><span className={s.attName}>{file.filename}</span><span className={s.attMeta}>{formatSize(file.sizeBytes)} · {formatListDate(file.createdAt)} · {file.uploadedByName}</span></span>
+                  </a>
+                ))}
+              </div>
+            ) : <p className={s.muted}>Os arquivos e áudios enviados nesta conversa aparecem aqui. Só quem está na conversa consegue abrir.</p>}
+          </div>
+        </LiteSidePanel>
+      ) : null}
+    </main>
   );
 }
