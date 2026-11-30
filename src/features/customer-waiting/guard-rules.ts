@@ -213,7 +213,7 @@ export function decideAfterHoursReply(input: {
 
 export function afterHoursReplyText(leadName: string | null | undefined) {
   const name = firstNameOf(leadName);
-  return `Oi${name ? `, ${name}` : ""}! Recebemos sua mensagem e seu corretor vai te responder por aqui.`;
+  return `Oi${name ? `, ${name}` : ""}! Recebemos sua mensagem e seu corretor vai te chamar no WhatsApp dele.`;
 }
 
 /** Id fixo da mensagem da noite: gravada antes do envio, duas rodadas nunca mandam duas vezes no mesmo ciclo. */

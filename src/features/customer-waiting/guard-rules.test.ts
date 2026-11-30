@@ -135,8 +135,8 @@ describe("resposta fora do horário", () => {
     expect(decideAfterHoursReply({ settings, withinBusinessHours: false, assessment: { ...assessment, aiRepliedLast: true }, alreadySent: false, channel: meta })).toMatchObject({ skip: "ai_replied" });
   });
   it("texto com o primeiro nome", () => {
-    expect(afterHoursReplyText("Jane Lidia Souza")).toBe("Oi, Jane! Recebemos sua mensagem e seu corretor vai te responder por aqui.");
-    expect(afterHoursReplyText("")).toBe("Oi! Recebemos sua mensagem e seu corretor vai te responder por aqui.");
+    expect(afterHoursReplyText("Jane Lidia Souza")).toBe("Oi, Jane! Recebemos sua mensagem e seu corretor vai te chamar no WhatsApp dele.");
+    expect(afterHoursReplyText("")).toBe("Oi! Recebemos sua mensagem e seu corretor vai te chamar no WhatsApp dele.");
   });
 });
 
