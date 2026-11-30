@@ -6,12 +6,14 @@
  * desenho da Conversas (balões de 16px, anexos, áudio), nova conversa, novo grupo e detalhes em gaveta
  * (LiteSidePanel, a gaveta do lead). Mesmas rotas e ações de antes; nada do que o chat fazia saiu.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, FileText, Info, Mic, Paperclip, Plus, Search, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, Info, Menu, Mic, Paperclip, Plus, Search, Users } from "lucide-react";
 
 import { AreaIconChat } from "@/components/nav-area-icons";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
+import { ResizeHandle } from "@/components/lite/vivo";
+import { useOptionalSidebar } from "@/components/ui/sidebar";
 import { REALTIME_SYNC_BROWSER_EVENT, type RealtimeSyncBrowserDetail } from "@/components/providers/realtime-events";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
@@ -116,6 +118,22 @@ function ChatAvatar({ name, image, toneKey, group = false, size, online = false 
   );
 }
 
+const LIST_WIDTH_DEFAULT = 360;
+const LIST_WIDTH_MIN = 300;
+const LIST_WIDTH_MAX = 480;
+const LIST_WIDTH_KEY = "ancorahub:chat-interno:list-width";
+
+/** Abre o menu principal no celular (como na /conversas): o data-mobile-nav tira a barra de cima. */
+function ChatMenuButton() {
+  const sidebar = useOptionalSidebar();
+  if (!sidebar) return null;
+  return (
+    <button type="button" data-mobile-nav className={cn(s.ib, s.narrowOnly)} aria-label="Abrir menu principal" onClick={() => sidebar.setOpenMobile(true)}>
+      <Menu aria-hidden="true" />
+    </button>
+  );
+}
+
 export function InternalChatScreen({
   currentUserId,
   home,
@@ -132,6 +150,16 @@ export function InternalChatScreen({
   const router = useRouter();
 
   const [tab, setTab] = useState<ListTab>("all");
+  const [listWidth, setListWidth] = useState(LIST_WIDTH_DEFAULT);
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(LIST_WIDTH_KEY));
+      if (Number.isFinite(saved) && saved >= LIST_WIDTH_MIN && saved <= LIST_WIDTH_MAX) setListWidth(saved);
+    } catch { /* sem armazenamento: fica o padrão */ }
+  }, []);
+  const saveListWidth = (width: number) => {
+    try { window.localStorage.setItem(LIST_WIDTH_KEY, String(width)); } catch { /* fica só nesta visita */ }
+  };
   const [search, setSearch] = useState("");
   const [peopleSearch, setPeopleSearch] = useState("");
   const [messages, setMessages] = useState(initialMessages);
@@ -357,21 +385,26 @@ export function InternalChatScreen({
 
   return (
     <main className={cn("arc-venancor", s.page)} data-skin="diretor" data-open={activeConversationId ? "true" : "false"}>
-      <header className={s.head}>
-        <div>
-          <h1>Chat</h1>
-          <p>Conversas privadas entre direção, gestão e supervisão{unreadTotal ? ` · ${unreadTotal} ${unreadTotal === 1 ? "conversa não lida" : "conversas não lidas"}` : ""}</p>
-        </div>
-        <div className={s.actions}>
-          {isDirector ? (
-            <button type="button" className={s.pill} onClick={openCreateGroup}><Users aria-hidden="true" />Novo grupo</button>
-          ) : null}
-          <button type="button" className={cn(s.pill, s.pillAction, s.headWide)} onClick={() => setDrawer("new")}><Plus aria-hidden="true" />Nova conversa</button>
-        </div>
-      </header>
-
-      <div className={s.work} data-open={activeConversationId ? "true" : "false"}>
+      <div className={s.work} data-open={activeConversationId ? "true" : "false"} style={{ "--ic-list-w": `${listWidth}px` } as CSSProperties}>
         <aside className={s.list} aria-label="Conversas">
+          <ResizeHandle
+            className={s.resizeWide}
+            label="Largura da lista de conversas"
+            value={listWidth}
+            min={LIST_WIDTH_MIN}
+            max={LIST_WIDTH_MAX}
+            onChange={setListWidth}
+            onCommit={saveListWidth}
+          />
+          <div className={s.listTop}>
+            <ChatMenuButton />
+            <h1 className={s.title}>Chat</h1>
+            {isDirector ? (
+              <button type="button" className={s.ib} aria-label="Novo grupo" title="Novo grupo" onClick={openCreateGroup}><Users aria-hidden="true" /></button>
+            ) : null}
+            <button type="button" className={cn(s.ib, s.ibAction)} aria-label="Nova conversa" title="Nova conversa" onClick={() => setDrawer("new")}><Plus aria-hidden="true" /></button>
+          </div>
+          <p className={s.pulse}>Conversas privadas entre direção, gestão e supervisão{unreadTotal ? ` · ${unreadTotal} ${unreadTotal === 1 ? "conversa não lida" : "conversas não lidas"}` : ""}</p>
           <div className={s.listHead}>
             <label className={s.search}>
               <Search aria-hidden="true" />

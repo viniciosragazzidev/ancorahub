@@ -4,12 +4,16 @@
  * --border, --chat-action; balões de 16px; Inter 400/500.
  */
 .page { --ic-action: var(--chat-action, oklch(62% 0.2 255)); --ic-soft: color-mix(in oklab, var(--ic-action) 10%, white); --ic-border: var(--border, rgb(16 16 40 / 0.08)); --ic-muted: var(--surface-muted, #f8f8f9); --ic-canvas: var(--background, #f7f7f9); --ic-fg2: var(--text-secondary, #5b5b70); --ic-fg3: var(--text-muted, #8c8ca0);
-  width: 100%; max-width: 1440px; margin-inline: var(--content-mi, auto); padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 20px; font-family: var(--font-inter), Inter, system-ui, sans-serif; color: var(--foreground); }
+  width: 100%; height: var(--app-dvh, 100dvh); display: flex; flex-direction: column; font-family: var(--font-inter), Inter, system-ui, sans-serif; color: var(--foreground); }
+/* A moldura do diretor dá largura máxima de 1328px e padding a todo main (director-chrome.css): o chat sai dela, como a /conversas. */
+:global([data-slot="app-scroll-frame"][data-skin="diretor"] [data-slot="app-content"]) main.page:not(main main) { max-width: none; width: 100%; margin: 0; padding: 0; }
 
-.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.head h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
-.head p { margin: 4px 0 0; color: var(--ic-fg2); font-size: 14px; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.listTop { display: flex; align-items: center; gap: 8px; padding: 18px 12px 4px 20px; }
+.title { flex: 1; min-width: 0; margin: 0; font-size: 22px; font-weight: 500; line-height: 1.2; }
+.pulse { box-sizing: border-box; margin: 0; min-height: 36px; padding: 4px 20px 12px; font-size: 12px; color: var(--ic-fg3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ibAction { color: var(--ic-action); }
+.narrowOnly { display: none !important; }
+.resizeWide { display: none !important; }
 .pill { min-height: 40px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--ic-border); background: var(--surface, #fff); font: inherit; font-size: 14px; font-weight: 500; color: var(--foreground); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .pill:hover { background: var(--ic-muted); }
 .pill svg { width: 16px; height: 16px; }
@@ -17,15 +21,18 @@
 .pillAction { background: var(--ic-action); border-color: transparent; color: #fff; }
 .pillAction:hover { background: color-mix(in oklab, var(--ic-action) 88%, black); }
 
-.work { height: calc(var(--app-dvh, 100dvh) - 150px); min-height: 560px; border: 1px solid var(--ic-border); border-radius: 1.75rem; display: grid; grid-template-columns: 360px minmax(0, 1fr); overflow: hidden; background: var(--surface, #fff); }
-/* Zoom de 80% da gestão (venancor-scope.css): a altura da tela vale 1/0,8 do viewport. */
+.work { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--ic-list-w, 360px) minmax(0, 1fr); overflow: hidden; background: var(--surface, #fff); }
+/* Mesmas larguras da /conversas: 320px entre 1024 e 1279; a partir de 1280, 360px arrastável (300 a 480). */
+@media (min-width: 1024px) and (max-width: 1279px) { .work { grid-template-columns: 320px minmax(0, 1fr); } }
+@media (min-width: 1280px) { .resizeWide { display: grid !important; } }
+/* Zoom de 80% da gestão (venancor-scope.css): a altura da janela vale 1/0,8 do viewport. */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  :global(html[data-gestao-zoom]) .work { height: calc(var(--app-dvh, 100dvh) / 0.8 - 150px); }
+  :global(html[data-gestao-zoom]) .page { height: calc(var(--app-dvh, 100dvh) / 0.8); }
 }
 
 /* lista */
-.list { border-right: 1px solid var(--ic-border); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.listHead { padding: 16px 16px 8px; display: grid; gap: 12px; }
+.list { position: relative; border-right: 1px solid var(--ic-border); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.listHead { padding: 0 16px 12px; display: grid; gap: 12px; }
 .search { height: 40px; border-radius: 9999px; background: var(--ic-muted); border: 1px solid var(--ic-border); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--ic-fg3); }
 .search svg { width: 16px; height: 16px; flex: none; }
 .search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--foreground); outline: none; }
@@ -66,7 +73,7 @@
 
 /* conversa */
 .thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ic-canvas); }
-.threadHead { min-height: 72px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--surface, #fff); border-bottom: 1px solid var(--ic-border); }
+.threadHead { min-height: 72px; flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 20px; background: var(--surface, #fff); border-bottom: 1px solid var(--ic-border); }
 .who { flex: 1; min-width: 0; }
 .who b { display: block; font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who span { display: block; font-size: 13px; color: var(--ic-fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -75,9 +82,9 @@
 .ib svg { width: 18px; height: 18px; }
 .ib[aria-pressed="true"] { background: var(--ic-muted); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--ic-border); }
 .ibBack { display: none; }
-.msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; }
+.msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 32px; display: flex; flex-direction: column; gap: 6px; }
 .day { align-self: center; font-size: 12px; color: var(--ic-fg2); background: var(--surface, #fff); border: 1px solid var(--ic-border); border-radius: 9999px; padding: 4px 12px; margin: 8px 0; }
-.msg { display: flex; gap: 8px; align-items: flex-end; max-width: 72%; }
+.msg { display: flex; gap: 8px; align-items: flex-end; max-width: min(520px, 72%); }
 .own { align-self: flex-end; flex-direction: row-reverse; }
 .bubble { min-width: 0; background: var(--surface, #fff); border: 1px solid var(--ic-border); border-radius: 16px; padding: 9px 12px 6px; font-size: 14px; line-height: 1.45; display: grid; gap: 4px; }
 .own .bubble { background: var(--ic-action); border-color: transparent; color: #fff; }
@@ -100,12 +107,12 @@
 .emptyIcon { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; margin: 0 auto 12px; background: var(--ic-soft); color: var(--ic-action); }
 .emptyIcon svg { width: 22px; height: 22px; }
 
-.recording { margin: 0 20px; padding: 8px 12px; border-radius: 12px; background: color-mix(in oklab, var(--danger, #e5484d) 10%, white); color: var(--danger, #e5484d); font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.recording { margin: 0 32px; padding: 8px 12px; border-radius: 12px; background: color-mix(in oklab, var(--danger, #e5484d) 10%, white); color: var(--danger, #e5484d); font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .recording button { border: 0; background: transparent; font: inherit; font-weight: 500; color: inherit; cursor: pointer; min-height: 32px; }
 .recDot { width: 8px; height: 8px; border-radius: 9999px; background: currentColor; display: inline-block; margin-right: 8px; animation: icPulse 1.2s ease-in-out infinite; }
 @keyframes icPulse { 50% { opacity: 0.35; } }
-.composer { flex: none; padding: 12px 20px 8px; background: var(--surface, #fff); border-top: 1px solid var(--ic-border); display: flex; gap: 8px; align-items: center; }
-.field { flex: 1; min-width: 0; min-height: 48px; border-radius: 9999px; background: var(--ic-muted); border: 1px solid var(--ic-border); display: flex; align-items: center; gap: 2px; padding: 0 4px 0 16px; }
+.composer { flex: none; padding: 8px 32px 4px; display: flex; gap: 8px; align-items: center; }
+.field { flex: 1; min-width: 0; min-height: 58px; border-radius: 9999px; background: var(--surface, #fff); border: 1px solid var(--ic-border); display: flex; align-items: center; gap: 2px; padding: 0 4px 0 16px; }
 .field:focus-within { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent, #3b2dff) 30%, transparent); }
 .field input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--foreground); outline: none; }
 @media (min-width: 768px) { .field input { font-size: 14px; } }
@@ -113,7 +120,7 @@
 .send:disabled { opacity: 0.45; cursor: default; }
 .send svg { width: 18px; height: 18px; }
 .sending svg { animation: icPulse 900ms ease-in-out infinite; }
-.hint { font-size: 11px; color: var(--ic-fg3); padding: 0 20px 12px; background: var(--surface, #fff); }
+.hint { margin: 0; font-size: 11px; line-height: 16px; color: var(--ic-fg3); padding: 0 32px; }
 
 /* gavetas: o LiteSidePanel põe cada filho em cartão branco */
 .cardHead { margin: 0; font-size: 14px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -144,21 +151,17 @@ label.person { cursor: pointer; }
 
 /* celular: lista e conversa em telas separadas */
 @media (max-width: 1023px) {
-  .page { padding: 12px 0 0; gap: 12px; }
-  .head { padding: 0 16px; }
-  .head h1 { font-size: 22px; }
-  .head p { display: none; }
-  .headWide { display: none; }
-  .work { grid-template-columns: 1fr; border-radius: 0; border-inline: 0; border-bottom: 0; height: calc(100dvh - 120px); min-height: 0; }
-  .page[data-open="true"] .head { display: none; }
-  .page[data-open="true"] .work { height: calc(100dvh - 64px); }
+  .narrowOnly { display: inline-grid !important; }
+  .listTop { padding-left: 8px; }
+  .pulse { padding: 0 16px 10px; }
+  .work { grid-template-columns: minmax(0, 1fr); }
   .work[data-open="true"] .list { display: none; }
   .work[data-open="false"] .thread { display: none; }
   .ibBack { display: grid; }
-  .threadHead { padding: 0 8px; min-height: 64px; }
+  .threadHead { padding: 8px 4px; min-height: 72px; }
   .msgs { padding: 16px 12px; }
   .msg { max-width: 84%; }
-  .composer { padding: 10px 10px 8px; }
+  .composer { padding: 8px 10px 14px; }
   .field { min-height: 44px; }
   .send { width: 44px; height: 44px; }
   .hint { display: none; }
