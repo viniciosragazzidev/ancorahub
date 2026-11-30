@@ -3,6 +3,8 @@ import "server-only";
 import { AttentionDrawerButton } from "@/features/dashboard/components/director-lite/attention-drawer";
 import { attentionItems } from "@/features/dashboard/components/director-lite/attention";
 import { QualityToolbar, QualityView } from "@/features/dashboard/components/director-lite/quality-view";
+import { RequalificationArea } from "@/features/dashboard/components/director-lite/requalification-area";
+import { getRequalificationPanel } from "@/features/dashboard/requalification/requalification-data";
 import { qualityHeadline } from "@/features/dashboard/components/director-lite/qualidade-funil-text";
 import { getEssentialDashboard } from "@/features/dashboard/essential/essential-data";
 import { getSimpleLeadQualityReport } from "@/features/reports/metrics/lead-quality-service";
@@ -44,9 +46,15 @@ export async function renderDirectorLiteQuality(context: TenantContext, params: 
   const qualityPeriod = parseLeadQualityPeriod(customRange ? params.periodo : period === "today" ? "hoje" : period === "7d" ? "7" : "30");
   const bounds = customRange ? leadQualityWindow(qualityPeriod) : null;
   const window = bounds && customRange ? { since: bounds.since, until: bounds.until ?? now, label: `entre ${customRangeLabel(customRange)}` } : null;
-  const [report, essential] = await Promise.all([
+  // Requalificação dos frios (30/11/2026): mesma janela do relatório (o dia operacional das 19h às 19h).
+  const requalWindow = leadQualityWindow(qualityPeriod, now);
+  const [report, essential, requalification] = await Promise.all([
     getSimpleLeadQualityReport(context, qualityPeriod, { queueId, origin: null }, now),
     getEssentialDashboard(context, { period, branchId: null, queueId, window }, now).catch(() => null),
+    getRequalificationPanel(context, { since: requalWindow.since, until: requalWindow.until ?? now, queueId, queues }, now).catch((error) => {
+      console.error("[painel/requalificacao] load_failed", { error: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
+      return null;
+    }),
   ]);
   const periodText = customRange ? `Entre ${customRangeLabel(customRange)}` : HEADLINE_PERIOD[period];
   const legacyPeriod = customRange ? params.periodo ?? "today" : period === "today" ? "today" : period === "7d" ? "7" : "30";
@@ -68,7 +76,13 @@ export async function renderDirectorLiteQuality(context: TenantContext, params: 
       action={essential ? <AttentionDrawerButton items={attentionItems(essential)} /> : null}
       trailing={<QualityToolbar legacyHref={legacyHref} />}
     >
-      <QualityView report={report} unitName={null} now={now} widerHref={`/dashboard?tab=quality&periodo=7${queueId ? `&fila=${encodeURIComponent(queueId)}` : ""}`} />
+      <QualityView
+        report={report}
+        unitName={null}
+        now={now}
+        widerHref={`/dashboard?tab=quality&periodo=7${queueId ? `&fila=${encodeURIComponent(queueId)}` : ""}`}
+        afterQueues={requalification ? <RequalificationArea key="requalificacao" summary={requalification} reviewHref="/leads/distribuicao?view=filas&abrir=frios" live={!queueId} now={now} /> : null}
+      />
     </DirectorLiteChrome>
   );
 }

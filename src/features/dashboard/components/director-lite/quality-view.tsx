@@ -6,7 +6,7 @@
  * `getSimpleLeadQualityReport`. No celular segue o Celular.dc.html (cartões em 2 colunas, filas em lista).
  */
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { SimpleLeadQualityReportData } from "@/features/reports/metrics/lead-quality-service";
 
@@ -145,7 +145,7 @@ function HourChart({ report, now }: { report: SimpleLeadQualityReportData; now?:
 }
 
 /** A vista da aba. `unitName` null = todas as unidades; `widerHref` é o próximo passo do dia zerado (7 dias). */
-export function QualityView({ report, unitName, now, widerHref }: { report: SimpleLeadQualityReportData; unitName: string | null; now?: Date | null; widerHref?: string }) {
+export function QualityView({ report, unitName, now, widerHref, afterQueues }: { report: SimpleLeadQualityReportData; unitName: string | null; now?: Date | null; widerHref?: string; /** Logo abaixo de "Por fila": a área Requalificação dos frios (30/11/2026). */ afterQueues?: ReactNode }) {
   const arrivedWeak = report.arrived.cold + report.arrived.noReply;
   const sentWeak = report.distributed.cold + report.distributed.noReply;
   const when = periodWords(report.period);
@@ -232,6 +232,8 @@ export function QualityView({ report, unitName, now, widerHref }: { report: Simp
           ))}
         </div>
       </section>
+
+      {afterQueues}
 
       <HourChart report={report} now={now} />
 

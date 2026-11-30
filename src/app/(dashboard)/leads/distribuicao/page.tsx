@@ -135,7 +135,7 @@ const NOT_LOADED = undefined as never;
 export default async function LeadDistributionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; status?: string; escalaMes?: string }>;
+  searchParams: Promise<{ view?: string; status?: string; escalaMes?: string; abrir?: string }>;
 }) {
   const params = await searchParams;
   // A aba Operação saiu (14/11/2026): a caixa de atribuição mora no Resumo. Links antigos abrem a seção lá.
@@ -981,6 +981,7 @@ export default async function LeadDistributionPage({
       </Tab1a1>
     ) : view === "filas" ? (queuesAllowed ? (
       <Tab1a1
+        initialOpenKey={params.abrir === "frios" && coldLeadReview ? "cold" : undefined}
         title="Filas"
         lead="Quem recebe cada lead, em que ordem e com quanto tempo para aceitar."
         stats={[

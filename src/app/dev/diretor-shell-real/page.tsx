@@ -17,6 +17,8 @@ import { LightConversationsView, type BrokerConversationInsight } from "@/featur
 import { DirectorLiteChrome } from "@/features/dashboard/components/director-lite/director-lite-chrome";
 import { DirectorLiteQualificationFunnelPage } from "@/features/dashboard/components/director-lite/qualification-funnel-page";
 import { QualityToolbar, QualityView } from "@/features/dashboard/components/director-lite/quality-view";
+import { RequalificationArea } from "@/features/dashboard/components/director-lite/requalification-area";
+import { requalificationFixture } from "./requalification-fixture";
 import { qualityHeadline } from "@/features/dashboard/components/director-lite/qualidade-funil-text";
 import { AttentionDrawerButton } from "@/features/dashboard/components/director-lite/attention-drawer";
 import { attentionItems } from "@/features/dashboard/components/director-lite/attention";
@@ -269,7 +271,13 @@ export default async function DirectorShellRealPage({
       action={<AttentionDrawerButton items={attentionItems(dashboardCase ? essentialCase(dashboardCase) : buildEssential("today", "all", demoNow))} />}
       trailing={<QualityToolbar legacyHref="/dashboard?tab=quality&period=today&legado=1" />}
     >
-      <QualityView report={qualityCase(dashboardCase ?? "cheio")} unitName={null} now={caseNow} widerHref="/dashboard?tab=quality&periodo=7" />
+      <QualityView
+        report={qualityCase(dashboardCase ?? "cheio")}
+        unitName={null}
+        now={caseNow}
+        widerHref="/dashboard?tab=quality&periodo=7"
+        afterQueues={<RequalificationArea key="requalificacao" summary={requalificationFixture(caseNow)} reviewHref="/leads/distribuicao?view=filas&abrir=frios" live={false} now={caseNow} />}
+      />
     </DirectorLiteChrome>
   ) : tab === "funil" ? (
     <DirectorLiteQualificationFunnelPage data={funnelCase(dashboardCase ?? "cheio")} branchId={null} branches={demoBranches} firstName={firstName} now={caseNow} attention={attentionItems(dashboardCase ? essentialCase(dashboardCase) : buildEssential("today", "all", demoNow))} />

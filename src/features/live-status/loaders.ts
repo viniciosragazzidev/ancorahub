@@ -50,7 +50,15 @@ const iso = (date: Date) => sql`${date.toISOString()}::timestamptz`;
 const toDate = (value: unknown) => (value === null || value === undefined ? null : new Date(value as string));
 const alive = () => and(isNull(schema.leads.deletedAt), isNull(schema.leads.archivedAt));
 
-export async function loadColdLeads(scope: LiveScope, now: Date): Promise<LiveStatus> {
+/** Frios sem corretor das últimas 48 h, com a fila: base da faixa viva e da área "Requalificação dos frios" do Painel. */
+export type LiveColdLeadRows = {
+  rows: Array<{ queueId: string | null; coldSince: Date; attempts: number }>;
+  automaticEnabled: boolean;
+  turboCovers: boolean;
+  truncated: boolean;
+};
+
+export async function loadLiveColdLeadRows(scope: LiveScope, now: Date): Promise<LiveColdLeadRows> {
   const db = getDatabase();
   const since = new Date(now.getTime() - 48 * HOUR);
   const outbox = schema.whatsappOutboundMessages;
@@ -106,13 +114,23 @@ export async function loadColdLeads(scope: LiveScope, now: Date): Promise<LiveSt
     import("@/features/qualification-turbo/cadence-job").then((module) => module.turboCadenceCoversRequalification(scope.tenantId)).catch(() => false),
   ]);
   const eligible = rows.filter((row) => isEligibleColdLeadForManualRequalification(row));
-  return buildColdLeadsStatus({
-    rows: eligible.map((row) => ({ coldSince: coldSinceAt(row, toDate(row.timeoutHoldAt)), attempts: Number(row.attempts) })),
-    now,
-    scope,
+  return {
+    rows: eligible.map((row) => ({ queueId: row.queueId, coldSince: coldSinceAt(row, toDate(row.timeoutHoldAt)), attempts: Number(row.attempts) })),
     automaticEnabled: automatic === "true",
     turboCovers,
     truncated: eligible.length === LIVE_QUERY_LIMIT,
+  };
+}
+
+export async function loadColdLeads(scope: LiveScope, now: Date): Promise<LiveStatus> {
+  const live = await loadLiveColdLeadRows(scope, now);
+  return buildColdLeadsStatus({
+    rows: live.rows.map((row) => ({ coldSince: row.coldSince, attempts: row.attempts })),
+    now,
+    scope,
+    automaticEnabled: live.automaticEnabled,
+    turboCovers: live.turboCovers,
+    truncated: live.truncated,
   });
 }
 
