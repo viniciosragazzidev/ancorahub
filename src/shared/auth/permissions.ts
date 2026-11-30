@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   erp_manage_incentives: ["director"],
   erp_manage_referrals: ["broker", "supervisor", "manager", "director"],
   acessar_conversas: ["broker", "supervisor", "manager", "director"],
+  acessar_chat_interno: ["supervisor", "manager", "director"],
   acessar_leads: ["broker", "supervisor", "manager", "director"],
   acessar_tarefas: ["broker", "supervisor", "manager", "director"],
   acessar_cotacoes: ["broker", "supervisor", "manager", "director"],
@@ -87,10 +88,10 @@ export const PERMISSIONS = {
 
 export type PermissionKey = keyof typeof PERMISSIONS;
 
-export type JobTitleCapability = "marketing" | "finance" | "operations";
+export type JobTitleCapability = "marketing" | "finance" | "operations" | "support";
 
 export const JOB_TITLE_CAPABILITIES: Record<JobTitleCapability, readonly PermissionKey[]> = {
-  operations: ["erp_view_operations", "erp_manage_operations", "erp_import_data"],
+  operations: ["erp_view_operations", "erp_manage_operations", "erp_import_data", "acessar_chat_interno"],
   marketing: [
     "importar_planilhas",
     "importar_leads_meta",
@@ -101,6 +102,7 @@ export const JOB_TITLE_CAPABILITIES: Record<JobTitleCapability, readonly Permiss
     "acessar_leads",
     "acessar_configuracoes",
     "acessar_configuracoes_pessoais",
+    "acessar_chat_interno",
   ],
   finance: [
     "erp_view_finance", "erp_prepare_finance", "erp_approve_finance", "erp_import_data",
@@ -113,7 +115,9 @@ export const JOB_TITLE_CAPABILITIES: Record<JobTitleCapability, readonly Permiss
     "exportar_relatorios",
     "ver_comissao_propria",
     "ver_comissao_equipe",
+    "acessar_chat_interno",
   ],
+  support: ["acessar_chat_interno"],
 };
 
 export function hasPermission(role: TenantRole | string | null | undefined, permission: PermissionKey) {

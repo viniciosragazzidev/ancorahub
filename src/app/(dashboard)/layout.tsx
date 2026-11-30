@@ -1,4 +1,4 @@
-﻿import { isBrokerMyWalletEnabled } from "@/features/customers/broker-my-wallet-flag";
+import { isBrokerMyWalletEnabled } from "@/features/customers/broker-my-wallet-flag";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -19,6 +19,7 @@ import { DirectorWizardLoader } from "@/features/onboarding/components/director-
 import { RealtimeSyncProvider } from "@/components/providers/realtime-sync-provider";
 import { NotificationCountProvider } from "@/components/providers/notification-count-provider";
 import { FeedbackToastHandler } from "@/features/leads/components/feedback-toast-handler";
+import { InternalChatToastHandler } from "@/features/internal-chat/internal-chat-toast-handler";
 import { PasskeyToastHandler } from "@/components/passkey-toast-handler";
 import { RouteOnboardingLoader } from "@/features/onboarding/components/route-onboarding-loader";
 import { BrokerAvailabilityOnboardingLoader } from "@/features/broker-availability/components/broker-availability-onboarding-loader";
@@ -115,6 +116,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   const autoSaleFlagPromise = context.role === "director" || context.role === "manager"
     ? isAutoSaleEnabled(context.tenantId).catch(() => false)
     : Promise.resolve(false);
+  const internalTeamChatFlagPromise = getFeatureFlag(FEATURE_FLAGS.INTERNAL_TEAM_CHAT).catch(() => "false");
   // Exigência de 2FA da equipe (26/11): vem do cache de system_settings, sem consulta a mais.
   const twoFactorPolicyPromise = getTwoFactorPolicy(context.tenantId);
   const headersPromise = headers();
@@ -217,6 +219,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
     postSaleAuditFlag,
     illustrationsSetting,
     autoSaleFlag,
+    internalTeamChatFlag,
     brokerMyWalletFlag,
     callAncoraSetting,
     sasaVoiceEnabled,
@@ -240,6 +243,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
     postSaleAuditFlagPromise,
     illustrationsPromise,
     autoSaleFlagPromise,
+    internalTeamChatFlagPromise,
     brokerMyWalletPromise,
     callAncoraFlagPromise,
     sasaVoicePromise,
@@ -350,6 +354,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
         negotiationsEnabled={negotiationsAreaSetting === "true" && negotiationsRouteAccess}
         postSaleAuditEnabled={postSaleAuditFlag === "true"}
         autoSaleEnabled={autoSaleFlag}
+        internalChatEnabled={internalTeamChatFlag === "true"}
         erpLinks={erpLinks}
         isLightBroker={isLightBroker || isLightSupervisor || isLightManager}
         liteAudience={liteAudience}
@@ -395,6 +400,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
         >
           <NotificationCountProvider userId={context.userId}>
             <FeedbackToastHandler userId={context.userId} />
+            <InternalChatToastHandler enabled={internalTeamChatFlag === "true"} />
             <PasskeyToastHandler userId={context.userId} />
             <DragScroll />
             <LiteMobileBar />

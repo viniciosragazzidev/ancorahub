@@ -7,7 +7,7 @@ import type { PermissionKey } from "@/shared/auth/permissions";
 import type { TenantRole } from "@/shared/db/schema";
 import { canShowNavigationItem, type NavigationAccessUser } from "@/shared/navigation-access";
 
-export type NavAreaId = "inicio" | "conversas" | "leads" | "distribuicao" | "comercial" | "financeiro" | "erp" | "equipe" | "atendimento-ia" | "marketing" | "configuracoes";
+export type NavAreaId = "inicio" | "conversas" | "leads" | "distribuicao" | "comercial" | "financeiro" | "erp" | "equipe" | "chat-interno" | "atendimento-ia" | "marketing" | "configuracoes";
 
 export type NavSection = "Principal" | "Operação" | "Crescimento" | "Sistema";
 
@@ -25,7 +25,7 @@ export type NavTab = {
   /** Funções que não enxergam a aba mesmo com o papel (ex.: marketing e financeiro usam o papel manager). */
   excludeJobTitles?: readonly string[];
   /** Escondida enquanto a chave correspondente estiver desligada. */
-  requires?: "negotiations" | "relationshipCenter" | "postSaleAudit" | "autoSale" | "erp";
+  requires?: "negotiations" | "relationshipCenter" | "postSaleAudit" | "autoSale" | "erp" | "internalChat";
   /**
    * Rota cuja permissão vale para a aba quando o href é outro endereço (ex.: Comissões abre em /settings?tab=comissoes,
    * mas quem pode ver é quem pode abrir /configuracoes/comissoes). Sem isto, a permissão segue o href.
@@ -173,6 +173,15 @@ export const NAV_AREAS: readonly NavArea[] = [
     ],
   },
   {
+    id: "chat-interno",
+    label: "Chat interno",
+    fullLabel: "Mensagens privadas da equipe",
+    section: "Operação",
+    tabs: [
+      { id: "chat", label: "Chat interno", description: "Mensagens privadas entre membros administrativos", href: "/chat-interno", permission: "acessar_chat_interno", requires: "internalChat" },
+    ],
+  },
+  {
     id: "atendimento-ia",
     label: "Atendimento IA",
     fullLabel: "Qualificação por IA, roteiros e mensagens",
@@ -291,7 +300,7 @@ export function resolveNavLocation(pathname: string, search: NavSearch | null = 
   return found;
 }
 
-export type NavAccessUser = NavigationAccessUser & { negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; autoSaleEnabled?: boolean; erpPaths?: readonly string[] };
+export type NavAccessUser = NavigationAccessUser & { negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; autoSaleEnabled?: boolean; internalChatEnabled?: boolean; erpPaths?: readonly string[] };
 
 export function canShowNavTab(tab: NavTab, user: NavAccessUser | null) {
   if (!user?.roleKey) return false;
@@ -303,6 +312,7 @@ export function canShowNavTab(tab: NavTab, user: NavAccessUser | null) {
   if (tab.requires === "negotiations" && !user.negotiationsEnabled) return false;
   if (tab.requires === "postSaleAudit" && !user.postSaleAuditEnabled) return false;
   if (tab.requires === "autoSale" && !user.autoSaleEnabled) return false;
+  if (tab.requires === "internalChat" && !user.internalChatEnabled) return false;
   // Cargo (04/11, F2): as permissões trazem rotas "route:" só para quem tem cargo; aí a aba exige a capacidade.
   const permissions = user.permissions ?? [];
   const hasCargo = permissions.some((permission) => permission.startsWith("route:"));
@@ -350,7 +360,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   { id: "leads", label: "Leads", areas: ["leads", "distribuicao"] },
   { id: "comercial", label: "Comercial", areas: ["comercial", "financeiro", "erp"] },
   { id: "crescimento", label: "Crescimento", areas: ["atendimento-ia", "marketing"] },
-  { id: "equipe", label: "Equipe", areas: ["equipe"] },
+  { id: "equipe", label: "Equipe", areas: ["equipe", "chat-interno"] },
   { id: "configuracoes", label: "Configurações", areas: ["configuracoes"] },
 ];
 

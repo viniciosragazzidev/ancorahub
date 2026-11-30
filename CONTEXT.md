@@ -69,7 +69,7 @@
 - **Canal legado OpenWA**: conexão temporária por QR Code mantida apenas durante a migração. Não deve receber novas capacidades estruturais.
 - **Requalificacao de lead frio**: revisao ou reenvio governado do template Meta FIRST_CONTACT para lead frio sem corretor e sem opt-out; cadencia pode ser ligada por fila, e resposta retoma a qualificacao oficial sem liberar distribuicao antes de ficar morno/quente.
 - **Histórico de conversa**: conjunto de mensagens armazenadas pelo CRM para um telefone dentro de um tenant. Excluir o histórico não exclui o lead, cliente, integrante da equipe, convite ou demais registros operacionais vinculados.
-- **Atendimento externo temporário**: enquanto o chat interno não estiver operacional, o Corretor inicia o atendimento auditado no CorreTop e é direcionado ao WhatsApp pessoal pelo número autorizado do lead. A interface não apresenta mensagens como se estivessem sincronizadas.
+- **Atendimento externo ao cliente**: as mensagens do WhatsApp pessoal não são sincronizadas como se fossem o chat interno do time. O corretor inicia o atendimento pelo fluxo auditado e abre o WhatsApp pelo número autorizado do lead.
 
 ## Extensão CorreTop Assistant
 
@@ -105,3 +105,10 @@
 - **Registro de implementação**: evidência durável que relaciona objetivo, escopo, decisões, validações, riscos e rollback de uma entrega técnica.
 
 - **Análise contextual da qualificação**: leitura auxiliar do histórico que propõe campos e correções explicitamente declarados; não escolhe etapa, ordem de pergunta, temperatura, distribuição, handoff ou texto da resposta. Em falha, o extrator determinístico segue sem espera prolongada.
+
+## Comunicação interna da equipe
+
+- Chat interno: conversas privadas do mesmo tenant entre vínculos ativos que não sejam corretores; a sessão e o servidor autorizam cada leitura, envio e download.
+- Conversa direta: thread única entre dois membros administrativos ativos; não duplica a conversa do WhatsApp de um lead.
+- Grupo interno: thread com nome e participantes administrativos ativos; somente Diretor pode criar grupos na primeira entrega.
+- Anexo do chat: arquivo ou áudio ligado a uma mensagem, armazenado no R2 privado e servido por endpoint autenticado que confere participação atual.

@@ -32,14 +32,14 @@ export function AreaTabs() {
   const currentPathname = usePathname();
   const searchParams = useSearchParams();
   const directorLite = useArcScopeEnabled();
-  const { negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, erpPaths, initialUser, previewPathname } = useNavFlags();
+  const { negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, internalChatEnabled, erpPaths, initialUser, previewPathname } = useNavFlags();
   const user = useNavUser(initialUser);
 
   // Na prévia de desenvolvimento o endereço simulado (com a query) vem do shell.
   const location = previewPathname ? resolveNavLocation(previewPathname) : resolveNavLocation(currentPathname, searchParams);
   if (!location || !user) return null;
   // Abas do hub (ex.: Atendimento IA) ficam fora da fileira; aberta, a aba do hub entra no fim para mostrar onde a pessoa está.
-  const tabs = navRowTabs(location.area, { ...user, negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, erpPaths }, location.tab.id);
+  const tabs = navRowTabs(location.area, { ...user, negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, internalChatEnabled, erpPaths }, location.tab.id);
   if (tabs.length < 2 || !tabs.some((tab) => tab.id === location.tab.id)) return null;
 
   const items = tabs.map((tab) => ({ id: tab.id, label: tab.label, href: tab.href }));

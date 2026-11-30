@@ -1004,3 +1004,7 @@ O celular desliga sozinho quando ninguém atende (22 s) e quando a ligação pro
 
 O Call Âncora não usa mais contatos fictícios. A fila de cada sessão virá da base geral de frios da Âncora; enquanto ela não está ligada, a tela mostra "Ainda não há frios na sua fila" e só administradores da plataforma carregam números pela Lista de teste. O app e a página do celular perderam os textos de demonstração, e o celular continua discando só números que o servidor libera.
 
+## 30/11/2026 - Chat interno da equipe administrativa
+
+Nova área /chat-interno abaixo de Equipe, com contatos administrativos do tenant, conversa direta, grupos criados e gerenciados pela direção, mensagens de texto, arquivos e áudio gravado. A lista de arquivos e os downloads privados ficam limitados aos participantes; push não revela o conteúdo da mensagem. A chave global do Super-admin pode desligar a área e cada ação relevante é auditada. Regras e decisão: BR-101, DEC-195 e `docs/implementations/active/2026-11-30-chat-interno.md`.
+

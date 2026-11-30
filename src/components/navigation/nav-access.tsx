@@ -35,16 +35,17 @@ type NavFlags = {
   negotiationsEnabled: boolean;
   postSaleAuditEnabled?: boolean;
   autoSaleEnabled?: boolean;
+  internalChatEnabled?: boolean;
   erpPaths?: readonly string[];
   /** Usuário e caminho já conhecidos (só nas prévias de desenvolvimento, como no menu lateral). */
   initialUser?: UserDisplayInfo | null;
   previewPathname?: string;
 };
 
-const NavFlagsContext = createContext<NavFlags>({ negotiationsEnabled: false });
+const NavFlagsContext = createContext<NavFlags>({ negotiationsEnabled: false, internalChatEnabled: false });
 
-export function NavFlagsProvider({ negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, erpPaths, initialUser, previewPathname, children }: NavFlags & { children: ReactNode }) {
-  return <NavFlagsContext.Provider value={{ negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, erpPaths, initialUser, previewPathname }}>{children}</NavFlagsContext.Provider>;
+export function NavFlagsProvider({ negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, internalChatEnabled, erpPaths, initialUser, previewPathname, children }: NavFlags & { children: ReactNode }) {
+  return <NavFlagsContext.Provider value={{ negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, internalChatEnabled, erpPaths, initialUser, previewPathname }}>{children}</NavFlagsContext.Provider>;
 }
 
 export function useNavFlags() {

@@ -28,6 +28,7 @@ export const MANAGER_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/noc$/,
   /^\/relatorios$/,
   new RegExp(`^/relatorios/drill/${ID}$`),
+  /^\/chat-interno(?:\/.*)?$/,
   /^\/conversas$/,
   /^\/leads$/,
   /^\/leads\/arquivados$/,

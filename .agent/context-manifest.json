@@ -56,6 +56,12 @@
       "documents": ["docs/ux/UX_REDESIGN_CONTRACT.md", "docs/ux/UX_REDESIGN_CONTROL.md"]
     },
     {
+      "id": "internal-team-chat",
+      "keywords": ["chat interno", "mensagem interna", "grupo interno", "anexo de chat", "internal chat"],
+      "paths": ["src/features/internal-chat", "src/app/(dashboard)/chat-interno", "src/app/api/internal-chat"],
+      "documents": ["docs/agent/SECURITY_RULES.md", "docs/business-rules.md", "docs/decision-log.md", "docs/ux/UX_REDESIGN_CONTRACT.md", "docs/ux/UX_REDESIGN_CONTROL.md"]
+    },
+    {
       "id": "database-security",
       "keywords": ["banco", "drizzle", "tenant", "permissão", "permissao", "lgpd", "migração", "migracao"],
       "paths": ["src/shared/db", "drizzle", "src/features"],

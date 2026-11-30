@@ -80,6 +80,14 @@ export const routeCatalog: readonly RouteDefinition[] = [
     fallbackPermission: "convidar_corretor",
   },
   {
+    key: "chat-interno",
+    path: "/chat-interno",
+    label: "Chat interno",
+    description: "Mensagens privadas da equipe administrativa.",
+    category: "Administração",
+    fallbackPermission: "acessar_chat_interno",
+    legacyOpen: true,
+  },  {
     key: "qualificacao",
     path: "/qualificacao",
     label: "Qualificação IA",

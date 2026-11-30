@@ -56,6 +56,11 @@ export const FEATURE_FLAGS = {
     allowedValues: ["true", "false"] as const,
     description: "Mostra ilustrações de seção/vazio no Diretor e Corretor Lite, além de avatares por área no Lite de corretor, gestor e supervisor. Desligar restaura a apresentação anterior.",
   },
+  INTERNAL_TEAM_CHAT: {
+    key: "feature_internal_team_chat_enabled", scope: "global", defaultValue: "true",
+    allowedValues: ["true", "false"] as const,
+    description: "Habilita o chat privado entre membros administrativos ativos do mesmo tenant. Desligar bloqueia o módulo sem apagar mensagens ou arquivos.",
+  },
   WHATSAPP_PLANTAO_NOTICE: {
     key: "feature_whatsapp_plantao_notice_enabled",
     scope: "global",

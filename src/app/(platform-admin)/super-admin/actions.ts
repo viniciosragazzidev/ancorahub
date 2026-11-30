@@ -353,6 +353,17 @@ export async function updateR2StorageSettingsAction(formData: FormData) {
   });
 }
 
+export async function updateInternalTeamChatSettingsAction(formData: FormData) {
+  const admin = await getRequiredPlatformAdmin();
+  const enabled = formData.get("internalTeamChatEnabled") === "true" ? "true" : "false";
+  const now = new Date();
+  await setSystemSetting(FEATURE_FLAGS.INTERNAL_TEAM_CHAT.key, enabled, now);
+  await getDatabase().insert(schema.platformAuditLogs).values({
+    id: crypto.randomUUID(), actorUserId: admin.userId, action: "internal_team_chat_feature.updated",
+    targetType: "system_settings", targetId: "internal_team_chat", metadata: { enabled }, createdAt: now,
+  });
+  revalidatePath("/super-admin/settings");
+}
 export async function updateMetaCloudWhatsAppSettingsAction(formData: FormData) {
   const admin = await getRequiredPlatformAdmin();
   const enabled = formData.get("metaCloudWhatsAppEnabled") === "true" ? "true" : "false";

@@ -115,6 +115,8 @@ export function shouldScheduleShellRefresh(detail: RealtimeSyncBrowserDetail, pa
     return CONVERSATION_DATA_ROUTES.some((route) => isPathWithin(pathname, route));
   }
 
+  if (detail.domain === "internal_chat") return false;
+
   if (detail.domain === "whatsapp_connection") {
     return isPathWithin(pathname, "/conversas")
       || WHATSAPP_CONNECTION_ROUTES.some((route) => isPathWithin(pathname, route));

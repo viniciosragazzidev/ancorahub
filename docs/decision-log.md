@@ -1,3 +1,10 @@
+## DEC-195 - Chat interno entre membros da equipe administrativa
+
+**Solicitado e autorizado por Vinicios em 2026-11-30.** O /chat-interno é uma conversa privada de trabalho entre vínculos ativos do mesmo tenant cujo papel não seja broker. Corretores ficam fora do diretório, dos destinatários, dos grupos e das APIs. Qualquer membro elegível pode abrir uma conversa direta com outro membro; somente director pode criar grupo, e os participantes precisam ser membros administrativos ativos do mesmo tenant.
+
+Mensagens, anexos e áudios são persistidos no banco e no bucket privado Cloudflare R2. O servidor deriva tenant, remetente e permissões da sessão; downloads exigem vínculo ativo com a conversa. Push não inclui o corpo da mensagem; a notificação interna e o toast levam ao chat. Envios, criação de conversa/grupo e acesso a arquivo deixam auditoria sem copiar o conteúdo da mensagem. A chave global feature_internal_team_chat_enabled, editável e auditada pelo Super-admin, pode interromper novas leituras e escritas do módulo sem apagar o histórico nem os objetos já gravados. A entrega segue o design Lite atual e não altera o atendimento WhatsApp de /mensagens ou /conversas.
+
+Plano: docs/implementations/active/2026-11-30-chat-interno.md.
 # Registro de Decisões de Produto e Arquitetura
 
 ## DEC-190 - Exceção da DEC-155 para a recuperação de leads

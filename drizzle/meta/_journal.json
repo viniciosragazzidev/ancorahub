@@ -1275,6 +1275,13 @@
                         "when":  1795800000000,
                         "tag":  "0248_broker_profiles_vinculo",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  184,
+                        "version":  "7",
+                        "when":  1796052880985,
+                        "tag":  "0247_internal_chat",
+                        "breakpoints":  true
                     }
                 ]
 }

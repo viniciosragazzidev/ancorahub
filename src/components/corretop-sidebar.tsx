@@ -12,6 +12,7 @@ import { toast } from "@/components/ui/sonner";
 import {
   CaretDown,
   SignOut,
+  Chats,
   SlidersHorizontal,
   UserCircle,
   ShieldCheck,
@@ -82,6 +83,7 @@ const areaPresentation: Record<NavAreaId, Pick<NavItemConfig, "icon" | "iconTone
   distribuicao: { icon: AreaIconDistribuicao, iconTone: "text-emerald-600 dark:text-emerald-300" },
   comercial: { icon: AreaIconComercial, iconTone: "text-orange-600 dark:text-orange-300" },
   equipe: { icon: AreaIconEquipe, iconTone: "text-cyan-600 dark:text-cyan-300" },
+  "chat-interno": { icon: Chats, iconTone: "text-blue-600 dark:text-blue-300" },
   "atendimento-ia": { icon: AreaIconIa, iconTone: "text-fuchsia-600 dark:text-fuchsia-300" },
   marketing: { icon: AreaIconMarketing, iconTone: "text-blue-600 dark:text-blue-300" },
   configuracoes: { icon: AreaIconConfig, iconTone: "text-slate-600 dark:text-slate-300" },
@@ -89,7 +91,7 @@ const areaPresentation: Record<NavAreaId, Pick<NavItemConfig, "icon" | "iconTone
   erp: { icon: AreaIconErp, iconTone: "text-primary" },
 };
 
-export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, callAncoraEnabled = false, erpPaths = [] }: { logoUrl?: string | null; tenantName?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
+export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, internalChatEnabled = false, callAncoraEnabled = false, erpPaths = [] }: { logoUrl?: string | null; tenantName?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; internalChatEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
   const currentPathname = usePathname();
   const pathname = initialPathname ?? currentPathname;
   const { isMobile, setOpenMobile, state: sidebarState, toggleSidebar } = useSidebar();
@@ -121,7 +123,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
   const activeAreaId = activeLocation?.area.id ?? null;
   // O corretor também tem número desde 27/11: os clientes dele esperando resposta.
   const navCounts = useNavCounts(Boolean(user));
-  const visibleItems: NavItemConfig[] = visibleNavAreas(user ? { ...user, negotiationsEnabled, postSaleAuditEnabled, erpPaths } : null).map(({ area, href }) => ({
+  const visibleItems: NavItemConfig[] = visibleNavAreas(user ? { ...user, negotiationsEnabled, postSaleAuditEnabled, internalChatEnabled, erpPaths } : null).map(({ area, href }) => ({
     id: area.id,
     label: area.label,
     fullLabel: area.fullLabel,
@@ -244,7 +246,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
 
   // Gestão no Lite (28/11/2026): menu no formato da Salte, rail de áreas e painel com as seções do grupo.
   if (directorLite) {
-    const accessUser = user ? { ...user, negotiationsEnabled, postSaleAuditEnabled, erpPaths } : null;
+    const accessUser = user ? { ...user, negotiationsEnabled, postSaleAuditEnabled, internalChatEnabled, erpPaths } : null;
     const visible = visibleNavAreas(accessUser);
     const canSee = (areaId: NavAreaId, tabId: string) => visible.some((entry) => entry.area.id === areaId && entry.tabs.some((tab) => tab.id === tabId));
     const quickActions = [

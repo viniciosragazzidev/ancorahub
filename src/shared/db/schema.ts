@@ -3165,6 +3165,94 @@ export const tenantMemberships = pgTable(
   ],
 );
 
+export const internalChatConversations = pgTable(
+  "internal_chat_conversations",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    type: text("type").notNull().default("direct"),
+    name: text("name"),
+    directKey: text("direct_key"),
+    createdBy: text("created_by").notNull().references(() => user.id),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    check("internal_chat_conversations_type_check", sql`${table.type} in ('direct', 'group')`),
+    check("internal_chat_conversations_name_check", sql`${table.name} is null or char_length(trim(${table.name})) between 1 and 80`),
+    uniqueIndex("internal_chat_conversation_tenant_id_unique").on(table.id, table.tenantId),
+    uniqueIndex("internal_chat_conversation_direct_key_unique").on(table.tenantId, table.directKey).where(sql`${table.directKey} is not null`),
+    index("internal_chat_conversation_recent_idx").on(table.tenantId, table.lastMessageAt.desc()),
+  ],
+);
+
+export const internalChatMembers = pgTable(
+  "internal_chat_members",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    userId: text("user_id").notNull(),
+    addedBy: text("added_by").notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("internal_chat_member_unique").on(table.tenantId, table.conversationId, table.userId),
+    index("internal_chat_member_user_idx").on(table.tenantId, table.userId, table.removedAt),
+    foreignKey({ columns: [table.conversationId, table.tenantId], foreignColumns: [internalChatConversations.id, internalChatConversations.tenantId], name: "internal_chat_member_conversation_tenant_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [table.tenantId, table.userId], foreignColumns: [tenantMemberships.tenantId, tenantMemberships.userId], name: "internal_chat_member_membership_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [table.tenantId, table.addedBy], foreignColumns: [tenantMemberships.tenantId, tenantMemberships.userId], name: "internal_chat_member_added_by_membership_fk" }).onDelete("cascade"),
+  ],
+);
+
+export const internalChatMessages = pgTable(
+  "internal_chat_messages",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    senderUserId: text("sender_user_id").notNull(),
+    kind: text("kind").notNull().default("text"),
+    body: text("body"),
+    createdAt,
+  },
+  (table) => [
+    check("internal_chat_message_kind_check", sql`${table.kind} in ('text', 'file', 'audio')`),
+    check("internal_chat_message_body_length_check", sql`${table.body} is null or char_length(${table.body}) <= 10000`),
+    uniqueIndex("internal_chat_message_tenant_id_unique").on(table.id, table.tenantId),
+    index("internal_chat_message_conversation_created_idx").on(table.tenantId, table.conversationId, table.createdAt),
+    foreignKey({ columns: [table.conversationId, table.tenantId], foreignColumns: [internalChatConversations.id, internalChatConversations.tenantId], name: "internal_chat_message_conversation_tenant_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [table.tenantId, table.senderUserId], foreignColumns: [tenantMemberships.tenantId, tenantMemberships.userId], name: "internal_chat_message_sender_membership_fk" }).onDelete("cascade"),
+  ],
+);
+
+export const internalChatAttachments = pgTable(
+  "internal_chat_attachments",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    messageId: text("message_id").notNull(),
+    uploadedBy: text("uploaded_by").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    checksumSha256: text("checksum_sha256").notNull(),
+    createdAt,
+  },
+  (table) => [
+    check("internal_chat_attachment_size_check", sql`${table.sizeBytes} between 1 and 26214400`),
+    index("internal_chat_attachment_conversation_idx").on(table.tenantId, table.conversationId, table.createdAt.desc()),
+    foreignKey({ columns: [table.conversationId, table.tenantId], foreignColumns: [internalChatConversations.id, internalChatConversations.tenantId], name: "internal_chat_attachment_conversation_tenant_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [table.messageId, table.tenantId], foreignColumns: [internalChatMessages.id, internalChatMessages.tenantId], name: "internal_chat_attachment_message_tenant_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [table.tenantId, table.uploadedBy], foreignColumns: [tenantMemberships.tenantId, tenantMemberships.userId], name: "internal_chat_attachment_uploader_membership_fk" }).onDelete("cascade"),
+  ],
+);
 export const supervisorNotes = pgTable(
   "supervisor_notes",
   {

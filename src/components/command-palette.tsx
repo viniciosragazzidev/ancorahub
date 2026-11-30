@@ -76,7 +76,7 @@ export function CommandPalette() {
   }, [open, query]);
 
   const navFlags = useNavFlags();
-  const navUser = user ? { ...user, negotiationsEnabled: navFlags.negotiationsEnabled, postSaleAuditEnabled: navFlags.postSaleAuditEnabled, autoSaleEnabled: navFlags.autoSaleEnabled, erpPaths: navFlags.erpPaths } : null;
+  const navUser = user ? { ...user, negotiationsEnabled: navFlags.negotiationsEnabled, postSaleAuditEnabled: navFlags.postSaleAuditEnabled, autoSaleEnabled: navFlags.autoSaleEnabled, internalChatEnabled: navFlags.internalChatEnabled, erpPaths: navFlags.erpPaths } : null;
   const searching = isSearchQuery(query);
   // "Esperando resposta" no topo (27/11): o mesmo número do menu, no escopo de quem vê; some no zero.
   const navCounts = useNavCounts(open && Boolean(user));

@@ -112,6 +112,11 @@ const labels: Record<PermissionKey, [string, string, string]> = {
     "Visualizar conversas com clientes (chat integrado).",
     "Atendimento & Clientes",
   ],
+  acessar_chat_interno: [
+    "Acessar chat interno",
+    "Conversar com membros administrativos ativos do mesmo tenant.",
+    "Equipe",
+  ],
   acessar_tarefas: [
     "Acessar tarefas",
     "Ver e marcar como concluídas as tarefas comerciais.",

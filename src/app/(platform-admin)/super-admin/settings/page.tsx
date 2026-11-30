@@ -15,6 +15,7 @@ import {
   updateCleanUiOperationalSettingsAction,
   updateInterfaceMotionSettingsAction,
   updateR2StorageSettingsAction,
+  updateInternalTeamChatSettingsAction,
   updateMetaCloudWhatsAppSettingsAction,
   updateMetaLeadAdsSettingsAction,
   updateMetaLeadAdsPlatformIdentityAction,
@@ -98,6 +99,7 @@ export default async function SuperAdminSettingsPage() {
     CLEAN_UI_FEATURE,
     "feature_interface_motion_enabled",
     "feature_r2_storage_enabled",
+    FEATURE_FLAGS.INTERNAL_TEAM_CHAT.key,
     "feature_route_onboarding_enabled",
     "feature_whatsapp_meta_cloud_enabled",
     SYSTEM_REPORT_ENABLED_KEY,
@@ -214,6 +216,7 @@ export default async function SuperAdminSettingsPage() {
   const interfaceMotionEnabled = settingMap.get("feature_interface_motion_enabled") !== "false";
   const contextualIllustrationsEnabled = (settingMap.get(FEATURE_FLAGS.UI_CONTEXTUAL_ILLUSTRATIONS.key) ?? FEATURE_FLAGS.UI_CONTEXTUAL_ILLUSTRATIONS.defaultValue) === "true";
   const r2StorageEnabled = settingMap.get("feature_r2_storage_enabled") !== "false";
+  const internalTeamChatEnabled = (settingMap.get(FEATURE_FLAGS.INTERNAL_TEAM_CHAT.key) ?? FEATURE_FLAGS.INTERNAL_TEAM_CHAT.defaultValue) === "true";
   const routeOnboardingEnabled = settingMap.get("feature_route_onboarding_enabled") !== "false";
   const metaCloudWhatsAppEnabled = settingMap.get("feature_whatsapp_meta_cloud_enabled") === "true";
   const systemReportEnabled = settingMap.get(SYSTEM_REPORT_ENABLED_KEY) !== "false";
@@ -2196,6 +2199,26 @@ export default async function SuperAdminSettingsPage() {
               </CardContent>
             </Card>
 
+            <Card data-settings-tab="platform" className="border-border bg-card shadow-none">
+              <CardHeader>
+                <CardTitle>Chat interno da equipe</CardTitle>
+                <CardDescription>
+                  Controle global das conversas entre membros administrativos. Desativar bloqueia o chat sem apagar mensagens ou arquivos.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form action={updateInternalTeamChatSettingsAction} className="flex flex-wrap items-center justify-between gap-4">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="internalTeamChatEnabled" value="true" defaultChecked={internalTeamChatEnabled} className="size-4" />
+                    <span>
+                      <span className="font-medium">Chat interno habilitado</span>
+                      <span className="block text-xs text-muted-foreground">Acesso para equipe administrativa ativa; grupos são criados por Diretor.</span>
+                    </span>
+                  </label>
+                  <Button type="submit" variant="outline">Salvar chat interno</Button>
+                </form>
+              </CardContent>
+            </Card>
             <Card data-settings-tab="intelligence" className="border-border bg-card shadow-none">
               <CardHeader>
                 <CardTitle>Qualificação automática no WhatsApp</CardTitle>

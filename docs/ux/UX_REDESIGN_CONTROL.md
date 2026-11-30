@@ -1,3 +1,9 @@
+## 2026-11-30: Chat interno da equipe administrativa
+
+Papéis: Diretor, Gestor, Supervisor e membros administrativos em Marketing, Financeiro, Operações e Suporte com acesso efetivo; corretores ficam fora. Rota `/chat-interno`, dentro de Equipe, logo abaixo dela. Ação principal: abrir conversa direta, responder por texto/arquivo/áudio e consultar os arquivos da conversa; Diretor também cria e gerencia grupos. Estados: carregando, sem conversas/contatos, busca vazia, mensagens, não lida, envio/sucesso/erro, áudio sem suporte/permissão, arquivo indisponível, painel de arquivos aberto/fechado e módulo desligado. Disclosure por abas Conversas/Pessoas, composer fixo, diálogo de grupos e painel de arquivos.
+
+Usa Button, Input, Avatar, Dialog, toast, tokens semânticos e a linguagem Lite atual, sem nova primitive/token/animação. Desktop organiza lista, conversa e arquivos; viewport estreito empilha os painéis. A chave global auditada do Super-admin controla a exposição. Esta entrada documenta a rota e não avança a etapa UX-M1.10; a revisão visual autenticada em desktop e 390 px fica pendente. Registro: `docs/implementations/active/2026-11-30-chat-interno.md`.
+
 ## 2026-11-25: controle operacional do Supervisor Lite
 
 Pedido explicito de Vinicios para `/equipe/controle` e `/equipe/observacoes`, com supervisao restrita a equipe ativa e unidade efetiva. Acao principal: localizar pendencias com motivo e abrir o lead; observacoes completas ficam numa lista separada e no detalhe. A lista de corretores mostra disponibilidade atual, plantao/presenca, leads em atendimento, aceites e primeiros contatos de hoje. Pendencias agrupam somente oferta sem aceite ha mais de cinco minutos, primeiro contato vencido e retorno vencido. Atualizacao por polling visivel de 60 segundos, sem refresh da pagina.
