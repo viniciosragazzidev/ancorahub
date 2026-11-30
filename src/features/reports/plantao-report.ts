@@ -23,8 +23,7 @@ import {
 } from "./plantao-report-core";
 import { deliverPlantaoReport } from "./plantao-report-delivery";
 import { leadEntryQueueExpression } from "./metrics/lead-quality-service";
-import { loadWaitedOverReport, type WaitedReport } from "@/features/customer-waiting/waiting-report";
-import { buildWaitedLine } from "@/features/customer-waiting/waiting-report-rules";
+import type { WaitedReport } from "@/features/customer-waiting/waiting-report";
 
 export const PLANTAO_REPORT_SETTING_PREFIX = "plantao_report_";
 const PLANTAO_REPORT_STATUS_PREFIX = "heartbeat:plantao-report-status:";
@@ -137,13 +136,10 @@ export async function loadPlantaoReport(tenantId: string, now = new Date(), conf
   const offers = rowsOf<{ lead_id: string; broker_id: string; duty_schedule_id: string | null; duty_name: string | null; original_queue_name: string | null; offered_at: Date | string }>(offerResult)
     .map((row): PlantaoOfferRow => ({ leadId: row.lead_id, brokerId: row.broker_id, dutyScheduleId: row.duty_schedule_id, dutyName: row.duty_name, originalQueueName: row.original_queue_name, offeredAt: row.offered_at }));
   const metrics = calculatePlantaoMetrics(queueRows, offers, config);
-  // Clientes que esperaram mais de 2 h (27/11): se a leitura falhar, o relatório sai sem a linha.
-  const waited: WaitedReport | null = await loadWaitedOverReport(tenantId, janela).catch((error) => {
-    console.warn("[plantao-report] waited_failed", { tenantId, error: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
-    return null;
-  });
-  const waitedLine = waited ? buildWaitedLine(waited.lines, waited.thresholdMinutes) : null;
-  return { config, metrics, waited, text: buildPlantaoReportText(metrics, now, waitedLine), day: plantaoReportDayKey(now) };
+  // Clientes que esperaram mais de 2 h: tirado do relatório diário em 30/11 (pedido da direção). A lista segue em
+  // Leads › Sem resposta. waited fica null para o template das 19h sair só com os números do plantão.
+  const waited: WaitedReport | null = null;
+  return { config, metrics, waited, text: buildPlantaoReportText(metrics, now), day: plantaoReportDayKey(now) };
 }
 
 async function writeStatus(tenantId: string, status: PlantaoReportStatus) {
