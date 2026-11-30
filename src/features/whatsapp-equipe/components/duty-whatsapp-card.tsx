@@ -8,14 +8,16 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Bell, Check, MessageCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, Check, MessageCircle, RefreshCw } from "lucide-react";
 
 import { LiteActionButton } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
 import { ChevronButton, IconTile, RowChevron } from "@/components/lite/vivo";
 
-import { avisarPlantonistasSemWhatsappAction } from "../actions";
+import { avisarPlantonistasSemWhatsappAction, tentarReconectarAction } from "../actions";
 import type { PlantonistaWhatsApp, WhatsAppDoPlantao } from "../plantao-hoje";
+import { frasesDaReconexao, precisaDoCorretor, saiuDaLista, type ResultadoReconexao } from "../reconectar";
 import type { SituacaoWhatsApp } from "../situacao";
 
 import s from "./duty-whatsapp-card.module.css";
@@ -35,10 +37,29 @@ function dataDoPlantao(data: string) {
   return `${semana.charAt(0).toLocaleUpperCase("pt-BR")}${semana.slice(1).replace("-feira", "")}, ${data.slice(8, 10)}/${data.slice(5, 7)}`;
 }
 
-function Linha({ linha }: { linha: PlantonistaWhatsApp }) {
+/** Recarrega os dados da página depois de uma reconexão; fora do roteador do Next (testes, prévias) não faz nada. */
+export function useRefresher(): { refresh: () => void } {
+  try {
+    return useRouter();
+  } catch {
+    return { refresh: () => undefined };
+  }
+}
+
+/** Resultado da última tentativa de reconexão de um corretor, mostrado embaixo da linha. */
+type Nota = { resultado: ResultadoReconexao; texto: string };
+
+function Linha({ linha, nota, reconectar, onAvisar }: {
+  linha: PlantonistaWhatsApp;
+  nota?: Nota;
+  /** Só nas linhas "Caiu": religa o WhatsApp daqui (start no servidor do WhatsApp, sem QR). */
+  reconectar?: (corretorId: string) => Promise<{ ok: boolean; message?: string; resultado?: ResultadoReconexao }>;
+  onAvisar?: () => void;
+}) {
   const tom = TOM[linha.situacao];
+  const [ultimo, setUltimo] = useState<ResultadoReconexao | null>(null);
   return (
-    <li>
+    <li className={s.item}>
       <Link className={s.row} href={`/equipe/${encodeURIComponent(linha.corretorId)}`} title={`Abrir o perfil de ${linha.nome}`}>
         <span className={s.av} aria-hidden="true">{iniciais(linha.nome)}</span>
         <span className={s.who}>
@@ -51,6 +72,32 @@ function Linha({ linha }: { linha: PlantonistaWhatsApp }) {
         <span className={s.pill} data-tone={tom}><i className={s.dot} data-tone={tom} aria-hidden="true" />{MOTIVO[linha.situacao]}</span>
         <RowChevron />
       </Link>
+      {reconectar && linha.situacao === "caiu" ? (
+        <LiteActionButton
+          className={s.reconnect}
+          tone="secondary"
+          size="sm"
+          icon={<RefreshCw aria-hidden="true" />}
+          busyLabel="Religando…"
+          doneLabel={ultimo === "conectando" ? "Subindo" : "Reconectou"}
+          errorFallback="Não deu para tentar a reconexão agora."
+          keeps="O WhatsApp dele continua como estava."
+          aria-label={`Tentar reconectar o WhatsApp de ${linha.nome}`}
+          onAction={async () => {
+            const resposta = await reconectar(linha.corretorId);
+            if (resposta.resultado) setUltimo(resposta.resultado);
+            return resposta.ok ? { ok: true } : { ok: false, message: resposta.message };
+          }}
+        >
+          Tentar reconectar
+        </LiteActionButton>
+      ) : null}
+      {nota ? (
+        <p className={s.rowNote} role="status" data-tone={saiuDaLista(nota.resultado) ? "ok" : precisaDoCorretor(nota.resultado) ? "qr" : undefined}>
+          {nota.texto}
+          {precisaDoCorretor(nota.resultado) && onAvisar ? <> <button type="button" className={s.linkBtn} onClick={onAvisar}>Avisar para conectar</button></> : null}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -67,7 +114,33 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
   const [confirmando, setConfirmando] = useState(false);
   const [gaveta, setGaveta] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [notas, setNotas] = useState<Record<string, Nota>>({});
+  const [resumoReconexao, setResumoReconexao] = useState<string | null>(null);
+  const router = useRefresher();
   const sem = data.semWhatsApp;
+  const caidos = sem.filter((linha) => linha.situacao === "caiu");
+
+  /** Pede ao servidor, anota o resultado de cada um e, se alguém voltou, recarrega a lista. */
+  const religar = async (ids: string[]) => {
+    const resposta = await tentarReconectarAction(ids);
+    if (!resposta.success) return { ok: false as const, message: resposta.error, resultados: [] };
+    setNotas((atual) => {
+      const proximo = { ...atual };
+      for (const item of resposta.resultados) proximo[item.corretorId] = { resultado: item.resultado, texto: frasesDaReconexao(item.nome, item.resultado, item.liberaEm) };
+      return proximo;
+    });
+    if (resposta.resultados.some((item) => saiuDaLista(item.resultado))) router.refresh();
+    return { ok: true as const, resultados: resposta.resultados };
+  };
+
+  const reconectarUm = async (corretorId: string) => {
+    const resposta = await religar([corretorId]);
+    if (!resposta.ok) return { ok: false, message: resposta.message };
+    const item = resposta.resultados[0];
+    if (!item) return { ok: false, message: "Corretor não encontrado na sua equipe." };
+    const deuCerto = item.resultado === "reconectou" || item.resultado === "ja_conectado" || item.resultado === "conectando";
+    return { ok: deuCerto, message: deuCerto ? undefined : frasesDaReconexao(item.nome, item.resultado, item.liberaEm), resultado: item.resultado };
+  };
   const total = data.total;
   const conectados = data.conectados.length;
   const contagem = (situacao: SituacaoWhatsApp) => sem.filter((linha) => linha.situacao === situacao).length;
@@ -127,8 +200,40 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
 
           {sem.length ? (
             <div>
-              <p className={s.listTitle}>Sem WhatsApp agora</p>
-              <ul className={s.rows}>{sem.slice(0, LISTA_NO_CARD).map((linha) => <Linha key={linha.corretorId} linha={linha} />)}</ul>
+              <div className={s.listHead}>
+                <p className={s.listTitle}>Sem WhatsApp agora</p>
+                {caidos.length >= 2 ? (
+                  <LiteActionButton
+                    className={s.bulkReconnect}
+                    tone="secondary"
+                    size="sm"
+                    icon={<RefreshCw aria-hidden="true" />}
+                    busyLabel={`Religando ${n(caidos.length)}…`}
+                    doneLabel="Tentativa feita"
+                    errorFallback="Não deu para tentar a reconexão agora."
+                    keeps="O WhatsApp de cada um continua como estava."
+                    onAction={async () => {
+                      const resposta = await religar(caidos.map((linha) => linha.corretorId));
+                      if (!resposta.ok) return { ok: false, message: resposta.message };
+                      const voltaram = resposta.resultados.filter((item) => saiuDaLista(item.resultado)).length;
+                      const pedemQr = resposta.resultados.filter((item) => precisaDoCorretor(item.resultado)).length;
+                      const resto = resposta.resultados.length - voltaram - pedemQr;
+                      setResumoReconexao([
+                        `${n(voltaram)} ${voltaram === 1 ? "voltou" : "voltaram"}`,
+                        pedemQr ? `${n(pedemQr)} ${pedemQr === 1 ? "precisa" : "precisam"} do QR no celular` : null,
+                        resto ? `${n(resto)} sem sucesso agora (veja em cada linha)` : null,
+                      ].filter(Boolean).join(" · ") + ".");
+                      return { ok: true };
+                    }}
+                  >
+                    Reconectar os que caíram ({n(caidos.length)})
+                  </LiteActionButton>
+                ) : null}
+              </div>
+              {resumoReconexao ? <p className={s.done} role="status"><Check aria-hidden="true" />{resumoReconexao}</p> : null}
+              <ul className={`${s.rows} ${sem.slice(0, LISTA_NO_CARD).some((linha) => linha.situacao === "caiu") ? s.rowsReconnect : ""}`}>{sem.slice(0, LISTA_NO_CARD).map((linha) => (
+                <Linha key={linha.corretorId} linha={linha} nota={notas[linha.corretorId]} reconectar={reconectarUm} onAvisar={() => setConfirmando(true)} />
+              ))}</ul>
             </div>
           ) : (
             <p className={s.empty}>Todos os {n(total)} plantonistas de hoje estão com o WhatsApp conectado.</p>
@@ -187,7 +292,9 @@ export function DutyWhatsAppCard({ data, scheduleId = null, className, style }: 
           {sem.length ? (
             <>
               <h4 className={s.sheetGroup}>Sem WhatsApp ({n(sem.length)})</h4>
-              <ul className={s.rows}>{sem.map((linha) => <Linha key={linha.corretorId} linha={linha} />)}</ul>
+              <ul className={`${s.rows} ${caidos.length ? s.rowsReconnect : ""}`}>{sem.map((linha) => (
+                <Linha key={linha.corretorId} linha={linha} nota={notas[linha.corretorId]} reconectar={reconectarUm} onAvisar={() => { setGaveta(false); setConfirmando(true); }} />
+              ))}</ul>
             </>
           ) : null}
           {conectados ? (

@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
@@ -8,6 +9,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { chaveAvisoPlantaoSemWhatsapp, MENSAGEM_AVISO_PLANTAO_HOJE } from "./plantao-hoje";
 import { getDutyWhatsAppToday } from "./plantao-hoje-queries";
 import { escopoCorretores } from "./queries";
+import { conexoesParaReconectar, dependenciasReais, reconectarVarios, type ReconexaoDoCorretor } from "./reconectar-server";
 import { enviarPedidosDeReconexao } from "./reconexao";
 import { chavePedidoReconexao } from "./situacao";
 
@@ -80,5 +82,35 @@ export async function avisarPlantonistasSemWhatsappAction(input: { scheduleId?: 
     };
   } catch {
     return { success: false, error: "Não deu para mandar o aviso agora. A conexão com o servidor falhou." };
+  }
+}
+
+export type ReconexaoResultado =
+  | { success: true; resultados: ReconexaoDoCorretor[] }
+  | { success: false; error: string };
+
+/**
+ * "Tentar reconectar" (30/11/2026): religa daqui o WhatsApp de quem caiu, sem esperar o vigia. Só `start` no relay,
+ * nunca `recover`. Quem pede QR (ou nunca conectou) volta com o motivo; o resto fica nas regras de `reconectar.ts`
+ * (2 min entre tentativas do mesmo corretor, 6 por dia somando o vigia). Mesmo escopo do aviso de reconexão.
+ */
+export async function tentarReconectarAction(corretorIds: string[]): Promise<ReconexaoResultado> {
+  try {
+    const ids = [...new Set((Array.isArray(corretorIds) ? corretorIds : []).filter((id) => typeof id === "string" && id.length > 0))].slice(0, 50);
+    if (!ids.length) return { success: true, resultados: [] };
+    const context = await getRequiredTenantContext();
+    const escopo = escopoCorretores(context);
+    if (escopo === null) return { success: false, error: "Só a direção e a gestão podem reconectar o WhatsApp da equipe." };
+    const conexoes = await conexoesParaReconectar({ tenantId: context.tenantId, corretorIds: ids, escopo });
+    if (!conexoes.length) return { success: false, error: "Corretor não encontrado na sua equipe." };
+    const resultados = await reconectarVarios(conexoes, dependenciasReais({ actorUserId: context.userId }));
+    if (resultados.some((item) => item.resultado === "reconectou" || item.resultado === "ja_conectado")) {
+      revalidatePath("/dashboard");
+      revalidatePath("/integrations/whatsapp");
+      revalidatePath("/leads/distribuicao/plantao", "layout");
+    }
+    return { success: true, resultados };
+  } catch {
+    return { success: false, error: "Não deu para tentar a reconexão agora. A conexão com o servidor falhou." };
   }
 }

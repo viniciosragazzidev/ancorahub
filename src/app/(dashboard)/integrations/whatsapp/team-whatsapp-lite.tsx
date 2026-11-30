@@ -14,17 +14,23 @@ import { LiteSidePanel } from "@/components/lite/data/side-panel";
 import { ActionNoticeLine, useActionNotice } from "@/components/lite/feedback/action-notice";
 import { formatLiteDate } from "@/components/lite/format/date";
 import page from "@/components/lite/page/lite-page.module.css";
-import { pedirReconexaoAction } from "@/features/whatsapp-equipe/actions";
+import { pedirReconexaoAction, tentarReconectarAction, type ReconexaoResultado } from "@/features/whatsapp-equipe/actions";
+import { frasesDaReconexao, saiuDaLista } from "@/features/whatsapp-equipe/reconectar";
 import { faixaWhatsAppEquipe, semWhatsApp, SITUACAO_VIEW, type LinhaWhatsAppEquipe } from "@/features/whatsapp-equipe/situacao";
 
 import styles from "./whatsapp-lite.module.css";
 import { LivePill, StatusDot } from "@/components/lite/vivo";
 import { StatStrip } from "@/features/comercial-lite/comercial-kit";
 import { MessageCircle, TriangleAlert, QrCode, UserRound } from "lucide-react";
+import { useRefresher } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
 
-export type TeamWhatsAppServices = { pedirReconexao: (corretorId: string) => Promise<{ success: true } | { success: false; error: string }> };
+export type TeamWhatsAppServices = {
+  pedirReconexao: (corretorId: string) => Promise<{ success: true } | { success: false; error: string }>;
+  /** "Tentar reconectar" (30/11/2026): start no servidor do WhatsApp para quem caiu. */
+  tentarReconectar?: (corretorIds: string[]) => Promise<ReconexaoResultado>;
+};
 
-const defaultServices: TeamWhatsAppServices = { pedirReconexao: pedirReconexaoAction };
+const defaultServices: TeamWhatsAppServices = { pedirReconexao: pedirReconexaoAction, tentarReconectar: tentarReconectarAction };
 
 function quando(value: string | null) {
   return formatLiteDate(value, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }, "Sem registro");
@@ -50,6 +56,30 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
     if (!result.success) throw new Error(result.error);
   };
 
+  const router = useRefresher();
+  const [notaGaveta, setNotaGaveta] = useState<{ id: string; texto: string } | null>(null);
+  /** Religa daqui: devolve a frase do resultado; erro quando não deu (com a causa). */
+  const reconectar = async (linha: LinhaWhatsAppEquipe) => {
+    if (!services.tentarReconectar) throw new Error("Reconexão indisponível nesta tela.");
+    const result = await services.tentarReconectar([linha.corretorId]);
+    if (!result.success) throw new Error(result.error);
+    const item = result.resultados[0];
+    if (!item) throw new Error("Corretor não encontrado na sua equipe.");
+    const texto = frasesDaReconexao(item.nome, item.resultado, item.liberaEm);
+    if (saiuDaLista(item.resultado)) router.refresh();
+    if (item.resultado === "reconectou" || item.resultado === "ja_conectado" || item.resultado === "conectando") return texto;
+    throw new Error(texto);
+  };
+
+  const reconectarPeloMenu = async (linha: LinhaWhatsAppEquipe) => {
+    notice.tap();
+    try {
+      notice.succeed(await reconectar(linha));
+    } catch (error) {
+      notice.fail(error, { fallback: "Não deu para tentar a reconexão agora.", retry: () => void reconectarPeloMenu(linha) });
+    }
+  };
+
   const pedirPeloMenu = async (linha: LinhaWhatsAppEquipe) => {
     notice.tap();
     try {
@@ -72,6 +102,7 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
         <LiteMenu
           label={`Ações de ${row.nome}`}
           items={[
+            ...(row.situacao === "caiu" && services.tentarReconectar ? [{ id: "reconectar", label: "Tentar reconectar", onSelect: () => void reconectarPeloMenu(row) }] : []),
             ...(semWhatsApp(row) ? [{ id: "pedir", label: "Pedir para reconectar", onSelect: () => void pedirPeloMenu(row) }] : []),
             { id: "perfil", label: "Abrir perfil", href: `/equipe/${row.corretorId}` },
           ]}
@@ -138,6 +169,27 @@ export function TeamWhatsAppLite({ rows, services = defaultServices }: { rows: L
               {ultima ? <p className={styles.drawerText}>Última tentativa às {hora(ultima.em)}.</p> : null}
             </div>
             <div className={styles.drawerActions}>
+              {open.situacao === "caiu" && services.tentarReconectar ? (
+                <LiteActionButton
+                  key={`reconectar-${open.corretorId}`}
+                  tone="secondary"
+                  busyLabel="Religando…"
+                  doneLabel="Tentativa feita"
+                  errorFallback="Não deu para tentar a reconexão agora."
+                  keeps="O WhatsApp dele continua como estava."
+                  onAction={async () => {
+                    try {
+                      setNotaGaveta({ id: open.corretorId, texto: await reconectar(open) });
+                      return { ok: true };
+                    } catch (error) {
+                      return { ok: false, message: error instanceof Error ? error.message : undefined };
+                    }
+                  }}
+                >
+                  Tentar reconectar
+                </LiteActionButton>
+              ) : null}
+              {notaGaveta && notaGaveta.id === open.corretorId ? <p className={styles.drawerText} role="status">{notaGaveta.texto}</p> : null}
               {semWhatsApp(open) ? (
                 <LiteActionButton key={open.corretorId} tone="secondary" busyLabel="Enviando…" doneLabel="Aviso enviado" errorFallback="Não deu para mandar o aviso agora." onAction={() => pedir(open)}>
                   Pedir para reconectar

@@ -29,7 +29,7 @@ vi.mock("@/features/waha-group-capture/safe-load", () => ({
 vi.mock("../whats_alt/_components/team-notices-card", () => ({ TeamNoticesCard: () => <div data-stub="team-notices" /> }));
 vi.mock("../whats_alt/_components/tenant-channel-card", () => ({ TenantChannelCard: () => <div data-stub="tenant-channel" /> }));
 vi.mock("../whats_alt/_components/material-groups-card", () => ({ MaterialGroupsCard: () => <div data-stub="material-groups" /> }));
-vi.mock("@/features/whatsapp-equipe/actions", () => ({ pedirReconexaoAction: vi.fn() }));
+vi.mock("@/features/whatsapp-equipe/actions", () => ({ pedirReconexaoAction: vi.fn(), tentarReconectarAction: vi.fn() }));
 vi.mock("@/features/whatsapp-equipe/queries", () => ({
   getWhatsAppDaEquipe: async () => [
     { corretorId: "b1", nome: "Davi", unidade: "Centro", situacao: "caiu", desde: "2026-11-25T11:00:00Z", tentativas: [{ em: "2026-11-25T11:05:00Z", resultado: "erro" }] },

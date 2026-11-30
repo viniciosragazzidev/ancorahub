@@ -53,6 +53,19 @@
 .pill[data-tone="nunca"] { background: var(--surface-muted); color: var(--text-secondary); }
 .pill[data-tone="ok"] { background: color-mix(in oklab, var(--chat-action) 10%, transparent); color: var(--chat-action); }
 
+/* "Tentar reconectar" (30/11/2026): o botão fica fora do link da linha; a divisória passa para o item. */
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; border-top: 1px solid var(--border); }
+.rows > .item:first-child { border-top: 0; }
+.item > .row { border-top: 0; }
+.reconnect { justify-self: end; }
+/* Com alguém que caiu na lista, toda linha reserva a coluna do botão: pílulas e setas ficam alinhadas. */
+.rowsReconnect > .item { grid-template-columns: minmax(0, 1fr) 172px; }
+.rowNote { grid-column: 1 / -1; margin: 0 4px 10px 48px; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
+.rowNote[data-tone="ok"] { color: var(--chat-action); }
+.rowNote[data-tone="qr"] { color: var(--warning); }
+.linkBtn { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 500; color: var(--chat-action); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+
 .more { align-self: flex-start; }
 .empty { margin: 0; color: var(--text-secondary); }
 .done { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--chat-action); }
@@ -86,5 +99,10 @@
   .headButton { display: none; }
   .mobileButton { display: inline-flex; width: 100%; }
   .legend { display: none; }
+  /* Celular: o botão desce para baixo do nome, alinhado ao texto, e o lote ocupa a largura toda. */
+  .item, .rowsReconnect > .item { grid-template-columns: minmax(0, 1fr); }
+  .reconnect { justify-self: start; margin: -2px 0 10px 44px; }
+  .rowNote { margin-left: 44px; }
+  .bulkReconnect { width: 100%; }
 }
 .sheetList { min-width: 0; }
