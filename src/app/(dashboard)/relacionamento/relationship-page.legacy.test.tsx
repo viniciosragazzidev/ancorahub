@@ -91,9 +91,10 @@ describe("/relacionamento do diretor com a chave desligada", () => {
     expect(screen.getByRole("heading", { name: "Nova mensagem" })).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Para quem" })).toBeInTheDocument();
     // Diretor: "Todos" só aparece para o diretor, como hoje.
-    expect(screen.getByRole("radio", { name: "Todos" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Todos/ })).toBeInTheDocument();
     expect(screen.getByText("Leia a nova regra de repasse de leads da semana")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Jornada da equipe" }));
+    // Estilo vivo (30/11/2026): Mensagens, Jornada e Aviso viram o segmentado com o fundo que desliza.
+    fireEvent.click(screen.getByRole("button", { name: "Jornada da equipe" }));
     expect(screen.getByText("Pontos na semana")).toBeInTheDocument();
     expect(screen.getByText("17 de 24")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /^Campanhas/ }));
