@@ -7,6 +7,7 @@
 import { businessMillisecondsBetween } from "@/shared/time/business-hours";
 
 import { isHumanReply, needsReply, type CustomerWaitingMessage } from "./domain";
+import { outsideGuardReach } from "./guard-reach";
 import type { ResponseGuardSettings } from "./response-guard-settings";
 import { formatBusinessMinutes } from "./waiting-list-rules";
 import { waitedOverThreshold } from "./waiting-report-rules";
@@ -97,6 +98,31 @@ function time(value: Date | string) {
   return (value instanceof Date ? value : new Date(value)).getTime();
 }
 
+/** O menor dos instantes válidos; NaN sem nenhum. */
+function earliest(...values: (Date | string | null | undefined)[]) {
+  const valid = values.filter((value): value is Date | string => Boolean(value)).map(time).filter(Number.isFinite);
+  return valid.length ? Math.min(...valid) : NaN;
+}
+
+/**
+ * Reentrada pelo anúncio ou formulário (30/11): o lead já tinha sido distribuído e chegou de novo pela integração.
+ * Conta sempre, mesmo antes de 24 h e mesmo com o lead hoje sem corretor. A 1ª reentrada do período, depois da
+ * 1ª distribuição; null sem nenhuma.
+ */
+export function firstReentryAt(input: { reentries: readonly (Date | string)[]; firstAssignedAt: Date | string | null | undefined; since: Date; until: Date }): string | null {
+  const first = earliest(input.firstAssignedAt);
+  if (!Number.isFinite(first)) return null;
+  const hits = input.reentries.map(time).filter((at) => Number.isFinite(at) && at > first && at >= input.since.getTime() && at < input.until.getTime());
+  return hits.length ? new Date(Math.min(...hits)).toISOString() : null;
+}
+
+/** "Voltou a chamar" do lead: o que veio antes, mensagem 24 h depois da 1ª distribuição ou reentrada. */
+export function returnedAtOf(byMessage: string | null, byReentry: string | null) {
+  if (!byMessage) return byReentry;
+  if (!byReentry) return byMessage;
+  return time(byMessage) <= time(byReentry) ? byMessage : byReentry;
+}
+
 function normalize(text: string | null | undefined) {
   return (text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -113,6 +139,11 @@ function businessMinutes(start: number, end: number) {
 export function analyzeLeadPeriod(input: {
   messages: readonly CustomerWaitingMessage[];
   assignedAt: Date | string | null;
+  /**
+   * 1ª distribuição do lead (30/11). "Voltou a chamar" conta daqui, não da atribuição de agora: a redistribuição
+   * (vigia, reentrada pelo anúncio) zera `assigned_at` e escondia quem voltou. Sem ela, vale `assignedAt`.
+   */
+  firstAssignedAt?: Date | string | null;
   since: Date;
   until: Date;
   thresholdMinutes: number;
@@ -120,6 +151,7 @@ export function analyzeLeadPeriod(input: {
 }): LeadPeriodAnalysis {
   const ordered = [...input.messages].filter((message) => Number.isFinite(time(message.sentAt))).sort((a, b) => time(a.sentAt) - time(b.sentAt));
   const assignedAt = input.assignedAt ? time(input.assignedAt) : NaN;
+  const firstAssigned = earliest(input.firstAssignedAt, input.assignedAt);
   const since = input.since.getTime();
   const until = input.until.getTime();
   const returnedMs = (input.returnedAfterHours ?? RETURNED_AFTER_HOURS) * 3_600_000;
@@ -152,7 +184,7 @@ export function analyzeLeadPeriod(input: {
     if (text) earlierTexts.add(text);
     if (!worthy) continue;
     if (cycleStart === null) cycleStart = at;
-    if (!returnedAt && at >= since && Number.isFinite(assignedAt) && at - assignedAt >= returnedMs) returnedAt = new Date(at).toISOString();
+    if (!returnedAt && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
   }
   if (cycleStart !== null) closeCycle(until, false);
 
@@ -214,12 +246,84 @@ export function bucketWaiting(minutes: readonly number[], settings: ResponseGuar
   return ([0, 1, 2, 3, 4] as const).map((step) => ({ step, label: attentionStepLabel(step, settings), hint: attentionStepHint(step, settings), count: counts[step]! }));
 }
 
-/** Dica do degrau na linha: quando redistribui, ou que vai no próximo ciclo. */
-export function attentionRedistributeHint(input: { waitingMinutes: number; status: string }, settings: ResponseGuardSettings) {
+/** A espera passou do alcance do vigia: ele não avisa nem redistribui mais. */
+export const GUARD_OUT_OF_REACH_HINT = "O vigia não pega mais. Redistribua ou assuma.";
+
+/**
+ * Dica do degrau na linha: quando redistribui, ou que vai no próximo ciclo. Com a última mensagem do cliente mais
+ * velha que o alcance do vigia (guard-reach.ts), diz que ninguém vai agir sozinho (30/11).
+ */
+export function attentionRedistributeHint(input: { waitingMinutes: number; status: string; lastCustomerMessageAt?: string | null }, settings: ResponseGuardSettings, now: Date = new Date()) {
+  if (outsideGuardReach(input.lastCustomerMessageAt, now)) return GUARD_OUT_OF_REACH_HINT;
   if (!settings.enabled || !settings.autoRedistribute) return null;
   if (input.status === "documentation_pending" || input.status === "under_analysis") return "Não redistribui nesta etapa";
   const left = settings.redistributeMinutes - input.waitingMinutes;
   return left > 0 ? `Redistribui em ${formatBusinessMinutes(left)}` : "Vai para a fila no próximo ciclo";
+}
+
+/* ---------- Perguntar ao cliente ---------- */
+
+/** Mesma janela da R0 (post-sale-audit/r0-rules.ts, R0_DEFAULTS.maxCustomerMessageAgeHours): o Meta só deixa texto livre até aí. */
+export const ASK_CLIENT_WINDOW_HOURS = 23;
+
+/**
+ * Dá para a IA perguntar ao cliente agora se o corretor falou com ele (30/11)? Prévia do que o servidor confere de
+ * novo na hora (decideManualR0Start): tem corretor, não fechou, sem pergunta aberta, o cliente escreveu num número da
+ * empresa (não no WhatsApp do corretor) e, no número oficial do Meta, há menos de 23 h.
+ */
+export function canAskClientNow(input: {
+  brokerId: string | null;
+  status: string;
+  openAsk: boolean;
+  lastInbound: { at: string | null; meta: boolean; waha: boolean; own: boolean } | null;
+  now: Date;
+}) {
+  if (!input.brokerId || ["converted", "lost"].includes(input.status) || input.openAsk) return false;
+  const last = input.lastInbound;
+  if (!last?.at || last.own) return false;
+  if (last.meta) return input.now.getTime() - time(last.at) <= ASK_CLIENT_WINDOW_HOURS * 3_600_000;
+  return last.waha;
+}
+
+export type AskSkipGroup = "window" | "no_broker" | "already" | "number" | "opted_out" | "closed" | "scope" | "failed";
+
+const ASK_SKIP_TEXT: Record<AskSkipGroup, [string, string]> = {
+  window: ["janela do Meta fechada", "janela do Meta fechada"],
+  no_broker: ["sem corretor", "sem corretor"],
+  already: ["já tinha pergunta aberta", "já tinham pergunta aberta"],
+  number: ["escreveu num número que a pergunta não usa", "escreveram num número que a pergunta não usa"],
+  opted_out: ["pediu para não receber", "pediram para não receber"],
+  closed: ["já vendido ou perdido", "já vendidos ou perdidos"],
+  scope: ["fora do seu escopo", "fora do seu escopo"],
+  failed: ["falhou ao enviar", "falharam ao enviar"],
+};
+
+/** O motivo da R0 (`ManualR0Result.skip`) agrupado para o resumo do "Perguntar a todos". */
+export function askSkipGroup(skip: string | undefined): AskSkipGroup {
+  switch (skip) {
+    case "window_closed": return "window";
+    case "no_broker": return "no_broker";
+    case "active_survey":
+    case "already_started": return "already";
+    case "source_unavailable":
+    case "no_customer_message": return "number";
+    case "opted_out": return "opted_out";
+    case "closed": return "closed";
+    case "out_of_scope": return "scope";
+    default: return "failed";
+  }
+}
+
+/** "Perguntamos a 4. 2 ficaram de fora: 1 janela do Meta fechada, 1 sem corretor." */
+export function summarizeAskResults(results: readonly { started: boolean; skip?: string }[]) {
+  const asked = results.filter((item) => item.started).length;
+  const skipped: Partial<Record<AskSkipGroup, number>> = {};
+  for (const item of results) if (!item.started) { const group = askSkipGroup(item.skip); skipped[group] = (skipped[group] ?? 0) + 1; }
+  const out = results.length - asked;
+  const head = asked ? `Perguntamos a ${asked}.` : "Ninguém foi perguntado.";
+  if (!out) return { asked, skipped, message: head };
+  const parts = (Object.entries(skipped) as [AskSkipGroup, number][]).map(([group, count]) => `${count} ${ASK_SKIP_TEXT[group][count === 1 ? 0 : 1]}`);
+  return { asked, skipped, message: `${head} ${out} ${out === 1 ? "ficou" : "ficaram"} de fora: ${parts.join(", ")}.` };
 }
 
 /* ---------- Por corretor ---------- */
@@ -342,6 +446,14 @@ export type AttentionCase = {
   /** Último aviso do vigia ao corretor deste lead: lido? null sem aviso ao corretor. */
   brokerReadAt: string | null | undefined;
   quote: string | null;
+  /** Última mensagem do cliente da espera (para dizer quando o vigia não pega mais). */
+  lastCustomerMessageAt?: string | null;
+  /** Quando o corretor foi avisado no WhatsApp pelo vigia (30/11). */
+  whatsappNoticeAt?: string | null;
+  /** Quando a IA perguntou ao cliente se o corretor falou com ele (vigia, equipe ou automática). */
+  clientAskedAt?: string | null;
+  /** Dá para perguntar ao cliente agora: tem corretor e a janela do número em que ele escreveu está aberta. */
+  askable?: boolean;
 };
 
 type CaseInput = Omit<AttentionCase, "reasons" | "at"> & { reason: AttentionReason; at: string };
@@ -420,6 +532,16 @@ export function noticeReadLabel(readAt: string | null | undefined, now: Date) {
   if (readAt === undefined) return "";
   if (readAt === null) return "Não lido pelo corretor";
   return `Lido ${formatAt(readAt, now)}`;
+}
+
+/** "Avisado no WhatsApp às 12:10"; vazio sem aviso no WhatsApp. */
+export function whatsappNoticeLabel(at: string | null | undefined, now: Date) {
+  return at ? `Avisado no WhatsApp ${formatAt(at, now)}` : "";
+}
+
+/** "Perguntamos ao cliente às 12:40"; vazio sem pergunta. */
+export function clientAskedLabel(at: string | null | undefined, now: Date) {
+  return at ? `Perguntamos ao cliente ${formatAt(at, now)}` : "";
 }
 
 /** Iniciais do nome para o avatar. */

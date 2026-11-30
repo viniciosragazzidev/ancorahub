@@ -22,6 +22,8 @@ export type WaitingSummary = {
   /** A fala do cliente que melhor resume a espera, já curta. */
   customerQuote: string | null;
   clockStartedAt: string;
+  /** Última mensagem do cliente: mais velha que o alcance do vigia (guard-reach.ts), ele não age mais. */
+  lastCustomerMessageAt?: string;
   urgent: boolean;
 };
 

@@ -18,6 +18,7 @@ import {
   decideAfterHoursReply,
   decideGuardRedistribution,
   effectiveWaiting,
+  formatWaitMinutes,
   guardCycleKey,
   guardNotice,
   guardNotificationKey,
@@ -25,6 +26,11 @@ import {
   queueNoBrokerKey,
   queueNoBrokerNotice,
   RESPONSE_GUARD_AFTER_HOURS_ACTION,
+  RESPONSE_GUARD_CLIENT_ASKED_ACTION,
+  GUARD_LOOKBACK_DAYS,
+  customerWaitingAskClientKey,
+  isAskClientEnabled,
+  shouldAskClientOnStage,
   RESPONSE_GUARD_DISTRIBUTION_SOURCE,
   RESPONSE_GUARD_REDISTRIBUTED_ACTION,
   RESPONSE_GUARD_STAGE_ACTION,
@@ -36,10 +42,20 @@ import {
   type GuardStage,
   type RedistributionSkip,
 } from "./guard-rules";
+import {
+  BROKER_WHATSAPP_ACTION,
+  brokerWhatsappKey,
+  brokerWhatsappKind,
+  brokerWhatsappSettingKey,
+  brokerWhatsappSinceKey,
+  isBrokerWhatsappEnabled,
+  planBrokerWhatsapp,
+  type BrokerWhatsappCandidate,
+} from "./broker-whatsapp-rules";
 import { loadCustomerWaitingLeads, type CustomerWaitingLead } from "./queries";
 import { responseGuardSettingKey, type ResponseGuardSettings } from "./response-guard-settings";
 
-const LOOKBACK_DAYS = 7;
+const LOOKBACK_DAYS = GUARD_LOOKBACK_DAYS;
 const INBOUND = ["incoming", "inbound"] as const;
 /** Mesmo corte do alerta da tela (ai-qualification/live-alerts-rules.ts). */
 const QUEUE_NO_BROKER_MINUTES = 15;
@@ -52,6 +68,8 @@ export type ResponseGuardTenantResult = {
   redistributed: number;
   afterHoursReplies: number;
   queueNoBroker: number;
+  /** Avisos no WhatsApp do corretor postos na fila nesta rodada. */
+  brokerWhatsapp?: number;
 };
 
 /** Quando o vigia passou a valer na empresa: ciclos antigos contam a partir daqui, para não disparar o acumulado de uma vez. */
@@ -110,17 +128,25 @@ export async function runResponseGuardForTenant(tenantId: string, settings: Resp
         firedByCycle.set(key, set);
       }
       const actorId = await resolveSystemUserId(tenantId);
+      const askClient = isAskClientEnabled(await getSystemSetting(customerWaitingAskClientKey(tenantId)).catch(() => null));
       for (const cycle of due) {
         const stage = stageToFire(cycle.waiting.stage, firedByCycle.get(`${cycle.lead.leadId}|${cycle.cycleKey}`) ?? new Set());
         if (!stage) continue;
         try {
-          const redistributed = await fireStage({ tenantId, settings, now, actorId, lead: cycle.lead, stage, cycleKey: cycle.cycleKey, clockStartedAt: cycle.waiting.clockStartedAt, waitingMinutes: cycle.waiting.waitingMinutes });
+          const redistributed = await fireStage({ tenantId, settings, now, actorId, lead: cycle.lead, stage, cycleKey: cycle.cycleKey, clockStartedAt: cycle.waiting.clockStartedAt, waitingMinutes: cycle.waiting.waitingMinutes, askClient, withinBusinessHours });
           result.fired += 1;
           if (redistributed) result.redistributed += 1;
         } catch (error) {
           console.error("[response-guard] stage_failed", { tenantId, leadId: cycle.lead.leadId, stage, error: errorText(error) });
         }
       }
+    }
+
+    // WhatsApp do corretor (30/11): uma vez por espera, só casos novos, em horário comercial e com limites.
+    try {
+      result.brokerWhatsapp = await notifyBrokersOnWhatsapp({ tenantId, now, withinBusinessHours, cycles });
+    } catch (error) {
+      console.error("[response-guard] broker_whatsapp_failed", { tenantId, error: errorText(error) });
     }
 
     // Fora do horário: a IA responde uma vez por ciclo.
@@ -207,11 +233,15 @@ async function fireStage(input: {
   cycleKey: string;
   clockStartedAt: string;
   waitingMinutes: number;
+  /** customer_waiting_ask_client_<tenantId> ligada. */
+  askClient?: boolean;
+  withinBusinessHours?: boolean;
 }): Promise<boolean> {
   const db = getDatabase();
   const lead = await loadLead(input.tenantId, input.lead.leadId);
   if (!lead || lead.corretorId !== input.lead.brokerId) return false;
   const { audience, brokerName, ownerRole } = await loadAudience(input.tenantId, lead);
+  const stageAuditId = randomUUID();
 
   let redistributed = false;
   let skip: RedistributionSkip | null = null;
@@ -223,7 +253,7 @@ async function fireStage(input: {
   }
 
   await db.insert(schema.auditLogs).values({
-    id: randomUUID(),
+    id: stageAuditId,
     userId: input.actorId,
     entidade: "lead",
     entidadeId: lead.id,
@@ -271,7 +301,169 @@ async function fireStage(input: {
       }).catch((error) => console.warn("[response-guard] notice_failed", { leadId: lead.id, stage: input.stage, error: errorText(error) }));
     }
   }
+
+  // Chamar o cliente (30/11): no degrau da equipe ou da direção, em horário comercial, a IA pergunta se o corretor
+  // já falou com ele. Uma por ciclo (id fixo na R0) e as proteções do cliente ficam em decideGuardR0Ask.
+  if (!redistributed && shouldAskClientOnStage({ stage: input.stage, enabled: Boolean(input.askClient), withinBusinessHours: Boolean(input.withinBusinessHours) })) {
+    try {
+      const { askClientWhileWaiting } = await import("@/features/post-sale-audit/r0-sweep");
+      const asked = await askClientWhileWaiting({ tenantId: input.tenantId, leadId: lead.id, cycleKey: input.cycleKey, now: input.now });
+      if (asked.started) {
+        await db.insert(schema.auditLogs).values({
+          id: randomUUID(),
+          userId: input.actorId,
+          entidade: "lead",
+          entidadeId: lead.id,
+          acao: RESPONSE_GUARD_CLIENT_ASKED_ACTION,
+          metadata: { cycleKey: input.cycleKey, stage: input.stage, surveyId: asked.surveyId, channelType: asked.channelType },
+          createdAt: input.now,
+        });
+        await db.update(schema.auditLogs)
+          .set({ metadata: sql`coalesce(${schema.auditLogs.metadata}, '{}'::jsonb) || ${JSON.stringify({ clientAskedAt: input.now.toISOString(), surveyId: asked.surveyId })}::jsonb` })
+          .where(eq(schema.auditLogs.id, stageAuditId));
+      } else {
+        console.info("[response-guard] ask_client_skipped", { leadId: lead.id, stage: input.stage, skip: asked.skip });
+      }
+    } catch (error) {
+      console.warn("[response-guard] ask_client_failed", { leadId: lead.id, stage: input.stage, error: errorText(error) });
+    }
+  }
   return redistributed;
+}
+
+type GuardCycle = { lead: CustomerWaitingLead; waiting: ReturnType<typeof effectiveWaiting>; cycleKey: string };
+
+/** "Ana" de "Ana Paula Lima". */
+function firstWord(name: string | null | undefined, fallback: string) {
+  return name?.trim().split(/\s+/)[0] || fallback;
+}
+
+/** "29/11" no fuso de São Paulo. */
+function dayLabel(value: string | null) {
+  if (!value) return "a distribuição";
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date(value));
+}
+
+/**
+ * WhatsApp do corretor (30/11): "voltou a chamar" na hora, ou "esperando" a partir do 1º degrau (15 min úteis).
+ * Só pelo número da empresa (WAHA) e só com o aviso da equipe nesse canal; nunca cai para outro canal.
+ * Limites e marca "desde" em broker-whatsapp-rules.ts. Marca antes de enfileirar: nunca repete.
+ */
+async function notifyBrokersOnWhatsapp(input: { tenantId: string; now: Date; withinBusinessHours: boolean; cycles: readonly GuardCycle[] }): Promise<number> {
+  const { tenantId, now } = input;
+  const enabled = isBrokerWhatsappEnabled(await getSystemSetting(brokerWhatsappSettingKey(tenantId)).catch(() => null));
+  if (!enabled || !input.withinBusinessHours) return 0;
+
+  // Marca "desde": na 1ª rodada vale agora; nada que começou antes recebe WhatsApp.
+  const rawSince = await getSystemSetting(brokerWhatsappSinceKey(tenantId)).catch(() => null);
+  let since = rawSince && Number.isFinite(Date.parse(rawSince)) ? new Date(rawSince) : null;
+  if (!since) {
+    await setSystemSetting(brokerWhatsappSinceKey(tenantId), now.toISOString(), now);
+    since = now;
+  }
+
+  const candidates: (BrokerWhatsappCandidate & { cycle: GuardCycle })[] = [];
+  for (const cycle of [...input.cycles].sort((a, b) => b.waiting.waitingMinutes - a.waiting.waitingMinutes)) {
+    if (cycle.waiting.stage === "reassign") continue;
+    const kind = brokerWhatsappKind({ cycleStartedAt: cycle.lead.assessment.cycleStartedAt, assignedAt: cycle.lead.assignedAt, stage: cycle.waiting.stage });
+    if (!kind) continue;
+    candidates.push({ leadId: cycle.lead.leadId, brokerId: cycle.lead.brokerId, cycleKey: cycle.cycleKey, cycleStartedAt: cycle.lead.assessment.cycleStartedAt, kind, cycle });
+  }
+  if (!candidates.length) return 0;
+
+  const { getCompanyNumberState, getTeamNoticeSetting } = await import("@/features/team-notices/service");
+  const { companyNumberUsable } = await import("@/features/team-notices/decision");
+  const { teamNoticeByKey } = await import("@/features/team-notices/catalog");
+  const number = await getCompanyNumberState(tenantId).catch(() => null);
+  if (!companyNumberUsable(number, now).usable) {
+    console.info("[response-guard] broker_whatsapp_no_company_number", { tenantId, candidates: candidates.length });
+    return 0;
+  }
+  const noticeOn = new Map<string, boolean>();
+  for (const key of ["LEAD_WAITING_REPLY", "LEAD_CLIENT_RETURNED"] as const) {
+    const notice = teamNoticeByKey(key);
+    const setting = notice ? await getTeamNoticeSetting(tenantId, notice).catch(() => null) : null;
+    noticeOn.set(key, Boolean(setting?.enabled && setting.channel === "company_number"));
+  }
+
+  const db = getDatabase();
+  const keys = candidates.map((candidate) => brokerWhatsappKey(candidate.cycleKey));
+  const [sentRows, hourRows] = await Promise.all([
+    db.select({ key: sql<string>`${schema.auditLogs.metadata}->>'key'` }).from(schema.auditLogs).where(and(
+      eq(schema.auditLogs.entidade, "lead"),
+      eq(schema.auditLogs.acao, BROKER_WHATSAPP_ACTION),
+      inArray(schema.auditLogs.entidadeId, [...new Set(candidates.map((candidate) => candidate.leadId))]),
+      gte(schema.auditLogs.createdAt, new Date(now.getTime() - (LOOKBACK_DAYS + 1) * 86_400_000)),
+    )),
+    db.select({ brokerId: sql<string>`${schema.auditLogs.metadata}->>'brokerId'`, total: sql<number>`count(*)::int` }).from(schema.auditLogs).where(and(
+      eq(schema.auditLogs.entidade, "lead"),
+      eq(schema.auditLogs.acao, BROKER_WHATSAPP_ACTION),
+      gte(schema.auditLogs.createdAt, new Date(now.getTime() - 3_600_000)),
+      sql`${schema.auditLogs.metadata}->>'tenantId' = ${tenantId}`,
+    )).groupBy(sql`${schema.auditLogs.metadata}->>'brokerId'`),
+  ]);
+  const plan = planBrokerWhatsapp({
+    candidates,
+    enabled,
+    withinBusinessHours: input.withinBusinessHours,
+    since,
+    alreadySent: new Set(sentRows.map((row) => row.key).filter((key) => keys.includes(key))),
+    sentLastHourByBroker: new Map(hourRows.map((row) => [String(row.brokerId), Number(row.total ?? 0)])),
+  });
+  if (Object.keys(plan.skipped).length) console.info("[response-guard] broker_whatsapp_skipped", { tenantId, ...plan.skipped });
+  if (!plan.send.length) return 0;
+
+  const { enqueueMetaTemplateMessage } = await import("@/features/communication-channels/outbound-service");
+  const { getUserNotificationPreferences } = await import("@/features/notifications/preferences");
+  const { shouldDeliverNotification } = await import("@/features/notifications/preferences-core");
+  const actorId = await resolveSystemUserId(tenantId);
+  const byLead = new Map(candidates.map((candidate) => [candidate.cycleKey, candidate.cycle]));
+  let queued = 0;
+  for (const item of plan.send) {
+    const cycle = byLead.get(item.cycleKey)!;
+    const noticeKey = item.kind === "returned" ? "LEAD_CLIENT_RETURNED" : "LEAD_WAITING_REPLY";
+    if (!noticeOn.get(noticeKey)) continue;
+    try {
+      const lead = await loadLead(tenantId, item.leadId);
+      if (!lead || lead.corretorId !== item.brokerId) continue;
+      const [broker] = await db.select({ name: schema.user.name, phone: schema.brokerProfiles.phone })
+        .from(schema.user)
+        .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, schema.user.id), eq(schema.brokerProfiles.tenantId, tenantId)))
+        .where(eq(schema.user.id, item.brokerId)).limit(1);
+      if (!broker?.phone) continue;
+      const capability = item.kind === "returned" ? "lead_client_returned" : "lead_waiting_reply";
+      if (!shouldDeliverNotification(await getUserNotificationPreferences(item.brokerId).catch(() => null), capability, "whatsapp")) continue;
+      const key = brokerWhatsappKey(item.cycleKey);
+      // Marca primeiro: uma falha depois nunca faz o mesmo ciclo sair duas vezes.
+      await db.insert(schema.auditLogs).values({
+        id: randomUUID(),
+        userId: actorId,
+        entidade: "lead",
+        entidadeId: item.leadId,
+        acao: BROKER_WHATSAPP_ACTION,
+        metadata: { key, tenantId, brokerId: item.brokerId, cycleKey: item.cycleKey, kind: item.kind, waitingBusinessMinutes: cycle.waiting.waitingMinutes },
+        createdAt: now,
+      });
+      const brokerFirst = firstWord(broker.name, "Corretor(a)");
+      const leadName = lead.nome?.trim() || "Seu cliente";
+      await enqueueMetaTemplateMessage({
+        tenantId,
+        recipientType: "user",
+        recipientId: item.brokerId,
+        destinationPhone: broker.phone,
+        purpose: item.kind === "returned" ? "leadClientReturned" : "leadWaitingReply",
+        variables: item.kind === "returned"
+          ? [brokerFirst, leadName, dayLabel(cycle.lead.assignedAt), item.leadId]
+          : [brokerFirst, leadName, formatWaitMinutes(Math.max(cycle.waiting.waitingMinutes, 1)), item.leadId],
+        requestedBy: null,
+        idempotencyKey: key,
+      });
+      queued += 1;
+    } catch (error) {
+      console.warn("[response-guard] broker_whatsapp_lead_failed", { tenantId, leadId: item.leadId, error: errorText(error) });
+    }
+  }
+  return queued;
 }
 
 /**

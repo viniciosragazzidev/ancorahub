@@ -225,9 +225,11 @@ export function r0NextTurn(answer: R0Answer, names: { lead: string; seed?: strin
 }
 
 /** Texto curto para a linha do tempo do lead. */
-export function r0TimelineSummary(input: { outcome: R0Outcome | "other"; answer: R0Answer; trigger: "no_reply" | "after_closing" | "manual" | "inbound" | null }) {
+export function r0TimelineSummary(input: { outcome: R0Outcome | "other"; answer: R0Answer; trigger: "no_reply" | "after_closing" | "manual" | "inbound" | "guard" | null }) {
   const head = input.trigger === "inbound"
     ? "Pós-venda R0: o cliente escreveu e a IA perguntou se o corretor entrou em contato."
+    : input.trigger === "guard"
+    ? "Pós-venda R0: o cliente ficou esperando o corretor e a IA perguntou se ele entrou em contato."
     : input.trigger === "manual"
     ? "Pós-venda R0: a equipe pediu para perguntar ao cliente se o corretor entrou em contato."
     : input.trigger === "after_closing"
@@ -252,7 +254,7 @@ export function r0EscalationState(input: { answeredAt: Date; humanReplyAt: Date 
 
 /** Estado da R0 guardado em `post_sale_surveys.answers.r0`. */
 export type R0SurveyState = {
-  trigger?: "no_reply" | "after_closing" | "manual" | "inbound";
+  trigger?: "no_reply" | "after_closing" | "manual" | "inbound" | "guard";
   triggerMessageId?: string;
   category?: R0Category;
   closedKind?: "closed_elsewhere" | "gave_up" | "unknown" | null;
@@ -348,6 +350,26 @@ export function decideInboundR0Ask(input: Parameters<typeof decideManualR0Start>
   if (!base.start) return base;
   const afterClosing = Boolean(input.lastHumanReply && isAttendanceClosingMessage(input.lastHumanReply.body));
   if (!afterClosing && input.lastHumanReply && input.now.getTime() - input.lastHumanReply.at.getTime() < R0_INBOUND.humanReplyQuietHours * HOUR_MS) return { start: false, skip: "broker_recent_reply" };
+  if (input.lastAskAt && input.now.getTime() - input.lastAskAt.getTime() < R0_INBOUND.spacingDays * 24 * HOUR_MS) return { start: false, skip: "recent_ask" };
+  return { start: true };
+}
+
+export type GuardR0Skip = ManualR0Skip | "disabled" | "ai_conducting" | "recent_ask";
+
+/**
+ * Vigia "Ninguém fica sem resposta" (30/11): o cliente espera o corretor há 45 min úteis ou mais e ninguém da
+ * empresa respondeu. A IA pergunta se o corretor já falou com ele. Mesmas proteções da pergunta automática, menos a
+ * de resposta recente de uma pessoa: a própria espera mostra que ninguém respondeu depois da mensagem do cliente.
+ */
+export function decideGuardR0Ask(input: Parameters<typeof decideManualR0Start>[0] & {
+  enabled: boolean;
+  aiStatus: string | null;
+  lastAskAt: Date | null;
+}): { start: true } | { start: false; skip: GuardR0Skip } {
+  if (!input.enabled) return { start: false, skip: "disabled" };
+  if (input.aiStatus && !(R0_INBOUND_AI_STATES as readonly string[]).includes(input.aiStatus)) return { start: false, skip: "ai_conducting" };
+  const base = decideManualR0Start(input);
+  if (!base.start) return base;
   if (input.lastAskAt && input.now.getTime() - input.lastAskAt.getTime() < R0_INBOUND.spacingDays * 24 * HOUR_MS) return { start: false, skip: "recent_ask" };
   return { start: true };
 }
