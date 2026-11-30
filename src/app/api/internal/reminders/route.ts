@@ -30,7 +30,9 @@ async function handleGET(request: Request) {
       runClientReturnedAlerts(now, { since }),
       remindPendingDutyPhotos(now, { since }),
     ]);
-    return NextResponse.json({ success: true, since: since.toISOString(), feedback, renewal, overdueTasks, clientReturned, dutyPhotos });
+    // IA › Agentes (30/11/2026): volta automática e vigia de silêncio, só nas empresas com a chave ligada. Falha sozinha.
+    const aiAgents = await import("@/features/ai-agents/watch").then(({ runAiAgentsWatch }) => runAiAgentsWatch(now)).catch(() => null);
+    return NextResponse.json({ success: true, since: since.toISOString(), feedback, renewal, overdueTasks, clientReturned, dutyPhotos, aiAgents });
   } catch (error) {
     console.error("[Reminders cron] failed", error instanceof Error ? error.message : "unknown_error");
     return NextResponse.json({ success: false, error: "Reminders unavailable" }, { status: 500 });

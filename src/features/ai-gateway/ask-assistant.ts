@@ -1,5 +1,7 @@
 "use server";
 
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
+
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
@@ -129,7 +131,11 @@ export async function askAssistantAction(raw: { agentId: AgentId; question: stri
     }
     return { ok: true, blocks };
   }
-  const agent = AGENT_REGISTRY[input.data.agentId];
+  const registryAgent = AGENT_REGISTRY[input.data.agentId];
+  // IA › Agentes (30/11/2026): só o Sasá; com a chave desligada (padrão) é o assistente de sempre; qualquer falha também.
+  const agent = input.data.agentId === "ancora"
+    ? await overlayIfEnabled(context.tenantId, registryAgent, async () => (await import("@/features/ai-agents/overlay")).overlayBrokerAssistant(context.tenantId, registryAgent, { userId: context.userId }), { label: "broker_assistant", accept: (value) => typeof (value as { instructions?: unknown } | null)?.instructions === "string" && Array.isArray((value as { allowedActions?: unknown }).allowedActions) && (value as { sensitive?: unknown }).sensitive === registryAgent.sensitive })
+    : registryAgent;
   // Sasá (19/11): responde sobre todo o ecossistema do corretor, lendo só as áreas que a pergunta pede.
   if (input.data.agentId === "ancora") {
     // Teto de 150 por dia (D9); o pedido com id já foi contado pelo Sasá.

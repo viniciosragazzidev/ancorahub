@@ -202,6 +202,8 @@ export const NAV_AREAS: readonly NavArea[] = [
       // Recuperação moram em Leads desde 30/11/2026 e continuam no hub /ia.
       // As demais (hub: true) abrem pelo hub /ia e continuam donas dos seus endereços.
       { id: "inicio", label: "Início", description: "Resumo da IA e atalhos para cada ajuste", href: "/ia", permission: "acessar_qualificacao_ia" },
+      // 30/11/2026: os agentes de cada função (prontos e personalizados), com a chave da área.
+      { id: "agentes", label: "Agentes", description: "Os agentes de cada função da IA: prontos e personalizados", href: "/ia/agentes", permission: "acessar_qualificacao_ia" },
       { id: "alertas", label: "Alertas", description: "O que a IA não conseguiu resolver sozinha", href: "/ia/alertas", permission: "acessar_qualificacao_ia" },
       { id: "execucoes", label: "Execuções", description: "Cada resposta da IA e por que ela agiu assim", href: "/ia/execucoes", permission: "acessar_qualificacao_ia" },
       // 26/11/2026: o que a IA não soube responder ao lead espera a resposta da direção aqui (contador no menu).

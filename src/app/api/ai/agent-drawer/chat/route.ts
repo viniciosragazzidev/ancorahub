@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 import { createAgentUIStreamResponse, type UIMessage } from "ai";
 
 import { canUseDirectorAgent } from "@/features/agent/access";
@@ -44,7 +45,10 @@ export async function POST(req: Request) {
     if (!resolved) return NextResponse.json({ error: "O motor de IA está desligado pelo Super-admin." }, { status: 403 });
 
     const startedAt = Date.now();
+    // IA › Agentes (30/11/2026): com a chave desligada (padrão) o sufixo é vazio e as instruções são as de sempre; qualquer falha também.
+    const instructionsSuffix = await overlayIfEnabled(context.tenantId, "", async () => (await import("@/features/ai-agents/overlay")).overlayDirectorSuffix(context.tenantId, { userId: context.userId }), { label: "director_agent", accept: (value) => typeof value === "string" });
     const agent = createDirectorAgent({
+      ...(instructionsSuffix ? { instructionsSuffix } : {}),
       model: resolved.model,
       backend: createServerAgentBackend(context),
       viewer: { role: context.role, viewAs: Boolean(context.viewAs), writesEnabled },

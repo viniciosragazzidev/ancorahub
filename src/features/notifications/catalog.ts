@@ -37,6 +37,7 @@ export const notificationCapabilities = [
   { id: "relationship_message", label: "Mensagens da Central de relacionamento", description: "Avisos, reconhecimentos e pedidos de confirmação que a direção envia aos corretores.", channels: "Toast + push" },
   { id: "ai_budget", label: "Orçamento de IA", description: "Avisa os diretores quando o gasto do mês com a IA chega a 80% e a 100% do orçamento definido no Super-admin.", channels: "Toast + push" },
   { id: "team_list_distributed", label: "Lista interna da equipe", description: "Avisa o corretor no CRM quando o supervisor distribui para ele leads de uma lista interna da equipe. Sem WhatsApp.", channels: "Toast + push" },
+  { id: "ai_agents", label: "Agentes da IA", description: "Avisa os diretores quando um agente personalizado sai sozinho da função por falhas (o pronto volta a atender) e quando a IA do Atendimento para de responder clientes por 15 minutos. Só com os Agentes ligados em IA › Agentes.", channels: "Toast + push" },
   { id: "internal_chat_message", label: "Chat interno", description: "Aviso de nova mensagem de outra pessoa da equipe no chat privado.", channels: "Toast + push" },
   { id: "lead_ai_insight", label: "Insight e Diagnóstico de IA na Conversa", description: "Notifica o corretor e a gestão quando a IA identifica sinais de compra, objeções críticas ou sugere avanço no funil.", channels: "Toast + push" },
 ] as const;

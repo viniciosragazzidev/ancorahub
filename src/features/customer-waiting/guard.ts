@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import { getSystemSetting, setSystemSetting } from "@/features/system-settings/queries";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { buildDeclinedLeadReleaseUpdate } from "@/features/leads/decline-policy";
 import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
@@ -593,7 +594,9 @@ async function replyAfterHours(input: { tenantId: string; settings: ResponseGuar
   const lead = await loadLead(input.tenantId, input.lead.leadId);
   if (!lead) return false;
   const db = getDatabase();
-  const body = afterHoursReplyText(lead.nome);
+  // IA › Agentes (30/11/2026): com a chave desligada (padrão) é o texto de sempre; qualquer falha também.
+  const defaultBody = afterHoursReplyText(lead.nome);
+  const body = await overlayIfEnabled(input.tenantId, defaultBody, async () => (await import("@/features/ai-agents/overlay")).overlayAfterHoursText(input.tenantId, defaultBody, { leadId: lead.id, leadName: lead.nome }), { label: "after_hours", accept: (value) => typeof value === "string" && value.trim().length > 0 });
   // Gravada antes do envio com id fixo por ciclo: duas rodadas nunca mandam duas vezes.
   const [claimed] = await db.insert(schema.whatsappMessages).values({
     id: input.messageId,

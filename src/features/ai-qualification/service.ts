@@ -1,4 +1,5 @@
 import "server-only";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -389,7 +390,9 @@ export async function handleColdLeadInbound(input: {
 
   if (action === "acknowledge_broker") {
     const idempotencyKey = `cold-lead-reactivation-ack:${input.leadId}`;
-    const text = "Obrigado por retornar! Um dos corretores que recebeu seu atendimento entrará em contato com você em breve.";
+    const defaultText = "Obrigado por retornar! Um dos corretores que recebeu seu atendimento entrará em contato com você em breve.";
+    // IA › Agentes (30/11/2026): com a chave desligada (padrão) é o texto de sempre; qualquer falha também.
+    const text = await overlayIfEnabled(input.tenantId, defaultText, async () => (await import("@/features/ai-agents/overlay")).overlayColdReactivationText(input.tenantId, defaultText, { leadId: input.leadId, leadName: lead.nome }), { label: "cold_reactivation", accept: (value) => typeof value === "string" && value.trim().length > 0 });
     const queued = await enqueueMetaTextMessage({
       tenantId: input.tenantId,
       channelId: input.communicationChannelId,

@@ -42,6 +42,8 @@ export function createDirectorAgent(input: {
   messages: readonly UIMessage[];
   /** Uso de tokens por passo (a rota grava em logAiUsage). */
   onUsage?: (usage: { inputTokens?: number; outputTokens?: number; totalTokens?: number }) => void;
+  /** IA › Agentes (30/11/2026): ajustes do diretor depois das instruções. Ausente = instruções de sempre. */
+  instructionsSuffix?: string;
 }) {
   const approved = userApprovedCallIds(input.messages);
   const allTools = buildAgentTools({
@@ -55,7 +57,9 @@ export function createDirectorAgent(input: {
 
   return new ToolLoopAgent({
     model: input.model,
-    instructions: buildDirectorInstructions({ firstName: input.firstName, now: input.backend.now(), writesEnabled: input.viewer.writesEnabled && !input.viewer.viewAs }),
+    instructions: input.instructionsSuffix
+      ? `${buildDirectorInstructions({ firstName: input.firstName, now: input.backend.now(), writesEnabled: input.viewer.writesEnabled && !input.viewer.viewAs })}\n\n${input.instructionsSuffix}`
+      : buildDirectorInstructions({ firstName: input.firstName, now: input.backend.now(), writesEnabled: input.viewer.writesEnabled && !input.viewer.viewAs }),
     tools: tools as AgentTools,
     stopWhen: isStepCount(AGENT_MAX_STEPS),
     temperature: 0.2,

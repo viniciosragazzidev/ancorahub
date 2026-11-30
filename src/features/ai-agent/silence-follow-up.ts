@@ -1,4 +1,5 @@
 import "server-only";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -151,6 +152,9 @@ export async function runSilenceFollowUpSweep(input: { now?: Date; deadlineAt?: 
         continue;
       }
 
+      // IA › Agentes (30/11/2026): com a chave desligada (padrão) é o texto de sempre; qualquer falha também.
+      const followUpText = await overlayIfEnabled(tenantId, decision.text, async () => (await import("@/features/ai-agents/overlay")).overlayFollowUpText(tenantId, decision.text, { leadId, leadName: lead.nome }), { label: "follow_up", accept: (value) => typeof value === "string" && value.trim().length > 0 });
+
       // Claim: the fixed id makes this the only follow-up the lead ever gets.
       const messageRowId = silenceFollowUpMessageId(leadId);
       const [claimed] = await db.insert(schema.whatsappMessages).values({
@@ -162,7 +166,7 @@ export async function runSilenceFollowUpSweep(input: { now?: Date; deadlineAt?: 
         provider: decision.channel,
         phone: lead.telefone,
         direction: "outbound",
-        body: decision.text,
+        body: followUpText,
         sentAt: new Date(),
       }).onConflictDoNothing().returning({ id: schema.whatsappMessages.id });
       if (!claimed) {
@@ -173,7 +177,7 @@ export async function runSilenceFollowUpSweep(input: { now?: Date; deadlineAt?: 
       let delivered: { channel: SilenceFollowUpChannel; messageId: string; communicationChannelId: string | null } | null = null;
       for (const channel of [decision.channel, decision.fallback].filter((value): value is SilenceFollowUpChannel => Boolean(value))) {
         try {
-          const sent = await sendThrough(channel, { tenantId, leadId, phone: lead.telefone, body: decision.text, wahaRunId: wahaRun?.id ?? null });
+          const sent = await sendThrough(channel, { tenantId, leadId, phone: lead.telefone, body: followUpText, wahaRunId: wahaRun?.id ?? null });
           delivered = { channel, ...sent };
           break;
         } catch (error) {

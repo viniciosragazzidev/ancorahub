@@ -4,7 +4,7 @@ Pedido do usuário: "uma área dentro da área de IA de agentes, onde eu posso c
 
 Artifact: https://claude.ai/artifact/EPjRH1Q4oatxW4eDFrVUBV
 
-Status: plano + artifact para aprovação. Nada de código de produto ainda (regra: artifact aprovado vira código 1:1).
+Status: aprovado em 30/11 (com as 3 recomendações). Implementado nas 3 fases atrás da chave `ai_agents_enabled_<tenantId>` (ausente = desligada; com ela desligada tudo segue o padrão atual).
 
 ## 1. O que já existe (levantamento)
 
@@ -119,3 +119,32 @@ Cada fase: testes das regras puras, tsc, prévia em `/dev/diretor-shell-real?tel
 - Troca de agente no meio da conversa. Mitigação: conversa fica com a versão em que começou.
 - Custo e tempo ao trocar perfil. Mitigação: a seção Modelo mostra custo relativo e tempo médio do perfil.
 - Colisão de migration entre branches: conferir de novo o número antes do merge.
+
+## 8. Riscos e como evitamos (30/11, antes de codar)
+
+Pedido do usuário: "desenvolva de uma forma que não cause problemas nem conflitos" e "evitar que os atendimentos de IA parem ou os próximos saiam desconfigurados (está perfeito hoje)". Cada risco tem a mitigação e o teste que prova.
+
+| # | Risco | Como evitamos | Teste |
+|---|---|---|---|
+| 1 | Mudar sem querer o que a IA fala hoje | Chave `ai_agents_enabled_<tenantId>` em system_settings, ausente = desligada, liga e desliga em /ia/agentes (diretor, com confirmação e auditoria). No caminho quente só existe `overlayIfEnabled`: lê a chave pelo cache de system_settings (15 s) e, desligada, devolve o valor de hoje sem importar nada novo. Ligada e sem agente personalizado para aquele lead, também devolve o valor de hoje. Os prontos não têm config: são o próprio comportamento atual (passthrough) | `hot.test.ts` (desligada não chama nada), `golden.test.ts` (prompt do Atendimento, decisão do motor, texto da noite, aberturas do pós-venda, follow-up, agradecimento da reativação, venda, Sasá e direção idênticos com chave desligada e com chave ligada + pronto) |
+| 2 | Migration quebrar produção antes de rodar | 0249 só aditiva (`create table if not exists`, nada alterado). **Não** muda `ai_conversations`: uma coluna nova no schema do Drizzle entraria em todo `select` da tabela e quebraria a IA antes da migration (caso do chat interno). A versão da conversa fica em tabela própria (`ai_agent_conversation_pins`). As tabelas novas não entram no schema.ts: o acesso é SQL próprio em `ai-agents/repo.ts`, e "relação inexistente" vira "falta atualizar o banco" (a tela avisa, a IA segue o padrão) | `repo.test.ts` (erro 42P01 → `ready: false`), `overlay.test.ts` (tabela ausente → valor de hoje) |
+| 3 | Agente trocar no meio da conversa | Atendimento fixa a versão na primeira resposta da conversa (`ai_agent_conversation_pins`); as outras funções mandam uma mensagem só por vez | `resolve-rules.test.ts` |
+| 4 | Instrução do diretor furar trava | Texto do diretor entra depois das regras fixas, com teto de tamanho; ao salvar, pedidos para ignorar regras, prometer preço, desconto, carência ou horário são recusados com o motivo; preço, carência, cobertura, opt-out e janela do Meta não existem no formulário; os guardrails de saída continuam validando a resposta | `config.test.ts` |
+| 5 | Dado de cliente em modelo gratuito | Funções que falam com cliente não escolhem modelo; o Sasá só escolhe entre perfis pagos permitidos para dado sensível (mesma regra do ai-gateway), validado no servidor | `config.test.ts` |
+| 6 | Custo e tempo | `resolveAgent` com cache de 20 s por empresa+função e invalidação na hora em toda ação; uma consulta indexada; tempo máximo de 300 ms (o encaixe todo, 400 ms), depois disso segue o padrão na mesma mensagem | `overlay.test.ts` (demora → padrão) |
+| 7 | Duas fontes para o Atendimento | O pronto lê ao vivo "Prompt e comportamento"; o personalizado guarda só o que muda e é aplicado por cima. As abas antigas continuam funcionando e ganham atalho para Agentes | `golden.test.ts` |
+| 8 | Permissão e multiempresa | `tenant_id` em toda consulta e índice; toda server action confere o diretor de novo no servidor; os demais só leem | `permissions.test.ts` |
+| 9 | Conflito com outras branches | Nada de refatorar construtor de prompt: um encaixe de poucas linhas por função, no ponto de montagem; tabelas fora do schema.ts; nav-registry com uma linha | revisão do diff (lista de arquivos do motor no relatório) |
+| 10 | Publicar quebrado | Publicar só com os 7 testes aprovados na versão exata (hash da config); voltar versão em um clique; arquivar bloqueado com o agente em uso | `scenarios.test.ts`, `versions.test.ts` |
+| 11 | Regressão | Suíte inteira antes e depois; nenhum teste que passava pode falhar | relatório |
+| 12 | Falha em produção derrubar o atendimento | Encaixe dentro de try/catch e tempo máximo; erro, demora, config inválida ou tabela ausente → padrão na mesma mensagem e evento `fallback` registrado | `overlay.test.ts` (lança, demora, devolve lixo) |
+| 13 | Ligar tudo de uma vez | Agente personalizado só ativa com regra de entrada (fila, campanha ou tipo de lead); "todos os leads" fica sempre com o pronto. A tela diz "Comece por uma fila" | `resolve-rules.test.ts` |
+| 14 | Agente ruim ficar no ar | Volta automática: em 30 min, 3 falhas ou 20% (mínimo de 5 usos) → a função volta para o pronto, grava no histórico e avisa o diretor com link para /ia/agentes. Roda na tarefa de lembretes (5 min) | `health-rules.test.ts` |
+| 15 | IA parar sem ninguém ver | Vigia de silêncio: no Atendimento, 3 ou mais mensagens de cliente em conversa com a IA ativa e nenhuma resposta da IA em 15 min → avisa o diretor (só avisa, uma vez por hora) | `health-rules.test.ts` |
+
+## 9. Entregue (30/11, as 3 fases atrás da chave)
+
+- Código: `src/features/ai-agents/` (funções, config, prontos, encaixes, resolveAgent, vigia, ações) e a tela `src/app/(dashboard)/ia/agentes` (lista e editor), 1:1 com o artifact. Prévia: `/dev/diretor-shell-real?tela=agentes` e `?tela=agente`.
+- Migration 0249 (journal idx 185), SQL avulso em `docs/runbooks/sql/2026-11-30-ai-agentes-0249.sql`.
+- Encaixes (uma chamada `overlayIfEnabled` por função, import dinâmico só com a chave ligada): Atendimento (`ai-agent/conversation-state-machine.ts`), Fora do horário (`customer-waiting/guard.ts`), Pós-venda (`post-sale-audit/r0-sweep.ts`, duas aberturas), Venda automatizada (`auto-sale/runner.ts` + `auto-sale/agent.ts`), Reativação (`ai-qualification/service.ts`), Follow-up (`ai-agent/silence-follow-up.ts`), Sasá (`ai-gateway/ask-assistant.ts`), Agente da direção (`api/ai/agent-drawer/chat/route.ts` + `agent/agent.ts`). Teste do rascunho: `api/qualificacao/simulador` aceita `agentModelId`. Vigia: `api/internal/reminders`.
+- Diferenças do plano: a versão da conversa fica em `ai_agent_conversation_pins` (não em `ai_conversations`, para não quebrar os selects antes da migration); as tabelas não entram no schema.ts; "todos os leads" fica sempre com o pronto (personalizado só por regra); no Sasá e no Agente da direção a regra é por pessoa; Ações do Atendimento, Conhecimento, Horário e canais e o perfil de modelo das funções do cliente aparecem só para leitura (seguem as telas de hoje); fora o Atendimento, o teste mostra uma prévia dos textos em vez de conversa.

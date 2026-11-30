@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNull, lt, ne, notInArray, or,
 import { getDatabase, schema } from "@/shared/db";
 import { generateAiResponse, detectLanguage, detectHumanTransferRequest } from "./service";
 import { loadTenantAiAgentConfig } from "./tenant-config";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 import {
   extractFieldsFromMessage,
   buildMemoryContext,
@@ -2256,7 +2257,9 @@ async function processInboundAiTurn({
   const latestOutboundAt = assistantReplies[0]?.sentAt ?? null;
 
   // 6d. Carregar config do tenant para usar mensagens configuráveis e checar flag enabled
-  const tenantConfig = await loadTenantAiAgentConfig(tenantId);
+  // IA › Agentes (30/11/2026): com a chave desligada (padrão) é a mesma config de sempre; qualquer falha também.
+  const baseTenantConfig = await loadTenantAiAgentConfig(tenantId);
+  const tenantConfig = await overlayIfEnabled(tenantId, baseTenantConfig, async () => (await import("@/features/ai-agents/overlay")).overlayAttendance(tenantId, baseTenantConfig, { leadId, conversationId: conversation.id }), { label: "attendance", accept: (value) => typeof (value as { assistantName?: unknown } | null)?.assistantName === "string" });
 
   // One transfer path: an explicit request for a person, or a tenant situation whose action is "transfer".
   const transferToHuman = async (handoffMessage: string, reason: string) => {

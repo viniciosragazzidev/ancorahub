@@ -36,7 +36,8 @@ export function gatewayAgentModel(input: { tenantId: string; userId: string; lea
   };
 }
 
-export async function decideTurn(model: AgentModel, input: Parameters<typeof buildTurnContext>[0] & { brokerageName: string; mode: string }) {
-  const system = buildSystemPrompt({ brokerageName: input.brokerageName, hasActivePromotion: input.promotions.length > 0, mode: input.mode });
+export async function decideTurn(model: AgentModel, input: Parameters<typeof buildTurnContext>[0] & { brokerageName: string; mode: string; /** IA › Agentes (30/11/2026): ajustes do diretor, depois das regras. Ausente = prompt de sempre. */ systemSuffix?: string }) {
+  const baseSystem = buildSystemPrompt({ brokerageName: input.brokerageName, hasActivePromotion: input.promotions.length > 0, mode: input.mode });
+  const system = input.systemSuffix ? `${baseSystem}\n\n${input.systemSuffix}` : baseSystem;
   return model({ system, context: buildTurnContext(input) });
 }

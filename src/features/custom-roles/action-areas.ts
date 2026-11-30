@@ -125,6 +125,7 @@ const REGRAS: readonly Regra[] = [
   ["src/features/ai-qualification/", rota("qualificacao")],
   ["src/features/ai-agent/", rota("qualificacao")],
   ["src/features/agent-training/", rota("qualificacao")],
+  ["src/features/ai-agents/", rota("qualificacao")],
   ["src/features/qualification-flow/", rota("qualificacao")],
   ["src/features/qualification-turbo/", rota("qualificacao")],
   ["src/features/situation-learning/", rota("qualificacao")],

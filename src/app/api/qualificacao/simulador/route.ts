@@ -26,18 +26,24 @@ type SimulatorMessage = { role: "user" | "assistant"; content: string };
 export async function POST(req: NextRequest) {
   try {
     const { tenantId } = await getRequiredTenantContext();
-    const body = (await req.json()) as { messages?: SimulatorMessage[] };
+    const body = (await req.json()) as { messages?: SimulatorMessage[]; agentModelId?: string };
     const messages = Array.isArray(body.messages) ? body.messages.filter((message) => typeof message?.content === "string") : [];
     const lastUser = [...messages].reverse().find((message) => message.role === "user")?.content.trim() ?? "";
     if (!lastUser) return NextResponse.json({ error: "messages array is required" }, { status: 400 });
 
     const startedAt = Date.now();
-    const [behavior, tenantConfig, templates, situations] = await Promise.all([
+    const [baseBehavior, baseTenantConfig, templates, situations] = await Promise.all([
       resolvePublishedAgentBehavior(tenantId),
       loadTenantAiAgentConfig(tenantId),
       loadQuickReplyTemplates(tenantId),
       loadTenantSituations(tenantId),
     ]);
+    // IA › Agentes (30/11/2026): "Testar o rascunho" manda o id do agente; sem ele, é o simulador de sempre.
+    const agentDraft = typeof body.agentModelId === "string" && body.agentModelId
+      ? await import("@/features/ai-agents/simulate").then(({ loadAttendanceDraftForTest }) => loadAttendanceDraftForTest(tenantId, body.agentModelId!)).catch(() => null)
+      : null;
+    const tenantConfig = agentDraft ? agentDraft.apply(baseTenantConfig) : baseTenantConfig;
+    const behavior = agentDraft ? { ...baseBehavior, policy: { ...baseBehavior.policy, assistantName: tenantConfig.assistantName, maxQuestions: tenantConfig.maxQuestions, handoffMessage: tenantConfig.handoffMessage ?? baseBehavior.policy.handoffMessage } } : baseBehavior;
     const { phrases } = quickReplyTuning(situations);
     const asksForPerson = (text: string) => parseHumanRequest(text) || phraseMatches(text, phrases.request_human);
 

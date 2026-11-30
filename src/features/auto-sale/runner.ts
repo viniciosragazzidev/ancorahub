@@ -1,4 +1,5 @@
 import "server-only";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 
 import { randomUUID } from "node:crypto";
 
@@ -97,7 +98,9 @@ export async function runDealTurn(seen: DealRow, options: { model?: AgentModel; 
   const { qualification: qualificationHistory, sale: history } = await conversationForTurn(deal, inbound.map((turn) => turn.id));
   const model = options.model ?? gatewayAgentModel({ tenantId: deal.tenantId, userId: deal.chosenBy, leadId: deal.leadId });
   const facts = deal.facts as DealFacts;
-  const { decision, model: modelName } = await decideTurn(model, { facts, stage: deal.stage, offers, promotions: activePromotionLines(promotions), history, qualificationHistory, inbound: texts, brokerageName: brokerage.name, mode: deal.mode }).catch(() => ({ decision: null, model: null }));
+  // IA › Agentes (30/11/2026): com a chave desligada (padrão) o sufixo é vazio e o prompt é o de sempre; qualquer falha também.
+  const systemSuffix = await overlayIfEnabled(deal.tenantId, "", async () => (await import("@/features/ai-agents/overlay")).overlayAutoSaleSuffix(deal.tenantId, { leadId: deal.leadId }), { label: "auto_sale", accept: (value) => typeof value === "string" });
+  const { decision, model: modelName } = await decideTurn(model, { facts, stage: deal.stage, offers, promotions: activePromotionLines(promotions), history, qualificationHistory, inbound: texts, brokerageName: brokerage.name, mode: deal.mode, ...(systemSuffix ? { systemSuffix } : {}) }).catch(() => ({ decision: null, model: null }));
   const plan = planTurn({ stage: deal.stage, facts, misunderstoodCount: deal.misunderstoodCount, offers, hasActivePromotion: promotions.length > 0, networkSourced: runtime.networkSourced }, texts, decision);
   const turnId = await recordTurn(deal, {
     direction: "system", kind: "decision", body: null, intent: plan.intent, objection: plan.objection, facts: plan.facts, model: modelName,

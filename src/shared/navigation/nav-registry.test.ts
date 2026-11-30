@@ -182,10 +182,12 @@ describe("nav-registry", () => {
   it("Atendimento IA: only the daily tabs stay on top, a hub tab joins the row while open", () => {
     const area = NAV_AREAS.find((item) => item.id === "atendimento-ia")!;
     const fullDirector: NavAccessUser = { ...director, permissions: [...(director.permissions ?? []), "acessar_ferramentas"] };
-    expect(navRowTabs(area, fullDirector, "inicio").map((tab) => tab.id)).toEqual(["inicio", "alertas", "execucoes", "perguntas-direcao"]);
-    expect(navRowTabs(area, fullDirector, "simulador").map((tab) => tab.id)).toEqual(["inicio", "alertas", "execucoes", "perguntas-direcao", "simulador"]);
-    expect(area.tabs.filter((tab) => !tab.hub).map((tab) => tab.id)).toEqual(["inicio", "alertas", "execucoes", "perguntas-direcao"]);
+    expect(navRowTabs(area, fullDirector, "inicio").map((tab) => tab.id)).toEqual(["inicio", "agentes", "alertas", "execucoes", "perguntas-direcao"]);
+    expect(navRowTabs(area, fullDirector, "simulador").map((tab) => tab.id)).toEqual(["inicio", "agentes", "alertas", "execucoes", "perguntas-direcao", "simulador"]);
+    expect(area.tabs.filter((tab) => !tab.hub).map((tab) => tab.id)).toEqual(["inicio", "agentes", "alertas", "execucoes", "perguntas-direcao"]);
     // Perguntas para a direção: o diretor e o gestor (26/11) respondem, o supervisor não vê a aba.
+    // IA › Agentes (30/11/2026): a aba fica no topo e o editor de cada agente marca a mesma aba.
+    expect(resolveNavLocation("/ia/agentes/system:attendance")).toMatchObject({ area: { id: "atendimento-ia" }, tab: { id: "agentes" } });
     expect(resolveNavLocation("/ia/perguntas")).toMatchObject({ area: { id: "atendimento-ia" }, tab: { id: "perguntas-direcao" } });
     expect(navRowTabs(area, { ...fullDirector, roleKey: "supervisor" }, "inicio").map((tab) => tab.id)).not.toContain("perguntas-direcao");
     // Other areas have no hub tabs: their row is unchanged.

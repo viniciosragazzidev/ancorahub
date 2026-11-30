@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
 
 import { enqueueMetaTextMessage, enqueuePostSaleSurveyWahaMessage } from "@/features/communication-channels/outbound-service";
+import { overlayIfEnabled } from "@/features/ai-agents/hot";
 import { loadCustomerWaitingLeads } from "@/features/customer-waiting/queries";
 import { getFeatureFlag, getSystemSetting } from "@/features/system-settings/queries";
 import { getDatabase, schema } from "@/shared/db";
@@ -251,7 +252,10 @@ async function startTenant(tenant: { id: string; name: string | null }, settings
       const [config] = await db.select({ assistantName: schema.aiQualificationConfigs.assistantName }).from(schema.aiQualificationConfigs).where(eq(schema.aiQualificationConfigs.tenantId, tenant.id)).limit(1);
       assistantName = config?.assistantName?.trim() || "assistente";
     }
-    const opening = renderR0Opening({ lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: assistantName, company: tenant.name?.trim() || "nossa equipe", leadType: lead.tipo });
+    const r0Names = { lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: assistantName, company: tenant.name?.trim() || "nossa equipe" };
+    const defaultOpening = renderR0Opening({ ...r0Names, leadType: lead.tipo });
+    // IA › Agentes (30/11/2026): com a chave desligada (padrão) é a pergunta de sempre; qualquer falha também.
+    const opening = await overlayIfEnabled(tenant.id, defaultOpening, async () => (await import("@/features/ai-agents/overlay")).overlayPostSaleOpening(tenant.id, defaultOpening, { leadId: lead.id, mode: "scheduled", names: r0Names }), { label: "post_sale", accept: (value) => typeof value === "string" && value.trim().length > 0 });
     const campaignId = await ensureR0Campaign(tenant.id, systemUserId, now);
     const surveyId = r0SurveyId(tenant.id, lead.id, trigger.id);
     const [inserted] = await db.insert(schema.postSaleSurveys).values({
@@ -609,7 +613,9 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
   const actorUserId = input.actorUserId ?? systemUserId;
   const [config] = await db.select({ assistantName: schema.aiQualificationConfigs.assistantName }).from(schema.aiQualificationConfigs).where(eq(schema.aiQualificationConfigs.tenantId, input.tenantId)).limit(1);
   const names = { lead: firstName(lead.name), broker: firstName(lead.brokerName), assistant: config?.assistantName?.trim() || "assistente", company: lead.tenantName?.trim() || "nossa equipe" };
-  const opening = mode === "manual" ? renderR0Opening({ ...names, leadType: lead.tipo }) : renderR0InboundOpening(names);
+  const defaultOpening = mode === "manual" ? renderR0Opening({ ...names, leadType: lead.tipo }) : renderR0InboundOpening(names);
+  // IA › Agentes (30/11/2026): com a chave desligada (padrão) é a pergunta de sempre; qualquer falha também.
+  const opening = await overlayIfEnabled(input.tenantId, defaultOpening, async () => (await import("@/features/ai-agents/overlay")).overlayPostSaleOpening(input.tenantId, defaultOpening, { leadId: lead.id, mode: mode === "manual" ? "scheduled" : "inbound", names }), { label: "post_sale", accept: (value) => typeof value === "string" && value.trim().length > 0 });
   const campaignId = await ensureR0ManualCampaign(input.tenantId, systemUserId, now, mode);
   // Pergunta automática: id fixo por ciclo (desde a última resposta de uma pessoa, ou o ciclo de espera do vigia),
   // nunca duas no mesmo ciclo.

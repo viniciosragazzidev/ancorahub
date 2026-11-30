@@ -297,6 +297,13 @@ export function QualificationHubLite({ settings, whatsappDiagnostic, followUpRul
 
   return (
     <ComercialPage title={TITLES[activeTab]} summary={summaries[activeTab]} actions={<div className={cf.headActions}>{actions[activeTab]}</div>}>
+      {/* IA › Agentes (30/11/2026): esta tela segue valendo para o agente pronto do Atendimento; atalho para a área nova. */}
+      {activeTab === "overview" || activeTab === "agent_triggers" || activeTab === "simulator" ? (
+        <section className={cm.card} aria-label="Agentes da IA" style={{ padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 14, color: "var(--c-text-secondary)" }}>Esta tela vale para o agente pronto do Atendimento. Agentes por fila ou campanha ficam em IA › Agentes.</span>
+          <Link href="/ia/agentes/system%3Aattendance" className={cn(cm.pill, cm.quiet)}>Abrir o agente de Atendimento</Link>
+        </section>
+      ) : null}
       {activeTab === "overview" ? (
         <OverviewTabLite stats={stats} fields={fields} onChange={(patch) => { setFields((current) => ({ ...current, ...patch })); setSaveRevision((value) => value + 1); }} onToggleEnabled={toggleEnabled} enabledStatus={status.enabled} />
       ) : null}
