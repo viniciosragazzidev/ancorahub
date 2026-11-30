@@ -113,6 +113,21 @@ describe("reconectarUmCorretor (relay simulado)", () => {
     expect(chamadas.registrar).toBe(1);
   });
 
+  it("sessão apagada no WAHA (404 SESSION_NOT_FOUND): pede QR novo, não diz que o servidor recusou", async () => {
+    // O status do relay responde DISCONNECTED para sessão inexistente (30/11): só o start revela.
+    const { d } = deps(["DISCONNECTED"], { iniciar: vi.fn(async () => ({ ok: false as const, erro: "SESSION_NOT_FOUND", sessaoAusente: true })) });
+    const resposta = await reconectarUmCorretor(conexao, d);
+    expect(resposta.resultado).toBe("sessao_apagada");
+    expect(frasesDaReconexao("Julio Fabio", resposta.resultado)).toContain("QR novo");
+  });
+
+  it("start recusado (409) porque a sessão está pedindo QR ou subindo", async () => {
+    const pedindo = deps(["FAILED"], { iniciar: vi.fn(async () => ({ ok: false as const, erro: "SESSION_NOT_STARTABLE", statusAtual: "WAITING_QR" })) });
+    expect((await reconectarUmCorretor(conexao, pedindo.d)).resultado).toBe("pede_qr");
+    const subindo = deps(["FAILED"], { iniciar: vi.fn(async () => ({ ok: false as const, erro: "SESSION_NOT_STARTABLE", statusAtual: "STARTING" })) });
+    expect((await reconectarUmCorretor(conexao, subindo.d)).resultado).toBe("conectando");
+  });
+
   it("relay já conectado: só sincroniza, sem start", async () => {
     const { d, chamadas } = deps(["CONNECTED"]);
     expect((await reconectarUmCorretor(conexao, d)).resultado).toBe("ja_conectado");

@@ -29,7 +29,8 @@ export type ResultadoReconexao =
   | "limite"
   | "falhou"
   | "sem_relay"
-  | "sem_sessao";
+  | "sem_sessao"
+  | "sessao_apagada";
 
 export type DecisaoManual =
   | { tipo: "start" }
@@ -77,6 +78,15 @@ export function resultadoAposStart(statusRelay: string | null): "reconectou" | "
   return "conectando";
 }
 
+/** Recusa do start (409) com a sessão em outro estado: pedindo QR ou ainda subindo. */
+export function resultadoDaRecusa(statusAtual: string | null | undefined): "pede_qr" | "conectando" | "falhou" {
+  const relay = normalizar(statusAtual);
+  if (PEDE_QR.has(relay) || relay === "WAITING_QR") return "pede_qr";
+  if (relay === "STARTING" || relay === "INITIALIZING") return "conectando";
+  if (CONECTADO.has(relay)) return "conectando";
+  return "falhou";
+}
+
 /** Vale continuar consultando o relay depois do start? Só enquanto ele ainda está subindo. */
 export function continuarConsultando(resultado: ReturnType<typeof resultadoAposStart>) {
   return resultado === "conectando";
@@ -99,7 +109,8 @@ export function frasesDaReconexao(nome: string, resultado: ResultadoReconexao, l
     case "precisa_qr": return `${quem}: precisa escanear o QR no celular.`;
     case "cooldown": return `${quem}: já tentamos há pouco. Tente de novo${liberaEm ? ` às ${hora(new Date(liberaEm))}` : " em 2 minutos"}.`;
     case "limite": return `${quem}: chegou ao limite de ${TETO_STARTS_DIA} tentativas hoje.`;
-    case "falhou": return `${quem}: não religou. O servidor do WhatsApp não aceitou agora.`;
+    case "falhou": return `${quem}: não religou. O servidor do WhatsApp deu erro agora. Tente de novo em instantes.`;
+    case "sessao_apagada": return `${quem}: a conexão dele não existe mais no servidor do WhatsApp. Só volta escaneando um QR novo no celular.`;
     case "sem_relay": return `${quem}: o servidor do WhatsApp não respondeu. Tente de novo em instantes.`;
     case "sem_sessao": return `${quem}: não tem sessão de WhatsApp salva. Precisa conectar pelo QR.`;
   }
@@ -107,7 +118,7 @@ export function frasesDaReconexao(nome: string, resultado: ResultadoReconexao, l
 
 /** Resultados que pedem o corretor no celular: a tela oferece o aviso. */
 export function precisaDoCorretor(resultado: ResultadoReconexao) {
-  return resultado === "pede_qr" || resultado === "precisa_qr" || resultado === "sem_sessao";
+  return resultado === "pede_qr" || resultado === "precisa_qr" || resultado === "sem_sessao" || resultado === "sessao_apagada";
 }
 
 /** Resultados que tiram o corretor da lista "Sem WhatsApp agora". */

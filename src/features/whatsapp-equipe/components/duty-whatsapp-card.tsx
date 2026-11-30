@@ -79,13 +79,17 @@ function Linha({ linha, nota, reconectar, onAvisar }: {
           size="sm"
           icon={<RefreshCw aria-hidden="true" />}
           busyLabel="Religando…"
-          doneLabel={ultimo === "conectando" ? "Subindo" : "Reconectou"}
+          doneLabel={ultimo === "conectando" ? "Subindo" : ultimo === "reconectou" ? "Reconectou" : ultimo === "ja_conectado" ? "Conectado" : "Tentado"}
           errorFallback="Não deu para tentar a reconexão agora."
           keeps="O WhatsApp dele continua como estava."
           aria-label={`Tentar reconectar o WhatsApp de ${linha.nome}`}
           onAction={async () => {
             const resposta = await reconectar(linha.corretorId);
-            if (resposta.resultado) setUltimo(resposta.resultado);
+            // Com resultado do servidor, a nota da linha conta o que houve: o botão não repete a frase.
+            if (resposta.resultado) {
+              setUltimo(resposta.resultado);
+              return { ok: true };
+            }
             return resposta.ok ? { ok: true } : { ok: false, message: resposta.message };
           }}
         >

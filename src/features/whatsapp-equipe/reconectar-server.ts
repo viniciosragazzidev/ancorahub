@@ -15,6 +15,7 @@ import {
   decidirReconexaoManual,
   ESPERA_ENTRE_CONSULTAS_MS,
   resultadoAposStart,
+  resultadoDaRecusa,
   type ResultadoReconexao,
 } from "./reconectar";
 import { classificarSituacao } from "./situacao";
@@ -30,7 +31,7 @@ export type ConexaoParaReconectar = {
 
 export type ReconexaoDeps = {
   consultar: (sessionName: string) => Promise<{ ok: true; status: string | null } | { ok: false; erro: string }>;
-  iniciar: (sessionName: string) => Promise<{ ok: true; status: string | null } | { ok: false; erro: string; rotaAusente?: boolean }>;
+  iniciar: (sessionName: string) => Promise<{ ok: true; status: string | null } | { ok: false; erro: string; rotaAusente?: boolean; sessaoAusente?: boolean; statusAtual?: string | null }>;
   /** Tentativas de start de hoje (vigia e manual), da mais nova para a mais antiga. */
   tentativasHoje: (conexaoId: string, agora: Date) => Promise<Date[]>;
   registrarTentativa: (input: { conexao: ConexaoParaReconectar; statusAntes: string | null; ok: boolean; erro: string | null; tentativaDoDia: number }) => Promise<void>;
@@ -66,7 +67,11 @@ export async function reconectarUmCorretor(conexao: ConexaoParaReconectar, deps:
   const inicio = await deps.iniciar(conexao.sessionName!);
   // Toda tentativa conta para o limite do dia (do vigia e do manual), mesmo quando falha.
   await deps.registrarTentativa({ conexao, statusAntes: statusRelay, ok: inicio.ok, erro: inicio.ok ? null : inicio.erro, tentativaDoDia: tentativas.length + 1 });
-  if (!inicio.ok) return { ...base, resultado: "falhou" };
+  if (!inicio.ok) {
+    if (inicio.sessaoAusente) return { ...base, resultado: "sessao_apagada" };
+    if (inicio.statusAtual !== undefined) return { ...base, resultado: resultadoDaRecusa(inicio.statusAtual) };
+    return { ...base, resultado: "falhou" };
+  }
 
   let resultado = resultadoAposStart(inicio.status);
   for (let consulta = 0; consulta < CONSULTAS_APOS_START && continuarConsultando(resultado); consulta += 1) {
