@@ -51,6 +51,8 @@ const REGRAS: readonly Regra[] = [
   ["src/features/erp/referral-actions", cap("erp_manage_referrals")],
   ["src/features/erp/incentive-actions", cap("erp_view_analytics")],
   ["src/features/erp/finance-actions", cap("erp_view_finance")],
+  // Regras de adiantamento (30/11): ler é do Financeiro; criar e apagar ainda exige diretor dentro da ação.
+  ["src/features/erp/rules/advance-rules-actions", cap("erp_view_finance")],
 
   // Telas do tenant.
   ["src/app/(dashboard)/equipe/", rota("equipe")],
@@ -128,6 +130,15 @@ const REGRAS: readonly Regra[] = [
   ["src/features/situation-learning/", rota("qualificacao")],
   ["src/features/attendance-flows/", rota("atendimento")],
   ["src/features/attendance-situations/", rota("atendimento")],
+  // Ações criadas de 25 a 30/11 que ficaram sem regra (cargo personalizado era negado nelas).
+  ["src/app/(dashboard)/empresas/", rota("clientes")],
+  ["src/features/customer-waiting/", rota("settings")],
+  ["src/features/internal-contacts/", rota("settings")],
+  ["src/features/security/two-factor-policy-actions", rota("settings")],
+  ["src/features/lead-journey/", rota("leads")],
+  ["src/features/lead-recovery/", rota("qualificacao")],
+  ["src/features/tracking-links/", rota("marketing")],
+  ["src/features/whatsapp-equipe/", rota("whatsapp")],
 ];
 
 /** Caminho do arquivo da ação a partir de `src/` (o manifesto traz caminho absoluto, com \ no Windows). */
