@@ -2148,7 +2148,7 @@ Registro: `docs/implementations/active/2026-11-24-etapa-entrei-em-contato.md`.
 - **Por que ela ficou sem resposta:** a Coex 3232 não tem IA (`skipAiQualification`), e a R0 automática depende de `post_sale_r0_<tenantId>` com a fila no piloto. Ligar a R0 para as filas resolve o caso automático, inclusive na Coex.
 - **Registro:** campanha "Pergunta sobre o corretor pedida pela equipe" por dia, survey com `answers.r0.trigger = "manual"` e `audit_logs` `post_sale.r0.started` com quem pediu.
 
-## DEC-195 - Lead com corretor que escreve recebe na hora a pergunta sobre o corretor
+## DEC-196 - Lead com corretor que escreve recebe na hora a pergunta sobre o corretor
 
 **Pedido do Vinicios em 2026-11-30** (caso Rosângela: escreveu pela Coex 3232 às 14:45, a Viviani recebeu os avisos do vigia sem ler e o cliente ficou sem resposta).
 
