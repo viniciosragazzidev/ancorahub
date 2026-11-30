@@ -23,10 +23,6 @@ const pct = (value: number | null) => (value === null ? "—" : `${value.toLocal
 const STEP_COLUMNS = "minmax(0, 1.2fr) 100px minmax(0, 1fr) 170px 110px 110px";
 const WEEK_COLUMNS = "minmax(0, 1fr) 130px 150px 200px 110px";
 
-export function recoverySummary(data: RecoveryFunnelData) {
-  return `${n(data.numbers.recovered)} ${data.numbers.recovered === 1 ? "recuperado" : "recuperados"} · ${data.periodText.toLowerCase()} · ${data.queueName ?? "todas as filas"}`;
-}
-
 export function RecoveryFunnelView({ data, canEdit = false }: { data: RecoveryFunnelData; canEdit?: boolean }) {
   const { numbers, steps, weeks, health } = data;
   const lastFull = weeks.length > 1 ? weeks[weeks.length - 2] : weeks[weeks.length - 1];

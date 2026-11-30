@@ -192,3 +192,13 @@ export type RecoveryFunnelData = {
 export function rate(part: number, total: number) {
   return total > 0 ? Math.round((part / total) * 1000) / 10 : null;
 }
+
+/**
+ * Resumo do topo da Recuperação: "12 recuperados · últimos 7 dias · todas as filas". Mora aqui (módulo comum) e não na
+ * view: a view é "use client", e a página do servidor não pode chamar função de módulo de cliente (30/11/2026, a tela
+ * caía em "Não foi possível carregar a qualificação").
+ */
+export function recoverySummary(data: Pick<RecoveryFunnelData, "numbers" | "periodText" | "queueName">) {
+  const recovered = data.numbers.recovered;
+  return `${recovered.toLocaleString("pt-BR")} ${recovered === 1 ? "recuperado" : "recuperados"} · ${data.periodText.toLowerCase()} · ${data.queueName ?? "todas as filas"}`;
+}

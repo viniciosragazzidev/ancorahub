@@ -5,7 +5,8 @@
  * de base de produção (cerca de 120 recuperados por semana) e T2–T4 pulados por template não aprovado.
  */
 import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
-import { RecoveryFunnelView, recoverySummary } from "@/features/lead-recovery/components/recovery-funnel-view";
+import { RecoveryFunnelView } from "@/features/lead-recovery/components/recovery-funnel-view";
+import { recoverySummary } from "@/features/lead-recovery/metrics-core";
 import { weekStartOf, type RecoveryFunnelData } from "@/features/lead-recovery/metrics-core";
 
 export function labRecoveryFunnelData(now = new Date()): RecoveryFunnelData {
