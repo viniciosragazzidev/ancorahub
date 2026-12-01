@@ -159,6 +159,8 @@ async function LeadsPageContent({
     eligibleCampaigns?: string;
     view?: string;
     fila?: string;
+    /** Supervisor (1/12/2026): "listagem" = Leads Listagens (listas importadas); senão Leads Empresa. */
+    fonte?: string;
     /** "atrasada": só leads com tarefa aberta e prazo vencido. */
     tarefa?: string;
   }>;
@@ -430,8 +432,16 @@ async function LeadsPageContent({
   // Com tarefa atrasada (?tarefa=atrasada): tarefa aberta com prazo vencido.
   const overdueTaskFilter = filters.tarefa === OVERDUE_TASK_VALUE ? overdueTaskLeadFilter() : null;
   // Queue tabs (?fila=): a queue id or "sem-fila".
-  const queueTab = readQueueTab(filters.fila);
+  // Supervisor (1/12/2026, pedido do diretor): sem filas. Duas visões só, Leads Empresa x Leads Listagens (?fonte=).
+  const supervisorSource = context.role === "supervisor" ? (filters.fonte === "listagem" ? "listagem" as const : "empresa" as const) : null;
+  const queueTab = supervisorSource ? null : readQueueTab(filters.fila);
   const queueFilter = queueTab?.kind === "none" ? isNull(schema.leads.queueId) : queueTab?.kind === "queue" ? eq(schema.leads.queueId, queueTab.queueId) : null;
+  const ownListImport = sql`(${schema.leads.sourceChannel} = ${TEAM_LIST_SOURCE} and ${schema.leads.sourceMetadata}->>'supervisorId' = ${context.userId})`;
+  const sourceFilter = supervisorSource === "listagem"
+    ? eq(schema.leads.sourceChannel, TEAM_LIST_SOURCE)
+    : supervisorSource === "empresa"
+      ? or(isNull(schema.leads.sourceChannel), ne(schema.leads.sourceChannel, TEAM_LIST_SOURCE))
+      : null;
   const periodFilter = filters.period ? gte(schema.leads.createdAt, periodStart(period)) : null;
   const metaCampaignEligibility = eligibleCampaignsOnly
       ? await withPerfSpan("leads.campaign_eligibility", () => Promise.all([
@@ -493,7 +503,9 @@ async function LeadsPageContent({
   // unassigned tab is a server-backed dataset of its own; deriving it from the
   // current page would produce a partial list and a misleading total.
   const baseWhereAllQueues = and(
-    buildLeadScopeWhere(context, { requestedBranchId: filters.branch }),
+    // Leads Listagens: também os da lista dele ainda sem corretor (a equipe só alcança quem já tem corretor dela).
+    supervisorSource === "listagem" ? or(buildLeadScopeWhere(context, { requestedBranchId: filters.branch }), ownListImport) : buildLeadScopeWhere(context, { requestedBranchId: filters.branch }),
+    ...(sourceFilter ? [sourceFilter] : []),
     isNull(schema.leads.deletedAt),
     isNull(schema.leads.archivedAt),
     ...(tablecnFilter ? [tablecnFilter] : []),
@@ -762,6 +774,8 @@ async function LeadsPageContent({
       .where(inArray(schema.user.id, teamListSupervisorIds))
     : []).map((row) => [row.id, row.teamName?.trim() || `Equipe ${row.name}`]));
   const teamQueueName = (lead: { sourceChannel: string | null; sourceMetadata: unknown; queueName: string | null }) => {
+    // Supervisor (1/12/2026): no lugar do nome da fila ou da lista, só Leads Empresa ou Leads Listagem.
+    if (supervisorSource) return lead.sourceChannel === TEAM_LIST_SOURCE ? "Leads Listagem" : "Leads Empresa";
     if (lead.sourceChannel !== TEAM_LIST_SOURCE) return lead.queueName;
     const supervisorId = (lead.sourceMetadata as { supervisorId?: unknown } | null)?.supervisorId;
     return (typeof supervisorId === "string" ? teamListNames.get(supervisorId) : null) ?? "Lista da equipe";
@@ -866,10 +880,13 @@ async function LeadsPageContent({
     storageKey: `ancorahub:leads-filters:${context.tenantId}:${context.userId}`,
     // Só o Lite usa: as filas e o período viram seletores na barra (mesmos ?fila= e ?period= de hoje).
     ...(directorLitePage ? {
-      queueTabs: {
-        tabs: buildQueueTabs({ activeQueues, counts: queueCounts.map((row) => ({ ...row, total: Number(row.total) })) }),
-        current: queueTab?.kind === "none" ? "sem-fila" : queueTab?.kind === "queue" ? queueTab.queueId : "",
-      },
+      // Supervisor (1/12/2026): sem o seletor de filas.
+      ...(supervisorSource ? {} : {
+        queueTabs: {
+          tabs: buildQueueTabs({ activeQueues, counts: queueCounts.map((row) => ({ ...row, total: Number(row.total) })) }),
+          current: queueTab?.kind === "none" ? "sem-fila" : queueTab?.kind === "queue" ? queueTab.queueId : "",
+        },
+      }),
       period,
     } : {}),
   } satisfies LeadsFiltersProps;
@@ -910,12 +927,14 @@ async function LeadsPageContent({
         {directorLitePage ? (
           <header className={leads1a1.head}>
             <div>
-              <h1 className={leads1a1.title}>Leads</h1>
+              <h1 className={leads1a1.title}>{supervisorSource === "listagem" ? "Leads Listagens" : supervisorSource === "empresa" ? "Leads Empresa" : "Leads"}</h1>
               <p className={leads1a1.summary}>{headerSummary}</p>
             </div>
             {headerActions}
           </header>
         ) : null}
+        {/* Supervisor (1/12/2026): em Leads Listagens, a área das listas (importar, distribuir) acima dos leads delas. */}
+        {directorLitePage && supervisorSource === "listagem" ? await supervisorListsBoard(context) : null}
         {/* Attention Note */}
         {attentionNote ? <ContextNote variant="warning">{attentionNote}</ContextNote> : null}
 
@@ -1109,4 +1128,23 @@ async function LeadsPageContent({
       </main>
     </>
   );
+}
+
+/** Leads Listagens do supervisor (1/12/2026): o quadro das listas, com os dados de hoje (importar e distribuir). */
+async function supervisorListsBoard(context: TenantContext) {
+  const [{ TeamListsBoard }, service, { getSupervisorTeamPageData }] = await Promise.all([
+    import("@/features/supervisor-scope/team-lists-board"),
+    import("@/features/supervisor-workspace/lead-import/service"),
+    import("@/features/supervisor-workspace/my-team-queries"),
+  ]);
+  const [lists, brokers, team, canImport, pendingTotal] = await Promise.all([
+    service.listSupervisorLeadLists(context).catch(() => []),
+    service.listSupervisorTeamBrokers(context).catch(() => []),
+    getSupervisorTeamPageData().catch(() => null),
+    service.isSupervisorImportEnabled().catch(() => false),
+    service.countPendingSupervisorLeads(context).catch(() => 0),
+  ]);
+  const open = new Map((team?.members ?? []).map((member) => [member.id, member.inService]));
+  const teamBrokers = brokers.map((broker) => ({ id: broker.id, name: broker.name, availability: broker.availability ?? "available", open: open.get(broker.id) ?? 0 }));
+  return <TeamListsBoard embedded teamName={team?.team?.name ?? "sua equipe"} lists={lists} team={teamBrokers} canImport={canImport} pendingTotal={pendingTotal} />;
 }

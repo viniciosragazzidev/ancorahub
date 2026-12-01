@@ -60,3 +60,7 @@
   .search { width: 100%; }
   .search input, .number, .renameInput { font-size: 16px; }
 }
+
+/* Dentro de Leads Listagens (1/12/2026): o quadro das listas acima da tabela de leads. */
+.embedded { display: flex; flex-direction: column; gap: 20px; }
+.embeddedTitle { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }

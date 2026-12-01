@@ -303,6 +303,7 @@ export default async function TeamMemberProfilePage({
           lastAccessAt={lastAccess?.get(member.userId) ?? null}
           bond={isBroker ? { value: bondValue, ready: bondReady, canEdit: (context.role === "director" || context.role === "manager") && !context.viewAs } : null}
           now={new Date().toISOString()}
+          splitListLeads={context.role === "supervisor"}
         />
       </>
     );

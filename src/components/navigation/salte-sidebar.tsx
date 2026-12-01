@@ -38,7 +38,7 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 const TAB_ICONS: Record<string, IconType> = {
   "inicio:painel": LayoutGrid, "inicio:ao-vivo": Radio,
   "conversas:conversas": MessageCircle,
-  "leads:leads": Users, "leads:sem-resposta": Hourglass, "leads:leads-qualificacao": UserCheck, "leads:recuperacao": Repeat, "leads:pos-venda": ShieldCheck, "leads:importacoes": Upload, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
+  "leads:leads": Users, "leads:leads-empresa": Users, "leads:leads-listagens": ListChecks, "leads:sem-resposta": Hourglass, "leads:leads-qualificacao": UserCheck, "leads:recuperacao": Repeat, "leads:pos-venda": ShieldCheck, "leads:importacoes": Upload, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
   "distribuicao:hoje": LayoutGrid, "distribuicao:regras": Route, "distribuicao:filas": ListOrdered, "distribuicao:plantoes": CalendarClock, "distribuicao:saude": HeartPulse,
   "comercial:vendas": BadgeDollarSign, "comercial:propostas": FileText, "comercial:negociacoes": Handshake, "comercial:venda-automatizada": Bot,
   "comercial:clientes": UserRound, "comercial:documentos": Files, "comercial:comissoes": Percent, "comercial:ferramentas": Wrench,
@@ -120,11 +120,9 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
   const locationKey = location ? `${location.area.id}:${location.tab.id}` : null;
   const shownGroupId = picked && picked.from === locationKey ? picked.group : routeGroup?.id ?? groups[0]?.id ?? null;
   const shownGroup = groups.find((group) => group.id === shownGroupId) ?? null;
-  // Grupo com uma página só (Início, Conversas): sem painel, o rail basta (29/11/2026). No celular a gaveta segue igual.
-  const shownTabCount = shownGroup
-    ? shownGroup.areas.reduce((total, { area }) => total + navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null).length, 0)
-    : 0;
-  const solo = !props.isMobile && shownGroup !== null && shownTabCount <= 1;
+  // 1/12/2026 (pedido do diretor): o painel fica aberto por padrão também nas áreas de uma página só (Início,
+  // Conversas); recolher continua no botão. Antes (29/11), essas áreas mostravam só os ícones.
+  const solo = false;
   const railExtras = !props.isMobile && (solo || props.collapsed);
 
   const navigate = (groupId: string) => {

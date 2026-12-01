@@ -91,7 +91,7 @@ function DistributeDrawer({ list, team, onClose }: { list: SupervisorLeadList; t
  * Listas da equipe (1/12/2026), cópia 1:1 do artboard Listas: importar, o resumo, as listas ativas e concluídas, a
  * busca e a tabela. A linha abre a gaveta de distribuir (ListaGaveta); o ⋯ renomeia.
  */
-export function TeamListsBoard({ teamName, lists, team, canImport, pendingTotal }: { teamName: string; lists: SupervisorLeadList[]; team: Broker[]; canImport: boolean; pendingTotal: number }) {
+export function TeamListsBoard({ teamName, lists, team, canImport, pendingTotal, embedded = false }: { teamName: string; lists: SupervisorLeadList[]; team: Broker[]; canImport: boolean; pendingTotal: number; /** Dentro de Leads Listagens (1/12/2026): sem título e moldura de página; os leads ficam logo abaixo. */ embedded?: boolean }) {
   const router = useRouter();
   const [filter, setFilter] = useState<"active" | "done">("active");
   const [query, setQuery] = useState("");
@@ -122,12 +122,13 @@ export function TeamListsBoard({ teamName, lists, team, canImport, pendingTotal 
     });
   };
 
+  const Wrapper = embedded ? "section" : "main";
   return (
-    <main className={`arc-venancor ${s.page}`} data-skin="diretor">
-      <div className={s.inner}>
+    <Wrapper className={embedded ? undefined : `arc-venancor ${s.page}`} data-skin={embedded ? undefined : "diretor"} aria-label={embedded ? "Listas da equipe" : undefined}>
+      <div className={embedded ? s.embedded : s.inner}>
         <div className={s.top}>
           <div>
-            <h1 className={s.title}>Listas da equipe</h1>
+            {embedded ? <h2 className={s.embeddedTitle}>Listas da equipe</h2> : <h1 className={s.title}>Listas da equipe</h1>}
             <p className={s.lead}>Contatos que você importa e distribui só para os corretores da {teamName}.</p>
           </div>
           {canImport ? <TeamListImport pending={pendingTotal} team={team} onImported={() => router.refresh()} /> : null}
@@ -204,6 +205,6 @@ export function TeamListsBoard({ teamName, lists, team, canImport, pendingTotal 
         </section>
       </div>
       {opened ? <DistributeDrawer list={opened} team={team} onClose={() => setOpened(null)} /> : null}
-    </main>
+    </Wrapper>
   );
 }

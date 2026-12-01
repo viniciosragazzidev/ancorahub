@@ -39,7 +39,9 @@ type Lead = Profile["recentLeads"][number];
 type DutyDay = Profile["dutyDays"][number];
 type Temperature = "hot" | "warm" | "cold";
 type Period = "today" | "7d" | "30d" | "month" | "all";
-type ProfileTab = "resumo" | "leads" | "plantoes" | "feedbacks";
+type ProfileTab = "resumo" | "leads" | "listagens" | "plantoes" | "feedbacks";
+/** Leads das listas que o supervisor importa (mesma origem de lead-import/service.ts). */
+const LIST_LEAD_SOURCE = "supervisor_import";
 
 const TEMPERATURES: Record<Temperature, { label: string; tone: "danger" | "warning" | "info" }> = {
   hot: { label: "Quentes", tone: "danger" },
@@ -226,7 +228,7 @@ function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   );
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false }: {
   /** Vínculo interno/externo (regras de adiantamento, 30/11/2026). null: não mostra (não é corretor). */
   bond?: { value: BrokerBond | null; ready: boolean; canEdit: boolean } | null;
   /** Último acesso (lista da equipe), para a capa. */
@@ -246,10 +248,15 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   /** WhatsApp do corretor (10/11): conectado ou não. null = não é corretor ou não deu para ler. */
   whatsapp?: { connected: boolean; connectedAt: string | null } | null;
   now: string;
+  /** Supervisor (1/12/2026): Leads Empresa e Leads Listagens em abas separadas. */
+  splitListLeads?: boolean;
 }) {
   const at = useMemo(() => new Date(now), [now]);
   const [tab, setTab] = useState<ProfileTab>("resumo");
   const { member, metrics, recentLeads, recentRedistributions, dutyDays } = profile;
+  // Supervisor (1/12/2026): os leads do corretor separados entre os da empresa e os das listas da equipe.
+  const listLeads = recentLeads.filter((lead) => lead.sourceChannel === LIST_LEAD_SOURCE);
+  const companyLeads = recentLeads.filter((lead) => lead.sourceChannel !== LIST_LEAD_SOURCE);
   const isBroker = member.role === "broker";
   const roleName = member.customRoleName ?? ROLE_LABELS[member.role] ?? member.role;
   const active = member.membershipStatus === "active" && member.userStatus === "active";
@@ -263,7 +270,9 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
 
   const tabItems: Array<{ value: ProfileTab; label: string; count?: number }> = [
     { value: "resumo", label: "Resumo" },
-    { value: "leads", label: "Leads", count: recentLeads.length },
+    ...(splitListLeads
+      ? [{ value: "leads" as const, label: "Leads Empresa", count: companyLeads.length }, { value: "listagens" as const, label: "Leads Listagens", count: listLeads.length }]
+      : [{ value: "leads" as const, label: "Leads", count: recentLeads.length }]),
     ...(isBroker ? [{ value: "plantoes" as const, label: "Plantões", count: dutyDays.length }] : []),
     ...(showFeedbacks ? [{ value: "feedbacks" as const, label: "Feedbacks", count: notes.length }] : []),
   ];
@@ -457,7 +466,8 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
         </div>
       ) : null}
 
-      {tab === "leads" ? <LeadsSection leads={recentLeads} limit={leadsLimit} now={at} /> : null}
+      {tab === "leads" ? <LeadsSection leads={splitListLeads ? companyLeads : recentLeads} limit={leadsLimit} now={at} /> : null}
+      {tab === "listagens" ? <LeadsSection leads={listLeads} limit={leadsLimit} now={at} /> : null}
       {tab === "plantoes" && isBroker ? <DutySection days={dutyDays} now={at} /> : null}
       {tab === "feedbacks" && showFeedbacks ? (
         <section className={page.card} aria-labelledby="membro-feedbacks">

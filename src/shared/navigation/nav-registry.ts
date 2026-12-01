@@ -87,7 +87,10 @@ export const NAV_AREAS: readonly NavArea[] = [
     fullLabel: "Leads, qualificação, pós-venda e tarefas",
     section: "Principal",
     tabs: [
-      { id: "leads", label: "Leads", description: "Todos os leads, por etapa, fila e corretor", href: "/leads", permission: "acessar_leads" },
+      { id: "leads", label: "Leads", description: "Todos os leads, por etapa, fila e corretor", href: "/leads", permission: "acessar_leads", roles: ["director", "manager", "broker"] },
+      // Supervisor (1/12/2026, pedido do diretor): sem filas; os leads da empresa e os das listas que ele importou.
+      { id: "leads-empresa", label: "Leads Empresa", description: "Os leads que a empresa enviou para a sua equipe", href: "/leads", permission: "acessar_leads", roles: ["supervisor"] },
+      { id: "leads-listagens", label: "Leads Listagens", description: "As listas que você importa e distribui, e os leads delas", href: "/leads?fonte=listagem", permission: "acessar_leads", roles: ["supervisor"], paths: ["/equipe/listas"] },
       // Sem resposta (30/11): cliente esperando o corretor, quem voltou a chamar, "não fui atendido" e redistribuídos.
       { id: "sem-resposta", label: "Sem resposta", description: "Clientes esperando o corretor e quem voltou a chamar depois de distribuído", href: "/leads/sem-resposta", permission: "acessar_leads", roles: ["director", "manager", "supervisor"], excludeJobTitles: ["marketing", "finance"] },
       // Menu por assunto (30/11/2026): o que é sobre lead mora em Leads (a IA e o Marketing ficam com a configuração).
@@ -176,7 +179,6 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "pessoas", label: "Pessoas", description: "Corretores, gestores, unidades e convites", href: "/equipe", permission: "convidar_corretor", roles: ["director", "manager"], paths: ["/equipe", "/equipe/convidar", "/filiais", "/unidades"] },
       // Supervisor no visual de gestão (1/12/2026): a equipe dele, as listas que ele distribui e quem está de plantão.
       { id: "minha-equipe", label: "Minha equipe", description: "Os corretores da sua equipe, convites e transferências", href: "/equipe/minha", permission: "convidar_corretor", roles: ["supervisor"], paths: ["/equipe", "/equipe/minha/configurar"] },
-      { id: "listas-equipe", label: "Listas da equipe", description: "Contatos que você importa e distribui para a sua equipe", href: "/equipe/listas", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "plantao-equipe", label: "Plantão da equipe", description: "Quem da sua equipe está de plantão hoje", href: "/equipe/plantao", permission: "convidar_corretor", roles: ["supervisor"], paths: ["/plantoes/corretor"] },
       { id: "controle-equipe", label: "Controle", description: "Quem da equipe está atendendo, atrasado ou parado agora", href: "/equipe/controle", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "observacoes-equipe", label: "Observações", description: "O que você anotou sobre cada corretor da equipe", href: "/equipe/observacoes", permission: "convidar_corretor", roles: ["supervisor"] },
