@@ -71,9 +71,9 @@ const perHour = (value: number) => `${value >= 10 ? Math.round(value) : value.to
 type Duty = EssentialDashboard["duties"]["running"][number];
 
 /** Plantão com o anel de confirmados (desenho do artifact, igual no computador e no celular). */
-function DutyRow({ duty }: { duty: Duty }) {
+function DutyRow({ duty, href }: { duty: Duty; href?: string }) {
   return (
-    <Link href={`/leads/distribuicao/plantao/${duty.scheduleId}`} className={styles.dutyVivo}>
+    <Link href={href ?? `/leads/distribuicao/plantao/${duty.scheduleId}`} className={styles.dutyVivo}>
       <ProgressRing done={duty.activeBrokers} total={duty.brokerCount} danger={duty.belowMinimum} label={`${duty.activeBrokers} de ${duty.brokerCount} corretores confirmados`} />
       <span className={styles.dutyVivoName}>
         <strong>{duty.name}</strong>
@@ -93,7 +93,7 @@ function DutyRow({ duty }: { duty: Duty }) {
   );
 }
 
-export function OperationView({ data, canOpenConversations = true, period = "today", current = true, now = new Date(), dutyWhatsApp = null, showQueues = true }: {
+export function OperationView({ data, canOpenConversations = true, period = "today", current = true, now = new Date(), dutyWhatsApp = null, showQueues = true, teamDuty = null }: {
   data: EssentialDashboard;
   canOpenConversations?: boolean;
   /** Período do topo: muda a comparação ("sobre ontem", "a semana anterior"). */
@@ -105,9 +105,16 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
   dutyWhatsApp?: WhatsAppDoPlantao | null;
   /** Supervisor (1/12/2026): sem "Leads por fila". */
   showQueues?: boolean;
+  /**
+   * Supervisor (1/12/2026): só os plantões com alguém da equipe, e os links vão para o Plantão da equipe (a página de
+   * plantão e a escala são da gestão).
+   */
+  teamDuty?: { scheduleNames: readonly string[] } | null;
 }) {
   const { totals, rows } = data.queues;
-  const { whatsapp, duties } = data;
+  const { whatsapp } = data;
+  const duties = teamDuty ? { ...data.duties, running: data.duties.running.filter((duty) => teamDuty.scheduleNames.includes(duty.name)), next: null } : data.duties;
+  const dutyHref = teamDuty ? "/equipe/plantao" : undefined;
   const pulse = data.pulse ?? emptyPulse();
   const { pageRows: whatsappPage, pagination: whatsappPagination } = useLitePages(whatsapp.brokers, 8);
   const topBrokers = [...whatsapp.brokers].sort((a, b) => b.active - a.active).slice(0, 4);
@@ -154,7 +161,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
     },
     {
       key: "distributed", tone: "teal" as const, icon: <Maximize2 />, label: "Distribuídos", unit: pulse.distributedTotal === 1 ? "lead" : "leads",
-      meta: `${periodShort} · leads`, href: "/leads/distribuicao",
+      meta: `${periodShort} · leads`, href: teamDuty ? "/leads" : "/leads/distribuicao",
       value: n(pulse.distributedTotal),
       delta: null,
       note: pulse.avgAssignMinutes === null ? "Nenhum distribuído no período" : `Tempo médio até o corretor: ${n(pulse.avgAssignMinutes)} min`,
@@ -185,7 +192,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
 
   const emptyDuties = (
     <p className={styles.empty}>
-      Nenhum plantão ativo.{duties.next ? ` Próximo: ${duties.next.name}, ${duties.next.dutyDate.slice(8, 10)}/${duties.next.dutyDate.slice(5, 7)} às ${duties.next.startsAt}.` : ""}
+      {teamDuty ? "Ninguém da equipe está de plantão agora." : "Nenhum plantão ativo."}{duties.next ? ` Próximo: ${duties.next.name}, ${duties.next.dutyDate.slice(8, 10)}/${duties.next.dutyDate.slice(5, 7)} às ${duties.next.startsAt}.` : ""}
     </p>
   );
 
@@ -194,11 +201,11 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
       <div className={styles.vivoHead}>
         <IconTile tone="blue"><CalendarCheck /></IconTile>
         <h2 id={id}>Plantões agora</h2>
-        <ChevronLink href="/leads/distribuicao?view=plantao">Ver escala</ChevronLink>
+        <ChevronLink href={dutyHref ?? "/leads/distribuicao?view=plantao"}>{teamDuty ? "Plantão da equipe" : "Ver escala"}</ChevronLink>
       </div>
       {duties.running.length ? (
         <div className={styles.duties}>
-          {duties.running.map((duty) => <DutyRow key={duty.scheduleId} duty={duty} />)}
+          {duties.running.map((duty) => <DutyRow key={duty.scheduleId} duty={duty} href={dutyHref} />)}
         </div>
       ) : emptyDuties}
     </section>

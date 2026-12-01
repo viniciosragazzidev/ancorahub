@@ -77,3 +77,14 @@ export const SUPERVISOR_HOME_PATH = "/dashboard";
 
 /** Abas de Ajustes que o supervisor vê: só a própria conta e a segurança. */
 export const SUPERVISOR_SETTINGS_TABS = ["conta", "seguranca"] as const;
+
+/**
+ * Telas da própria equipe do supervisor (Minha equipe, listas, plantão, controle, observações, desempenho,
+ * transferência e repasse): são do papel, não do cargo. Um cargo personalizado sem a rota Equipe não as esconde nem
+ * bloqueia (1/12/2026, supervisor com cargo ficava sem a área Equipe). Cada tela confere a equipe no servidor.
+ */
+const SUPERVISOR_OWN_TEAM_PATH = /^\/equipe\/(?:minha|minha\/configurar|listas|plantao|controle|observacoes|desempenho|transferencia|repassar)$/;
+
+export function isSupervisorOwnTeamPath(pathname: string): boolean {
+  return SUPERVISOR_OWN_TEAM_PATH.test(pathOnly(pathname));
+}

@@ -165,6 +165,11 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   const routeAccessPromise = pathnamePromise.then(async (pathname) => {
     const path = pathname.split("?")[0];
     if (path === "" || path === "/call-ancora" || isAlwaysAllowedPath(path)) return true;
+    // Supervisor (1/12/2026): as telas da própria equipe são do papel, não do cargo.
+    if (context.role === "supervisor") {
+      const { isSupervisorOwnTeamPath } = await import("@/features/supervisor-scope/supervisor-routes");
+      if (isSupervisorOwnTeamPath(path)) return true;
+    }
     return canAccessRoute(await effectiveAccessPromise, getRouteDefinition(path));
   });
   const negotiationsRouteAccessPromise = resolveNegotiationsRouteAccess({

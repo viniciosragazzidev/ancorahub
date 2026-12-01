@@ -159,11 +159,18 @@ export default async function DashboardPage({
         // WhatsApp do plantão de hoje (30/11/2026): uma falha aqui não derruba o Painel.
         getDutyWhatsAppToday(context).catch(() => null),
       ]);
+      // Supervisor (1/12/2026): os plantões do Início são os que têm alguém da equipe dele agora.
+      const teamDuty = context.role === "supervisor"
+        ? await import("@/features/supervisor-workspace/queries")
+          .then(({ getSupervisorWorkspaceData }) => getSupervisorWorkspaceData(context))
+          .then((workspace) => ({ scheduleNames: [...new Set(workspace.duty.map((item) => item.scheduleName))] }))
+          .catch(() => ({ scheduleNames: [] as string[] }))
+        : null;
       // Abas como no legado: Qualidade e Funil só com a central de qualidade E a central de relatórios ligada.
       const showQualityTabs = canReadQuality && liteReporting !== "false";
       // Só as abas e os links que a tela de hoje já libera para o papel (o visual Lite vale para todo o modo normal).
       const canOpenConversations = hasPermission(context.role, "acessar_conversas") && context.jobTitle !== "marketing";
-      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} />;
+      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} teamDuty={teamDuty} />;
     }
 
     const [data, reportingEnabled] = await Promise.all([

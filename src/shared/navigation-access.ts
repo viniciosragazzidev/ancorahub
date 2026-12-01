@@ -2,7 +2,7 @@ import type { PermissionKey } from "@/shared/auth/permissions";
 import type { TenantRole } from "@/shared/db/schema";
 import { routePermissionForPath } from "@/features/custom-roles/routes";
 import { isManagerRouteAllowed, isOutsideManagerScope } from "@/features/manager-scope/manager-routes";
-import { isSupervisorRouteAllowed } from "@/features/supervisor-scope/supervisor-routes";
+import { isSupervisorOwnTeamPath, isSupervisorRouteAllowed } from "@/features/supervisor-scope/supervisor-routes";
 
 export type NavigationAccessItem = {
   url: string;
@@ -44,6 +44,8 @@ export function canShowNavigationItem(item: NavigationAccessItem, user: Navigati
   if (isOutsideManagerScope(roleKey, user.jobTitle) && !isManagerRouteAllowed(pathname)) return false;
   // Supervisor (1/12/2026): o menu mostra só as rotas da equipe dele que o servidor libera.
   if (roleKey === "supervisor" && !isSupervisorRouteAllowed(pathname)) return false;
+  // As telas da própria equipe são do papel do supervisor: o cargo personalizado não as esconde.
+  if (roleKey === "supervisor" && isSupervisorOwnTeamPath(pathname)) return true;
 
   const permissions = user.permissions ?? [];
   const routePermission = routePermissionForPath(pathname);
