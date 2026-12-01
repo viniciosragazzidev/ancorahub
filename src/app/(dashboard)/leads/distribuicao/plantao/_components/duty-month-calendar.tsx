@@ -136,6 +136,8 @@ export function DutyMonthCalendar<T extends CalendarSchedule>({
     mobileViewport.addEventListener("change", syncVisibility);
     return () => mobileViewport.removeEventListener("change", syncVisibility);
   }, [directorLite]);
+  // Mês que já acabou (01/12/2026): todas as semanas são passadas, então abrem direto, sem o "Mostrar N semanas".
+  const monthOver = month < today.slice(0, 7);
   const { cells, byDate, weekendCount, pastWeekCount } = useMemo(() => {
     const clock = nowClock();
     const [year, monthNumber] = month.split("-").map(Number);
@@ -159,12 +161,12 @@ export function DutyMonthCalendar<T extends CalendarSchedule>({
     for (let index = 0; index < days.length; index += 7) weeks.push(days.slice(index, index + 7));
     const relevantWeeks = weeks.filter((week) => week.slice(0, 5).some((date) => date && (date >= today || map.has(date))));
     const isPastWeek = (week: Array<string | null>) => week.slice(0, 5).every((date) => !date || date < today);
-    const pastWeekCount = relevantWeeks.filter(isPastWeek).length;
-    const visibleWeeks = showPastWeeks ? relevantWeeks : relevantWeeks.filter((week) => !isPastWeek(week));
+    const pastWeekCount = monthOver ? 0 : relevantWeeks.filter(isPastWeek).length;
+    const visibleWeeks = showPastWeeks || monthOver ? relevantWeeks : relevantWeeks.filter((week) => !isPastWeek(week));
     // Saturday and Sunday are left out of the board (count shown below if any).
     const weekendCount = weeks.flatMap((week) => week.slice(5)).reduce((sum, date) => sum + (date ? map.get(date)?.length ?? 0 : 0), 0);
     return { cells: visibleWeeks.flatMap((week) => week.slice(0, 5)), byDate: map, weekendCount, pastWeekCount };
-  }, [month, progressById, schedules, showPastWeeks, today]);
+  }, [month, monthOver, progressById, schedules, showPastWeeks, today]);
 
   // Lite (27/11/2026): calendário 1:1 ao artifact "Distribuição · Plantões".
   if (directorLite) {

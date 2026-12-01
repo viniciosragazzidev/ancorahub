@@ -42,4 +42,30 @@ describe("calendário de plantões no Lite do diretor", () => {
     expect(html).toContain("Domingo, 25 de outubro");
     vi.useRealTimers();
   });
+
+  it("mostra os plantões do mês que já acabou direto, sem esconder as semanas", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T18:00:00Z"));
+    const schedule = { id: "duty-nov", name: "PME", startsAt: "09:00", endsAt: "12:00", status: "active", validFrom: new Date("2026-11-01T03:00:00.000Z"), validUntil: null };
+    const html = renderToStaticMarkup(
+      <DutyMonthCalendar
+        month="2026-11"
+        schedules={[schedule]}
+        progressById={new Map([["duty-nov", { dates: [{ date: "2026-11-03", done: true }, { date: "2026-11-24", done: true }] }]])}
+        publishedScheduleIds={new Set()}
+        gapScheduleIds={new Set()}
+        repeatingScheduleIds={new Set()}
+        canCreate
+        onOpen={vi.fn()}
+        onCreateOnDate={vi.fn()}
+      />,
+    );
+
+    expect(html).not.toContain("semanas que já passaram");
+    expect(html).toContain('aria-label="03/11: 1 plantões"');
+    expect(html).toContain('aria-label="24/11: 1 plantões"');
+    expect(html).not.toContain("dias que já passaram");
+    expect(html).toContain("Terça, 3 de novembro");
+    vi.useRealTimers();
+  });
 });

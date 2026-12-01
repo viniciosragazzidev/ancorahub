@@ -169,6 +169,11 @@ export function DutyMonthCalendar1a1<T extends CalendarSchedule>({
         </ScrollArea>
       </div>
       <div className={s.mDays} aria-label="Plantões do mês">
+        {month < today.slice(0, 7) ? (
+          // Mês que já acabou (01/12/2026): os dias aparecem direto, sem ficar dentro de "N dias que já passaram".
+          pastDates.length ? pastDates.map(mobileDay) : <p className={s.note}>Nenhum plantão neste mês.</p>
+        ) : (
+          <>
         {upcomingDates.length ? upcomingDates.map(mobileDay) : <p className={s.note}>Nenhum plantão por acontecer neste mês.</p>}
         {pastDates.length ? (
           <details className={s.mPast}>
@@ -176,6 +181,8 @@ export function DutyMonthCalendar1a1<T extends CalendarSchedule>({
             {pastDates.map(mobileDay)}
           </details>
         ) : null}
+          </>
+        )}
       </div>
       {weekendCount ? (
         <p className={s.note}>{weekendCount} {weekendCount === 1 ? "plantão cai" : "plantões caem"} no sábado ou domingo e não {weekendCount === 1 ? "aparece" : "aparecem"} no quadro.</p>
