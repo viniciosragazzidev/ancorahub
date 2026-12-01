@@ -126,28 +126,26 @@ describe("LightLeadsList", () => {
     expect(screen.getByText("Carla Tranquila")).toBeTruthy();
   });
 
-  it("filters the wallet by stage, plantão and queue from the Filtros panel", () => {
+  it("filters the wallet by stage and origin from the Filtros panel, with no plantão filter", () => {
     render(<LightLeadsList leads={[
       ...leads,
       { ...base, id: "t1", name: "Helena Lista", status: "negotiation", isTeamList: true, dutyName: "PME" },
     ]} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(screen.queryByRole("group", { name: "Plantão" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Fila" })).toBeNull();
     fireEvent.click(within(screen.getByRole("group", { name: "Etapa" })).getByRole("button", { name: /^Em negociação/ }));
     expect(screen.getByText("Carla Tranquila")).toBeTruthy();
     expect(screen.getByText("Helena Lista")).toBeTruthy();
     expect(screen.queryByText("Diego Atrasado")).toBeNull();
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Fila" })).getByRole("button", { name: "Leads Listagens" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Origem" })).getByRole("button", { name: "Listagem" }));
     expect(screen.queryByText("Carla Tranquila")).toBeNull();
     expect(screen.getByText("Helena Lista")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remover filtro Fila: Leads Listagens" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover filtro Origem: Listagem" }));
     expect(screen.getByText("Carla Tranquila")).toBeTruthy();
-
-    fireEvent.click(within(screen.getByRole("group", { name: "Plantão" })).getByRole("button", { name: /^PME/ }));
-    expect(screen.queryByText("Carla Tranquila")).toBeNull();
-    expect(screen.getByText("Helena Lista")).toBeTruthy();
   });
 
   it("shows the empty state of the tab when there is nothing to list", () => {

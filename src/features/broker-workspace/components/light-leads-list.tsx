@@ -153,20 +153,20 @@ function StageBadge({ lead }: { lead: LightLeadItem }) {
   );
 }
 
-/** Filtros da carteira (01/12/2026): entrada, etapa, plantão e fila (Leads Empresa x Leads Listagens). */
-type LeadFilters = { period: string; stage: string; duty: string; queue: string };
-const NO_FILTERS: LeadFilters = { period: "", stage: "", duty: "", queue: "" };
+/** Filtros da carteira (01/12/2026): entrada, etapa e origem (Empresa ou Listagem da supervisão). */
+type LeadFilters = { period: string; stage: string; origin: string };
+const NO_FILTERS: LeadFilters = { period: "", stage: "", origin: "" };
 const PERIOD_DAYS: Record<string, number> = { today: 0, "7": 6, "30": 29 };
 const PERIOD_OPTIONS = [
   { value: "today", label: "Hoje" },
   { value: "7", label: "Últimos 7 dias" },
   { value: "30", label: "Últimos 30 dias" },
 ];
-const QUEUE_OPTIONS = [
-  { value: "empresa", label: "Leads Empresa" },
-  { value: "listagem", label: "Leads Listagens" },
+const ORIGIN_OPTIONS = [
+  { value: "empresa", label: "Empresa" },
+  { value: "listagem", label: "Listagem" },
 ];
-const queueOf = (lead: LightLeadItem) => (lead.isTeamList ? "listagem" : "empresa");
+const originOf = (lead: LightLeadItem) => (lead.isTeamList ? "listagem" : "empresa");
 
 function matchesFilters(lead: LightLeadItem, filters: LeadFilters, now: Date) {
   if (filters.period) {
@@ -174,8 +174,7 @@ function matchesFilters(lead: LightLeadItem, filters: LeadFilters, now: Date) {
     if (days === null || days > (PERIOD_DAYS[filters.period] ?? Number.POSITIVE_INFINITY)) return false;
   }
   if (filters.stage && stageKeyOf(lead) !== filters.stage) return false;
-  if (filters.duty && lead.dutyName !== filters.duty) return false;
-  if (filters.queue && queueOf(lead) !== filters.queue) return false;
+  if (filters.origin && originOf(lead) !== filters.origin) return false;
   return true;
 }
 
@@ -432,23 +431,20 @@ export function LightLeadsList({
     [filtered],
   );
 
-  // Só aparecem as etapas e os plantões que existem na carteira, na ordem do funil.
+  // Só aparecem as etapas que existem na carteira, na ordem do funil.
   const filterGroups = useMemo<LeadFilterGroup[]>(() => {
     const set = (key: keyof LeadFilters) => (value: string) => setLeadFilters((current) => ({ ...current, [key]: value }));
     const stageCounts = new Map<string, number>();
-    const dutyCounts = new Map<string, number>();
     for (const lead of leads) {
       const key = stageKeyOf(lead);
       stageCounts.set(key, (stageCounts.get(key) ?? 0) + 1);
-      if (lead.dutyName) dutyCounts.set(lead.dutyName, (dutyCounts.get(lead.dutyName) ?? 0) + 1);
     }
     const stageOrder = Object.keys(STAGES);
     const stages = [...stageCounts.keys()].sort((a, b) => (stageOrder.indexOf(a) + 1 || 99) - (stageOrder.indexOf(b) + 1 || 99));
     return [
       { id: "period", label: "Entrada", value: leadFilters.period, options: PERIOD_OPTIONS, onChange: set("period") },
       { id: "stage", label: "Etapa", value: leadFilters.stage, options: stages.map((key) => ({ value: key, label: STAGES[key]?.label ?? "Em andamento", count: stageCounts.get(key) })), onChange: set("stage") },
-      { id: "duty", label: "Plantão", value: leadFilters.duty, options: [...dutyCounts.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((name) => ({ value: name, label: name, count: dutyCounts.get(name) })), onChange: set("duty") },
-      { id: "queue", label: "Fila", value: leadFilters.queue, options: QUEUE_OPTIONS, onChange: set("queue") },
+      { id: "origin", label: "Origem", value: leadFilters.origin, options: ORIGIN_OPTIONS, onChange: set("origin") },
     ];
   }, [leads, leadFilters]);
   const clearFilters = () => setLeadFilters(NO_FILTERS);
