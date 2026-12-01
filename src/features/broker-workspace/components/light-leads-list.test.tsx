@@ -102,7 +102,7 @@ describe("LightLeadsList", () => {
     expect(carla).toBeLessThan(bruno);
   });
 
-  it("lists overdue leads in Retornos and won and lost leads in Fechados", () => {
+  it("lists overdue leads in Retornos, sales in Fechados and lost leads in Perdidos", () => {
     render(<LightLeadsList leads={leads} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Retornos/ }));
@@ -110,7 +110,42 @@ describe("LightLeadsList", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Fechados/ }));
     expect(screen.getByText("Eva Ganhou")).toBeTruthy();
+    expect(screen.queryByText("Fabio Perdeu")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Perdidos/ }));
     expect(screen.getByText("Fabio Perdeu")).toBeTruthy();
+    expect(screen.queryByText("Eva Ganhou")).toBeNull();
+  });
+
+  it("always opens in Lista, even after the table was picked before", () => {
+    window.localStorage.setItem("ancorahub:broker-leads-view", "table");
+    render(<LightLeadsList leads={leads} />);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("Carla Tranquila")).toBeTruthy();
+  });
+
+  it("filters the wallet by stage, plantão and queue from the Filtros panel", () => {
+    render(<LightLeadsList leads={[
+      ...leads,
+      { ...base, id: "t1", name: "Helena Lista", status: "negotiation", isTeamList: true, dutyName: "PME" },
+    ]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Etapa" })).getByRole("button", { name: /^Em negociação/ }));
+    expect(screen.getByText("Carla Tranquila")).toBeTruthy();
+    expect(screen.getByText("Helena Lista")).toBeTruthy();
+    expect(screen.queryByText("Diego Atrasado")).toBeNull();
+
+    fireEvent.click(within(screen.getByRole("group", { name: "Fila" })).getByRole("button", { name: "Leads Listagens" }));
+    expect(screen.queryByText("Carla Tranquila")).toBeNull();
+    expect(screen.getByText("Helena Lista")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remover filtro Fila: Leads Listagens" }));
+    expect(screen.getByText("Carla Tranquila")).toBeTruthy();
+
+    fireEvent.click(within(screen.getByRole("group", { name: "Plantão" })).getByRole("button", { name: /^PME/ }));
+    expect(screen.queryByText("Carla Tranquila")).toBeNull();
+    expect(screen.getByText("Helena Lista")).toBeTruthy();
   });
 
   it("shows the empty state of the tab when there is nothing to list", () => {

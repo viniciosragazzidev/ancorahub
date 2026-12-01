@@ -1,0 +1,93 @@
+/* Filtros da Minha carteira (01/12/2026). Só tokens do Lite: botão de 44px em pílula, painel em --surface-raised
+   com a elevação flutuante e o raio de painel. */
+.wrap { position: relative; flex: none; }
+
+.trigger {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+}
+.trigger:hover { background: var(--surface-muted); }
+.trigger:active { transform: scale(.98); }
+.trigger[aria-expanded="true"] { background: var(--surface-muted); }
+.trigger svg { width: 16px; height: 16px; flex: none; color: var(--text-secondary); }
+
+.count {
+  display: inline-flex;
+  min-width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-subtle);
+  color: var(--accent-strong);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 45;
+  display: grid;
+  gap: 16px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  margin-top: 8px;
+  padding: 20px;
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-floating);
+}
+.title { margin: 0; font-size: var(--text-base); font-weight: 500; }
+
+.body { display: grid; gap: 16px; }
+.group { display: grid; gap: 8px; min-width: 0; }
+.groupTitle { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; }
+.group li button { background: var(--surface-muted); box-shadow: none; }
+.group li button[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent-strong); }
+
+.clear {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.clear:hover { color: var(--foreground); }
+
+.sheetBody { padding: 4px 20px 24px; }
+
+@media (max-width: 767px) {
+  .trigger { padding: 0 14px; }
+  .triggerLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger { transition: none; }
+  .trigger:active { transform: none; }
+}

@@ -57,8 +57,12 @@ export function PeopleStats({ items, label = "Resumo" }: { items: PeopleStat[]; 
 export type PeopleFilterOption<T extends string> = { id: T; label: string; count?: number };
 
 export function PeopleFilters<T extends string>({
-  options, value, onChange, label = "Filtrar", search, onSearch, searchPlaceholder = "Buscar", searchLabel, dataTourSegment, dataTourSearch, aside,
+  options, value, onChange, label = "Filtrar", search, onSearch, searchPlaceholder = "Buscar", searchLabel, dataTourSegment, dataTourSearch, aside, searchAside, below,
 }: {
+  /** Controle ao lado da busca, na mesma linha (ex.: botão Filtros da carteira). */
+  searchAside?: ReactNode;
+  /** Linha abaixo da busca (ex.: chips dos filtros ativos). */
+  below?: ReactNode;
   /** Controle na mesma linha das abas, à direita (ex.: Lista | Tabela). */
   aside?: ReactNode;
   options?: PeopleFilterOption<T>[];
@@ -94,6 +98,7 @@ export function PeopleFilters<T extends string>({
         </div>
       ) : null}
       {onSearch ? (
+        <div className={searchAside ? styles.searchRow : undefined}>
         <div className={styles.search}>
         <SearchField
           className={styles.searchInput}
@@ -106,7 +111,10 @@ export function PeopleFilters<T extends string>({
           data-tour={dataTourSearch}
         />
         </div>
+        {searchAside}
+        </div>
       ) : null}
+      {below}
     </div>
   );
 }

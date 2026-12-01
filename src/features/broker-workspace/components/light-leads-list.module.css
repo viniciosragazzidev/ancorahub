@@ -44,3 +44,18 @@
 /* Lista ou tabela (26/11/2026): a troca fica no topo, alinhada à direita. */
 .viewSwitch { display: flex; justify-content: flex-end; }
 .tableNumber { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Etapa com cor pelo tipo (01/12/2026): paleta de categorias do Lite, fundo -soft, texto -ink, borda do mesmo tom.
+   Duas classes para vencer o tom neutro do Badge. */
+.stage.blue { --stage: var(--cat-blue); --stage-soft: var(--cat-blue-soft); --stage-ink: var(--cat-blue-ink); }
+.stage.teal { --stage: var(--cat-teal); --stage-soft: var(--cat-teal-soft); --stage-ink: var(--cat-teal-ink); }
+.stage.violet { --stage: var(--cat-violet); --stage-soft: var(--cat-violet-soft); --stage-ink: var(--cat-violet-ink); }
+.stage.amber { --stage: var(--cat-amber); --stage-soft: var(--cat-amber-soft); --stage-ink: var(--cat-amber-ink); }
+.stage.orange { --stage: var(--cat-orange); --stage-soft: var(--cat-orange-soft); --stage-ink: var(--cat-orange-ink); }
+.stage.pink { --stage: var(--cat-pink); --stage-soft: var(--cat-pink-soft); --stage-ink: var(--cat-pink-ink); }
+.stage.stage {
+  --badge-color: var(--stage);
+  --badge-foreground: var(--stage-ink);
+  --badge-background: var(--stage-soft);
+  --badge-border: color-mix(in oklab, var(--stage) 24%, var(--border));
+}

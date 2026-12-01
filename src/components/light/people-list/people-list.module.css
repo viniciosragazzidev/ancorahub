@@ -31,6 +31,9 @@
 .segmentRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .segment { display: flex; min-width: 0; }
 .search { width: 100%; max-width: 400px; }
+/* Busca com um controle ao lado (Filtros da carteira, 01/12/2026). */
+.searchRow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.searchRow > .search { flex: 1 1 auto; min-width: 0; }
 .count { margin-left: 6px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* Rótulo da busca só para leitor de tela, como na carteira. */
 .filters label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

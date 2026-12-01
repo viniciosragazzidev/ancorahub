@@ -19,6 +19,7 @@ import { LightAvailabilityBanner } from "@/features/broker-workspace/components/
 import { BrokerWalletTabs } from "@/features/broker-workspace/components/broker-wallet-tabs";
 import { AcceptLeadButton } from "@/features/broker-workspace/components/accept-lead-button";
 import { formatBrokerArrival, groupByArrivalDay, isBrokerArrivalToday } from "@/features/broker-workspace/arrival";
+import { LeadActiveFilters, LeadFiltersButton, type LeadFilterGroup } from "@/features/broker-workspace/components/light-leads-filters";
 import styles from "./light-leads-list.module.css";
 import { ContextualIllustration } from "@/components/illustrations/contextual-illustration";
 
@@ -53,7 +54,7 @@ export type LightLeadItem = {
   isTeamList?: boolean;
 };
 
-type FilterTab = "all" | "new" | "active" | "returns" | "risk" | "team" | "closed";
+type FilterTab = "all" | "new" | "active" | "returns" | "risk" | "team" | "closed" | "lost";
 
 const ACTIVE_STATUSES = ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending"];
 
@@ -78,10 +79,12 @@ const TAB_FILTERS: Record<FilterTab, (lead: LightLeadItem) => boolean> = {
   returns: own(isReturnLead),
   risk: own(isRiskLead),
   team: (lead) => Boolean(lead.isTeamList) && !isWonLead(lead) && !isLostLead(lead),
-  closed: (lead) => isWonLead(lead) || isLostLead(lead),
+  // 01/12/2026: Fechados só com vendas; os perdidos ganham a aba própria.
+  closed: isWonLead,
+  lost: isLostLead,
 };
 
-const QUERY_FILTERS: Record<string, FilterTab> = { all: "all", todos: "all", equipe: "team", team: "team", awaiting: "new", new: "new", active: "active", returns: "returns", risk: "risk", closed: "closed", finished: "closed", lost: "closed" };
+const QUERY_FILTERS: Record<string, FilterTab> = { all: "all", todos: "all", equipe: "team", team: "team", awaiting: "new", new: "new", active: "active", returns: "returns", risk: "risk", closed: "closed", finished: "closed", fechados: "closed", lost: "lost", perdidos: "lost" };
 
 const EMPTY_COPY: Record<FilterTab, { title: string; description: string }> = {
   all: { title: "Nenhum lead ainda", description: "Fique disponível no plantão para receber os próximos leads." },
@@ -90,33 +93,90 @@ const EMPTY_COPY: Record<FilterTab, { title: string; description: string }> = {
   returns: { title: "Nenhum retorno pendente", description: "Leads sem atualização há mais de 3 dias aparecem aqui." },
   risk: { title: "Nenhum lead com prazo em risco", description: "Leads sem primeiro contato perto do limite aparecem aqui." },
   team: { title: "Nenhum lead da supervisão", description: "Quando sua supervisão distribuir a lista da equipe, os leads aparecem aqui." },
-  closed: { title: "Nada fechado ainda", description: "Vendas concluídas e leads perdidos aparecem aqui." },
+  closed: { title: "Nenhuma venda fechada ainda", description: "Vendas concluídas aparecem aqui." },
+  lost: { title: "Nenhum lead perdido", description: "Leads marcados como perdidos aparecem aqui." },
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  in_contact: "Em atendimento",
-  contacted: "Entrei em contato",
-  quote_sent: "Cotação enviada",
-  negotiation: "Em negociação",
-  documentation_pending: "Documentação pendente",
-  under_analysis: "Em análise",
-  awaiting_reply: "Aguardando retorno",
+/**
+ * Cor de cada etapa (01/12/2026, aprovada pelo usuário): a paleta de categorias do Lite marca o tipo da etapa em
+ * andamento; venda e perdido usam as cores de status. Uma cor por badge, sempre com o nome da etapa.
+ */
+type StageHue = "blue" | "teal" | "violet" | "amber" | "orange" | "pink";
+type Stage = { label: string; hue?: StageHue; tone?: BadgeTone };
+
+const STAGES: Record<string, Stage> = {
+  new: { label: "Novo", hue: "blue" },
+  in_contact: { label: "Em atendimento", hue: "teal" },
+  contacted: { label: "Entrei em contato", hue: "violet" },
+  quote_sent: { label: "Cotação enviada", hue: "amber" },
+  negotiation: { label: "Em negociação", hue: "orange" },
+  documentation_pending: { label: "Documentação pendente", hue: "pink" },
+  under_analysis: { label: "Em análise", hue: "pink" },
+  awaiting_reply: { label: "Aguardando retorno" },
+  converted: { label: "Venda concluída", tone: "success" },
+  lost: { label: "Perdido", tone: "danger" },
 };
 
-type LeadState = { tone: BadgeTone; chip: string; context: string };
+/** A etapa do lead na carteira: perdido e venda vencem o status; o aceite pendente é "Novo". */
+function stageKeyOf(lead: LightLeadItem) {
+  if (isLostLead(lead)) return "lost";
+  if (isWonLead(lead)) return "converted";
+  if (isNewLead(lead)) return "new";
+  return lead.status;
+}
+
+const stageOf = (lead: LightLeadItem): Stage => STAGES[stageKeyOf(lead)] ?? { label: "Em andamento" };
+
+type LeadState = { tone: BadgeTone; hue?: StageHue; chip: string; context: string };
 
 /** "Aguardando seu aceite · PME": which plantão the lead came from. */
 const withDuty = (context: string, lead: LightLeadItem) => (lead.dutyName ? `${context} · ${lead.dutyName}` : context);
 
 function describeLead(lead: LightLeadItem): LeadState {
-  if (isLostLead(lead)) return { tone: "neutral", chip: "Perdido", context: lead.lostReason || "Marcado como perdido" };
-  if (isWonLead(lead)) return { tone: "success", chip: "Venda concluída", context: "Venda concluída" };
-  if (isNewLead(lead)) return { tone: "info", chip: "Novo", context: "Aguardando seu aceite" };
+  const stage = stageOf(lead);
+  const colored = { tone: stage.tone ?? "neutral", hue: stage.hue, chip: stage.label };
+  if (isLostLead(lead)) return { ...colored, context: lead.lostReason || "Marcado como perdido" };
+  if (isWonLead(lead)) return { ...colored, context: "Venda concluída" };
+  if (isNewLead(lead)) return { ...colored, context: "Aguardando seu aceite" };
   if (lead.isAwaitingResponse) return { tone: "success", chip: "Respondeu", context: "O cliente respondeu e aguarda você" };
   if (lead.isSlaAtRisk) return { tone: "warning", chip: "Prazo em risco", context: "Primeiro contato pendente" };
   if (lead.isOverdue) return { tone: "warning", chip: "Atrasado", context: "Sem atualização há mais de 3 dias" };
-  const stage = STATUS_LABEL[lead.status] ?? "Em andamento";
-  return { tone: "neutral", chip: stage, context: lead.productName ? `${lead.productName}${lead.city ? ` em ${lead.city}` : ""}` : stage };
+  return { ...colored, context: lead.productName ? `${lead.productName}${lead.city ? ` em ${lead.city}` : ""}` : stage.label };
+}
+
+function StageBadge({ lead }: { lead: LightLeadItem }) {
+  const state = describeLead(lead);
+  return (
+    <Badge tone={state.tone} size="sm" className={state.hue ? `${styles.stage} ${styles[state.hue]}` : undefined}>
+      {state.chip}
+    </Badge>
+  );
+}
+
+/** Filtros da carteira (01/12/2026): entrada, etapa, plantão e fila (Leads Empresa x Leads Listagens). */
+type LeadFilters = { period: string; stage: string; duty: string; queue: string };
+const NO_FILTERS: LeadFilters = { period: "", stage: "", duty: "", queue: "" };
+const PERIOD_DAYS: Record<string, number> = { today: 0, "7": 6, "30": 29 };
+const PERIOD_OPTIONS = [
+  { value: "today", label: "Hoje" },
+  { value: "7", label: "Últimos 7 dias" },
+  { value: "30", label: "Últimos 30 dias" },
+];
+const QUEUE_OPTIONS = [
+  { value: "empresa", label: "Leads Empresa" },
+  { value: "listagem", label: "Leads Listagens" },
+];
+const queueOf = (lead: LightLeadItem) => (lead.isTeamList ? "listagem" : "empresa");
+
+function matchesFilters(lead: LightLeadItem, filters: LeadFilters, now: Date) {
+  if (filters.period) {
+    const days = arrivalDaysAgo(lead, now);
+    if (days === null || days > (PERIOD_DAYS[filters.period] ?? Number.POSITIVE_INFINITY)) return false;
+  }
+  if (filters.stage && stageKeyOf(lead) !== filters.stage) return false;
+  if (filters.duty && lead.dutyName !== filters.duty) return false;
+  if (filters.queue && queueOf(lead) !== filters.queue) return false;
+  return true;
 }
 
 /** O aceite tem o visual próprio (verde, raio, accept-lead-style): aqui não encolhe ao lado da linha. */
@@ -279,7 +339,7 @@ function LeadRow({ lead, index, dataTour }: { lead: LightLeadItem; index: number
       dataTour={dataTour}
       href={leadHref(lead)}
       name={lead.name}
-      chip={<Badge tone={state.tone} size="sm">{state.chip}</Badge>}
+      chip={<StageBadge lead={lead} />}
       preview={withDuty(state.context === state.chip ? lead.summary || lead.city || "Toque para abrir o atendimento" : state.context, lead)}
       faded={days !== null && days > 0 && !lead.isAwaitingResponse && !isNewLead(lead)}
       previewTone={lead.isAwaitingResponse ? "waiting" : lead.isSlaAtRisk || lead.isOverdue ? "alert" : "muted"}
@@ -291,17 +351,8 @@ function LeadRow({ lead, index, dataTour }: { lead: LightLeadItem; index: number
   );
 }
 
-/** Lista (como sempre foi) ou tabela; a escolha fica neste aparelho. */
+/** Lista ou tabela. A carteira sempre abre em Lista (01/12/2026); a Tabela vale enquanto a tela estiver aberta. */
 type ListView = "list" | "table";
-const VIEW_STORAGE_KEY = "ancorahub:broker-leads-view";
-
-function readStoredView(): ListView {
-  try {
-    return window.localStorage.getItem(VIEW_STORAGE_KEY) === "table" ? "table" : "list";
-  } catch {
-    return "list";
-  }
-}
 
 function leadHref(lead: LightLeadItem) {
   return lead.isAwaitingResponse ? `/conversas/broker?leadId=${lead.id}` : `/leads/${lead.id}`;
@@ -322,10 +373,7 @@ const TABLE_COLUMNS: LiteColumn<LightLeadItem>[] = [
   {
     id: "stage",
     label: "Etapa",
-    render: (lead) => {
-      const state = describeLead(lead);
-      return <Badge tone={state.tone} size="sm">{state.chip}</Badge>;
-    },
+    render: (lead) => <StageBadge lead={lead} />,
   },
   { id: "product", label: "Produto", nowrap: true, render: (lead) => lead.productName || "–" },
   { id: "lives", label: "Vidas", numeric: true, render: (lead) => (lead.livesCount ? lead.livesCount : "–") },
@@ -356,35 +404,57 @@ export function LightLeadsList({
   // Abre em "Todos" (26/11/2026); ?filter= e o atalho do Início continuam abrindo a aba pedida.
   const [filter, setFilter] = useState<FilterTab>(() => requested ?? initialFilter ?? "all");
   const [view, setView] = useState<ListView>("list");
-  useEffect(() => setView(readStoredView()), []);
-  const changeView = (next: string) => {
-    const value: ListView = next === "table" ? "table" : "list";
-    setView(value);
-    try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, value);
-    } catch {
-      // Sem armazenamento (aba anônima): a escolha vale só nesta visita.
-    }
-  };
+  const changeView = (next: string) => setView(next === "table" ? "table" : "list");
   const [searchQuery, setSearchQuery] = useState("");
+  const [leadFilters, setLeadFilters] = useState<LeadFilters>(NO_FILTERS);
+  const filtering = Object.values(leadFilters).some(Boolean);
   const nowItems = useMemo(() => buildLeadNowItems(leads), [leads]);
+
+  // Entrada, etapa, plantão e fila valem para as abas e para as contagens delas.
+  const filtered = useMemo(() => {
+    if (!filtering) return leads;
+    const now = new Date();
+    return leads.filter((lead) => matchesFilters(lead, leadFilters, now));
+  }, [leads, leadFilters, filtering]);
 
   const counts = useMemo(
     () => ({
-      all: leads.filter(TAB_FILTERS.all).length,
-      new: leads.filter(TAB_FILTERS.new).length,
-      active: leads.filter(TAB_FILTERS.active).length,
-      returns: leads.filter(TAB_FILTERS.returns).length,
-      risk: leads.filter(TAB_FILTERS.risk).length,
-      team: leads.filter(TAB_FILTERS.team).length,
-      closed: leads.filter(TAB_FILTERS.closed).length,
+      all: filtered.filter(TAB_FILTERS.all).length,
+      new: filtered.filter(TAB_FILTERS.new).length,
+      active: filtered.filter(TAB_FILTERS.active).length,
+      returns: filtered.filter(TAB_FILTERS.returns).length,
+      risk: filtered.filter(TAB_FILTERS.risk).length,
+      team: filtered.filter(TAB_FILTERS.team).length,
+      closed: filtered.filter(TAB_FILTERS.closed).length,
+      lost: filtered.filter(TAB_FILTERS.lost).length,
     }),
-    [leads],
+    [filtered],
   );
+
+  // Só aparecem as etapas e os plantões que existem na carteira, na ordem do funil.
+  const filterGroups = useMemo<LeadFilterGroup[]>(() => {
+    const set = (key: keyof LeadFilters) => (value: string) => setLeadFilters((current) => ({ ...current, [key]: value }));
+    const stageCounts = new Map<string, number>();
+    const dutyCounts = new Map<string, number>();
+    for (const lead of leads) {
+      const key = stageKeyOf(lead);
+      stageCounts.set(key, (stageCounts.get(key) ?? 0) + 1);
+      if (lead.dutyName) dutyCounts.set(lead.dutyName, (dutyCounts.get(lead.dutyName) ?? 0) + 1);
+    }
+    const stageOrder = Object.keys(STAGES);
+    const stages = [...stageCounts.keys()].sort((a, b) => (stageOrder.indexOf(a) + 1 || 99) - (stageOrder.indexOf(b) + 1 || 99));
+    return [
+      { id: "period", label: "Entrada", value: leadFilters.period, options: PERIOD_OPTIONS, onChange: set("period") },
+      { id: "stage", label: "Etapa", value: leadFilters.stage, options: stages.map((key) => ({ value: key, label: STAGES[key]?.label ?? "Em andamento", count: stageCounts.get(key) })), onChange: set("stage") },
+      { id: "duty", label: "Plantão", value: leadFilters.duty, options: [...dutyCounts.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((name) => ({ value: name, label: name, count: dutyCounts.get(name) })), onChange: set("duty") },
+      { id: "queue", label: "Fila", value: leadFilters.queue, options: QUEUE_OPTIONS, onChange: set("queue") },
+    ];
+  }, [leads, leadFilters]);
+  const clearFilters = () => setLeadFilters(NO_FILTERS);
 
   const visible = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
-    return leads
+    return filtered
       .filter(TAB_FILTERS[filter])
       .filter(
         (lead) =>
@@ -393,7 +463,7 @@ export function LightLeadsList({
           Boolean(lead.phone && lead.phone.includes(query)) ||
           Boolean(lead.productName && lead.productName.toLowerCase().includes(query)),
       );
-  }, [leads, filter, searchQuery]);
+  }, [filtered, filter, searchQuery]);
 
   const searching = searchQuery.trim().length > 0;
   // Order of arrival to the broker (newest first), split by day: no priority
@@ -401,10 +471,10 @@ export function LightLeadsList({
   const dayGroups = useMemo(() => groupByArrivalDay(visible, (lead) => lead.arrivedAt, new Date(), (lead) => lead.name), [visible]);
 
   // "Em risco" only takes room in the bar while there is something at risk (or the broker came from the Inicio card).
-  const tabs = (["all", "new", "active", "returns", "risk", "team", "closed"] as const).filter((value) => (value !== "risk" && value !== "team") || counts[value] > 0 || filter === value);
+  const tabs = (["all", "new", "active", "returns", "risk", "team", "closed", "lost"] as const).filter((value) => (value !== "risk" && value !== "team") || counts[value] > 0 || filter === value);
   const options = tabs.map((value) => ({
     id: value,
-    label: { all: "Todos", new: "Novos", active: "Atendendo", returns: "Retornos", risk: "Em risco", team: "Da supervisão", closed: "Fechados" }[value],
+    label: { all: "Todos", new: "Novos", active: "Atendendo", returns: "Retornos", risk: "Em risco", team: "Da supervisão", closed: "Fechados", lost: "Perdidos" }[value],
     count: counts[value],
   }));
 
@@ -414,7 +484,7 @@ export function LightLeadsList({
 
       <PeoplePage wide>
         {walletTabs ? <BrokerWalletTabs value="atendimento" /> : null}
-        {filter !== "closed" && !searching && view === "list" ? <NowBlock items={nowItems} /> : null}
+        {filter !== "closed" && filter !== "lost" && !searching && !filtering && view === "list" ? <NowBlock items={nowItems} /> : null}
         <PeopleFilters
           label="Etapas da fila"
           options={options}
@@ -426,6 +496,8 @@ export function LightLeadsList({
           searchLabel="Buscar lead"
           dataTourSegment="micro-queue-tabs"
           dataTourSearch="micro-queue-search"
+          searchAside={<LeadFiltersButton groups={filterGroups} onClear={clearFilters} />}
+          below={<LeadActiveFilters groups={filterGroups} />}
           aside={
             <SegmentedControl
             label="Ver leads em"
@@ -439,13 +511,15 @@ export function LightLeadsList({
         {visible.length === 0 ? (
           <PeopleEmpty
             illustration={searching ? undefined : <ContextualIllustration name={filter === "returns" ? "calendar" : filter === "active" ? "conversation" : "checklist"} size="lg" />}
-            title={searching ? `Não encontramos nenhum lead com "${searchQuery.trim()}"` : EMPTY_COPY[filter].title}
-            description={searching ? "Confira o nome ou telefone, ou limpe a busca para ver sua lista." : EMPTY_COPY[filter].description}
+            title={searching ? `Não encontramos nenhum lead com "${searchQuery.trim()}"` : filtering ? "Nenhum lead com esses filtros" : EMPTY_COPY[filter].title}
+            description={searching ? "Confira o nome ou telefone, ou limpe a busca para ver sua lista." : filtering ? "Tire um filtro ou limpe todos para ver sua lista." : EMPTY_COPY[filter].description}
             action={
               searching ? (
                 <Button variant="secondary" onClick={() => setSearchQuery("")}>
                   Limpar busca
                 </Button>
+              ) : filtering ? (
+                <Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button>
               ) : filter === "new" ? (
                 <Button variant="secondary" onClick={() => router.push("/plantoes")}>Ver plantões</Button>
               ) : filter === "active" ? (

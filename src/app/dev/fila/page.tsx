@@ -16,6 +16,13 @@ const LEADS: LightLeadItem[] = [
   { id: "4", name: "Marcos Vinícius", phone: "21999990002", status: "in_service", isAwaitingResponse: true, createdAt: hoursAgo(26), arrivedAt: hoursAgo(25) },
   { id: "5", name: "Ana Beatriz", phone: "21999990003", status: "negotiation", createdAt: hoursAgo(30), arrivedAt: hoursAgo(29) },
   { id: "6", name: "Roberto Lima", phone: "21999990004", status: "in_service", productName: "SulAmérica", createdAt: hoursAgo(75), arrivedAt: hoursAgo(74) },
+  // Uma de cada etapa, plantões e a lista da supervisão: para conferir cores, abas e filtros da carteira.
+  { id: "7", name: "Nathan Souza", phone: "21964156751", status: "in_contact", dutyName: "PME", createdAt: hoursAgo(140), arrivedAt: hoursAgo(140) },
+  { id: "8", name: "Ana Carolina", phone: "21964176002", status: "contacted", dutyName: "PRESENCIAL TARDE", createdAt: hoursAgo(141), arrivedAt: hoursAgo(141) },
+  { id: "9", name: "Millena Correa Pires", phone: "21964167330", status: "documentation_pending", dutyName: "PME", createdAt: hoursAgo(142), arrivedAt: hoursAgo(142) },
+  { id: "10", name: "Rebeca Alves", phone: "21964182308", status: "negotiation", isTeamList: true, createdAt: hoursAgo(143), arrivedAt: hoursAgo(143) },
+  { id: "11", name: "Thayna Rocha", phone: "21964186800", status: "converted", dutyName: "PME", createdAt: hoursAgo(200), arrivedAt: hoursAgo(200) },
+  { id: "12", name: "Agnes Martins", phone: "21964156079", status: "lost", isLost: true, lostReason: "Sem interesse", createdAt: hoursAgo(144), arrivedAt: hoursAgo(144) },
 ];
 
 export default function FilaShowcasePage() {
@@ -23,7 +30,7 @@ export default function FilaShowcasePage() {
   return (
     <main className="arc-venancor min-h-dvh bg-[var(--surface-muted)] py-4">
       <Suspense fallback={null}>
-        <LightLeadsList leads={LEADS} availabilityStatus="available" initialFilter="active" />
+        <LightLeadsList leads={LEADS} availabilityStatus="available" />
       </Suspense>
     </main>
   );
