@@ -12,7 +12,7 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHea
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 
-import { previewChannelRecoveryAction, retryCoexistenceSyncAction, runChannelRecoveryAction, saveChannelLeadIntakeAction } from "../actions";
+import { previewChannelRecoveryAction, qualifyRecoveredLeadsAction, retryCoexistenceSyncAction, runChannelRecoveryAction, saveChannelLeadIntakeAction } from "../actions";
 import { defaultChannelLeadLabel, type ChannelLeadIntake } from "../channel-lead-intake";
 import { formatSilence, isChannelSilent, silentMinutes } from "../channel-watch-core";
 import { MetaEmbeddedSignupCard } from "./meta-embedded-signup-card";
@@ -51,9 +51,11 @@ function toLocalInput(value: Date) {
 
 /**
  * Recuperar contatos: quem escreveu primeiro para o número desde o início escolhido e não virou lead (número sem
- * sinal, histórico recebido ao reconectar) entra agora na fila da entrada de leads, sem a IA puxar conversa.
+ * sinal, histórico recebido ao reconectar) entra agora na fila da entrada de leads. Com a IA ligada no número, ela
+ * começa a conversa (mensagem livre nas 24 h, template depois); "Qualificar recuperados" faz o mesmo com os que já
+ * entraram com a IA desligada e o corretor ainda não atendeu.
  */
-function RecoverContacts({ channel, intakeReady }: { channel: CoexistenceChannel; intakeReady: boolean }) {
+function RecoverContacts({ channel, intakeReady, aiQualification }: { channel: CoexistenceChannel; intakeReady: boolean; aiQualification: boolean }) {
   const router = useRouter();
   const [since, setSince] = useState(() => toLocalInput(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)));
   const [preview, setPreview] = useState<{ candidates: number; queueName: string | null } | null>(null);
@@ -83,11 +85,22 @@ function RecoverContacts({ channel, intakeReady }: { channel: CoexistenceChannel
     toast.success(result.message);
     router.refresh();
   });
+  const qualify = () => startTransition(async () => {
+    setMessage(null);
+    const result = await qualifyRecoveredLeadsAction({ channelId: channel.id, since: sinceIso() }).catch(() => ({ success: false as const, error: "Não deu para começar agora. Os leads continuam na fila. Tente de novo." }));
+    if (!result.success) {
+      setMessage(result.error);
+      return;
+    }
+    setMessage(result.message);
+    toast.success(result.message);
+    router.refresh();
+  });
   return (
     <section className="grid gap-3 rounded-lg border border-border p-3" aria-label="Recuperar contatos">
       <div className="grid gap-0.5">
         <p className="text-sm font-medium">Recuperar contatos</p>
-        <p className="text-xs leading-4 text-muted-foreground">Quem escreveu primeiro para este número desde o início abaixo e não virou lead (por exemplo, enquanto o número estava sem sinal). Entram na fila da entrada de leads, sem a IA puxar conversa. No número do aplicativo, o histórico chega depois de reconectar e aceitar o compartilhamento de conversas.</p>
+        <p className="text-xs leading-4 text-muted-foreground">Quem escreveu primeiro para este número desde o início abaixo e não virou lead (por exemplo, enquanto o número estava sem sinal). Entram na fila da entrada de leads; com a Qualificação pela IA ligada, a IA começa a conversa (mensagem livre para quem escreveu nas últimas 24 h, template aprovado para o resto, regra da Meta). No número do aplicativo, o histórico chega depois de reconectar e aceitar o compartilhamento de conversas.</p>
       </div>
       <label className="grid gap-1.5 text-sm">
         <span>Desde</span>
@@ -101,6 +114,7 @@ function RecoverContacts({ channel, intakeReady }: { channel: CoexistenceChannel
             {pending ? "Recuperando…" : `Criar ${preview.candidates} ${preview.candidates === 1 ? "lead" : "leads"}${preview.queueName ? ` na ${preview.queueName}` : ""}`}
           </Button>
         ) : null}
+        {aiQualification ? <Button type="button" variant="outline" disabled={pending || !since || !intakeReady} onClick={qualify}>Qualificar recuperados com a IA</Button> : null}
       </div>
       {message ? <p role="status" className="text-xs leading-4 text-muted-foreground">{message}</p> : null}
     </section>
@@ -164,7 +178,7 @@ function LeadIntakeSheet({ channel, queues, adAccountNames, onClose }: { channel
             <SelectContent>{labels.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <RecoverContacts channel={channel} intakeReady={Boolean(current?.enabled && current.queueId)} />
+        <RecoverContacts channel={channel} intakeReady={Boolean(current?.enabled && current.queueId)} aiQualification={Boolean(current?.aiQualification)} />
       </SheetBody>
       <SheetFooter>
         <Button type="button" disabled={pending} onClick={save}>{pending ? "Salvando…" : "Salvar entrada de leads"}</Button>

@@ -60,10 +60,11 @@ export async function previewChannelRecovery(tenantId: string, channelId: string
 }
 
 /**
- * Cria os leads dos contatos que escreveram desde `since` pela mesma entrada do número (fila e origem dela), sem a
- * IA puxar conversa (a janela de 24 h da Meta já fechou para quase todos), e liga as mensagens guardadas ao lead.
+ * Cria os leads dos contatos que escreveram desde `since` pela mesma entrada do número (fila e origem dela) e liga as
+ * mensagens guardadas ao lead. Os novos entram sem a IA (a qualificação começa depois, por `qualifyRecoveredLeads`,
+ * quando a entrada do número tem a IA ligada) e devolvem os ids para isso.
  */
-export async function runChannelRecovery(tenantId: string, channelId: string, since: Date): Promise<RecoveryResult & { queueName: string | null }> {
+export async function runChannelRecovery(tenantId: string, channelId: string, since: Date): Promise<RecoveryResult & { queueName: string | null; createdLeadIds: string[]; aiQualification: boolean }> {
   const intake = await readIntake(channelId);
   if (!intake.enabled || !intake.queueId) throw new Error("intake_off");
   const db = getDatabase();
@@ -71,6 +72,7 @@ export async function runChannelRecovery(tenantId: string, channelId: string, si
   const batch = all.slice(0, RECOVERY_MAX_CONTACTS);
   const { ingestChannelLead } = await import("./meta-ctwa-intake");
   const result: RecoveryResult = { created: 0, existing: 0, skipped: 0, remaining: all.length - batch.length };
+  const createdLeadIds: string[] = [];
 
   for (const contact of batch) {
     if (await isBrokerOrTeamPhone(db, tenantId, contact.phone)) {
@@ -90,8 +92,10 @@ export async function runChannelRecovery(tenantId: string, channelId: string, si
       result.skipped += 1;
       continue;
     }
-    if (outcome.status === "created") result.created += 1;
-    else result.existing += 1;
+    if (outcome.status === "created") {
+      result.created += 1;
+      createdLeadIds.push(outcome.leadId);
+    } else result.existing += 1;
     await db.update(schema.whatsappMessages).set({ leadId: outcome.leadId })
       .where(and(
         eq(schema.whatsappMessages.tenantId, tenantId),
@@ -101,5 +105,27 @@ export async function runChannelRecovery(tenantId: string, channelId: string, si
       ));
   }
 
-  return { ...result, queueName: await queueName(tenantId, intake.queueId) };
+  return { ...result, queueName: await queueName(tenantId, intake.queueId), createdLeadIds, aiQualification: intake.aiQualification };
+}
+
+/**
+ * IA qualificando os leads recuperados, dois por vez: cada um sai do corretor que ainda não atendeu e recebe a primeira
+ * mensagem (livre dentro das 24 h, template depois). Roda em segundo plano: o envio e a IA levam alguns segundos por lead.
+ */
+export async function qualifyRecoveredLeads(tenantId: string, leadIds: readonly string[], actorUserId: string) {
+  const { releaseForQualification, startRecoveredLeadQualification } = await import("./recovered-qualification");
+  const { runWithConcurrency } = await import("@/utils/async/run-with-concurrency");
+  const summary = { free: 0, template: 0, failed: 0, skipped: 0 };
+  await runWithConcurrency([...leadIds], 2, async (leadId) => {
+    try {
+      await releaseForQualification(tenantId, leadId);
+      const outcome = await startRecoveredLeadQualification({ tenantId, leadId, actorUserId });
+      summary[outcome] += 1;
+    } catch (error) {
+      summary.failed += 1;
+      console.error("[channel-recovery] qualification.failed", { error: error instanceof Error ? error.message.slice(0, 200) : "unknown_error" });
+    }
+  });
+  console.info("[channel-recovery] qualification.done", { tenantId, ...summary });
+  return summary;
 }

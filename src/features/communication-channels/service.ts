@@ -90,6 +90,7 @@ export async function sendMetaCloudChannelText(input: { channel: typeof schema.c
 }
 
 import { normalizePhone } from "@/shared/utils/phone";
+import { profileNameToReplace } from "./recovered-qualification-core";
 export { normalizePhone };
 
 /** Extracts the provider media id for any supported inbound media type. */
@@ -349,7 +350,7 @@ export async function ingestMetaCloudWebhook(payload: MetaWebhookPayload, rawPay
           .filter((s) => s.length >= 8)
           .map((s) => sql`regexp_replace(${schema.leads.telefone}, '[^0-9]', '', 'g') LIKE ${'%' + s}`);
         const leads = phoneConditions.length
-        ? await db.select({ id: schema.leads.id, phone: schema.leads.telefone, queueId: schema.leads.queueId, status: schema.leads.status, qualificationStatus: schema.leads.qualificationStatus, qualificationState: schema.leads.qualificationState, corretorId: schema.leads.corretorId })
+        ? await db.select({ id: schema.leads.id, nome: schema.leads.nome, phone: schema.leads.telefone, queueId: schema.leads.queueId, status: schema.leads.status, qualificationStatus: schema.leads.qualificationStatus, qualificationState: schema.leads.qualificationState, corretorId: schema.leads.corretorId })
               .from(schema.leads)
               .where(and(eq(schema.leads.tenantId, channel.tenantId), isNull(schema.leads.deletedAt), or(...phoneConditions)))
           : [];
@@ -365,6 +366,16 @@ export async function ingestMetaCloudWebhook(payload: MetaWebhookPayload, rawPay
         const lead = matchingLeads.find((item) => ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"].includes(item.status)) ?? matchingLeads[0];
         const matchedClient = clients.find((item) => samePhone(item.phone, phone));
         const activeLeadId = lead?.id;
+        // Lead que entrou sem nome (recuperado do histórico, 1/12/2026): o nome do perfil do WhatsApp troca o provisório.
+        if (lead) {
+          const contactName = change.value?.contacts?.find((contact) => contact.wa_id === message.from)?.profile?.name ?? change.value?.contacts?.[0]?.profile?.name;
+          const betterName = profileNameToReplace(lead.nome, contactName);
+          if (betterName) {
+            await db.update(schema.leads).set({ nome: betterName, updatedAt: new Date() })
+              .where(and(eq(schema.leads.id, lead.id), eq(schema.leads.tenantId, channel.tenantId)))
+              .catch(() => undefined);
+          }
+        }
         // Unknown first messages are retained as channel history only. Lead
         // creation is restricted to the governed intake/integration flow;
         // this prevents internal or unsolicited WhatsApp messages from being

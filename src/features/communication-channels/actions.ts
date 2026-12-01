@@ -361,10 +361,52 @@ export async function runChannelRecoveryAction(input: { channelId: string; since
   try {
     const result = await runChannelRecovery(found.context.tenantId, found.channel.id, since);
     await getDatabase().insert(schema.auditLogs).values({ id: randomUUID(), userId: found.context.userId, entidade: "communication_channel", entidadeId: found.channel.id, acao: "channel_lead_intake.recovered" });
-    return { success: true, message: recoveryResultText(result, result.queueName) };
+    const text = recoveryResultText(result, result.queueName);
+    if (!result.aiQualification || !result.createdLeadIds.length) return { success: true, message: text };
+    await qualifyInBackground(found.context.tenantId, result.createdLeadIds, found.context.userId);
+    return { success: true, message: `${text} A IA está começando a conversa com eles; acompanhe em Conversas.` };
   } catch (error) {
     if (error instanceof Error && error.message === "intake_off") return { success: false, error: "Ligue a entrada de leads e escolha a fila antes de recuperar." };
     console.error("[channel-recovery] failed", { error: error instanceof Error ? error.message.slice(0, 200) : "unknown_error" });
     return { success: false, error: "Não deu para recuperar agora. Os contatos continuam guardados. Tente de novo." };
   }
+}
+
+/** A IA começa com os leads em segundo plano (alguns segundos por lead), sem prender a tela. */
+async function qualifyInBackground(tenantId: string, leadIds: string[], actorUserId: string) {
+  const { qualifyRecoveredLeads } = await import("./channel-recovery");
+  const run = () => qualifyRecoveredLeads(tenantId, leadIds, actorUserId).then(() => undefined).catch((error) => {
+    console.error("[channel-recovery] qualification.batch_failed", { error: error instanceof Error ? error.message.slice(0, 200) : "unknown_error" });
+  });
+  const { after } = await import("next/server");
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
+}
+
+/**
+ * Qualificar os leads que a recuperação já criou com a IA desligada: os que o corretor ainda não atendeu saem dele e
+ * a IA começa a conversa; os já atendidos ficam com o corretor.
+ */
+export async function qualifyRecoveredLeadsAction(input: { channelId: string; since: string }): Promise<ChannelRecoveryRunResult> {
+  const found = await recoveryChannel(input.channelId);
+  if ("error" in found) return { success: false, error: found.error! };
+  const since = new Date(input.since);
+  const { recoverySinceError } = await import("./channel-recovery-core");
+  const invalid = recoverySinceError(since, new Date());
+  if (invalid) return { success: false, error: invalid };
+  const { getSystemSetting } = await import("@/features/system-settings/queries");
+  const { parseChannelLeadIntake } = await import("./channel-lead-intake");
+  const intake = parseChannelLeadIntake(await getSystemSetting(channelLeadIntakeKey(found.channel.id)));
+  if (!intake.enabled || !intake.queueId) return { success: false, error: "Ligue a entrada de leads e escolha a fila antes." };
+  if (!intake.aiQualification) return { success: false, error: "Ligue a Qualificação pela IA deste número e salve antes." };
+  const { recoveredLeadsAwaitingQualification } = await import("./recovered-qualification");
+  const { ready, attended } = await recoveredLeadsAwaitingQualification(found.context.tenantId, found.channel.id, intake.queueId, since);
+  if (!ready.length) return { success: false, error: attended ? `Nenhum lead para a IA: os ${attended} recuperados já estão em atendimento com o corretor.` : "Nenhum lead recuperado sem a IA nesse período." };
+  await qualifyInBackground(found.context.tenantId, ready.map((lead) => lead.id), found.context.userId);
+  await getDatabase().insert(schema.auditLogs).values({ id: randomUUID(), userId: found.context.userId, entidade: "communication_channel", entidadeId: found.channel.id, acao: "channel_lead_intake.recovered_qualification" });
+  const kept = attended ? ` ${attended} já ${attended === 1 ? "estava" : "estavam"} em atendimento e ${attended === 1 ? "fica" : "ficam"} com o corretor.` : "";
+  return { success: true, message: `A IA está começando a conversa com ${ready.length} ${ready.length === 1 ? "lead" : "leads"}: mensagem livre para quem escreveu nas últimas 24 h, template para o resto.${kept} Acompanhe em Conversas.` };
 }
