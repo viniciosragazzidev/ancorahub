@@ -71,7 +71,8 @@ describe("rotas do Diretor Lite", () => {
   it("rota fixa revisada vence a rota dinâmica irmã ainda em opt-out", () => {
     expect(isDirectorLiteRouteOptedOut("/equipe/recuperacoes")).toBe(false);
     expect(isDirectorLiteRouteOptedOut("/equipe/membro-123")).toBe(false);
-    expect(isDirectorLiteRouteOptedOut("/equipe/plantao")).toBe(true);
+    // 1/12/2026: as telas do supervisor entraram no visual de gestão (versão completa).
+    expect(isDirectorLiteRouteOptedOut("/equipe/plantao")).toBe(false);
   });
 
   it("tira a central de distribuição do opt-out e mantém os detalhes ainda não revisados", () => {
