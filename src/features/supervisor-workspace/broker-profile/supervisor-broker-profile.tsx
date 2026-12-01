@@ -105,6 +105,8 @@ export type SupervisorBrokerProfileProps = {
   };
   managementActions?: ReactNode;
   postSaleEvaluation?: ReactNode;
+  /** "Leads Listagem" (01/12/2026): leads das listas da supervisão que caíram para o corretor. */
+  listing?: { received: number; messaged: number; replied: number; qualified: number } | null;
   showSupervisorActions?: boolean;
   /** Meta do mês do corretor (Lite com gestão de equipes). canEdit: quem pode editar (o supervisor da equipe). */
   monthGoal?: { brokerId: string; period: string; goal: LiteGoalView | null; canEdit: boolean };
@@ -187,6 +189,7 @@ export function SupervisorBrokerProfile({
   managerProfile,
   managementActions,
   postSaleEvaluation,
+  listing,
   showSupervisorActions = true,
   monthGoal,
 }: SupervisorBrokerProfileProps) {
@@ -288,6 +291,19 @@ export function SupervisorBrokerProfile({
           </div>
           <p className={styles.branch}>{leadOffers.total > 0 ? `${Math.round(leadOffers.accepted / leadOffers.total * 100)}% de aceite` : "Sem envios registrados"} · {numberFormat.format(leadOffers.pending)} aguardando resposta · {numberFormat.format(leadOffers.notAccepted)} não aceitos</p>
           <p className={styles.branch}>Ofertas efetivamente enviadas no escopo permitido. Reenvios do mesmo lead contam novamente.</p>
+        </section> : null}
+        {listing ? <section className={styles.card} aria-labelledby="broker-listing-title">
+          <div className={styles.sectionHeading}><h2 id="broker-listing-title">Leads Listagem</h2><span>Listas da supervisão</span></div>
+          <div className={styles.todayGrid}>
+            <div className={styles.todayMetric}><span>Recebeu</span><strong>{numberFormat.format(listing.received)}</strong></div>
+            <div className={styles.todayMetric}><span>Mandou mensagem</span><strong>{numberFormat.format(listing.messaged)}</strong></div>
+            <div className={styles.todayMetric}><span>Responderam</span><strong>{numberFormat.format(listing.replied)}</strong></div>
+            <div className={styles.todayMetric}><span>Qualificados</span><strong>{numberFormat.format(listing.qualified)}</strong></div>
+          </div>
+          <p className={styles.branch}>{listing.received > 0
+            ? `${Math.round(listing.messaged / listing.received * 100)}% com mensagem · ${listing.messaged > 0 ? Math.round(listing.replied / listing.messaged * 100) : 0}% responderam · ${listing.replied > 0 ? Math.round(listing.qualified / listing.replied * 100) : 0}% dos que responderam qualificados`
+            : "Nenhum lead de lista da supervisão ainda"}</p>
+          <p className={styles.branch}>Qualificados são os que responderam e conversaram até a IA marcar como qualificado, quente ou morno.</p>
         </section> : null}
         <div className={styles.columns}>
           <div className={styles.column}>

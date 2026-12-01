@@ -31,6 +31,7 @@ import { buildBrokerPerformanceView, normalizeBrokerPerformanceWindow } from "@/
 import { getBrokerMetricTimeline } from "@/features/reports/metrics/team-metric-history-service";
 import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
+import { getBrokerListingFunnel } from "@/features/supervisor-workspace/lead-import/broker-listing-funnel";
 import { MemberProfileLite } from "./_components/member-profile-lite";
 import { getBrokerBond, isBrokerBondReady } from "@/features/erp/rules/advance-rules-server";
 import { getDatabase } from "@/shared/db";
@@ -104,6 +105,8 @@ export default async function TeamMemberProfilePage({
     ? <PostSaleEvaluationCard report={postSaleSummary.data} />
     : undefined;
   const canExportLeads = profile.member.role === "broker" && await canExportBrokerLeads(context);
+  // Leads Listagem (01/12/2026): funil das listas da supervisão que caíram para este corretor.
+  const listing = profile.member.role === "broker" ? await getBrokerListingFunnel(context.tenantId, profile.member.userId) : null;
 
   const audience = await getLiteAudience(context);
   const managerLite = context.role === "manager" && audience === "manager";
@@ -140,6 +143,7 @@ export default async function TeamMemberProfilePage({
       recognitions={extras.recognitions}
       managerProfile={{ temperature: profile.metrics.temperature, quotes: profile.metrics.quotes, sales: profile.metrics.sales, interactions: profile.metrics.interactions, tasks: profile.metrics.tasks, dutyDays: profile.dutyDays.map((day) => ({ date: new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.date}T12:00:00-03:00`)), scheduleName: day.scheduleName, startsAt: day.startsAt, endsAt: day.endsAt, state: day.state })) }}
       postSaleEvaluation={postSaleEvaluation}
+      listing={listing}
       managementActions={<div className="flex flex-wrap items-center gap-2"><LiteBrokerProfileActions userId={profile.member.userId} name={profile.member.name} email={profile.member.email} phone={profile.member.brokerPhone ?? ""} cpf={profile.member.brokerCpf ?? ""} brokerCode={profile.member.brokerCode ?? ""} active={active} canResetPassword />{canExportLeads ? <BrokerLeadsExportButton brokerId={profile.member.userId} compact /> : null}</div>}
       showSupervisorActions={false}
       monthGoal={monthGoalRow ? { brokerId: profile.member.userId, period: monthGoalRow.period, goal: monthGoalRow.goal, canEdit: false } : undefined}
@@ -226,6 +230,7 @@ export default async function TeamMemberProfilePage({
         managerProfile={{ temperature: profile.metrics.temperature, quotes: profile.metrics.quotes, sales: profile.metrics.sales, interactions: profile.metrics.interactions, tasks: profile.metrics.tasks, dutyDays: profile.dutyDays.map((day) => ({ date: new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.date}T12:00:00-03:00`)), scheduleName: day.scheduleName, startsAt: day.startsAt, endsAt: day.endsAt, state: day.state })) }}
         managementActions={<LiteBrokerProfileActions userId={profile.member.userId} name={profile.member.name} email={profile.member.email} phone={profile.member.brokerPhone ?? ""} cpf={profile.member.brokerCpf ?? ""} brokerCode={profile.member.brokerCode ?? ""} active={profile.member.membershipStatus === "active" && profile.member.userStatus === "active"} canResetPassword={false} contactOnly />}
         showSupervisorActions
+        listing={listing}
         monthGoal={monthGoalRow ? { brokerId: profile.member.userId, period: monthGoalRow.period, goal: monthGoalRow.goal, canEdit: true } : undefined}
       />
     );
@@ -304,6 +309,7 @@ export default async function TeamMemberProfilePage({
           bond={isBroker ? { value: bondValue, ready: bondReady, canEdit: (context.role === "director" || context.role === "manager") && !context.viewAs } : null}
           now={new Date().toISOString()}
           splitListLeads={context.role === "supervisor"}
+          listing={listing}
         />
       </>
     );

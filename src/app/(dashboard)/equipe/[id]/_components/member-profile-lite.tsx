@@ -228,7 +228,7 @@ function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   );
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false, listing = null }: {
   /** Vínculo interno/externo (regras de adiantamento, 30/11/2026). null: não mostra (não é corretor). */
   bond?: { value: BrokerBond | null; ready: boolean; canEdit: boolean } | null;
   /** Último acesso (lista da equipe), para a capa. */
@@ -245,6 +245,8 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   scopeNote: boolean;
   canExportLeads?: boolean;
   postSaleEvaluation?: ReactNode;
+  /** "Leads Listagem" (01/12/2026): leads das listas da supervisão que caíram para o corretor. */
+  listing?: { received: number; messaged: number; replied: number; qualified: number } | null;
   /** WhatsApp do corretor (10/11): conectado ou não. null = não é corretor ou não deu para ler. */
   whatsapp?: { connected: boolean; connectedAt: string | null } | null;
   now: string;
@@ -397,6 +399,20 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
                 <div><dt>Tarefas concluídas</dt><dd>{metrics.tasks.completed}</dd><dd className={page.cellSub}>de {metrics.tasks.total} atribuídas</dd></div>
               </dl>
             </section>
+            {listing ? (
+              <section className={page.card} aria-labelledby="membro-listagem">
+                <div className={styles.cardHeadRow}>
+                  <h2 id="membro-listagem" className={page.sectionTitle}>Leads Listagem</h2>
+                  <span className={page.cellSub}>Listas da supervisão</span>
+                </div>
+                <dl className={styles.quad}>
+                  <div><dt>Recebeu</dt><dd>{listing.received}</dd><dd className={page.cellSub}>leads das listas</dd></div>
+                  <div><dt>Mandou mensagem</dt><dd>{listing.messaged}</dd><dd className={page.cellSub}>{listing.received ? `${Math.round((listing.messaged / listing.received) * 100)}% dos recebidos` : "nenhum ainda"}</dd></div>
+                  <div><dt>Responderam</dt><dd>{listing.replied}</dd><dd className={page.cellSub}>{listing.messaged ? `${Math.round((listing.replied / listing.messaged) * 100)}% dos chamados` : "nenhum ainda"}</dd></div>
+                  <div><dt>Qualificados</dt><dd>{listing.qualified}</dd><dd className={page.cellSub}>{listing.replied ? `${Math.round((listing.qualified / listing.replied) * 100)}% dos que responderam` : "nenhum ainda"}</dd></div>
+                </dl>
+              </section>
+            ) : null}
           </div>
 
           <aside className={page.stack}>
