@@ -552,7 +552,8 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
       const serviceAlreadyStarted = Boolean(lead.firstContactAt || lead.serviceStartedAt) || ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis"].includes(lead.status);
       if (!lead.corretorId && assignmentChoiceEnabled && !input.assignmentMode && !serviceAlreadyStarted) return { mutationId, needsAssignmentMode: true, error: "Escolha se deseja atribuir direto ou enviar uma oferta para aceite." };
       if (input.assignmentMode && (!assignmentChoiceEnabled || lead.corretorId)) throw new Error("Esta escolha está disponível somente para leads sem corretor e quando habilitada pelo Super-admin.");
-      if (input.assignmentMode === "offer" && serviceAlreadyStarted) throw new Error("Para transferir um atendimento iniciado, use a atribuição direta.");
+      // Atendimento já iniciado não aceita oferta: vira atribuição direta sem travar (diretor, 1/12/2026).
+      const sendAsOffer = input.assignmentMode === "offer" && !serviceAlreadyStarted;
       const brokerId = input.brokerId;
       const assignmentEventId = randomUUID();
       const [broker] = await db.select({ id: schema.user.id, branchId: schema.tenantMemberships.branchId }).from(schema.tenantMemberships)
@@ -572,7 +573,7 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
           throw error;
         });
       if (!targetQueueId) throw new Error("A fila do lead não está mais disponível.");
-      if (input.assignmentMode === "offer") {
+      if (sendAsOffer) {
         const offered = await offerLeadToBrokerManually(context, lead.id, brokerId, { targetBranchId, targetQueueId, ...(dutyScheduleId ? { dutyScheduleId } : {}) });
         if (offered.status === "conflict") throw new Error(offered.reason);
         if (offered.status === "fallback") {

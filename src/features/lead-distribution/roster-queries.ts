@@ -242,7 +242,7 @@ export async function getDutyRosterSnapshot(context: TenantContext) {
         inArray(schema.dutyRosterAssignments.branchId, branchIds),
         inArray(schema.dutyRosterAssignments.scheduleId, scheduleIds),
         eq(schema.dutyRosterAssignments.status, "active"),
-        isNotNull(schema.dutyRosterAssignments.monthlyPlanId),
+        // Linha datada sem escala do mês (escalado direto no dia, 1/12/2026) também aparece.
         sql`${schema.dutyRosterAssignments.dutyDate} >= ${monthStart}::date`,
       ))
       .orderBy(asc(schema.dutyRosterAssignments.dutyDate), asc(schema.user.name))

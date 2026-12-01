@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/queries";
 import { getDatabase, schema } from "@/shared/db";
@@ -65,7 +65,7 @@ async function loadPublishedDutyScheduleIds(tenantId: string, today: string): Pr
       eq(schema.dutyRosterAssignments.tenantId, tenantId),
       eq(schema.dutyRosterAssignments.dutyDate, today),
       eq(schema.dutyRosterAssignments.status, "active"),
-      isNotNull(schema.dutyRosterAssignments.monthlyPlanId),
+      // Linhas datadas sem escala do mês também valem: o diretor escala direto no dia (1/12/2026).
     ));
   return rows.map((row) => row.scheduleId);
 }

@@ -1196,3 +1196,95 @@ export async function setMonthlyDutyDayExcludedAction(rawInput: unknown): Promis
     return { ok: false, reason: error instanceof Error ? error.message : "Não foi possível tirar o dia da escala." };
   }
 }
+
+const scheduleDaySchema = z.object({
+  scheduleId: z.string().min(1),
+  dutyDate: z.string().regex(/^d{4}-d{2}-d{2}$/),
+  brokerId: z.string().min(1),
+});
+
+export type ScheduleDayAddResult = { success: true } | { success: false; error: string };
+
+/**
+ * Escalar fora da escala do mês (diretor, 1/12/2026): o plantão do dia não está numa escala publicada, e mesmo assim
+ * o corretor entra agora, numa linha datada da escala (sem escala do mês ligada). A distribuição lê essa linha como
+ * qualquer escalado do dia.
+ */
+export async function addBrokerToScheduleDayAction(input: unknown): Promise<ScheduleDayAddResult> {
+  const parsed = scheduleDaySchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: "Escolha o corretor." };
+  const { scheduleId, dutyDate, brokerId } = parsed.data;
+  const context = await readScope();
+  if (isOutsideManagerScope(context.role, context.jobTitle)) return { success: false, error: MANAGER_DISTRIBUTION_REFUSAL };
+  if (context.role !== "director" && context.role !== "manager") return { success: false, error: "Sem permissão." };
+  const db = getDatabase();
+  try {
+    await db.transaction(async (tx) => {
+      await assertManagerSeat(tx, context, scheduleId, brokerId);
+      const schedule = (await loadActiveSchedules(tx, context.tenantId)).find((item) => item.id === scheduleId) ?? null;
+      if (!schedule) throw new Error("Este plantão não está ativo.");
+      const broker = (await loadPlanningBrokers(tx, context.tenantId)).find((item) => item.id === brokerId) ?? null;
+      if (!broker) throw new Error("Este corretor não está disponível para a escala.");
+      if (broker.pending) throw new Error("Este corretor ainda não criou a conta.");
+      const now = new Date();
+      const rows = await tx.select({ id: schema.dutyRosterAssignments.id, status: schema.dutyRosterAssignments.status })
+        .from(schema.dutyRosterAssignments)
+        .where(and(
+          eq(schema.dutyRosterAssignments.tenantId, context.tenantId),
+          eq(schema.dutyRosterAssignments.scheduleId, scheduleId),
+          eq(schema.dutyRosterAssignments.brokerId, brokerId),
+          eq(schema.dutyRosterAssignments.dutyDate, dutyDate),
+        ));
+      if (rows.some((row) => row.status === "active")) throw new Error("Este corretor já está neste plantão.");
+      // Com escala do mês publicada, a linha fica ligada a ela: conta em toda parte (calendário, resumo, lembretes).
+      const [published] = await tx.select({ id: schema.dutyScheduleMonthlyPlans.id }).from(schema.dutyScheduleMonthlyPlans)
+        .where(and(eq(schema.dutyScheduleMonthlyPlans.tenantId, context.tenantId), eq(schema.dutyScheduleMonthlyPlans.monthKey, dutyDate.slice(0, 7)), eq(schema.dutyScheduleMonthlyPlans.status, "published")))
+        .orderBy(desc(schema.dutyScheduleMonthlyPlans.revision)).limit(1);
+      const monthlyPlanId = published?.id ?? null;
+      let rosterId: string;
+      const row = rows[0];
+      if (row) {
+        rosterId = row.id;
+        await tx.update(schema.dutyRosterAssignments).set({ status: "active", monthlyPlanId, updatedBy: context.userId, updatedAt: now, createdAt: now })
+          .where(eq(schema.dutyRosterAssignments.id, row.id));
+      } else {
+        rosterId = randomUUID();
+        const validity = occurrenceValidity(dutyDate, schedule.timezone);
+        await tx.insert(schema.dutyRosterAssignments).values({
+          id: rosterId,
+          tenantId: context.tenantId,
+          branchId: broker.branchId,
+          scheduleId,
+          brokerId,
+          dayOfWeek: dayOfWeekOf(dutyDate),
+          startsAt: schedule.startsAt,
+          endsAt: schedule.endsAt,
+          validFrom: validity.validFrom,
+          validUntil: validity.validUntil,
+          dutyDate,
+          monthlyPlanId,
+          status: "active",
+          createdBy: context.userId,
+          updatedBy: context.userId,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      await tx.insert(schema.auditLogs).values({ id: randomUUID(), userId: context.userId, entidade: "duty_schedule", entidadeId: scheduleId, acao: "duty_schedule.day_broker_added_without_plan" });
+      await notifyPlantaoChange(tx, {
+        tenantId: context.tenantId,
+        brokerId,
+        kind: "added",
+        occurrence: { id: `${scheduleId}:${dutyDate}`, dutyDate, startsAt: schedule.startsAt, endsAt: schedule.endsAt } as MonthlyPlanOccurrence,
+        scheduleName: schedule.name,
+        rosterId,
+        now,
+      });
+    });
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Não deu para escalar agora. Tente de novo." };
+  }
+  revalidatePath(PLANTAO_PATH);
+  revalidatePath("/minha-fila");
+  return { success: true };
+}
