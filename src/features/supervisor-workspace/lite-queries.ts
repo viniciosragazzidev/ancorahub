@@ -340,15 +340,18 @@ export async function getMemberProfileWhatsAppStatus(input: { tenantId: string; 
   return readMemberWhatsAppStatus(input.tenantId, input.memberId);
 }
 
-async function readMemberWhatsAppStatus(tenantId: string, memberId: string): Promise<{ connected: boolean; connectedAt: string | null }> {
-  const [connection] = await getDatabase().select({ connectedAt: schema.whatsappConnections.connectedAt })
+/**
+ * WhatsApp do corretor. 01/12/2026: sem conexão "ready", diz desde quando caiu (a última mudança da conexão; a tabela não
+ * guarda a hora exata da queda) e se ele já conectou alguma vez.
+ */
+async function readMemberWhatsAppStatus(tenantId: string, memberId: string): Promise<{ connected: boolean; connectedAt: string | null; disconnectedSince: string | null; everConnected: boolean }> {
+  const rows = await getDatabase().select({ status: schema.whatsappConnections.status, connectedAt: schema.whatsappConnections.connectedAt, updatedAt: schema.whatsappConnections.updatedAt })
     .from(schema.whatsappConnections)
-    .where(and(
-      eq(schema.whatsappConnections.tenantId, tenantId),
-      eq(schema.whatsappConnections.userId, memberId),
-      eq(schema.whatsappConnections.status, "ready"),
-    ))
-    .orderBy(desc(schema.whatsappConnections.connectedAt))
-    .limit(1);
-  return { connected: Boolean(connection), connectedAt: connection?.connectedAt?.toISOString() ?? null };
+    .where(and(eq(schema.whatsappConnections.tenantId, tenantId), eq(schema.whatsappConnections.userId, memberId)))
+    .orderBy(desc(schema.whatsappConnections.updatedAt))
+    .limit(10);
+  const ready = rows.filter((row) => row.status === "ready").sort((a, b) => (b.connectedAt?.getTime() ?? 0) - (a.connectedAt?.getTime() ?? 0))[0];
+  if (ready) return { connected: true, connectedAt: ready.connectedAt?.toISOString() ?? null, disconnectedSince: null, everConnected: true };
+  const last = rows[0];
+  return { connected: false, connectedAt: null, disconnectedSince: last?.updatedAt ? last.updatedAt.toISOString() : null, everConnected: rows.some((row) => row.connectedAt) };
 }

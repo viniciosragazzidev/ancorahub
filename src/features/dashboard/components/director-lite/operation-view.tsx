@@ -177,6 +177,27 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
     },
   ];
 
+  // WhatsApp desconectado (01/12/2026): quem caiu e desde quando, e o que isso faz com os números.
+  const disconnected = whatsapp.disconnected ?? [];
+  const sinceLabel = (iso: string | null) => {
+    if (!iso) return "nunca conectou";
+    const at = new Date(iso);
+    const day = (date: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(date);
+    const time = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(at);
+    return day(at) === day(now) ? `desde ${time}` : `desde ${day(at)}`;
+  };
+  const disconnectedNames = disconnected.slice(0, 3).map((broker) => `${broker.name} (${sinceLabel(broker.since)})`);
+  const disconnectedText = disconnected.length
+    ? `${disconnectedNames.join(", ")}${disconnected.length > 3 ? ` e mais ${n(disconnected.length - 3)}` : ""}. Enquanto estiverem assim, as conversas deles pelo celular não chegam ao CRM e os números deles podem estar desatualizados.`
+    : "";
+  const disconnectedRow = (broker: (typeof disconnected)[number]) => (
+    <Link href={`/equipe/${encodeURIComponent(broker.id)}`} className={styles.rowlink} title={`Ver o perfil de ${broker.name}`}>
+      <span className={styles.initials} aria-hidden="true">{initialsOf(broker.name)}</span>
+      <span className={styles.brokerName}>{broker.name}</span>
+      <span className={styles.brokerCount}>{sinceLabel(broker.since)}</span>
+    </Link>
+  );
+
   const brokerRow = (broker: (typeof whatsapp.brokers)[number]) => {
     const body = (
       <>
@@ -224,6 +245,12 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
           <span className={styles.num}>{phone ? `${n(whatsapp.connected)} de ${n(whatsapp.total)} corretores com WhatsApp conectado` : `${n(whatsapp.connected)} de ${n(whatsapp.total)} conectados`}</span>
         </div>
       ) : null}
+      {disconnected.length ? (
+        <div className={styles.waAlert} role="status">
+          <span className={styles.tag} data-tone="warning">{disconnected.length === 1 ? "1 corretor desconectado" : `${n(disconnected.length)} corretores desconectados`}</span>
+          <p>{disconnectedText}</p>
+        </div>
+      ) : null}
       <div className={styles.waFigures}>
         <div><strong className={styles.num}>{n(whatsapp.received)}</strong><span>recebidas</span></div>
         <div><strong className={styles.num}>{whatsapp.responseRate}%</strong><span>respondidas</span></div>
@@ -234,11 +261,11 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
           {topBrokers.map((broker) => <li key={broker.id}>{brokerRow(broker)}</li>)}
         </ul>
       ) : (
-        <p className={styles.empty}>{whatsapp.total ? "Nenhum corretor conectado agora." : "Nenhum corretor com WhatsApp pessoal."}</p>
+        <p className={styles.empty}>{whatsapp.total ? "Nenhum corretor conectado agora. Sem WhatsApp conectado, as conversas não chegam ao CRM e estes números ficam parados." : "Nenhum corretor com WhatsApp pessoal."}</p>
       )}
-      {whatsapp.brokers.length > topBrokers.length ? (
+      {whatsapp.brokers.length > topBrokers.length || disconnected.length ? (
         <ChevronButton className={styles.moreLink} onClick={() => setBrokersOpen(true)} aria-haspopup="dialog">
-          Ver todos os corretores ({n(whatsapp.brokers.length)})
+          Ver todos os corretores ({n(whatsapp.total)})
         </ChevronButton>
       ) : null}
     </section>
@@ -384,12 +411,22 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
         />
       </section>
 
-      <LiteSidePanel open={brokersOpen} onOpenChange={setBrokersOpen} title="WhatsApp dos corretores" description={`${n(whatsapp.connected)} de ${n(whatsapp.total)} conectados, por atendimentos ativos.`}>
+      <LiteSidePanel open={brokersOpen} onOpenChange={setBrokersOpen} title="WhatsApp dos corretores" description={`${n(whatsapp.connected)} de ${n(whatsapp.total)} conectados. Conectados por atendimentos ativos; depois, quem está desconectado.`}>
         <div className={styles.gx} style={{ background: "transparent", minHeight: 0 }}>
-          <ul className={styles.brokers}>
-            {whatsappPage.map((broker) => <li key={broker.id}>{brokerRow(broker)}</li>)}
-          </ul>
+          {whatsappPage.length ? (
+            <ul className={styles.brokers}>
+              {whatsappPage.map((broker) => <li key={broker.id}>{brokerRow(broker)}</li>)}
+            </ul>
+          ) : null}
           <LitePagination {...whatsappPagination} label="Páginas dos corretores no WhatsApp" />
+          {disconnected.length ? (
+            <>
+              <p className={styles.waGroup}>Desconectados ({n(disconnected.length)}): números podem estar desatualizados</p>
+              <ul className={styles.brokers}>
+                {disconnected.map((broker) => <li key={broker.id}>{disconnectedRow(broker)}</li>)}
+              </ul>
+            </>
+          ) : null}
         </div>
       </LiteSidePanel>
     </div>

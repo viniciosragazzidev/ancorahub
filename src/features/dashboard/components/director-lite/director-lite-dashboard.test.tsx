@@ -282,13 +282,16 @@ describe("bloco 3: WhatsApp dos corretores", () => {
     expect(section("m-whats").getByText("3 de 5 corretores com WhatsApp conectado")).toBeInTheDocument();
   });
 
-  it("no cartão, só os conectados, ordenados por atendimentos ativos, com link para as conversas; sem botão quando cabem todos", () => {
+  it("no cartão, só os conectados, ordenados por atendimentos ativos, com link para as conversas; com desconectados, o aviso e o botão para a lista", () => {
     render(<DirectorLiteDashboard data={buildEssential("today", "all", NOW)} period="today" branchId={null} branches={BRANCHES} now={NOW} />);
     const links = within(screen.getByRole("list", { name: "Corretores com mais atendimentos" })).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("title"))).toEqual(["Ver conversas de Ana Souza", "Ver conversas de Carla Dias", "Ver conversas de Bruno Lima"]);
     expect(links[0]).toHaveAttribute("href", "/conversas?tab=leads&brokerId=ana");
     expect(screen.queryByText("Diego Reis")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Ver todos os corretores/ })).not.toBeInTheDocument();
+    // 01/12/2026: quem está desconectado aparece no aviso, com o que isso faz com os números, e na lista do botão.
+    expect(section("whats").getByText(/corretores? desconectados?/)).toBeInTheDocument();
+    expect(section("whats").getByText(/os números deles podem estar desatualizados/)).toBeInTheDocument();
+    expect(section("whats").getByRole("button", { name: /Ver todos os corretores/ })).toBeInTheDocument();
   });
 
   it("com mais de 4 conectados, o cartão mostra os 4 primeiros e o painel lateral lista todos na mesma ordem", () => {
@@ -297,11 +300,11 @@ describe("bloco 3: WhatsApp dos corretores", () => {
     const card = within(screen.getByRole("list", { name: "Corretores com mais atendimentos" }));
     expect(card.getAllByRole("link").map((link) => link.getAttribute("title"))).toEqual(order.slice(0, 4));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(section("whats").getByRole("button", { name: "Ver todos os corretores (6)" }));
+    fireEvent.click(section("whats").getByRole("button", { name: "Ver todos os corretores (7)" }));
     const panel = within(screen.getByRole("dialog", { name: "WhatsApp dos corretores" }));
-    expect(panel.getByText("6 de 7 conectados, por atendimentos ativos.")).toBeInTheDocument();
-    expect(panel.getAllByRole("link").map((link) => link.getAttribute("title"))).toEqual(order);
-    expect(screen.queryByText("Diego Reis")).not.toBeInTheDocument();
+    expect(panel.getByText("6 de 7 conectados. Conectados por atendimentos ativos; depois, quem está desconectado.")).toBeInTheDocument();
+    // Conectados na ordem de atendimentos; depois, quem está desconectado, com link para o perfil.
+    expect(panel.getAllByRole("link").map((link) => link.getAttribute("title"))).toEqual([...order, "Ver o perfil de Diego Reis"]);
   });
 
   it("nenhum corretor com WhatsApp pessoal: estado vazio no lugar da lista, sem a contagem de conectados", () => {
@@ -315,7 +318,7 @@ describe("bloco 3: WhatsApp dos corretores", () => {
   it("com corretores mas nenhum conectado, o estado vazio diz que ninguém está conectado agora", () => {
     render(<DirectorLiteDashboard data={withBrokers([MANY_BROKERS[6]!])} period="today" branchId={null} branches={BRANCHES} now={NOW} />);
     const card = section("whats");
-    expect(card.getByText("Nenhum corretor conectado agora.")).toBeInTheDocument();
+    expect(card.getByText(/^Nenhum corretor conectado agora. Sem WhatsApp conectado/)).toBeInTheDocument();
     expect(card.getByText("0 de 1 conectados")).toBeInTheDocument();
   });
 });

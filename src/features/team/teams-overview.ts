@@ -110,7 +110,11 @@ export async function listTeams(context: TenantContext): Promise<TeamSummary[]> 
   });
 }
 
-export type TeamBroker = { id: string; name: string; email: string; availability: string; companyOpen: number; listOpen: number };
+export type TeamBroker = {
+  id: string; name: string; email: string; availability: string; companyOpen: number; listOpen: number;
+  /** WhatsApp no CRM (01/12/2026): conectado ou desde quando caiu (última mudança da conexão); null se nunca conectou. */
+  whatsapp?: { connected: boolean; since: string | null };
+};
 export type TeamLeadRow = { id: string; name: string; phone: string; status: string; brokerName: string | null; date: string; replied: boolean };
 export type TeamDetail = {
   supervisor: { id: string; name: string; email: string; image: string | null; branchName: string | null; availability: string };
@@ -161,7 +165,7 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
   const replied = teamListClientReplied();
   const ownList = and(eq(schema.leads.tenantId, context.tenantId), importedBy([supervisorId]), alive);
 
-  const [perBroker, companyLeads, listLeads, [listTotals], [companyTotal]] = await Promise.all([
+  const [perBroker, companyLeads, listLeads, [listTotals], [companyTotal], connections] = await Promise.all([
     brokerIds.length ? db.select({
       brokerId: schema.leads.corretorId,
       company: sql<number>`count(*) filter (where ${notTeamList})`,
@@ -192,7 +196,16 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
     }).from(schema.leads).where(ownList),
     brokerIds.length ? db.select({ total: count() }).from(schema.leads)
       .where(and(eq(schema.leads.tenantId, context.tenantId), inArray(schema.leads.corretorId, brokerIds), notTeamList, alive)) : Promise.resolve([{ total: 0 }]),
+    brokerIds.length ? db.select({ userId: schema.whatsappConnections.userId, status: schema.whatsappConnections.status, updatedAt: schema.whatsappConnections.updatedAt })
+      .from(schema.whatsappConnections)
+      .where(and(eq(schema.whatsappConnections.tenantId, context.tenantId), inArray(schema.whatsappConnections.userId, brokerIds))) : Promise.resolve([]),
   ]);
+  const whatsappOf = (brokerId: string) => {
+    const rows = connections.filter((row) => row.userId === brokerId);
+    if (rows.some((row) => row.status === "ready")) return { connected: true, since: null };
+    const last = rows.map((row) => row.updatedAt).filter((value): value is Date => Boolean(value)).sort((a, b) => b.getTime() - a.getTime())[0];
+    return { connected: false, since: last ? last.toISOString() : null };
+  };
   const counts = new Map(perBroker.map((row) => [row.brokerId, row]));
   const iso = (value: Date | string) => (value instanceof Date ? value.toISOString() : new Date(value).toISOString());
   return {
@@ -203,6 +216,7 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
       availability: member.availability ?? "available",
       companyOpen: Number(counts.get(member.id)?.company ?? 0),
       listOpen: Number(counts.get(member.id)?.list ?? 0),
+      whatsapp: whatsappOf(member.id),
     })),
     companyLeads: companyLeads.map((lead) => ({ ...lead, date: iso(lead.date), replied: false })),
     listLeads: listLeads.map((lead) => ({ ...lead, date: iso(lead.date), replied: Boolean(lead.replied) })),

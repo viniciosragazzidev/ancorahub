@@ -37,3 +37,7 @@
   .long { display: none; }
   .short { display: inline; }
 }
+
+/* Situação com o WhatsApp desconectado embaixo (01/12/2026). */
+.situation { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.whatsappOff { font-size: 12px; white-space: nowrap; }

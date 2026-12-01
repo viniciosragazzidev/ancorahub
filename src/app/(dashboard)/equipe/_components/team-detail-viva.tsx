@@ -60,12 +60,13 @@ function usePaged<T>(rows: readonly T[]) {
 export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean; own?: { actions: ReactNode; members?: EditableMember[] } | null }) {
   const base = own ? "/equipe/minha" : `/equipe/equipes/${encodeURIComponent(detail.supervisor.id)}`;
   const available = detail.brokers.filter((broker) => broker.availability === "available").length;
+  const offline = detail.brokers.filter((broker) => broker.whatsapp && !broker.whatsapp.connected).length;
   const [brokerFilter, setBrokerFilter] = useState("");
 
   const facts: CoverFact[] = [
     { label: "Supervisão", value: detail.supervisor.name, detail: <Availability value={detail.supervisor.availability} /> },
     { label: "Unidade", value: detail.supervisor.branchName ?? "Sem unidade", detail: "onde a supervisão atende", hideOnPhone: true },
-    { label: "Disponíveis agora", value: `${fmt(available)} de ${fmt(detail.brokers.length)}`, detail: "recebendo leads" },
+    { label: "Disponíveis agora", value: `${fmt(available)} de ${fmt(detail.brokers.length)}`, detail: offline ? `recebendo leads · ${fmt(offline)} sem WhatsApp no CRM` : "recebendo leads" },
   ];
 
   return (
@@ -148,7 +149,7 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
                   <span className={cm.t1} title={broker.name}>{broker.name}</span>
                 </span>
                 <span role="cell" className={cn(cm.cell, cm.muted)} title={broker.email}>{broker.email}</span>
-                <span role="cell"><Availability value={broker.availability} /></span>
+                <span role="cell" className={v.situation}><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></span>
                 <span role="cell" className={cn(cm.right, cm.num)}>{fmt(broker.companyOpen)}</span>
                 <span role="cell" className={cn(cm.right, cm.num)}>{fmt(broker.listOpen)}</span>
                 <span role="cell" className={v.end}><RowChevron /></span>
@@ -164,7 +165,7 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
           <div key={broker.id} className={cn(cm.mRow, v.mRow)} role="button" tabIndex={0} onClick={() => setOpenId(broker.id)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(broker.id); }}>
             <span className={v.av} aria-hidden="true">{initialsOf(broker.name)}</span>
             <span className={cm.mBody}><span className={cm.t1}>{broker.name}</span><span className={cn(cm.sub, cm.num)}>{fmt(broker.companyOpen)} da empresa · {fmt(broker.listOpen)} da lista</span></span>
-            <Availability value={broker.availability} />
+            <span className={v.situation}><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></span>
             <RowChevron />
           </div>
         ))}
@@ -294,4 +295,11 @@ function LeadsTable({ rows: all, kind, total, initialQuery }: { rows: TeamLeadRo
       <ListFoot page={current} totalPages={totalPages} total={rows.length} pageSize={PAGE_SIZE} noun={rows.length === 1 ? "lead" : "leads"} onPage={setPage} label={`Páginas: ${label}`} />
     </>
   );
+}
+
+/** WhatsApp no CRM (01/12/2026): só aparece quando está desconectado, com desde quando. */
+function WhatsAppState({ value }: { value?: { connected: boolean; since: string | null } }) {
+  if (!value || value.connected) return null;
+  const since = value.since ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(value.since)).replace(",", " às") : null;
+  return <span className={v.whatsappOff} title={since ? `WhatsApp desconectado desde ${since}. Conversas pelo celular não chegam ao CRM.` : "WhatsApp nunca conectado ao CRM."}><StatusDot tone="warning">{since ? `Sem WhatsApp desde ${since.split(" às")[0]}` : "Sem WhatsApp"}</StatusDot></span>;
 }

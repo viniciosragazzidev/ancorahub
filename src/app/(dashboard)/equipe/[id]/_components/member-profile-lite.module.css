@@ -274,3 +274,6 @@
 .facts1a1 > div { display: flex; justify-content: space-between; gap: 12px; }
 .facts1a1 dt { color: #666674; }
 .facts1a1 dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+/* WhatsApp desconectado (01/12/2026): os dados do corretor podem estar desatualizados. */
+.staleNote { margin: 0; padding: 12px 16px; border-radius: 1.25rem; background: color-mix(in oklab, var(--warning, #a15c00) 9%, white); color: var(--warning, #a15c00); font-size: 14px; line-height: 1.45; }

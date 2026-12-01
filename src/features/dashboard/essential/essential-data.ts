@@ -211,6 +211,7 @@ export async function getEssentialDashboard(
     received: whatsappRows?.received.get(broker.id) ?? 0,
     responding: whatsappRows?.responding.get(broker.id) ?? 0,
     active: whatsappRows?.active.get(broker.id) ?? 0,
+    disconnectedSince: whatsappRows?.disconnectedSince.get(broker.id) ?? null,
   })));
   return whatsapp;
   })(), loadPulse(alive, queueSince, filter.window?.until ?? now, filter.period, Boolean(filter.window), now).catch((error) => {
@@ -315,11 +316,11 @@ async function loadBrokerWhatsApp(
 ) {
   const db = getDatabase();
   const [connections, received, conversations] = await Promise.all([
-    db.select({ userId: schema.whatsappConnections.userId })
+    // Todas as conexões dos corretores (01/12/2026): conectado = "ready"; as outras dizem desde quando caiu.
+    db.select({ userId: schema.whatsappConnections.userId, status: schema.whatsappConnections.status, updatedAt: schema.whatsappConnections.updatedAt })
       .from(schema.whatsappConnections)
       .where(and(
         eq(schema.whatsappConnections.tenantId, context.tenantId),
-        eq(schema.whatsappConnections.status, "ready"),
         inArray(schema.whatsappConnections.userId, brokerIds),
       )),
     db.select({ brokerId: schema.leads.corretorId, value: count() })
@@ -348,8 +349,18 @@ async function loadBrokerWhatsApp(
       .groupBy(schema.leads.corretorId),
   ]);
 
+  const connected = new Set(connections.filter((row) => row.status === "ready" && row.userId).map((row) => row.userId!));
+  // Desde quando caiu: a última mudança da conexão (a tabela não guarda a hora exata da queda). Sem linha, nunca conectou.
+  const disconnectedSince = new Map<string, string>();
+  for (const row of connections) {
+    if (!row.userId || row.status === "ready" || connected.has(row.userId) || !row.updatedAt) continue;
+    const at = new Date(row.updatedAt).toISOString();
+    const current = disconnectedSince.get(row.userId);
+    if (!current || current < at) disconnectedSince.set(row.userId, at);
+  }
   return {
-    connected: new Set(connections.map((row) => row.userId)),
+    connected,
+    disconnectedSince,
     received: new Map(received.map((row) => [row.brokerId ?? "", Number(row.value)])),
     responding: new Map(conversations.map((row) => [row.brokerId ?? "", Number(row.responding)])),
     active: new Map(conversations.map((row) => [row.brokerId ?? "", Number(row.active)])),

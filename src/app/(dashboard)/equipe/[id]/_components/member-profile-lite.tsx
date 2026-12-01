@@ -228,6 +228,14 @@ function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   );
 }
 
+/** "14:32" hoje; "30/11 às 14:32" em outro dia (horário de São Paulo). */
+function staleSince(iso: string, now: Date) {
+  const at = new Date(iso);
+  const day = (date: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(date);
+  const time = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(at);
+  return day(at) === day(now) ? time : `${day(at)} às ${time}`;
+}
+
 export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false, listing = null }: {
   /** Vínculo interno/externo (regras de adiantamento, 30/11/2026). null: não mostra (não é corretor). */
   bond?: { value: BrokerBond | null; ready: boolean; canEdit: boolean } | null;
@@ -248,7 +256,7 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   /** "Leads Listagem" (01/12/2026): leads das listas da supervisão que caíram para o corretor. */
   listing?: { received: number; messaged: number; replied: number; qualified: number } | null;
   /** WhatsApp do corretor (10/11): conectado ou não. null = não é corretor ou não deu para ler. */
-  whatsapp?: { connected: boolean; connectedAt: string | null } | null;
+  whatsapp?: { connected: boolean; connectedAt: string | null; disconnectedSince?: string | null; everConnected?: boolean } | null;
   now: string;
   /** Supervisor (1/12/2026): Leads Empresa e Leads Listagens em abas separadas. */
   splitListLeads?: boolean;
@@ -290,9 +298,13 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
     ...(whatsapp ? [{
       label: "WhatsApp",
       value: <StatusDot tone={whatsapp.connected ? "success" : "warning"}>{whatsapp.connected ? "Conectado" : "Não conectado"}</StatusDot>,
-      detail: whatsapp.connected && whatsapp.connectedAt ? `desde ${longDate.format(new Date(whatsapp.connectedAt))}` : undefined,
+      detail: whatsapp.connected && whatsapp.connectedAt ? `desde ${longDate.format(new Date(whatsapp.connectedAt))}` : !whatsapp.connected ? (whatsapp.everConnected === false ? "nunca conectou" : whatsapp.disconnectedSince ? `desde ${staleSince(whatsapp.disconnectedSince, at)}` : undefined) : undefined,
     }] : []),
   ];
+  // Dados desatualizados (01/12/2026): sem WhatsApp conectado, as conversas pelo celular não chegam ao CRM.
+  const staleWhatsApp = isBroker && whatsapp && !whatsapp.connected
+    ? `Os dados de ${member.name.split(" ")[0]} podem estar desatualizados: ${whatsapp.everConnected === false ? "o WhatsApp nunca foi conectado ao CRM" : `o WhatsApp está desconectado${whatsapp.disconnectedSince ? ` desde ${staleSince(whatsapp.disconnectedSince, at)}` : ""}`}. Conversas feitas pelo celular${whatsapp.everConnected === false ? "" : " depois disso"} não aparecem aqui, e leads atendidos por lá podem aparecer como sem contato ou sem resposta.`
+    : null;
   // Próximos: plantões de hoje e dos próximos dias (até 3) e as tarefas abertas; só o que existe.
   const nextDuties = dutyDays.filter((day) => day.date >= today && day.state !== "done").slice(0, 3);
   const upcoming: UpcomingItem[] = [
@@ -344,6 +356,7 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
         )}
         facts={coverFacts}
       />
+      {staleWhatsApp ? <p className={styles.staleNote} role="status">{staleWhatsApp}</p> : null}
       <StatStrip vivo label="Resumo operacional" items={[
         { label: "Carteira", value: metrics.leads.total, detail: `${metrics.leads.active} em andamento`, icon: <UsersRound aria-hidden="true" /> },
         { label: "Qualificados", value: metrics.leads.qualified, detail: `${metrics.leads.converted} convertidos`, icon: <CheckCircle2 aria-hidden="true" /> },
