@@ -92,6 +92,9 @@ export function LeadDrawerManagementActions({
     setBrokerSelection({ leadId, brokerId: nextBrokerId });
   }, [leadId]);
   const [reason, setReason] = useState("");
+  // Supervisor (1/12/2026): repassa só para a equipe, direto, com o motivo (o servidor confere tudo de novo).
+  const [handoffReason, setHandoffReason] = useState("");
+  const isSupervisor = contextRole === "supervisor";
   const [isAssuming, setIsAssuming] = useState(false);
   const [branchSelection, setBranchSelection] = useState({ leadId, branchId: leadBranchId ?? "" });
   const assignBranchId = branchSelection.leadId === leadId ? branchSelection.branchId : leadBranchId ?? "";
@@ -243,7 +246,8 @@ export function LeadDrawerManagementActions({
   const selectedDutyScheduleId = hasActiveDuty
     ? dutyLookup.brokers.find((broker) => broker.id === brokerId)?.scheduleId
     : undefined;
-  const canSubmitReassignment = dutyLookup.status === "ready" && Boolean(brokerId) && brokerId !== "_none" && !reassignPending;
+  const canSubmitReassignment = dutyLookup.status === "ready" && Boolean(brokerId) && brokerId !== "_none" && !reassignPending
+    && (!isSupervisor || handoffReason.trim().length >= 5);
   const canRemoveAssignment = isDirectorOrManager && Boolean(currentOwner) && currentDistributionStatus === "assigned" &&
     currentStatus !== "lost" && currentStatus !== "converted";
 
@@ -347,10 +351,10 @@ export function LeadDrawerManagementActions({
             Escolha se {brokerId ? assignmentBrokers.find((broker) => broker.id === brokerId)?.name ?? "o corretor selecionado" : "o corretor selecionado"} deve receber uma oferta para aceitar ou se a atribuição deve ser imediata.
           </DialogDescription>
           <div className="grid gap-2 pt-2">
-            <Button type="button" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId)} onClick={() => submitManualAssignment("offer")}>
+            <Button type="button" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId && !isSupervisor)} onClick={() => submitManualAssignment("offer")}>
               {reassignPending ? "Enviando oferta…" : "Sim, enviar oferta para aceite"}
             </Button>
-            <Button type="button" variant="outline" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId)} onClick={() => submitManualAssignment("direct")}>
+            <Button type="button" variant="outline" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId && !isSupervisor)} onClick={() => submitManualAssignment("direct")}>
               Atribuir direto, sem mensagem de aceite
             </Button>
             <DialogClose render={<Button type="button" variant="ghost" disabled={reassignPending}>Cancelar</Button>} />
@@ -365,7 +369,7 @@ export function LeadDrawerManagementActions({
     const quiet = `${a1.pill} ${a1.pillQuiet} ${a1.pillQuietFlat}`;
     const brokerPlaceholder = dutyLookup.status === "loading" ? "Consultando corretores…" : dutyLookup.status === "error" ? "Não foi possível consultar corretores" : hasActiveDuty ? "Selecione um corretor do plantão" : isPostSale || assignBranchId ? "Selecione um corretor" : "Selecione primeiro a unidade";
     const branchOptions = isPostSale ? dutyLookup.postSaleBranches : branches ?? [];
-    const showBranch = !hasActiveDuty && (isPostSale || (dutyLookup.status === "ready" && requiresBranchSelection));
+    const showBranch = !isSupervisor && !hasActiveDuty && (isPostSale || (dutyLookup.status === "ready" && requiresBranchSelection));
     const chevron = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
     return (
       <div className={a1.formStack}>
@@ -456,10 +460,17 @@ export function LeadDrawerManagementActions({
                 {chevron}
               </span>
             </label>
+            {isSupervisor ? (
+              <label className={a1.field}>
+                Motivo do repasse
+                <input className={a1.input} name="reason" required minLength={5} maxLength={300} placeholder="Ex.: corretor de folga hoje" value={handoffReason} onChange={(event) => setHandoffReason(event.target.value)} />
+              </label>
+            ) : null}
+            {isSupervisor ? <p className={a1.hint}>Só para corretores da sua equipe, na mesma unidade do lead.</p> : null}
             {isPostSale ? <p className={a1.hint}>Lead da Pós Venda: escolha qualquer unidade e qualquer corretor ativo, sem restrições. Na mesma unidade ele continua na fila Pós Venda.</p> : null}
             {dutyLookup.status === "error" ? <p role="alert" className={a1.errorText}>Não foi possível consultar os corretores desta fila. Atualize a gaveta e tente de novo.</p> : null}
             {hasActiveDuty && assignmentBrokers.length === 0 ? <p className={a1.hint}>A fila está vinculada a um plantão ativo, mas não há corretores elegíveis agora.</p> : null}
-            <button type="submit" className={`${a1.pill} ${a1.pillPrimary} ${a1.fullWidth}`} disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId)}>
+            <button type="submit" className={`${a1.pill} ${a1.pillPrimary} ${a1.fullWidth}`} disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId && !isSupervisor)}>
               {reassignPending ? "Reatribuindo…" : "Confirmar reatribuição"}
             </button>
           </form>
@@ -682,7 +693,7 @@ export function LeadDrawerManagementActions({
           {isPostSale ? <p className="text-xs text-muted-foreground">Lead da Pós Venda: escolha qualquer unidade e qualquer corretor ativo, sem restrições. Na mesma unidade ele continua na fila Pós Venda.</p> : null}
           {dutyLookup.status === "error" ? <p role="alert" className="text-xs text-destructive">Não foi possível consultar os corretores desta fila. Atualize o drawer e tente novamente.</p> : null}
           {hasActiveDuty && assignmentBrokers.length === 0 ? <p className="text-xs text-muted-foreground">A fila está vinculada a um plantão ativo, mas não há corretores elegíveis agora.</p> : null}
-          <Button className="w-full justify-between h-9 text-xs" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId)} type="submit" variant="success">
+          <Button className="w-full justify-between h-9 text-xs" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId && !isSupervisor)} type="submit" variant="success">
             {reassignPending ? "Reatribuindo..." : "Confirmar reatribuição"}<ArrowRight className="size-4" />
           </Button>
         </form>
@@ -706,10 +717,10 @@ export function LeadDrawerManagementActions({
             Escolha se {brokerId ? assignmentBrokers.find((broker) => broker.id === brokerId)?.name ?? "o corretor selecionado" : "o corretor selecionado"} deve receber uma oferta para aceitar ou se a atribuição deve ser imediata.
           </DialogDescription>
           <div className="grid gap-2 pt-2">
-            <Button type="button" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId)} onClick={() => submitManualAssignment("offer")}>
+            <Button type="button" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId && !isSupervisor)} onClick={() => submitManualAssignment("offer")}>
               {reassignPending ? "Enviando oferta…" : "Sim, enviar oferta para aceite"}
             </Button>
-            <Button type="button" variant="outline" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId)} onClick={() => submitManualAssignment("direct")}>
+            <Button type="button" variant="outline" disabled={!canSubmitReassignment || (requiresBranchSelection && !assignBranchId && !isSupervisor)} onClick={() => submitManualAssignment("direct")}>
               Atribuir direto, sem mensagem de aceite
             </Button>
             <DialogClose render={<Button type="button" variant="ghost" disabled={reassignPending}>Cancelar</Button>} />

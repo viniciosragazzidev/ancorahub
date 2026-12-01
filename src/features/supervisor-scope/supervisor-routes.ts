@@ -51,6 +51,9 @@ export const SUPERVISOR_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/clientes$/,
   new RegExp(`^/clientes/${ID}$`),
   /^\/documentos$/,
+  // Ferramentas de venda (validador de comprovante e afins), como na versão oficial.
+  /^\/ferramentas$/,
+  /^\/ferramentas\/validador-comprovante$/,
   /^\/notificacoes$/,
   /^\/settings$/,
   /^\/primeiro-acesso(\/.*)?$/,

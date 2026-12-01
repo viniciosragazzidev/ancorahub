@@ -40,7 +40,7 @@ import { formatBrazilMobile } from "@/features/broker-phone-change/phone-rules";
 import { getOwnUnitChangeOptions } from "@/features/broker-unit-change/queries";
 
 import { RelatedActions } from "@/components/related-actions";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorManagementShell } from "@/features/broker-workspace/lite-audience";
 import { SupervisorLiteSettings } from "@/features/supervisor-workspace/supervisor-lite-settings";
 import { RankingPreferences } from "@/features/journey/ranking-preferences";
 import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/queries";
@@ -121,8 +121,11 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
 
   const integrations = canViewIntegrations ? await getIntegrationsData() : null;
   const brokerAvailability = context.role === "broker" ? await getBrokerAvailabilityProfile(context) : null;
-  const baseTabIds: TabId[] = context.role === "director" ? ["conta", "empresa", "unidade", "atendimento", "whatsapp", "integracoes", "seguranca"] : isOutsideManagerScope(context.role, context.jobTitle) ? [...MANAGER_SETTINGS_TABS] : canViewIntegrations ? ["conta", "integracoes", "whatsapp", "seguranca"] : ["conta", "disponibilidade", "whatsapp", "seguranca"];
-  const tabIds: TabId[] = extensionPilot && !isOutsideManagerScope(context.role, context.jobTitle) ? [...baseTabIds, "extensao"] : baseTabIds;
+  // Supervisor na versão completa (1/12/2026): só a conta, o próprio WhatsApp e a segurança (não recebe leads; empresa,
+  // unidade, atendimento e integrações são da direção).
+  const supervisorFull = context.role === "supervisor" && await isSupervisorManagementShell(context).catch(() => false);
+  const baseTabIds: TabId[] = supervisorFull ? ["conta", "whatsapp", "seguranca"] : context.role === "director" ? ["conta", "empresa", "unidade", "atendimento", "whatsapp", "integracoes", "seguranca"] : isOutsideManagerScope(context.role, context.jobTitle) ? [...MANAGER_SETTINGS_TABS] : canViewIntegrations ? ["conta", "integracoes", "whatsapp", "seguranca"] : ["conta", "disponibilidade", "whatsapp", "seguranca"];
+  const tabIds: TabId[] = extensionPilot && !supervisorFull && !isOutsideManagerScope(context.role, context.jobTitle) ? [...baseTabIds, "extensao"] : baseTabIds;
 
   const canEditFeedback = context.role === "director";
   const aiStageMode = context.role === "director" ? await getAiStageMode(context.tenantId) : null;
