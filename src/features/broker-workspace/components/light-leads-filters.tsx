@@ -90,7 +90,7 @@ export function LeadFiltersButton({ groups, onClear }: { groups: LeadFilterGroup
         </div>
       ) : null}
       {phone ? (
-        <BottomSheet open={open} onOpenChange={setOpen} title="Filtros" description="Valem na hora para a sua carteira" closeLabel="Fechar" detents={[0.92]}>
+        <BottomSheet open={open} onOpenChange={setOpen} title="Filtros" description="Valem na hora para a sua carteira" closeLabel="Fechar" detents={[0.92]} className="arc-venancor">
           <div className={styles.sheetBody}>{body}</div>
         </BottomSheet>
       ) : null}

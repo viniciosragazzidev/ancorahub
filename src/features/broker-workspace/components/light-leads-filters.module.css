@@ -48,8 +48,12 @@
   z-index: 45;
   display: grid;
   gap: 16px;
-  width: 380px;
+  width: 460px;
   max-width: calc(100vw - 32px);
+  /* Cabe na tela de 900px: o que passar rola dentro do painel. */
+  max-height: min(calc(100dvh - 180px), 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin-top: 8px;
   padding: 20px;
   border-radius: var(--radius-panel);
@@ -80,7 +84,8 @@
 }
 .clear:hover { color: var(--foreground); }
 
-.sheetBody { padding: 4px 20px 24px; }
+/* A folha já tem a margem lateral do cabeçalho: o corpo só ganha o respiro de baixo. */
+.sheetBody { padding: 4px 0 24px; }
 
 @media (max-width: 767px) {
   .trigger { padding: 0 14px; }

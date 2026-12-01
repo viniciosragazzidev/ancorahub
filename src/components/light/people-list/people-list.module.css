@@ -25,7 +25,8 @@
 
 /* Abas e busca: SegmentedControl e SearchField do Arc, no mesmo arranjo da Minha carteira (/clientes): abas em cima,
    busca na linha de baixo. Aqui só o encaixe; altura, raio, borda e ícone vêm dos componentes. */
-.filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+/* Acima da lista: a animação de entrada cria camada própria e o painel de filtros precisa abrir por cima das linhas. */
+.filters { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .filters > * { min-width: 0; max-width: 100%; }
 /* Abas na largura do conteúdo, sem esticar até o fim (26/11/2026); a busca vai até 400px. */
 .segmentRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
