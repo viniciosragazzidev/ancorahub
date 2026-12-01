@@ -62,9 +62,14 @@ export async function startRecoveredLeadQualification(input: { tenantId: string;
   };
 
   const incoming = await lastIncoming(db, input.tenantId, input.leadId);
+  const [channel] = incoming?.channelId
+    ? await db.select({ activatedAt: schema.communicationChannels.activatedAt }).from(schema.communicationChannels)
+      .where(and(eq(schema.communicationChannels.id, incoming.channelId), eq(schema.communicationChannels.tenantId, input.tenantId))).limit(1)
+    : [];
+  const liveSince = channel?.activatedAt ? new Date(channel.activatedAt) : null;
   await markQualifying();
 
-  if (incoming && recoveredFirstTouch(new Date(incoming.sentAt), now) === "free") {
+  if (incoming && recoveredFirstTouch(new Date(incoming.sentAt), now, liveSince) === "free") {
     const startedAt = new Date();
     await processInboundAiResponse({
       tenantId: input.tenantId,
@@ -125,7 +130,8 @@ export async function startRecoveredLeadQualification(input: { tenantId: string;
 
 /**
  * Os leads que a recuperação criou neste número desde `since` e que o corretor ainda não atendeu: entraram com a IA
- * desligada ("ia_disabled"), na fila da entrada, com mensagem guardada neste número e sem primeiro contato.
+ * desligada ("ia_disabled"), ou a IA tentou e nenhuma mensagem dela chegou (texto livre recusado com 131047), na fila
+ * da entrada, com mensagem guardada neste número e sem primeiro contato.
  */
 export async function recoveredLeadsAwaitingQualification(tenantId: string, channelId: string, queueId: string, since: Date) {
   const db = getDatabase();
@@ -139,14 +145,24 @@ export async function recoveredLeadsAwaitingQualification(tenantId: string, chan
   }).from(schema.leads).where(and(
     eq(schema.leads.tenantId, tenantId),
     eq(schema.leads.queueId, queueId),
-    eq(schema.leads.qualificationStatus, "ia_disabled"),
+    inArray(schema.leads.qualificationStatus, ["ia_disabled", "qualifying"]),
     gte(schema.leads.createdAt, since),
     isNull(schema.leads.deletedAt),
     isNull(schema.leads.archivedAt),
     inArray(schema.leads.id, linked),
   ));
+  // Mensagem da empresa que chegou ao cliente: com ela, o lead já está sendo conduzido (pela IA ou pela equipe).
+  const reached = rows.length ? new Set((await db.selectDistinct({ leadId: schema.whatsappMessages.leadId }).from(schema.whatsappMessages)
+    .where(and(
+      eq(schema.whatsappMessages.tenantId, tenantId),
+      inArray(schema.whatsappMessages.leadId, rows.map((row) => row.id)),
+      inArray(schema.whatsappMessages.direction, ["outbound", "outgoing"]),
+      inArray(schema.whatsappMessages.providerStatus, ["sent", "delivered", "read"]),
+      gte(schema.whatsappMessages.sentAt, since),
+    ))).map((row) => row.leadId)) : new Set<string | null>();
   const open = (row: (typeof rows)[number]) => !row.firstContactAt && ["new", "distributed"].includes(row.status);
-  return { ready: rows.filter(open), attended: rows.filter((row) => !open(row)).length };
+  const candidates = rows.filter((row) => !reached.has(row.id));
+  return { ready: candidates.filter(open), attended: candidates.filter((row) => !open(row)).length };
 }
 
 /** Tira do corretor um lead que ele ainda não atendeu, para a IA qualificar; no fim da IA ele é distribuído de novo. */

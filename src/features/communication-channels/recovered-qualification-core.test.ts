@@ -6,12 +6,19 @@ const now = new Date("2026-12-01T15:00:00Z");
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60_000);
 
 describe("qualificar leads recuperados", () => {
-  it("mensagem livre só dentro das 24 h", () => {
-    expect(recoveredFirstTouch(hoursAgo(2), now)).toBe("free");
-    expect(recoveredFirstTouch(hoursAgo(23.5), now)).toBe("free");
-    expect(recoveredFirstTouch(hoursAgo(23.9), now)).toBe("template");
-    expect(recoveredFirstTouch(hoursAgo(60), now)).toBe("template");
-    expect(recoveredFirstTouch(null, now)).toBe("template");
+  it("mensagem livre só dentro das 24 h e com o número conectado", () => {
+    const connected = hoursAgo(30);
+    expect(recoveredFirstTouch(hoursAgo(2), now, connected)).toBe("free");
+    expect(recoveredFirstTouch(hoursAgo(23.5), now, connected)).toBe("free");
+    expect(recoveredFirstTouch(hoursAgo(23.9), now, connected)).toBe("template");
+    expect(recoveredFirstTouch(hoursAgo(60), now, connected)).toBe("template");
+    expect(recoveredFirstTouch(null, now, connected)).toBe("template");
+  });
+
+  it("mensagem que veio pelo histórico (número fora) não abre a janela", () => {
+    // Conectou há 1 h; o cliente escreveu há 2 h, com o número fora do CRM.
+    expect(recoveredFirstTouch(hoursAgo(2), now, hoursAgo(1))).toBe("template");
+    expect(recoveredFirstTouch(hoursAgo(2), now, null)).toBe("template");
   });
 
   it("troca só o nome provisório", () => {

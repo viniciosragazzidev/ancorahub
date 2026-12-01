@@ -6,9 +6,13 @@
 export const FREE_TEXT_WINDOW_MS = 24 * 60 * 60_000;
 const SAFETY_MARGIN_MS = 15 * 60_000;
 
-/** Mensagem livre (a IA responde a última mensagem do cliente) ou template (janela fechada). */
-export function recoveredFirstTouch(lastIncomingAt: Date | null, now: Date): "free" | "template" {
-  if (!lastIncomingAt) return "template";
+/**
+ * Mensagem livre (a IA responde a última mensagem do cliente) ou template (janela fechada). Só abre a janela da API
+ * a mensagem que chegou com o número conectado ao CRM (`liveSince`, a hora da conexão): o que veio pelo histórico do
+ * aplicativo, de quando o número estava fora, a Meta não conta (1/12/2026, todas recusadas com 131047).
+ */
+export function recoveredFirstTouch(lastIncomingAt: Date | null, now: Date, liveSince: Date | null): "free" | "template" {
+  if (!lastIncomingAt || !liveSince || lastIncomingAt.getTime() < liveSince.getTime()) return "template";
   return now.getTime() - lastIncomingAt.getTime() < FREE_TEXT_WINDOW_MS - SAFETY_MARGIN_MS ? "free" : "template";
 }
 
