@@ -40,12 +40,14 @@ async function assistantSentSince(db: Db, tenantId: string, leadId: string, sinc
  * a IA conduz, o lead fica segurado na fila (como qualquer lead em qualificação) e sai para o corretor no fim.
  * Retorna "failed" quando nada saiu: o lead volta a "ia_disabled" e quem chamou decide a distribuição.
  */
-export async function startRecoveredLeadQualification(input: { tenantId: string; leadId: string; actorUserId: string; now?: Date }): Promise<"free" | "template" | "failed"> {
+export async function startRecoveredLeadQualification(input: { tenantId: string; leadId: string; actorUserId: string; now?: Date }): Promise<"free" | "template" | "failed" | "skipped"> {
   const db = getDatabase();
   const now = input.now ?? new Date();
-  const [lead] = await db.select({ nome: schema.leads.nome, telefone: schema.leads.telefone }).from(schema.leads)
+  const [lead] = await db.select({ nome: schema.leads.nome, telefone: schema.leads.telefone, corretorId: schema.leads.corretorId }).from(schema.leads)
     .where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId))).limit(1);
   if (!lead?.telefone) return "failed";
+  // Já foi distribuído: fica com o corretor (diretor, 1/12/2026).
+  if (lead.corretorId) return "skipped";
 
   const { getOrCreateAiConversation, processInboundAiResponse } = await import("@/features/ai-agent/conversation-state-machine");
   const conversation = await getOrCreateAiConversation({ tenantId: input.tenantId, leadId: input.leadId });
@@ -131,9 +133,7 @@ export async function startRecoveredLeadQualification(input: { tenantId: string;
 /**
  * Os leads que a recuperação criou neste número desde `since` e que o corretor ainda não atendeu: entraram com a IA
  * desligada ("ia_disabled"), ou a IA tentou e nenhuma mensagem dela chegou (texto livre recusado com 131047, que deixa
- * o lead "disqualified" em espera manual), na fila da entrada, com mensagem guardada neste número. Desde 1/12/2026 (pedido
- * do diretor) entram também os que o corretor já aceitou: ficam de fora só os que já foram a cotação ou adiante e os
- * que têm conversa de verdade pelo CRM depois de criados.
+ * o lead "disqualified" em espera manual), na fila da entrada, com mensagem guardada neste número e ainda sem corretor.
  */
 export async function recoveredLeadsAwaitingQualification(tenantId: string, channelId: string, queueId: string, since: Date) {
   const db = getDatabase();
@@ -169,37 +169,22 @@ export async function recoveredLeadsAwaitingQualification(tenantId: string, chan
       inArray(schema.whatsappMessages.providerStatus, ["sent", "delivered", "read"]),
       gte(schema.whatsappMessages.sentAt, since),
     ))).filter((row) => row.leadId && new Date(row.sentAt).getTime() > (createdAtById.get(row.leadId) ?? Infinity)).map((row) => row.leadId)) : new Set<string | null>();
-  const open = (row: (typeof rows)[number]) => ["new", "distributed", "in_contact"].includes(row.status);
+  // Só quem ainda não tem corretor (diretor, 1/12/2026): quem já foi distribuído fica com o corretor.
+  const open = (row: (typeof rows)[number]) => !row.corretorId && ["new", "distributed"].includes(row.status);
   // Desqualificado só entra quando foi a falha de envio (parado em espera manual), nunca uma desqualificação da conversa.
   const candidates = rows.filter((row) => !reached.has(row.id) && (row.qualificationStatus !== "disqualified" || row.distributionStatus === "manual_hold"));
   return { ready: candidates.filter(open), attended: candidates.filter((row) => !open(row)).length + rows.filter((row) => reached.has(row.id)).length };
 }
 
 /**
- * Tira o lead do corretor (mesmo o que aceitou a oferta) e o devolve a "Novo", para a IA qualificar; no fim da IA ele
- * é distribuído de novo. Só para lead em Novo, Distribuído ou Em contato: cotação em diante nunca é mexida.
+ * Devolve à fila um lead sem corretor parado em espera manual (falha de envio), para a IA qualificar; no fim da IA ele
+ * é distribuído. Nunca mexe em lead que já tem corretor.
  */
 export async function releaseForQualification(tenantId: string, leadId: string) {
-  const db = getDatabase();
   const now = new Date();
-  const [before] = await db.select({ corretorId: schema.leads.corretorId }).from(schema.leads)
-    .where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId))).limit(1);
-  const released = await db.update(schema.leads).set({
-    corretorId: null,
-    dutyScheduleId: null,
-    status: "new",
+  await getDatabase().update(schema.leads).set({
     distributionStatus: "queued",
-    assignedAt: null,
-    firstContactAt: null,
-    serviceStartedAt: null,
-    serviceStartedBy: null,
-    stageEnteredAt: now,
     distributionUpdatedAt: now,
     updatedAt: now,
-  }).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId), inArray(schema.leads.status, ["new", "distributed", "in_contact"])))
-    .returning({ id: schema.leads.id });
-  if (released.length && before?.corretorId) {
-    const { signalLeadOwnershipChange } = await import("@/features/lead-distribution/ownership-signal");
-    await signalLeadOwnershipChange({ tenantId, leadId, brokerIds: [before.corretorId] }).catch(() => undefined);
-  }
+  }).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId), isNull(schema.leads.corretorId)));
 }
