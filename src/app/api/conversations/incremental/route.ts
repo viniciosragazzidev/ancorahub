@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canSeeUnlinkedConversations } from "@/features/manager-scope/unit-scope";
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -74,6 +75,10 @@ export async function POST(request: NextRequest) {
       .map((id) => [id, parseSyntheticConversationPhone(id)] as const)).entries()];
     if (requestedSynthetic.some(([, phone]) => !phone)) {
       return withNoStore({ requiresFullRefresh: true, reason: "invalid_synthetic_conversation" }, 409);
+    }
+    // Conversas sem lead só para quem as vê na lista (1/12/2026: o supervisor e o gestor de unidade não veem).
+    if ((requestedSynthetic.length || parsed.data.openConversationId?.startsWith("unassigned-")) && !canSeeUnlinkedConversations(context)) {
+      return withNoStore({ requiresFullRefresh: true, reason: "synthetic_conversation_scope_changed" }, 409);
     }
     const db = getDatabase();
     const message = schema.whatsappMessages;

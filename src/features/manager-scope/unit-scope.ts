@@ -33,5 +33,7 @@ export function managerBranchListScope(context: ScopeContext & { tenantId: strin
  * (28/11). As mensagens da lista dele vêm só dos leads da unidade já carregados.
  */
 export function canSeeUnlinkedConversations(context: ScopeContext) {
+  // Supervisor (1/12/2026): também não. Número sem lead não é da equipe dele (ele via os contatos soltos da empresa).
+  if (context.role === "supervisor" || context.role === "broker") return false;
   return !isOutsideManagerScope(context.role, context.jobTitle);
 }
