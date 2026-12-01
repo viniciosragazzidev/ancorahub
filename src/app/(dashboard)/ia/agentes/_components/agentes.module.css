@@ -82,10 +82,10 @@
 .c-orange { background: var(--cat-orange-soft); color: var(--cat-orange-ink); }
 
 /* ---------------------------------------------------------------- tabelas */
-.tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; font-size: 14px; font-weight: 500; color: var(--fg3); white-space: nowrap; cursor: pointer; }
 .tabOn { color: var(--fg); }
-.tabOn::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 9999px; background: var(--fg); }
+.tabOn::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 9999px; background: var(--fg); }
 .tab .cnt { font-size: 12px; color: var(--fg3); font-weight: 400; }
 .row { display: grid; gap: 16px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); font-size: 14px; min-height: 64px; }
 .th { min-height: 0; padding-top: 10px; padding-bottom: 10px; font-size: 12px; color: var(--fg3); border-top: 0; }
