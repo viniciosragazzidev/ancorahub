@@ -102,6 +102,16 @@ function isShortThanks(text: string) {
   return /^(ok |ta |certo |sim )?(muito )?(obrigad[oa]|grat[oa]|valeu|agradeco)\b/.test(text) && text.split(" ").length <= 6;
 }
 
+/**
+ * "Ok, vou analisar", "vou pensar e te falo", "vou ver com meu marido", "depois te retorno" (01/12/2026): the
+ * customer took the ball and will come back. Short, without a question: nobody owes an answer.
+ */
+const WILL_RETURN = /\b(vou (analisar|pensar|ver|avaliar|conversar|falar|olhar|decidir|verificar|conferir)|estou (analisando|vendo|pensando|avaliando)|to (analisando|vendo|pensando|avaliando)|vou dar uma (olhada|analisada|pensada)|(depois|mais tarde|amanha) (te |lhe )?(falo|retorno|aviso|respondo|chamo)|te (retorno|aviso|falo|chamo) (depois|mais tarde|amanha)|qualquer (coisa|duvida) (te |lhe )?(chamo|falo|aviso|procuro)|assim que (eu )?(ver|analisar|decidir|puder))\b/;
+
+function isWillReturn(text: string, raw: string | null | undefined) {
+  return !(raw ?? "").includes("?") && text.split(" ").length <= 14 && WILL_RETURN.test(text);
+}
+
 /** A person of the company wrote: official number or the broker's WAHA. The AI ("outbound"/assistant) never counts. */
 export function isHumanReply(message: CustomerWaitingMessage) {
   if (message.direction === "outgoing") return true;
@@ -118,7 +128,7 @@ export function needsReply(message: CustomerWaitingMessage, earlierCustomerTexts
   if ((message.body ?? "").trim().toLowerCase() === "[text]") return false;
   const text = normalize(message.body);
   if (!text) return Boolean(message.mediaKind);
-  if (ACKNOWLEDGEMENTS.has(text) || ALREADY_ATTENDED.test(text) || isShortThanks(text)) return false;
+  if (ACKNOWLEDGEMENTS.has(text) || ALREADY_ATTENDED.test(text) || isShortThanks(text) || isWillReturn(text, message.body)) return false;
   return !earlierCustomerTexts.has(text);
 }
 

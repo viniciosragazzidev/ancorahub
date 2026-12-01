@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, sql } from "drizzle-orm";
 
 import { enqueueMetaTemplateMessage, enqueuePostSaleSurveyWahaMessage } from "@/features/communication-channels/outbound-service";
 import { getFeatureFlag, getSystemSetting } from "@/features/system-settings/queries";
@@ -21,6 +21,7 @@ import {
   AUTO_RULE_OPEN_STATUSES,
   AUTO_RULE_PROMISE_DAYS,
   autoRuleConversationSkip,
+  stageAdvancedSince,
   type AutoRuleConversationMessage,
   AUTO_RULE_SKIP_LABELS,
   allocateAutoRuleQuotas,
@@ -204,7 +205,7 @@ export async function selectAutoRuleRecipients(input: {
   if (definition.milestone === "accepted" && milestones.size) {
     const ids = [...milestones.keys()];
     const since = new Date(now.getTime() - AUTO_RULE_PROMISE_DAYS * 86_400_000);
-    const [recentMessages, followUps] = await Promise.all([
+    const [recentMessages, followUps, advances] = await Promise.all([
       db.select({ leadId: schema.whatsappMessages.leadId, direction: schema.whatsappMessages.direction, senderRole: schema.whatsappMessages.senderRole, sentAt: schema.whatsappMessages.sentAt, body: schema.whatsappMessages.body })
         .from(schema.whatsappMessages)
         .where(and(
@@ -218,7 +219,16 @@ export async function selectAutoRuleRecipients(input: {
         .from(schema.leadTasks)
         .where(and(eq(schema.leadTasks.tenantId, tenantId), inArray(schema.leadTasks.leadId, ids), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt)))
         .groupBy(schema.leadTasks.leadId),
+      db.select({ leadId: schema.leadStageHistory.leadId, toStatus: schema.leadStageHistory.toStatus, changedAt: schema.leadStageHistory.changedAt })
+        .from(schema.leadStageHistory)
+        .where(and(eq(schema.leadStageHistory.tenantId, tenantId), inArray(schema.leadStageHistory.leadId, ids), notInArray(schema.leadStageHistory.toStatus, ["new", "distributed", "in_contact"]))),
     ]);
+    const historyByLead = new Map<string, { toStatus: string; changedAt: Date }[]>();
+    for (const row of advances) {
+      const list = historyByLead.get(row.leadId) ?? [];
+      list.push({ toStatus: row.toStatus, changedAt: new Date(row.changedAt) });
+      historyByLead.set(row.leadId, list);
+    }
     const byLead = new Map<string, AutoRuleConversationMessage[]>();
     for (const message of recentMessages) {
       if (!message.leadId || !message.sentAt) continue;
@@ -228,6 +238,12 @@ export async function selectAutoRuleRecipients(input: {
     }
     const followUpByLead = new Map(followUps.map((row) => [row.leadId, row.dueAt ? new Date(row.dueAt) : null]));
     for (const id of ids) {
+      // Avançou de etapa depois de cair para o corretor (mesmo que tenha voltado): não é cliente sem resposta.
+      if (stageAdvancedSince(historyByLead.get(id) ?? [], milestones.get(id) ?? null)) {
+        bump(selection.skipped, "advanced_stage");
+        milestones.delete(id);
+        continue;
+      }
       const reason = autoRuleConversationSkip({ messages: byLead.get(id) ?? [], openFollowUpAt: followUpByLead.get(id) ?? null, now });
       if (!reason) continue;
       bump(selection.skipped, reason);

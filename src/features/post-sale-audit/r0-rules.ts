@@ -26,11 +26,11 @@ export const R0_DEFAULTS = {
 } as const;
 
 /**
- * Etapas em que o lead está com o corretor e o cliente ainda pode estar sem atendimento. Sem Cotação enviada,
- * Negociação, Documentação, Em análise, vendido ou perdido (01/12/2026: a direção pediu que a qualidade não
- * pergunte a quem já está em negociação avançada).
+ * Etapas em que o lead está com o corretor e o cliente ainda pode estar sem atendimento: só a etapa em que caiu para
+ * ele (Distribuído ou Em atendimento). 01/12/2026: a direção pediu que a qualidade só pergunte a quem não avançou em
+ * nada; o histórico de etapas também é conferido (r0-sweep).
  */
-export const R0_ELIGIBLE_STATUSES = ["distributed", "in_contact", "contacted", "awaiting_reply"] as const;
+export const R0_ELIGIBLE_STATUSES = ["distributed", "in_contact"] as const;
 
 export type R0Settings = { enabled: boolean; queueIds: string[] };
 

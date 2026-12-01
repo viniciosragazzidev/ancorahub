@@ -51,10 +51,17 @@ export const AUTO_RULE_LIMITS = {
 export const AUTO_RULE_OPEN_STATUSES = ["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
 
 /**
- * Negociação avançada (01/12/2026, pedido da direção): com cotação, negociação, documentação ou análise o
- * corretor já está com o cliente; a R1 e a R2 não perguntam "o corretor falou com você?".
+ * Lead sem avanço (01/12/2026, pedido da direção): a R1 e a R2 ("o corretor falou com você?") só saem para quem
+ * ainda está na etapa em que caiu para o corretor (Distribuído ou Em atendimento) e não passou por nenhuma etapa à
+ * frente depois disso. Entrei em contato, cotação, negociação, documentação, análise: o corretor já está com ele.
  */
-export const AUTO_RULE_ADVANCED_STATUSES = ["quote_sent", "negotiation", "documentation_pending", "under_analysis"] as const;
+export const AUTO_RULE_NOT_ADVANCED_STATUSES = ["distributed", "in_contact"] as const;
+const INITIAL_STATUSES = new Set(["new", "distributed", "in_contact"]);
+
+/** O lead passou por alguma etapa à frente de Em atendimento desde que caiu para o corretor (mesmo que tenha voltado)? */
+export function stageAdvancedSince(history: readonly { toStatus: string; changedAt: Date }[], since: Date | null) {
+  return history.some((row) => !INITIAL_STATUSES.has(row.toStatus) && (!since || row.changedAt.getTime() >= since.getTime()));
+}
 
 /** Conversa em andamento: cliente e corretor trocaram mensagens nesse intervalo. */
 export const AUTO_RULE_CONVERSATION_DAYS = 7;
@@ -403,7 +410,7 @@ export const AUTO_RULE_SKIP_LABELS: Record<AutoRuleSkipReason, string> = {
   not_lost: "lead não está perdido",
   loss_reason: "motivo de perda sem pergunta (número errado ou pediu para não contatar)",
   r1_answered: "R1 respondida nos últimos 4 dias",
-  advanced_stage: "negociação avançada (cotação, negociação, documentação ou análise)",
+  advanced_stage: "lead avançou de etapa (entrei em contato, cotação, negociação ou depois)",
   conversation_ongoing: `corretor e cliente conversaram nos últimos ${AUTO_RULE_CONVERSATION_DAYS} dias`,
   follow_up_scheduled: "retorno agendado pelo corretor",
   broker_promised_return: "corretor combinou falar com o cliente depois",
@@ -432,7 +439,7 @@ export function decideAutoRuleCandidate(input: {
   if (lead.ownerRole === "director") return skip("director_owner");
   if (milestone === "accepted") {
     if (!(AUTO_RULE_OPEN_STATUSES as readonly string[]).includes(lead.status)) return skip("not_open");
-    if ((AUTO_RULE_ADVANCED_STATUSES as readonly string[]).includes(lead.status)) return skip("advanced_stage");
+    if (!(AUTO_RULE_NOT_ADVANCED_STATUSES as readonly string[]).includes(lead.status)) return skip("advanced_stage");
     if (lead.distributionStatus !== undefined && lead.distributionStatus !== "assigned") return skip("not_accepted");
     if (!lead.brokerId || (lead.assignmentSource && (AUTO_RULE_UNACCEPTED_SOURCES as readonly string[]).includes(lead.assignmentSource))) return skip("not_accepted");
   }
