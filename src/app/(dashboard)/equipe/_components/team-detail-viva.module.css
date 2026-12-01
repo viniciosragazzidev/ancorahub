@@ -41,3 +41,9 @@
 /* Situação com o WhatsApp desconectado embaixo (01/12/2026). */
 .situation { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .whatsappOff { font-size: 12px; white-space: nowrap; }
+
+/* Leads em aberto com temperatura e atalho para a lista filtrada (01/12/2026). */
+.openCell { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.numLink { color: inherit; text-decoration: none; border-radius: 9999px; padding: 0 4px; }
+.numLink:hover { text-decoration: underline; }
+.temp { font-size: 12px; color: var(--text-muted, #666674); white-space: nowrap; }

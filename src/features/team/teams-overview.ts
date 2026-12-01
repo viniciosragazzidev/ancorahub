@@ -114,6 +114,8 @@ export type TeamBroker = {
   id: string; name: string; email: string; availability: string; companyOpen: number; listOpen: number;
   /** WhatsApp no CRM (01/12/2026): conectado ou desde quando caiu (última mudança da conexão); null se nunca conectou. */
   whatsapp?: { connected: boolean; since: string | null };
+  /** Temperatura dos leads da empresa em aberto com o corretor (01/12/2026). */
+  temperature?: { hot: number; warm: number; cold: number };
 };
 export type TeamLeadRow = { id: string; name: string; phone: string; status: string; brokerName: string | null; date: string; replied: boolean };
 export type TeamDetail = {
@@ -170,6 +172,9 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
       brokerId: schema.leads.corretorId,
       company: sql<number>`count(*) filter (where ${notTeamList})`,
       list: sql<number>`count(*) filter (where ${schema.leads.sourceChannel} = ${TEAM_LIST_SOURCE})`,
+      hot: sql<number>`count(*) filter (where ${notTeamList} and ${schema.leads.qualificationStatus} = 'hot')`,
+      warm: sql<number>`count(*) filter (where ${notTeamList} and ${schema.leads.qualificationStatus} = 'warm')`,
+      cold: sql<number>`count(*) filter (where ${notTeamList} and ${schema.leads.qualificationStatus} = 'cold')`,
     }).from(schema.leads)
       .where(and(eq(schema.leads.tenantId, context.tenantId), inArray(schema.leads.corretorId, brokerIds), inArray(schema.leads.status, [...OPEN_STATUSES]), alive))
       .groupBy(schema.leads.corretorId) : Promise.resolve([]),
@@ -217,6 +222,7 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
       companyOpen: Number(counts.get(member.id)?.company ?? 0),
       listOpen: Number(counts.get(member.id)?.list ?? 0),
       whatsapp: whatsappOf(member.id),
+      temperature: { hot: Number(counts.get(member.id)?.hot ?? 0), warm: Number(counts.get(member.id)?.warm ?? 0), cold: Number(counts.get(member.id)?.cold ?? 0) },
     })),
     companyLeads: companyLeads.map((lead) => ({ ...lead, date: iso(lead.date), replied: false })),
     listLeads: listLeads.map((lead) => ({ ...lead, date: iso(lead.date), replied: Boolean(lead.replied) })),
