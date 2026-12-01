@@ -20,6 +20,7 @@ import { formatLeadPhone } from "@/features/leads/format-lead-phone";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
 import { teamAvatarHue } from "@/features/supervisor-workspace/my-team-page";
 import type { TeamBroker, TeamDetail, TeamLeadRow } from "@/features/team/teams-overview";
+import { MemberEditButton, type EditableMember } from "@/features/supervisor-scope/team-member-drawers";
 import { cn } from "@/lib/utils";
 
 import v from "./team-detail-viva.module.css";
@@ -56,7 +57,7 @@ function usePaged<T>(rows: readonly T[]) {
  * `own` (1/12/2026): a equipe vista pelo próprio supervisor (Minha equipe, versão completa). As abas ficam em
  * /equipe/minha e, no lugar do voltar para Equipes, entra a ação dele (Editar equipe).
  */
-export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean; own?: { actions: ReactNode } | null }) {
+export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean; own?: { actions: ReactNode; members?: EditableMember[] } | null }) {
   const base = own ? "/equipe/minha" : `/equipe/equipes/${encodeURIComponent(detail.supervisor.id)}`;
   const available = detail.brokers.filter((broker) => broker.availability === "available").length;
   const [brokerFilter, setBrokerFilter] = useState("");
@@ -106,7 +107,7 @@ export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { de
             ]}
           />
         </div>
-        {tab === "corretores" ? <BrokersTable brokers={detail.brokers} teamName={detail.team.name} canViewProfile={canViewProfile} onSeeLeads={(name) => setBrokerFilter(name)} leadsHref={`${base}?aba=empresa`} /> : null}
+        {tab === "corretores" ? <BrokersTable brokers={detail.brokers} teamName={detail.team.name} canViewProfile={canViewProfile} editable={own?.members ?? null} onSeeLeads={(name) => setBrokerFilter(name)} leadsHref={`${base}?aba=empresa`} /> : null}
         {tab === "empresa" ? <LeadsTable key="empresa" rows={detail.companyLeads} kind="empresa" total={detail.totals.company} initialQuery={brokerFilter} /> : null}
         {tab === "lista" ? <LeadsTable key="lista" rows={detail.listLeads} kind="lista" total={detail.totals.list} initialQuery="" /> : null}
       </section>
@@ -114,7 +115,7 @@ export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { de
   );
 }
 
-function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref }: { brokers: TeamBroker[]; teamName: string; canViewProfile: boolean; onSeeLeads: (name: string) => void; leadsHref: string }) {
+function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref, editable = null }: { brokers: TeamBroker[]; teamName: string; canViewProfile: boolean; onSeeLeads: (name: string) => void; leadsHref: string; editable?: EditableMember[] | null }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -178,8 +179,12 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
         description={opened?.email || undefined}
         lead={opened ? <span className={v.sheetAv} aria-hidden="true">{initialsOf(opened.name)}</span> : undefined}
         badges={opened ? <><Availability value={opened.availability} /><span className={cm.badge}>{teamName}</span></> : null}
-        footer={opened && canViewProfile ? (
-          <Link href={`/equipe/${encodeURIComponent(opened.id)}`} className={cn(cm.pill, cm.primary)} style={{ flex: 1 }}>Abrir perfil</Link>
+        footer={opened && (canViewProfile || editable) ? (
+          <>
+            {/* Supervisor na versão completa (1/12/2026): edita os dados do corretor da equipe aqui mesmo. */}
+            {editable?.find((member) => member.id === opened.id) ? <MemberEditButton member={editable.find((member) => member.id === opened.id)!} className={cn(cm.pill, cm.quiet)} /> : null}
+            {canViewProfile ? <Link href={`/equipe/${encodeURIComponent(opened.id)}`} className={cn(cm.pill, cm.primary)} style={{ flex: 1 }}>Abrir perfil</Link> : null}
+          </>
         ) : undefined}
       >
         {opened ? (

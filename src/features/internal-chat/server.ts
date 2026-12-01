@@ -35,6 +35,8 @@ function isInternalChatCandidate(role: TenantRole, jobTitle: string) {
 
 async function canAccessInternalChatMember(input: { tenantId: string; role: TenantRole; jobTitle: string; customRoleId: string | null }) {
   if (!isInternalChatCandidate(input.role, input.jobTitle)) return false;
+  // Supervisor (1/12/2026, pedido do diretor): o Chat interno vale para todo supervisor, com ou sem cargo.
+  if (input.role === "supervisor") return true;
   return (await getEffectiveAccess(input)).capabilities.has("acessar_chat_interno");
 }
 

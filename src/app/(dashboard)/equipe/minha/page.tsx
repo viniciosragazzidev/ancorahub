@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { isSupervisorManagementShell, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { TeamEditDrawer } from "@/features/supervisor-scope/team-edit-drawer";
+import { NewMemberButton } from "@/features/supervisor-scope/team-member-drawers";
 import { MyTeamPage } from "@/features/supervisor-workspace/my-team-page";
 import { getSupervisorTeamPageData } from "@/features/supervisor-workspace/my-team-queries";
 import { isTeamMemberProfileEnabled } from "@/features/team/member-profile";
@@ -30,7 +31,10 @@ export default async function MySupervisorTeamRoute({ searchParams }: { searchPa
     ]);
     if (!detail || !data) return <Unavailable />;
     const tab = TABS.find((value) => value === aba) ?? "corretores";
-    return <TeamDetailViva detail={detail} tab={tab} canViewProfile={canViewProfile} own={{ actions: <TeamEditDrawer data={data} /> }} />;
+    return <TeamDetailViva detail={detail} tab={tab} canViewProfile={canViewProfile} own={{
+      actions: <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><NewMemberButton branchId={data.branchId} /><TeamEditDrawer data={data} /></div>,
+      members: data.members.map((member) => ({ id: member.id, name: member.name, email: member.email, phone: member.phone, cpf: member.cpf, brokerCode: member.brokerCode })),
+    }} />;
   }
 
   // Versão simples (app): como antes.

@@ -41,7 +41,7 @@ export const SUPERVISOR_ALLOWED_ROUTES: readonly RegExp[] = [
   // Perfil de um corretor da equipe (a página nega quem é de fora).
   new RegExp(`^/equipe/(?!cargos$|convidar$|dashboard$|recuperacoes$|pos-venda$|plantoes$|minha$|listas$|plantao$|controle$|observacoes$|desempenho$|transferencia$|repassar$)${ID}$`),
   new RegExp(`^/plantoes/corretor/${ID}$`),
-  /^\/integrations\/whatsapp$/,
+  // WhatsApp da equipe saiu (1/12/2026): a tela mostra os números oficiais da empresa, que são da direção.
   /^\/relacionamento$/,
   /^\/vendas$/,
   /^\/vendas\/dashboard$/,
@@ -85,6 +85,10 @@ export const SUPERVISOR_SETTINGS_TABS = ["conta", "seguranca"] as const;
  */
 const SUPERVISOR_OWN_TEAM_PATH = /^\/equipe\/(?:minha|minha\/configurar|listas|plantao|controle|observacoes|desempenho|transferencia|repassar)$/;
 
+/** Chat interno: liberado para todo supervisor (1/12/2026), com ou sem cargo. */
+const SUPERVISOR_CHAT_PATH = /^\/chat-interno(?:\/.*)?$/;
+
 export function isSupervisorOwnTeamPath(pathname: string): boolean {
-  return SUPERVISOR_OWN_TEAM_PATH.test(pathOnly(pathname));
+  const path = pathOnly(pathname);
+  return SUPERVISOR_OWN_TEAM_PATH.test(path) || SUPERVISOR_CHAT_PATH.test(path);
 }

@@ -185,7 +185,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "plantoes-unidade", label: "Plantões da unidade", description: "Plantões dos corretores da sua unidade", href: "/equipe/plantoes", permission: "convidar_corretor", roles: ["manager"], paths: ["/plantoes/corretor"] },
       // Menu por assunto (30/11/2026): cargos, recuperações de acesso e o WhatsApp de cada pessoa saem de Configurações.
       // O corretor continua achando o próprio WhatsApp em Configurações (mesma página, mesma permissão): Equipe não é área dele.
-      { id: "whatsapp", label: "WhatsApp da equipe", description: "Números de WhatsApp conectados, de cada pessoa da equipe", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais", roles: ["director", "manager", "supervisor"] },
+      { id: "whatsapp", label: "WhatsApp da equipe", description: "Números de WhatsApp conectados, de cada pessoa da equipe", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais", roles: ["director", "manager"] },
       { id: "cargos", label: "Cargos", description: "Cargos e o que cada um pode ver e fazer", href: "/equipe/cargos", permission: "convidar_corretor", roles: ["director"], noCargo: true },
       { id: "recuperacoes", label: "Recuperações de acesso", description: "Pedidos de recuperação de acesso", href: "/equipe/recuperacoes", permission: "convidar_corretor", roles: ["director"], noCargo: true },
       { id: "relacionamento", label: "Relacionamento", description: "Acompanhamento e conversas com o time", href: "/relacionamento", permission: "convidar_corretor", requires: "relationshipCenter" },
