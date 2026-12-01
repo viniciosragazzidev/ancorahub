@@ -325,7 +325,8 @@ async function LeadsPageContent({
   const filters = simpleFilters ? { ...rawFilters, branch: undefined, origem: undefined, tag: undefined, eligibleCampaigns: undefined } : rawFilters;
   const db = getDatabase();
   const canViewUnassigned = context.role === "director";
-  const allowedViews = new Set(["list", "kanban", "esperando", "esfriando", "qualificacoes", "radar", "perdidos", "sem-atribuicao"]);
+  // Gestor e supervisor (01/12/2026): sem a visão Qualificação IA (?view=qualificacoes cai em Todos os leads).
+  const allowedViews = new Set(["list", "kanban", "esperando", "esfriando", ...(simpleFilters ? [] : ["qualificacoes"]), "radar", "perdidos", "sem-atribuicao"]);
   const requestedView = filters.view && allowedViews.has(filters.view) ? filters.view : undefined;
   const initialView = requestedView === "sem-atribuicao" && !canViewUnassigned ? "list" : requestedView;
 

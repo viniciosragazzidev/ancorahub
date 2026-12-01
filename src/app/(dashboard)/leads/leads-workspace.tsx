@@ -494,6 +494,7 @@ export function LeadsWorkspace({
       .filter((lead) => !coolingChanges.removed.includes(lead.id))
       .map((lead) => coolingChanges.nudged[lead.id] ? { ...lead, nextOpenTaskDueAt: coolingChanges.nudged[lead.id] } : lead)
     : null, [coolingLeads, coolingChanges]);
+  const hideAiQualification = contextRole === "manager" || contextRole === "supervisor";
   const coolingActor = contextUserId ? { role: contextRole, userId: contextUserId } : undefined;
   // Esperando resposta: Assumir e Redistribuir tiram o lead da lista na hora; a página atualiza depois.
   const [waitingTarget, setWaitingTarget] = useState<{ lead: LeadWorkspaceItem; action: CoolingActionId; idleMs: number | null } | null>(null);
@@ -707,7 +708,7 @@ export function LeadsWorkspace({
         <span className="hidden sm:inline">Kanban do Funil</span>
         <span className="sm:hidden">Kanban</span>
       </TabsTrigger>
-      <TabsTrigger value="qualificacoes" className="text-xs gap-1.5">
+      {hideAiQualification ? null : <TabsTrigger value="qualificacoes" className="text-xs gap-1.5">
         <Target className="size-4 text-primary" />
         <span className="hidden sm:inline">Qualificação IA</span>
         <span className="sm:hidden">Qualificação</span>
@@ -716,7 +717,7 @@ export function LeadsWorkspace({
             {qualifyingLeads.length}
           </Badge>
         ) : null}
-      </TabsTrigger>
+      </TabsTrigger>}
       <TabsTrigger value="radar" className="text-xs gap-1.5">
         <Sparkle className="size-4 text-primary" />
         <span className="hidden sm:inline">Radar de Negociações (IA)</span>
@@ -754,7 +755,8 @@ export function LeadsWorkspace({
     { value: "kanban", label: "Kanban" },
     { value: "esperando", label: "Esperando resposta", count: waitingList?.length },
     { value: "esfriando", label: "Esfriando", count: coolingLeads?.length },
-    { value: "qualificacoes", label: "Qualificação IA", count: qualifyingLeads.length },
+    // Gestor e supervisor (01/12/2026): sem a visão Qualificação IA.
+    ...(hideAiQualification ? [] : [{ value: "qualificacoes", label: "Qualificação IA", count: qualifyingLeads.length }]),
     { value: "radar", label: "Radar IA" },
     { value: "perdidos", label: "Perdidos", count: lostCount },
     ...(showUnassignedFilter ? [{ value: "sem-atribuicao", label: "Sem atribuição", count: unassignedCount }] : []),
