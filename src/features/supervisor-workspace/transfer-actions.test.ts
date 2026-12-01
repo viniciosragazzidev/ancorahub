@@ -6,7 +6,11 @@ const mockPublish = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({ rows: [] as unknown[][], inserts: [] as Array<{ table: unknown; values: unknown }>, db: null as unknown }));
 
 vi.mock("@/shared/auth/tenant-context", () => ({ getRequiredTenantContext: mockContext }));
-vi.mock("@/features/broker-workspace/lite-audience", () => ({ getLiteAudience: mockAudience }));
+vi.mock("@/features/broker-workspace/lite-audience", () => ({
+  getLiteAudience: mockAudience,
+  // Supervisor (1/12/2026): as telas próprias valem no Lite e na versão completa; aqui segue o público simulado.
+  isSupervisorWorkspace: async (context: { role: string; supervisorTeamScope?: boolean }) => context.role === "supervisor" && Boolean(context.supervisorTeamScope) && (await mockAudience(context)) === "supervisor",
+}));
 vi.mock("@/features/notifications/send-push-helper", () => ({ publishNotification: mockPublish }));
 vi.mock("@/shared/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared/db")>();

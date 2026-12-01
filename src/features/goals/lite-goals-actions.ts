@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { isTeamManagementEnabled } from "@/features/team-management-ui/flag";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
@@ -64,7 +64,7 @@ export async function saveLiteGoalAction(input: unknown): Promise<SaveLiteGoalRe
   const context = await getRequiredTenantContext();
   if (!(await isTeamManagementEnabled())) return fail("A gestão de equipes está desligada.");
   const audience = await getLiteAudience(context);
-  if (audience !== "supervisor" && audience !== "manager") return fail("Metas de equipe estão disponíveis só no Lite de gestão.");
+  if (audience !== "manager" && !(context.role === "supervisor" && (await isSupervisorWorkspace(context)))) return fail("Metas de equipe estão disponíveis só no Lite de gestão.");
   const bounds = periodBounds(parsed.data.period);
   if (!bounds) return fail("Período inválido.");
 

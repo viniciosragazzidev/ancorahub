@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { SUPERVISOR_NOTE_KINDS, type SupervisorNote, type SupervisorNoteKind } from "./notes-types";
 
 // user.id is text (not always a UUID): same rule as the rest of the team actions.
@@ -32,7 +32,7 @@ function followUpDayToDate(day: string | undefined) {
 
 async function canReadBrokerNotes(context: TenantAccessContext, brokerId: string, mode: "read" | "create") {
   if (context.role === "supervisor" && !context.supervisorTeamScope) return false;
-  if (context.role === "supervisor" && mode === "read" && (await getLiteAudience(context)) !== "supervisor") return false;
+  if (context.role === "supervisor" && mode === "read" && !(await isSupervisorWorkspace(context))) return false;
   if (context.role !== "director" && context.role !== "manager" && context.role !== "supervisor") return false;
   if (context.role === "manager" && !context.branchId) return false;
   if (context.role === "supervisor" && (!context.branchId || (mode === "create" && !context.supervisorTeamScope))) return false;
@@ -65,7 +65,7 @@ export async function addSupervisorNoteAction(input: unknown): Promise<AddSuperv
 
   const context = await getRequiredTenantContext();
   const audience = await getLiteAudience(context);
-  const canCreateAsSupervisor = context.role === "supervisor" && context.supervisorTeamScope && audience === "supervisor";
+  const canCreateAsSupervisor = context.role === "supervisor" && context.supervisorTeamScope && (await isSupervisorWorkspace(context));
   const canCreateAsManager = context.role === "manager" && audience === "manager";
   if (!canCreateAsSupervisor && !canCreateAsManager) {
     return { ok: false, message: "O feedback não está disponível agora." };

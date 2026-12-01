@@ -359,6 +359,13 @@ export const FEATURE_FLAGS = {
     description: "Permite ao corretor trocar a própria unidade em Configurações, entre unidades ativas da mesma empresa, com auditoria e aviso à gestão (DEC-171).",
   },
 
+  SUPERVISOR_MANAGEMENT_SHELL: {
+    key: "feature_supervisor_management_shell_enabled",
+    scope: "global",
+    defaultValue: "true",
+    allowedValues: ["true", "false"] as const,
+    description: "Versão completa do supervisor (1/12/2026): o mesmo visual de gestão do diretor e do gestor, limitado à equipe dele, no modo normal; a versão simples (Lite) continua e ele alterna por um botão. Liga também o escopo da equipe. Desligado, o modo normal volta ao visual antigo.",
+  },
   SUPERVISOR_TEAM_SCOPE: {
     key: "feature_supervisor_team_scope_enabled",
     scope: "global",

@@ -2,12 +2,12 @@ import { redirect } from "next/navigation";
 
 import { getBrokerTransferCandidatesAction } from "@/features/supervisor-workspace/transfer-actions";
 import { TransferRequestForm } from "@/features/supervisor-workspace/transfer-request-form";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
 export default async function SupervisorTransferPage() {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || (await getLiteAudience(context)) !== "supervisor") redirect("/access-denied");
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !(await isSupervisorWorkspace(context))) redirect("/access-denied");
   const candidates = await getBrokerTransferCandidatesAction();
 
   return (

@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { publishTeamInvalidation } from "@/features/notifications/realtime-sync";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { assertBrokerRegistrationAvailable, brokerRegistrationInput } from "@/features/team/broker-registration";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
@@ -20,7 +20,7 @@ const pendingEditInput = brokerRegistrationInput.extend({
 
 async function getSupervisorContext() {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") return null;
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) return null;
   return context;
 }
 

@@ -93,7 +93,7 @@ function DutyRow({ duty }: { duty: Duty }) {
   );
 }
 
-export function OperationView({ data, canOpenConversations = true, period = "today", current = true, now = new Date(), dutyWhatsApp = null }: {
+export function OperationView({ data, canOpenConversations = true, period = "today", current = true, now = new Date(), dutyWhatsApp = null, showQueues = true }: {
   data: EssentialDashboard;
   canOpenConversations?: boolean;
   /** Período do topo: muda a comparação ("sobre ontem", "a semana anterior"). */
@@ -103,6 +103,8 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
   now?: Date;
   /** Card "WhatsApp do plantão de hoje" (30/11/2026), logo abaixo dos números. */
   dutyWhatsApp?: WhatsAppDoPlantao | null;
+  /** Supervisor (1/12/2026): sem "Leads por fila". */
+  showQueues?: boolean;
 }) {
   const { totals, rows } = data.queues;
   const { whatsapp, duties } = data;
@@ -283,7 +285,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
       <div className={styles.mobileOnly}>
         {dutiesSection("m-plantoes", "260ms")}
 
-        <section className={`${styles.card} ${styles.section} ${styles.in}`} aria-labelledby="m-filas" style={{ animationDelay: "300ms" }}>
+        {showQueues ? <section className={`${styles.card} ${styles.section} ${styles.in}`} aria-labelledby="m-filas" style={{ animationDelay: "300ms" }}>
           <div className={styles.vivoHead} style={{ marginBottom: 4 }}>
             <IconTile tone="orange"><Layers /></IconTile>
             <h2 id="m-filas">Leads por fila</h2>
@@ -303,7 +305,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
             ))}
             {rows.length === 0 ? <li><span className={styles.note}>Nenhum lead entrou no período.</span></li> : null}
           </ul>
-        </section>
+        </section> : null}
 
         {whatsappSection("m-whats", "340ms", true)}
       </div>
@@ -313,7 +315,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
         {whatsappSection("whats", "260ms", false)}
       </div>
 
-      <section className={`${styles.card} ${styles.tableCard} ${styles.in} ${styles.desktopOnly}`} aria-labelledby="filas" style={{ animationDelay: "300ms" }}>
+      {showQueues ? <section className={`${styles.card} ${styles.tableCard} ${styles.in} ${styles.desktopOnly}`} aria-labelledby="filas" style={{ animationDelay: "300ms" }}>
         <div className={styles.vivoHead}>
           <IconTile tone="orange"><Layers /></IconTile>
           <h2 id="filas">Leads por fila</h2>
@@ -354,7 +356,7 @@ export function OperationView({ data, canOpenConversations = true, period = "tod
             </div>
           </div>
         </div>
-      </section>
+      </section> : null}
 
       <section className={`${styles.card} ${styles.section} ${styles.in} ${styles.desktopOnly}`} aria-labelledby="horas" style={{ animationDelay: "340ms" }}>
         <div className={styles.vivoHead}>

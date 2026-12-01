@@ -29,7 +29,8 @@ describe("resolveDirectorRoute", () => {
   it("distingue rotas de detalhe das rotas secundárias da equipe", () => {
     // Cargos é aba de Configurações: troca pela barra de abas, sem voltar.
     expect(resolveDirectorRoute("/equipe/cargos")).toEqual({ title: "Cargos", parentHref: null });
-    expect(resolveDirectorRoute("/equipe/plantao")).toEqual({ title: "Plantão da equipe", parentHref: "/equipe" });
+    // 1/12/2026: Plantão da equipe virou aba do supervisor na área Equipe: troca pela barra de abas, sem voltar.
+    expect(resolveDirectorRoute("/equipe/plantao")).toEqual({ title: "Plantão da equipe", parentHref: null });
     expect(resolveDirectorRoute("/equipe/corretor-8")).toEqual({ title: "Perfil do corretor", parentHref: "/equipe" });
     expect(resolveDirectorRoute("/leads/distribuicao/plantao/agenda-2")).toEqual({ title: "Plantão", parentHref: "/distribuicao?view=plantao" });
     expect(resolveDirectorRoute("/plantoes/corretor/corretor-8")).toEqual({ title: "Plantão do corretor", parentHref: "/plantoes" });

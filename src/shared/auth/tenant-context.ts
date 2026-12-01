@@ -183,7 +183,9 @@ async function resolveRequiredTenantContext(): Promise<TenantContext> {
       customRoleScope: membership.customRoleScope,
       branchId: membership.branchId,
       ...(membership.role === "supervisor"
-        ? { supervisorTeamScope: (await getFeatureFlag(FEATURE_FLAGS.SUPERVISOR_TEAM_SCOPE).catch(() => "false")) === "true" }
+        // Supervisor no visual de gestão (1/12/2026): só a equipe dele, sempre. A chave antiga continua valendo sozinha.
+        ? { supervisorTeamScope: (await getFeatureFlag(FEATURE_FLAGS.SUPERVISOR_TEAM_SCOPE).catch(() => "false")) === "true"
+          || (await getFeatureFlag(FEATURE_FLAGS.SUPERVISOR_MANAGEMENT_SHELL).catch(() => "true")) !== "false" }
         : {}),
       ...(viewAs ? { viewAs } : {}),
     };

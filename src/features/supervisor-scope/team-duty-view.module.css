@@ -1,0 +1,35 @@
+/* Plantão da equipe (1/12/2026), cópia 1:1 do artboard PlantaoEquipe do artifact "Equipe do supervisor viva". */
+.page { min-height: 100%; background: var(--surface); color: var(--foreground); letter-spacing: -0.01em; }
+.inner { max-width: 1440px; margin: 0 auto; box-sizing: border-box; padding: 32px 56px; display: flex; flex-direction: column; gap: 20px; }
+.title { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
+.lead { margin: 8px 0 0; font-size: 14px; color: var(--text-muted); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-surface); }
+.stat { padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; }
+.stat + .stat { border-left: 1px solid var(--border); }
+.statLabel { font-size: 13px; color: var(--text-secondary); }
+.statValue { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.statHint { font-size: 12px; color: var(--text-muted); }
+.card { border: 1px solid var(--border); border-radius: var(--radius-surface); overflow: hidden; }
+.scroll { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: minmax(260px, 1.5fr) minmax(220px, 1.3fr) 160px 160px 160px 40px; gap: 16px; align-items: center; min-width: 1060px; }
+.th { padding: 12px 20px; font-size: 12px; color: var(--text-muted); }
+.row { min-height: 60px; padding: 0 20px; border-top: 1px solid var(--border); font-size: 14px; color: var(--foreground); text-decoration: none; }
+.row:hover { background: var(--surface-muted); }
+.r { text-align: right; font-variant-numeric: tabular-nums; }
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.avatar { width: 32px; height: 32px; flex: none; border-radius: var(--radius-control); background: var(--surface-muted); color: var(--text-secondary); display: grid; place-items: center; font-size: 12px; font-weight: 500; }
+.name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shift { color: var(--text-secondary); }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: var(--radius-control); font-size: 12px; font-weight: 500; }
+.pill i { width: 6px; height: 6px; border-radius: var(--radius-control); background: currentColor; }
+.on { background: var(--chat-action-soft); color: var(--chat-action-text); }
+.paused { background: color-mix(in oklch, var(--warning) 16%, transparent); color: color-mix(in oklch, var(--warning) 70%, var(--foreground)); }
+.chev { color: var(--text-muted); display: grid; place-items: center; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); flex-wrap: wrap; }
+.empty { padding: 24px 20px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-muted); }
+@media (max-width: 760px) {
+  .inner { padding: 20px 16px; }
+  .title { font-size: 22px; }
+  .stats { grid-template-columns: minmax(0, 1fr); }
+  .stat + .stat { border-left: 0; border-top: 1px solid var(--border); }
+}

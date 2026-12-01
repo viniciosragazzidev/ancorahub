@@ -122,7 +122,9 @@ export type TeamDetail = {
 };
 
 export async function getTeamDetail(context: TenantContext, supervisorId: string): Promise<TeamDetail | null> {
-  if (!canSeeTeams(context)) return null;
+  // Supervisor (1/12/2026): vê a própria equipe na versão completa (Minha equipe), nunca a de outro.
+  const ownTeam = context.role === "supervisor" && Boolean(context.supervisorTeamScope) && supervisorId === context.userId;
+  if (!canSeeTeams(context) && !ownTeam) return null;
   const db = getDatabase();
   const [supervisor] = await db.select({
     id: schema.tenantMemberships.userId,

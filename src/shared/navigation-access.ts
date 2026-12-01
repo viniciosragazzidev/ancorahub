@@ -2,6 +2,7 @@ import type { PermissionKey } from "@/shared/auth/permissions";
 import type { TenantRole } from "@/shared/db/schema";
 import { routePermissionForPath } from "@/features/custom-roles/routes";
 import { isManagerRouteAllowed, isOutsideManagerScope } from "@/features/manager-scope/manager-routes";
+import { isSupervisorRouteAllowed } from "@/features/supervisor-scope/supervisor-routes";
 
 export type NavigationAccessItem = {
   url: string;
@@ -41,6 +42,8 @@ export function canShowNavigationItem(item: NavigationAccessItem, user: Navigati
   if (roleKey === "broker" && brokerHiddenPaths.some((path) => matchesHiddenPath(pathname, path))) return false;
   // Gestor na versão antiga (10/11): o menu mostra só as rotas que o servidor libera para ele.
   if (isOutsideManagerScope(roleKey, user.jobTitle) && !isManagerRouteAllowed(pathname)) return false;
+  // Supervisor (1/12/2026): o menu mostra só as rotas da equipe dele que o servidor libera.
+  if (roleKey === "supervisor" && !isSupervisorRouteAllowed(pathname)) return false;
 
   const permissions = user.permissions ?? [];
   const routePermission = routePermissionForPath(pathname);

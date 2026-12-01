@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase } from "@/shared/db";
 
@@ -17,7 +17,7 @@ export async function addBrokerToMyTeamAction(rawBrokerId: string): Promise<{ ok
   if (!brokerId.success) return { ok: false, message: "Escolha um corretor válido." };
   try {
     const context = await getRequiredTenantContext();
-    if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") {
+    if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) {
       return { ok: false, message: "Só o supervisor da unidade pode adicionar corretores." };
     }
     const result = await getDatabase().transaction((tx) => addBrokerToSupervisorTeam(tx, {

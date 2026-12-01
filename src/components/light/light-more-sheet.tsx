@@ -14,6 +14,8 @@ import type { LightAvailability } from "@/components/light-top-nav";
 import { signOutAndGoToLogin } from "@/shared/auth/sign-out";
 import { ViewAsButton, type ViewAsState } from "@/features/super-admin/components/view-as";
 
+import { SupervisorVersionSwitch } from "@/features/supervisor-scope/supervisor-version-switch";
+
 import { getLightMoreDestinations } from "./light-routes";
 
 /**
@@ -112,6 +114,13 @@ export function LightMoreSheet({
           </ul>
           </section>)}
         </nav>
+
+        {/* Supervisor (1/12/2026): a versão completa, no visual de gestão e só com a equipe dele. */}
+        {isSupervisor ? <SupervisorVersionSwitch
+          target="full"
+          onDone={() => onOpenChange(false)}
+          className="flex min-h-14 items-center justify-between gap-3 rounded-3xl bg-(--surface-muted) px-4 text-left text-sm font-medium text-(--foreground) active:bg-(--surface)"
+        /> : null}
 
         {/* The tour of the audience (broker or supervisor steps) runs on the Início. */}
         {isManager ? null : <button

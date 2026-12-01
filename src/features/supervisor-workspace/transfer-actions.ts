@@ -5,7 +5,7 @@ import { and, asc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
@@ -41,7 +41,7 @@ async function canManageBranch(context: Awaited<ReturnType<typeof getRequiredTen
 
 export async function getBrokerTransferCandidatesAction(): Promise<TransferCandidate[]> {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") return [];
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) return [];
   const currentSupervisor = alias(schema.user, "current_transfer_supervisor");
   const currentSupervisorMembership = alias(schema.tenantMemberships, "current_transfer_supervisor_membership");
   return getDatabase().select({
@@ -111,7 +111,7 @@ export async function requestBrokerTransferAction(input: unknown): Promise<Trans
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "Informe um motivo de até 1.000 caracteres." };
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") {
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) {
     return { ok: false, reason: "Ação disponível apenas para supervisores da unidade." };
   }
   const [actor] = await getDatabase().select({ userId: schema.tenantMemberships.userId })

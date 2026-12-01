@@ -107,6 +107,14 @@ export async function setExperienceModeAction(newMode: ExperienceMode): Promise<
       return { success: false, mode: "NORMAL", error: "O gestor usa a versão completa do sistema." };
     }
 
+    // Supervisor (1/12/2026): a versão simples é o Lite do supervisor; sem ele ligado, fica na versão completa.
+    if (context.role === "supervisor" && mode === "LIGHT") {
+      const { isSupervisorLiteAvailable } = await import("./lite-audience");
+      if (!(await isSupervisorLiteAvailable(context))) {
+        return { success: false, mode: "NORMAL", error: "A versão simples do supervisor não está ligada na sua empresa." };
+      }
+    }
+
     try {
       const db = getDatabase();
       await db

@@ -12,7 +12,11 @@ const mockCalc = vi.hoisted(() => vi.fn());
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/shared/auth/tenant-context", () => ({ getRequiredTenantContext: mockContext }));
-vi.mock("@/features/broker-workspace/lite-audience", () => ({ getLiteAudience: mockAudience }));
+vi.mock("@/features/broker-workspace/lite-audience", () => ({
+  getLiteAudience: mockAudience,
+  // Supervisor (1/12/2026): as telas próprias valem no Lite e na versão completa; aqui segue o público simulado.
+  isSupervisorWorkspace: async (context: { role: string; supervisorTeamScope?: boolean }) => context.role === "supervisor" && Boolean(context.supervisorTeamScope) && (await mockAudience(context)) === "supervisor",
+}));
 vi.mock("@/features/team-management-ui/flag", () => ({ isTeamManagementEnabled: mockFlag }));
 vi.mock("./goals-service", () => ({ calculateGoalProgress: mockCalc }));
 vi.mock("@/shared/db", async (importOriginal) => {

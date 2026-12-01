@@ -15,7 +15,7 @@ vi.mock("@/shared/observability/request-timing", () => ({
   withRequestTiming: async (_route: string, work: () => Promise<unknown>) => ({ result: await work() }),
 }));
 vi.mock("@/features/broker-workspace/experience-mode", () => ({ getExperienceMode: async () => "NORMAL" }));
-vi.mock("@/features/broker-workspace/lite-audience", () => ({ getLiteAudience: async () => null }));
+vi.mock("@/features/broker-workspace/lite-audience", () => ({ getLiteAudience: async () => null, isSupervisorWorkspace: async () => false, isSupervisorManagementShell: async () => false }));
 vi.mock("@/features/reports/metrics/lead-quality-service", () => ({ canAccessLeadQualityCenter: async () => true }));
 vi.mock("@/features/reports/metrics/lead-quality-period", () => ({ parseLeadQualityPeriod: () => 30, leadQualityWindow: () => ({ since: new Date(), until: null }), isLeadQualityRange: () => false, rangeDays: () => null }));
 const queueA = "fila-a";

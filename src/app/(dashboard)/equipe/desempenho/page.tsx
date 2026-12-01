@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { teamInternal, teamLeaderboard } from "@/features/engagement/leaderboard-queries";
 import { TeamStandings } from "@/features/journey/components/team-standings";
 import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/queries";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 /** Supervisor Lite: the team's board and, with the team ranking on, the board between teams of the unit. */
 export default async function TeamPerformancePage() {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || (await getLiteAudience(context)) !== "supervisor") redirect("/dashboard");
+  if (context.role !== "supervisor" || !(await isSupervisorWorkspace(context))) redirect("/dashboard");
   const enabled = (await getFeatureFlag(FEATURE_FLAGS.TEAM_RANKING).catch(() => "false")) === "true";
   if (!enabled) redirect("/equipe/minha");
 

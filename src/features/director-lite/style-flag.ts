@@ -43,6 +43,11 @@ const DIRECTOR_LITE_EXCLUDED_ROLES: ReadonlySet<string> = new Set(["broker", "su
  * Isto decide só o VISUAL; permissões continuam nas regras de cada tela.
  */
 export async function shouldUseDirectorLiteStyle(context: TenantContext) {
+  // Supervisor no visual de gestão (1/12/2026): entra no mesmo visual, limitado à equipe (supervisor-routes.ts).
+  if (context.role === "supervisor") {
+    const { isSupervisorManagementShell } = await import("@/features/broker-workspace/lite-audience");
+    if (await isSupervisorManagementShell(context).catch(() => false)) return isDirectorLiteStyleEnabled(context.tenantId);
+  }
   // Corretor e supervisor ficam exatamente como hoje em qualquer modo (inclusive NORMAL): fora da lista do dono (25/10).
   if (DIRECTOR_LITE_EXCLUDED_ROLES.has(context.role)) return false;
   // Gestor de unidade (28/11): entra no mesmo modo de gestão do diretor, limitado à unidade (manager-routes.ts).

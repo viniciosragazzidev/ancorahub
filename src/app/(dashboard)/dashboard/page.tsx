@@ -163,7 +163,7 @@ export default async function DashboardPage({
       const showQualityTabs = canReadQuality && liteReporting !== "false";
       // Só as abas e os links que a tela de hoje já libera para o papel (o visual Lite vale para todo o modo normal).
       const canOpenConversations = hasPermission(context.role, "acessar_conversas") && context.jobTitle !== "marketing";
-      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} />;
+      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} />;
     }
 
     const [data, reportingEnabled] = await Promise.all([

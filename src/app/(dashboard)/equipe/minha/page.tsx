@@ -1,19 +1,41 @@
 import { redirect } from "next/navigation";
 
-import { isLightRouteAllowed } from "@/components/light/light-routes";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorManagementShell, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
+import { TeamEditDrawer } from "@/features/supervisor-scope/team-edit-drawer";
 import { MyTeamPage } from "@/features/supervisor-workspace/my-team-page";
 import { getSupervisorTeamPageData } from "@/features/supervisor-workspace/my-team-queries";
+import { isTeamMemberProfileEnabled } from "@/features/team/member-profile";
+import { getTeamDetail } from "@/features/team/teams-overview";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
+
+import { TeamDetailViva } from "../_components/team-detail-viva";
+
+const TABS = ["corretores", "empresa", "lista"] as const;
+
+function Unavailable() {
+  return <section className="arc-venancor min-h-full bg-[var(--surface)] px-4 py-8 text-[var(--foreground)]" aria-labelledby="team-unavailable-title"><div className="mx-auto max-w-3xl rounded-[var(--radius-panel)] bg-[var(--surface-muted)] p-5" role="status"><h1 id="team-unavailable-title" className="text-lg font-medium">Minha equipe está indisponível</h1><p className="mt-2 text-sm text-[var(--text-muted)]">Não foi possível abrir sua equipe agora. Tente de novo em instantes.</p></div></section>;
+}
 
 export default async function MySupervisorTeamRoute({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || (await getLiteAudience(context)) !== "supervisor" || !isLightRouteAllowed("/equipe/minha", "supervisor")) redirect("/access-denied");
-  const data = await getSupervisorTeamPageData().catch(() => null);
-  if (!data) {
-    return <section className="arc-venancor min-h-full bg-[var(--surface)] px-4 py-8 text-[var(--foreground)]" aria-labelledby="team-unavailable-title"><div className="mx-auto max-w-3xl rounded-[var(--radius-panel)] bg-[var(--surface-muted)] p-5" role="status"><h1 id="team-unavailable-title" className="text-lg font-medium">Minha equipe está indisponível</h1><p className="mt-2 text-sm text-[var(--text-muted)]">Não foi possível abrir sua equipe agora. Tente de novo em instantes.</p></div></section>;
-  }
-  // ?aba=unidade|convites opens that tab (links from the chat).
+  if (context.role !== "supervisor" || !(await isSupervisorWorkspace(context))) redirect("/access-denied");
   const { aba } = await searchParams;
+
+  // Versão completa (1/12/2026): a mesma tela da equipe que a gestão vê, com "Editar equipe" no lugar do voltar.
+  if (await isSupervisorManagementShell(context)) {
+    const [detail, data, canViewProfile] = await Promise.all([
+      getTeamDetail(context, context.userId).catch(() => null),
+      getSupervisorTeamPageData().catch(() => null),
+      isTeamMemberProfileEnabled(),
+    ]);
+    if (!detail || !data) return <Unavailable />;
+    const tab = TABS.find((value) => value === aba) ?? "corretores";
+    return <TeamDetailViva detail={detail} tab={tab} canViewProfile={canViewProfile} own={{ actions: <TeamEditDrawer data={data} /> }} />;
+  }
+
+  // Versão simples (app): como antes.
+  const data = await getSupervisorTeamPageData().catch(() => null);
+  if (!data) return <Unavailable />;
+  // ?aba=unidade|convites opens that tab (links from the chat).
   return <MyTeamPage initialData={data} initialTab={aba === "unidade" ? "unit" : aba === "convites" ? "invites" : "members"} />;
 }

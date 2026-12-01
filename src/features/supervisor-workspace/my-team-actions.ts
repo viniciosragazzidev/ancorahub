@@ -6,7 +6,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { SUPERVISOR_MAX_BROKERS } from "@/features/team/supervised-brokers";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
@@ -30,7 +30,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDatabase>["transaction"]>[0
 
 async function getSupervisorContext() {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") return null;
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) return null;
   return context;
 }
 

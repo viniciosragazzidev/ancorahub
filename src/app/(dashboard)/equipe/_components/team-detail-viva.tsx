@@ -7,7 +7,7 @@
  * Mesmos dados de getTeamDetail: nada novo é calculado além de "disponíveis agora", que vem da própria lista.
  */
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Inbox, ListChecks, MessageCircle, UsersRound } from "lucide-react";
 
@@ -52,8 +52,12 @@ function usePaged<T>(rows: readonly T[]) {
   return { pageRows: rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), current, totalPages, setPage };
 }
 
-export function TeamDetailViva({ detail, tab, canViewProfile }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean }) {
-  const base = `/equipe/equipes/${encodeURIComponent(detail.supervisor.id)}`;
+/**
+ * `own` (1/12/2026): a equipe vista pelo próprio supervisor (Minha equipe, versão completa). As abas ficam em
+ * /equipe/minha e, no lugar do voltar para Equipes, entra a ação dele (Editar equipe).
+ */
+export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean; own?: { actions: ReactNode } | null }) {
+  const base = own ? "/equipe/minha" : `/equipe/equipes/${encodeURIComponent(detail.supervisor.id)}`;
   const available = detail.brokers.filter((broker) => broker.availability === "available").length;
   const [brokerFilter, setBrokerFilter] = useState("");
 
@@ -75,7 +79,7 @@ export function TeamDetailViva({ detail, tab, canViewProfile }: { detail: TeamDe
             <span>{detail.team.description || `Supervisão de ${detail.supervisor.name}`}</span>
           </>
         )}
-        actions={(
+        actions={own ? own.actions : (
           // No celular a barra do topo já tem o voltar; este some lá.
           <Link href="/equipe?visao=equipes" className={cn(cm.pill, cm.quiet, v.backDesk)}><ArrowLeft aria-hidden="true" size={16} />Equipes</Link>
         )}

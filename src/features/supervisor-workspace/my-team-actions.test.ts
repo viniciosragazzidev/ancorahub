@@ -13,7 +13,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/auth/tenant-context", () => ({ getRequiredTenantContext: mockContext }));
-vi.mock("@/features/broker-workspace/lite-audience", () => ({ getLiteAudience: mockAudience }));
+vi.mock("@/features/broker-workspace/lite-audience", () => ({
+  getLiteAudience: mockAudience,
+  // Supervisor (1/12/2026): as telas próprias valem no Lite e na versão completa; aqui segue o público simulado.
+  isSupervisorWorkspace: async (context: { role: string; supervisorTeamScope?: boolean }) => context.role === "supervisor" && Boolean(context.supervisorTeamScope) && (await mockAudience(context)) === "supervisor",
+}));
 vi.mock("@/features/notifications/send-push-helper", () => ({ publishNotification: mockPublish }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/db", async (importOriginal) => {

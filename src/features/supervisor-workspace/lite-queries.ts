@@ -3,7 +3,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { getTeamOfferStats, statsWindow } from "@/features/engagement/broker-stats";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { getManagerUnitScope } from "@/features/broker-workspace/manager-unit-scope";
 import { getSupervisorWorkspaceData } from "@/features/supervisor-workspace/queries";
 import { inSupervisorTeam, isSupervisorTeamScoped } from "@/features/team/supervisor-scope";
@@ -136,7 +136,7 @@ export async function getSupervisorLiteMemberPulse(input: {
   const { context, memberId, slaMinutes, now = new Date() } = input;
   const isSupervisor = context.role === "supervisor" && isSupervisorTeamScoped(context) && context.supervisorTeamScope;
   const managerScope = getManagerUnitScope(context);
-  if ((!isSupervisor && !managerScope) || !context.branchId || (await getLiteAudience(context)) !== (isSupervisor ? "supervisor" : "manager")) throw new Error("A equipe não está disponível neste escopo.");
+  if ((!isSupervisor && !managerScope) || !context.branchId || (isSupervisor ? !(await isSupervisorWorkspace(context)) : (await getLiteAudience(context)) !== "manager")) throw new Error("A equipe não está disponível neste escopo.");
   const db = getDatabase();
   const [membership] = await db.select({ id: schema.tenantMemberships.userId })
     .from(schema.tenantMemberships)
@@ -245,7 +245,7 @@ export async function getSupervisorLiteMemberPulse(input: {
 async function isBrokerInLiteScope(context: TenantContext, memberId: string) {
   const isSupervisor = context.role === "supervisor" && isSupervisorTeamScoped(context) && context.supervisorTeamScope;
   const managerScope = getManagerUnitScope(context);
-  if ((!isSupervisor && !managerScope) || !context.branchId || (await getLiteAudience(context)) !== (isSupervisor ? "supervisor" : "manager")) return false;
+  if ((!isSupervisor && !managerScope) || !context.branchId || (isSupervisor ? !(await isSupervisorWorkspace(context)) : (await getLiteAudience(context)) !== "manager")) return false;
   const [membership] = await getDatabase().select({ id: schema.tenantMemberships.userId })
     .from(schema.tenantMemberships)
     .where(and(

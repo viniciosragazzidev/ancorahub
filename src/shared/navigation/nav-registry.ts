@@ -173,7 +173,11 @@ export const NAV_AREAS: readonly NavArea[] = [
     fullLabel: "Equipe, unidades, acesso e relacionamento",
     section: "Operação",
     tabs: [
-      { id: "pessoas", label: "Pessoas", description: "Corretores, gestores, unidades e convites", href: "/equipe", permission: "convidar_corretor", paths: ["/equipe", "/equipe/convidar", "/filiais", "/unidades"] },
+      { id: "pessoas", label: "Pessoas", description: "Corretores, gestores, unidades e convites", href: "/equipe", permission: "convidar_corretor", roles: ["director", "manager"], paths: ["/equipe", "/equipe/convidar", "/filiais", "/unidades"] },
+      // Supervisor no visual de gestão (1/12/2026): a equipe dele, as listas que ele distribui e quem está de plantão.
+      { id: "minha-equipe", label: "Minha equipe", description: "Os corretores da sua equipe, convites e transferências", href: "/equipe/minha", permission: "convidar_corretor", roles: ["supervisor"], paths: ["/equipe", "/equipe/minha/configurar", "/equipe/controle", "/equipe/observacoes", "/equipe/desempenho", "/equipe/transferencia", "/equipe/repassar"] },
+      { id: "listas-equipe", label: "Listas da equipe", description: "Contatos que você importa e distribui para a sua equipe", href: "/equipe/listas", permission: "convidar_corretor", roles: ["supervisor"] },
+      { id: "plantao-equipe", label: "Plantão da equipe", description: "Quem da sua equipe está de plantão hoje", href: "/equipe/plantao", permission: "convidar_corretor", roles: ["supervisor"], paths: ["/plantoes/corretor"] },
       { id: "plantoes-unidade", label: "Plantões da unidade", description: "Plantões dos corretores da sua unidade", href: "/equipe/plantoes", permission: "convidar_corretor", roles: ["manager"], paths: ["/plantoes/corretor"] },
       // Menu por assunto (30/11/2026): cargos, recuperações de acesso e o WhatsApp de cada pessoa saem de Configurações.
       // O corretor continua achando o próprio WhatsApp em Configurações (mesma página, mesma permissão): Equipe não é área dele.

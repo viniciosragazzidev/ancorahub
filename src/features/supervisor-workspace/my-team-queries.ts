@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { getSupervisorWorkspaceData, type TeamDuty } from "@/features/supervisor-workspace/queries";
@@ -31,7 +31,7 @@ export type SupervisorTeamPageData = {
 
 export async function getSupervisorTeamPageData(): Promise<SupervisorTeamPageData> {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") {
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) {
     throw new Error("Esta área está disponível apenas para supervisores Lite.");
   }
 

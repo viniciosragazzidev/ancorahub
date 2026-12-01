@@ -7,7 +7,7 @@ import { z } from "zod";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { requireCanCreateRole } from "@/shared/auth/team-permissions";
 import { getDatabase, schema } from "@/shared/db";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { supervisedBrokersField } from "./supervised-brokers";
 import { generateNextInternalCode, createBrokerInvitation } from "./onboarding-helpers";
 import { enqueueBrokerInvitation } from "./broker-invitation-delivery";
@@ -49,7 +49,7 @@ export async function createTeamUser(rawInput: unknown) {
     throw new Error("Gestores só podem criar acessos na própria unidade.");
   }
   if (context.role === "supervisor" && (
-    input.role !== "broker" || !context.supervisorTeamScope || !context.branchId || input.branchId !== context.branchId || liteAudience !== "supervisor"
+    input.role !== "broker" || !context.supervisorTeamScope || !context.branchId || input.branchId !== context.branchId || !(await isSupervisorWorkspace(context))
   )) {
     throw new Error("Supervisores só podem convidar corretores para a própria equipe.");
   }

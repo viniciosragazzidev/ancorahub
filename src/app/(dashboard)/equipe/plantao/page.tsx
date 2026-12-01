@@ -1,18 +1,28 @@
 import { redirect } from "next/navigation";
 
-import { isLightRouteAllowed } from "@/components/light/light-routes";
+import { TeamDutyView } from "@/features/supervisor-scope/team-duty-view";
 import { TeamOnDutyList } from "@/features/supervisor-workspace/team-on-duty-list";
 import { getSupervisorWorkspaceData } from "@/features/supervisor-workspace/queries";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getSupervisorTeamPageData } from "@/features/supervisor-workspace/my-team-queries";
+import { isSupervisorManagementShell, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
 export const dynamic = "force-dynamic";
 
 export default async function SupervisorDutyPage() {
   const context = await getRequiredTenantContext();
-  if (context.role !== "supervisor" || (await getLiteAudience(context)) !== "supervisor" || !isLightRouteAllowed("/equipe/plantao", "supervisor")) redirect("/dashboard");
+  if (context.role !== "supervisor" || !(await isSupervisorWorkspace(context))) redirect("/dashboard");
 
   const workspace = await getSupervisorWorkspaceData(context).catch(() => null);
+
+  // Versão completa (1/12/2026): a tela do artifact, com quantos leads cada plantonista recebeu e quantos esperam.
+  if (await isSupervisorManagementShell(context)) {
+    const team = await getSupervisorTeamPageData().catch(() => null);
+    if (workspace && team) {
+      return <TeamDutyView teamName={team.team?.name ?? "sua equipe"} duty={workspace.duty} members={team.members} teamSize={team.members.length} />;
+    }
+  }
+
   return (
     <main className="arc-venancor lite-page flex min-h-full flex-col gap-5 bg-(--surface) text-(--foreground)">
       <header>

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/queries";
 import { getTeamMetrics } from "@/features/team-management/metrics";
 import { getWeeklyTeamSummary } from "@/features/team-management/weekly-highlights-data";
@@ -66,7 +66,7 @@ async function sendWeeklySummaries(now: Date): Promise<JobResult> {
       )).limit(1);
       if (existing) continue;
       const audience = await getLiteAudience(context).catch(() => null);
-      if ((context.role === "manager" && audience !== "manager") || (context.role === "supervisor" && audience !== "supervisor")) continue;
+      if ((context.role === "manager" && audience !== "manager") || (context.role === "supervisor" && !(await isSupervisorWorkspace(context)))) continue;
       const metrics = await getTeamMetrics(context, { window: 7, now, includeUnitConversionRate: false }).catch(() => null);
       if (!metrics) continue;
       const team = context.role === "supervisor" ? metrics.teams.find((item) => item.supervisorId === context.userId) : null;

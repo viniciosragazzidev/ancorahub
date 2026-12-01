@@ -31,7 +31,7 @@ import { getSystemSetting } from "@/features/system-settings/queries";
 import { canRevokeTeamInvitation } from "@/features/team/invitation-scope";
 import { canManageLiteBroker } from "@/features/team/lite-team-scope";
 import { assertBrokerRegistrationAvailable, brokerRegistrationInput } from "@/features/team/broker-registration";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 
 import { invalidateTenantContextCache } from "@/shared/auth/tenant-context";
 import { clearSupervisedBrokers, detachFromSupervision, supervisedBrokersField, syncSupervisedBrokers } from "@/features/team/supervised-brokers";
@@ -661,7 +661,7 @@ export async function toggleLiteBrokerStatusAction(_prev: TeamActionState, formD
     const context = await getRequiredTenantContext();
     await requireCargoCapability(context, "convidar_corretor");
     const audience = await getLiteAudience(context);
-    if ((context.role !== "manager" || audience !== "manager") && (context.role !== "supervisor" || audience !== "supervisor")) throw new Error("Esta ação não está disponível.");
+    if ((context.role !== "manager" || audience !== "manager") && (context.role !== "supervisor" || !(await isSupervisorWorkspace(context)))) throw new Error("Esta ação não está disponível.");
     const target = await getLiteManagedBroker(userId, context);
     if (!target) throw new Error("Corretor fora do seu escopo de gestão.");
     const scopedForm = new FormData();
@@ -678,7 +678,7 @@ export async function updateLiteBrokerContactAction(input: unknown): Promise<Tea
     const context = await getRequiredTenantContext();
     await requireCargoCapability(context, "convidar_corretor");
     const audience = await getLiteAudience(context);
-    if ((context.role !== "manager" || audience !== "manager") && (context.role !== "supervisor" || audience !== "supervisor")) throw new Error("Esta ação não está disponível.");
+    if ((context.role !== "manager" || audience !== "manager") && (context.role !== "supervisor" || !(await isSupervisorWorkspace(context)))) throw new Error("Esta ação não está disponível.");
     const target = await getLiteManagedBroker(data.userId, context);
     if (!target || target.status !== "active") throw new Error("Corretor fora do seu escopo de gestão.");
     const db = getDatabase();

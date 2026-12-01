@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { getLocalDutyParts } from "@/features/leads/assignment";
 import { periodDay } from "@/features/engagement/scoring";
 import type { TenantContext } from "@/shared/auth/types";
@@ -84,7 +84,7 @@ function nullableDate(value: Date | string | null) {
 
 /** Dados mínimos do painel de controle; todos os joins e filtros partem da sessão do supervisor. */
 export async function getSupervisorControlData(context: TenantContext, now = new Date()): Promise<SupervisorControlData | null> {
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") return null;
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) return null;
 
   const db = getDatabase();
   const memberships = schema.tenantMemberships;

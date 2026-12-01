@@ -61,6 +61,7 @@ import { useNavUser } from "@/components/navigation/nav-access";
 import { useNavCounts } from "@/components/navigation/use-nav-counts";
 import { areaNavCount, describeAreaNavCount, formatNavCount, sumNavCounts } from "@/shared/navigation/nav-counters";
 import { SalteSidebarBody, salteSidebarRootClass } from "@/components/navigation/salte-sidebar";
+import { SupervisorVersionSwitch } from "@/features/supervisor-scope/supervisor-version-switch";
 
 type NavItemConfig = {
   id: NavAreaId;
@@ -488,6 +489,13 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" className="shrink-0"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></svg>
               <span className="truncate group-data-[collapsible=icon]:hidden">Recolher o menu</span>
             </button>
+          ) : null}
+          {/* Supervisor na versão completa (1/12/2026): volta para a versão simples (o app de hoje). */}
+          {roleKey === "supervisor" ? (
+            <SupervisorVersionSwitch
+              target="simple"
+              className="flex min-h-10 w-full items-center gap-3 rounded-full px-3 text-left text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground group-data-[collapsible=icon]:hidden"
+            />
           ) : null}
           {/* AI Agent Trigger (o gestor ficou sem o Agente IA em 10/11, versão antiga só com a gestão da unidade) */}
           {/* 24/11: só quem pode usar o agente (diretor, cargo com "Agente IA" e ligado na ficha) vê o atalho. */}

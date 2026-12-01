@@ -19,7 +19,7 @@ import { TeamsView } from "./teams-view";
 import { canSeeTeams } from "@/features/team/teams-overview";
 import { getPendingBrokerTransferRequestsAction } from "@/features/supervisor-workspace/transfer-actions";
 import { TransferRequestsPanel } from "@/features/supervisor-workspace/transfer-requests-panel";
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { ManagerLiteTeam } from "@/features/manager-workspace/manager-lite-team";
 import { getManagerLiteTeam } from "@/features/manager-workspace/manager-lite-team-queries";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
@@ -28,7 +28,7 @@ import { Team1a1 } from "./_components/team-1a1";
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ visao?: string }> }) {
   const context = await getRequiredTenantContext();
-  if (context.role === "supervisor" && (await getLiteAudience(context)) === "supervisor") redirect("/equipe/minha");
+  if (context.role === "supervisor" && (await isSupervisorWorkspace(context))) redirect("/equipe/minha");
   if (context.role === "broker") redirect("/access-denied");
   if (context.role === "manager" && (await getLiteAudience(context)) === "manager") {
     const [initialData, initialTransfers] = await Promise.all([

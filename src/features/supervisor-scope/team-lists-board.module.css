@@ -1,0 +1,62 @@
+/* Listas da equipe e gaveta Distribuir lista (1/12/2026), cópia 1:1 dos artboards Listas e ListaGaveta do artifact
+   "Equipe do supervisor viva". */
+.page { min-height: 100%; background: var(--surface); color: var(--foreground); letter-spacing: -0.01em; }
+.inner { max-width: 1440px; margin: 0 auto; box-sizing: border-box; padding: 32px 56px; display: flex; flex-direction: column; gap: 20px; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.title { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
+.lead { margin: 8px 0 0; font-size: 14px; color: var(--text-muted); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-surface); }
+.stat { padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; }
+.stat + .stat { border-left: 1px solid var(--border); }
+.statLabel { font-size: 13px; color: var(--text-secondary); }
+.statValue { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.statHint { font-size: 12px; color: var(--text-muted); }
+.card { border: 1px solid var(--border); border-radius: var(--radius-surface); overflow: hidden; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; flex-wrap: wrap; }
+.seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--radius-control); background: var(--surface-muted); }
+.segItem { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.segOn { background: var(--surface); box-shadow: 0 0 0 1px var(--border); color: var(--foreground); font-weight: 500; }
+.segCount { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.search { display: flex; align-items: center; gap: 8px; width: 340px; max-width: 100%; min-height: 40px; padding: 0 14px; border-radius: var(--radius-control); background: var(--surface-muted); color: var(--text-muted); font-size: 14px; }
+.search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--foreground); outline: none; }
+.scroll { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: minmax(280px, 2fr) 140px 160px 160px 160px 120px 40px; gap: 16px; align-items: center; min-width: 1120px; }
+.th { padding: 10px 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
+.row { min-height: 60px; padding: 0 20px; border-top: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+.row:hover { background: var(--surface-muted); }
+.r { text-align: right; font-variant-numeric: tabular-nums; }
+.listName { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.listTitle { font-weight: 500; }
+.listHint { font-size: 12px; color: var(--text-muted); }
+.date { color: var(--text-secondary); }
+.more { width: 36px; height: 36px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; }
+.more:hover { background: var(--surface); }
+.rename { display: flex; gap: 8px; align-items: center; }
+.renameInput { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-control); background: var(--surface-muted); font: inherit; font-size: 14px; color: var(--foreground); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); flex-wrap: wrap; }
+.empty { padding: 24px 20px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-muted); }
+.small { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-control); background: var(--surface-muted); color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.primary { min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--radius-control); background: var(--chat-action); color: #ffffff; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.primary:disabled { opacity: 0.6; cursor: default; }
+/* Gaveta */
+.body { display: flex; flex-direction: column; gap: 10px; }
+.box { background: var(--surface); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.boxTitle { margin: 0; font-size: 14px; font-weight: 500; }
+.boxHead { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-secondary); }
+.number { width: 96px; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-control); background: var(--surface-muted); font: inherit; font-size: 14px; color: var(--foreground); text-align: right; font-variant-numeric: tabular-nums; }
+.note { font-size: 12px; color: var(--text-muted); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 14px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.checkName { flex: 1; min-width: 0; }
+.drawerFoot { display: flex; justify-content: flex-end; width: 100%; }
+@media (max-width: 760px) {
+  .inner { padding: 20px 16px; }
+  .title { font-size: 22px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat + .stat { border-left: 0; }
+  .stat:nth-child(even) { border-left: 1px solid var(--border); }
+  .stat:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .search { width: 100%; }
+  .search input, .number, .renameInput { font-size: 16px; }
+}

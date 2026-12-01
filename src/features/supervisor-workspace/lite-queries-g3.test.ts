@@ -7,7 +7,11 @@ const mockState = vi.hoisted(() => ({
 const mockLiteAudience = vi.hoisted(() => vi.fn());
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/features/broker-workspace/lite-audience", () => ({ getLiteAudience: mockLiteAudience }));
+vi.mock("@/features/broker-workspace/lite-audience", () => ({
+  getLiteAudience: mockLiteAudience,
+  // Supervisor (1/12/2026): as telas próprias valem no Lite e na versão completa; aqui segue o público simulado.
+  isSupervisorWorkspace: async (context: { role: string }) => context.role === "supervisor" && (await mockLiteAudience(context)) === "supervisor",
+}));
 vi.mock("@/features/broker-workspace/manager-unit-scope", () => ({ getManagerUnitScope: () => null }));
 vi.mock("@/features/team/supervisor-scope", () => ({ inSupervisorTeam: () => true, isSupervisorTeamScoped: () => true }));
 vi.mock("@/features/supervisor-workspace/queries", () => ({ getSupervisorWorkspaceData: vi.fn() }));

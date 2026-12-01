@@ -294,6 +294,15 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
     redirect(MANAGER_HOME_PATH);
   }
 
+  // Supervisor no visual de gestão (1/12/2026): só as rotas da equipe dele; o resto volta para o Início da equipe.
+  if (context.role === "supervisor" && pathname !== "" && !erpRouteAllowed) {
+    const [{ isSupervisorManagementShell }, { isSupervisorRouteAllowed, SUPERVISOR_HOME_PATH }] = await Promise.all([
+      import("@/features/broker-workspace/lite-audience"),
+      import("@/features/supervisor-scope/supervisor-routes"),
+    ]);
+    if (!isSupervisorRouteAllowed(pathname) && await isSupervisorManagementShell(context).catch(() => false)) redirect(SUPERVISOR_HOME_PATH);
+  }
+
   if (!hasPermission(context.role, "acessar_conversas")) {
     if (pathname === "/conversas" || pathname.startsWith("/conversas/")) {
       redirect("/minha-fila");

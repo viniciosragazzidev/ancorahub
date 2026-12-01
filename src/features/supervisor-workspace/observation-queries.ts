@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
-import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
@@ -21,7 +21,7 @@ const LEGACY_STAGE_LABELS: Record<SupervisorObservationStage, string> = {
 export type SupervisorObservationFilter = { brokerId?: string; stage?: string; beforeAt?: string; beforeId?: string };
 
 export async function getSupervisorObservationPage(context: TenantContext, filter: SupervisorObservationFilter = {}) {
-  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || (await getLiteAudience(context)) !== "supervisor") return null;
+  if (context.role !== "supervisor" || !context.supervisorTeamScope || !context.branchId || !(await isSupervisorWorkspace(context))) return null;
 
   const db = getDatabase();
   const memberships = schema.tenantMemberships;
