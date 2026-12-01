@@ -147,10 +147,11 @@ export default async function DashboardPage({
       // 20/11/2026: intervalo e fila no topo (no lugar da unidade) e entradas por turno, WhatsApp x formulário.
       // Supervisor (01/12/2026): no lugar das filas da empresa, Leads Empresa x Leads Listagens (?fila=empresa|listagem).
       const bySource = context.role === "supervisor";
-      const queues = bySource ? [{ id: "empresa", name: "Leads Empresa" }, { id: "listagem", name: "Leads Listagens" }] : await listLeadQualityQueues(context.tenantId);
+      // Abre em Leads Empresa (01/12/2026, como a tela de Leads); "todos" soma as listas.
+      const queues = bySource ? [{ id: "listagem", name: "Leads Listagens" }, { id: "todos", name: "Todos os leads" }] : await listLeadQualityQueues(context.tenantId);
       const rawQueue = singleParam(resolvedSearchParams.fila);
       const queueId = rawQueue && queues.some((queue) => queue.id === rawQueue) ? rawQueue : null;
-      const source = bySource && (queueId === "empresa" || queueId === "listagem") ? queueId : null;
+      const source = bySource ? (queueId === "listagem" ? "listagem" : queueId === "todos" ? null : "empresa") : null;
       const realQueueId = bySource ? null : queueId;
       const customRange = parseCustomRange(singleParam(resolvedSearchParams.periodo));
       const range = customRange ? parseLeadQualityPeriod(singleParam(resolvedSearchParams.periodo)) : null;
@@ -174,7 +175,9 @@ export default async function DashboardPage({
       const showQualityTabs = canReadQuality && liteReporting !== "false";
       // Só as abas e os links que a tela de hoje já libera para o papel (o visual Lite vale para todo o modo normal).
       const canOpenConversations = hasPermission(context.role, "acessar_conversas") && context.jobTitle !== "marketing";
-      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} teamDuty={teamDuty} {...(bySource ? { queueAllLabel: "Todos os leads", queueLabel: "Leads" } : {})} />;
+      // Supervisor: "Precisa de você" e o cartão de plantões só com os plantões que têm alguém da equipe.
+      const shownData = teamDuty ? { ...data, duties: { ...data.duties, running: data.duties.running.filter((duty) => teamDuty.scheduleNames.includes(duty.name)) } } : data;
+      return <DirectorLiteDashboard data={shownData} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} teamDuty={teamDuty} {...(bySource ? { queueAllLabel: "Leads Empresa", queueLabel: "Leads" } : {})} />;
     }
 
     const [data, reportingEnabled] = await Promise.all([

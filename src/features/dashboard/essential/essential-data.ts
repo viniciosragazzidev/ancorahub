@@ -77,6 +77,13 @@ export async function getEssentialDashboard(
     filter.source === "listagem" ? isTeamListLead() : filter.source === "empresa" ? not(isTeamListLead()) : undefined,
   );
   const today = getSaoPauloDateKey(now);
+  // Supervisor (01/12/2026): o plantão é da empresa. "Esperando" conta os leads sem corretor na fila do plantão (o
+  // escopo da equipe exige corretor, então dava sempre 0) e "confirmados" conta só os corretores da equipe.
+  const isSupervisor = context.role === "supervisor";
+  const waitingScope = isSupervisor
+    ? and(eq(schema.leads.tenantId, context.tenantId), isNull(schema.leads.deletedAt), isNull(schema.leads.archivedAt), unit ? eq(schema.leads.branchId, unit) : undefined)
+    : alive;
+  const teamBrokerIds = isSupervisor ? scope.supervisedBrokerIds ?? [] : null;
 
   // Velocidade (25/11/2026): os três blocos não dependem um do outro; antes rodavam em fila (~1 s).
   const [{ welcome, duties }, queues, whatsapp, pulse] = await Promise.all([(async () => {
@@ -102,7 +109,7 @@ export async function getEssentialDashboard(
         .where(and(eq(schema.leadQueues.tenantId, context.tenantId), isNull(schema.leadQueues.deletedAt))),
       db.select({ queueId: schema.leads.queueId, value: count() })
         .from(schema.leads)
-        .where(and(alive, isNull(schema.leads.corretorId), inArray(schema.leads.distributionStatus, [...WAITING_STATES])))
+        .where(and(waitingScope, isNull(schema.leads.corretorId), inArray(schema.leads.distributionStatus, [...WAITING_STATES])))
         .groupBy(schema.leads.queueId),
       db.select({ scheduleId: schema.dutyPresenceConfirmations.scheduleId, total: sql<number>`count(distinct ${schema.dutyPresenceConfirmations.brokerId})::int` })
         .from(schema.dutyPresenceConfirmations)
@@ -111,6 +118,7 @@ export async function getEssentialDashboard(
           inArray(schema.dutyPresenceConfirmations.scheduleId, runningIds),
           eq(schema.dutyPresenceConfirmations.dutyDate, today),
           eq(schema.dutyPresenceConfirmations.status, "confirmed"),
+          teamBrokerIds ? (teamBrokerIds.length ? inArray(schema.dutyPresenceConfirmations.brokerId, teamBrokerIds) : sql`false`) : undefined,
         ))
         .groupBy(schema.dutyPresenceConfirmations.scheduleId),
     ]);

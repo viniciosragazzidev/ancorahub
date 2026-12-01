@@ -25,7 +25,8 @@ export function brokerWhatsAppMembershipScope(input: {
 }
 
 /**
- * A reply is personal when its stored connection belongs to the current broker.
+ * A reply is personal when its stored connection belongs to the current broker. 01/12/2026: the connection only has to
+ * be the broker's, not "ready" now; a disconnection no longer erases the replies already recorded.
  * Older rows have no source IDs, so retain the former owner/phone approximation
  * only for those rows; their seven-day window makes this fallback expire by itself.
  */
@@ -40,7 +41,6 @@ export function brokerWhatsAppMessageSourceCondition(input: {
     where ${schema.whatsappConnections.id} = ${message.whatsappConnectionId}
       and ${schema.whatsappConnections.tenantId} = ${tenantId}
       and ${schema.whatsappConnections.userId} = ${brokerUserId}
-      and ${schema.whatsappConnections.status} = 'ready'
   )`;
   const brokerConnectionReady = sql`exists (
     select 1 from ${schema.whatsappConnections}
