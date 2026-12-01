@@ -1,4 +1,5 @@
 import "server-only";
+import { isTeamListLead, teamListClientReplied } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
@@ -164,7 +165,9 @@ export async function getTeamMemberProfile(memberUserId: string) {
     db.select({
       total: sql<number>`count(*)::int`,
       active: sql<number>`count(*) filter (where ${schema.leads.status} in ('distributed', 'in_contact', 'contacted', 'quote_sent', 'negotiation', 'documentation_pending', 'under_analysis', 'awaiting_reply'))::int`,
-      qualified: sql<number>`count(*) filter (where ${schema.leads.qualificationStatus} in ('qualified', 'hot', 'warm'))::int`,
+      // Qualificados (1/12/2026): lead da empresa qualificado; lead das listas só depois que o cliente respondeu (a
+      // importação já grava todo contato como "qualified", e isso inflava a conta).
+      qualified: sql<number>`count(*) filter (where ${schema.leads.qualificationStatus} in ('qualified', 'hot', 'warm') and (not ${isTeamListLead()} or ${teamListClientReplied()}))::int`,
       hot: sql<number>`count(*) filter (where ${schema.leads.qualificationStatus} = 'hot')::int`,
       warm: sql<number>`count(*) filter (where ${schema.leads.qualificationStatus} = 'warm')::int`,
       cold: sql<number>`count(*) filter (where ${schema.leads.qualificationStatus} = 'cold')::int`,
