@@ -100,6 +100,11 @@ describe("message rules", () => {
   it("a repeated text does not ask for a new answer", () => {
     expect(needsReply(incoming("2026-10-20T15:33:20Z", "Digite sua idade por favor."), new Set(["digite sua idade por favor"]))).toBe(false);
     expect(needsReply(incoming("2026-10-20T15:33:20Z", "", "audio"), new Set())).toBe(true);
+    // 01/12/2026: o cliente ficou de analisar e voltar; ninguém deve resposta.
+    for (const text of ["Ok, vou analisar", "vou pensar e te falo", "Estou analisando", "vou ver com meu marido e te aviso", "depois te retorno", "ok"]) {
+      expect(needsReply(incoming("2026-10-20T15:33:20Z", text), new Set())).toBe(false);
+    }
+    expect(needsReply(incoming("2026-10-20T15:33:20Z", "vou analisar, mas qual o valor para 2 vidas?"), new Set())).toBe(true);
     expect(needsReply(incoming("2026-10-20T15:33:20Z", "Obrigada pela atenção"), new Set())).toBe(false);
     expect(needsReply(incoming("2026-10-20T15:33:20Z", "Obrigada, mas qual o valor para 2 pessoas?"), new Set())).toBe(true);
   });

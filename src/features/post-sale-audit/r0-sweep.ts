@@ -16,6 +16,10 @@ import { isPostSaleBusinessHours, postSaleBusinessMillisecondsBetween, r0Waiting
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
 import { decideGuardR0Ask, decideInboundR0Ask, decideManualR0Start, type GuardR0Skip, decideR0Trigger, isR0InboundEnabled, MANUAL_R0_SKIP_MESSAGES, parseR0Settings, postSaleR0InboundSettingKey, postSaleR0SettingKey, R0_DEFAULTS, R0_ELIGIBLE_STATUSES, R0_RULE_KEY, r0EscalationState, r0InboundCycleKey, readR0State, renderR0InboundOpening, renderR0Opening, type InboundR0Skip, type ManualR0Skip, type R0SkipReason } from "./r0-rules";
 import { firstName, isPostSaleWahaNumberAllowed } from "./rules";
+import { AUTO_RULE_PROMISE_DAYS, autoRuleConversationSkip, stageAdvancedSince } from "./auto-rules";
+import { needsReply } from "@/features/customer-waiting/domain";
+
+type AutoRuleConversationSkip = NonNullable<ReturnType<typeof autoRuleConversationSkip>>;
 import { getTeamCompanyNumberId } from "@/features/team-notices/service";
 
 export type PostSaleR0SweepResult = {
@@ -463,7 +467,7 @@ async function ensureR0ManualCampaign(tenantId: string, createdBy: string, now: 
   return id;
 }
 
-type R0StartSkip = ManualR0Skip | InboundR0Skip | GuardR0Skip | "already_started" | "enqueue_failed";
+type R0StartSkip = ManualR0Skip | InboundR0Skip | GuardR0Skip | "already_started" | "enqueue_failed" | "advanced_stage" | "no_reply_needed" | AutoRuleConversationSkip;
 type R0StartMode = "manual" | "inbound" | "guard";
 
 /**
@@ -526,6 +530,7 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
     tipo: schema.leads.tipo,
     status: schema.leads.status,
     brokerId: schema.leads.corretorId,
+    assignedAt: schema.leads.assignedAt,
     branchId: sql<string | null>`coalesce(${schema.leads.branchId}, ${schema.leadQueues.branchId})`,
     brokerName: schema.user.name,
     tenantName: schema.tenants.name,
@@ -551,11 +556,41 @@ export async function startPostSaleR0ForLead(input: { tenantId: string; leadId: 
     communicationChannelId: schema.whatsappMessages.communicationChannelId,
     wahaNumberId: schema.whatsappMessages.wahaNumberId,
     whatsappConnectionId: schema.whatsappMessages.whatsappConnectionId,
+    body: schema.whatsappMessages.body,
+    mediaKind: schema.whatsappMessages.mediaKind,
   }).from(schema.whatsappMessages).where(and(
     eq(schema.whatsappMessages.tenantId, input.tenantId),
     eq(schema.whatsappMessages.leadId, lead.id),
     inArray(schema.whatsappMessages.direction, [...INBOUND]),
   )).orderBy(desc(schema.whatsappMessages.sentAt)).limit(1);
+  // Pergunta automática (inbound e vigia), 01/12/2026: só quando o cliente está mesmo sem resposta.
+  if (mode !== "manual") {
+    // Negociação avançada (cotação, negociação, documentação, análise): o corretor já está com o cliente.
+    if (!(R0_ELIGIBLE_STATUSES as readonly string[]).includes(lead.status)) return fail("advanced_stage", "Lead em negociação avançada.");
+    // "Ok", "obrigada", "vou analisar", figurinha: a mensagem do cliente não pede resposta.
+    if (trigger && !needsReply({ direction: "incoming", senderRole: null, body: trigger.body, mediaKind: trigger.mediaKind, sentAt: trigger.sentAt }, new Set())) return fail("no_reply_needed", "A mensagem do cliente não pede resposta.");
+    // Conversa em andamento, retorno agendado ou combinado de falar depois (as mesmas travas da R1 e da R2).
+    const since = new Date(now.getTime() - AUTO_RULE_PROMISE_DAYS * 86_400_000);
+    const [recent, followUp, advances] = await Promise.all([
+      db.select({ direction: schema.whatsappMessages.direction, senderRole: schema.whatsappMessages.senderRole, sentAt: schema.whatsappMessages.sentAt, body: schema.whatsappMessages.body })
+        .from(schema.whatsappMessages)
+        .where(and(eq(schema.whatsappMessages.tenantId, input.tenantId), eq(schema.whatsappMessages.leadId, lead.id), inArray(schema.whatsappMessages.direction, ["incoming", "inbound", "outgoing", "outbound"]), gte(schema.whatsappMessages.sentAt, since))),
+      db.select({ dueAt: sql<Date | null>`max(${schema.leadTasks.dueAt})` })
+        .from(schema.leadTasks)
+        .where(and(eq(schema.leadTasks.tenantId, input.tenantId), eq(schema.leadTasks.leadId, lead.id), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt))),
+      db.select({ toStatus: schema.leadStageHistory.toStatus, changedAt: schema.leadStageHistory.changedAt })
+        .from(schema.leadStageHistory)
+        .where(and(eq(schema.leadStageHistory.tenantId, input.tenantId), eq(schema.leadStageHistory.leadId, lead.id), notInArray(schema.leadStageHistory.toStatus, ["new", "distributed", "in_contact"]))),
+    ]);
+    // Avançou de etapa depois de cair para o corretor (mesmo que tenha voltado): não é cliente sem resposta.
+    if (stageAdvancedSince(advances.map((row) => ({ toStatus: row.toStatus, changedAt: new Date(row.changedAt) })), lead.assignedAt ? new Date(lead.assignedAt) : null)) return fail("advanced_stage", "O lead já avançou de etapa.");
+    const conversation = autoRuleConversationSkip({
+      messages: recent.filter((message) => message.sentAt).map((message) => ({ direction: message.direction, senderRole: message.senderRole, sentAt: new Date(message.sentAt), body: message.body })),
+      openFollowUpAt: followUp[0]?.dueAt ? new Date(followUp[0].dueAt) : null,
+      now,
+    });
+    if (conversation) return fail(conversation, "O corretor está tratando este cliente.");
+  }
   const [optOut] = await db.select({ id: schema.postSaleOptOuts.id }).from(schema.postSaleOptOuts)
     .where(and(eq(schema.postSaleOptOuts.tenantId, input.tenantId), eq(schema.postSaleOptOuts.leadId, lead.id))).limit(1);
   const [conversationOptOut] = await db.select({ id: schema.aiConversations.id }).from(schema.aiConversations)
