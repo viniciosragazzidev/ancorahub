@@ -82,7 +82,9 @@ describe("LightLeadsList", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tabela" }));
 
     const table = screen.getByRole("table");
-    for (const header of ["Nome", "Telefone", "Entrada", "Etapa"]) expect(within(table).getByRole("columnheader", { name: header })).toBeTruthy();
+    for (const header of ["Nome", "Telefone", "Entrada", "Etapa", "Origem"]) expect(within(table).getByRole("columnheader", { name: header })).toBeTruthy();
+    expect(within(table).queryByRole("columnheader", { name: "Plantão" })).toBeNull();
+    expect(within(table).getAllByText("Empresa").length).toBeGreaterThan(0);
     expect(within(table).getByText("Ana Novo")).toBeTruthy();
     expect(within(table).getByRole("button", { name: /^Aceitar/ })).toBeTruthy();
   });

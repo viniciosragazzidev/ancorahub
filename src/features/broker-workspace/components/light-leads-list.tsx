@@ -378,7 +378,8 @@ const TABLE_COLUMNS: LiteColumn<LightLeadItem>[] = [
   { id: "product", label: "Produto", nowrap: true, render: (lead) => lead.productName || "–" },
   { id: "lives", label: "Vidas", numeric: true, render: (lead) => (lead.livesCount ? lead.livesCount : "–") },
   { id: "city", label: "Cidade", nowrap: true, render: (lead) => lead.city || "–" },
-  { id: "duty", label: "Plantão", nowrap: true, render: (lead) => lead.dutyName || "–" },
+  // 01/12/2026: no lugar do plantão, de onde o lead veio (Empresa ou Listagem da supervisão).
+  { id: "origin", label: "Origem", nowrap: true, render: (lead) => (lead.isTeamList ? "Listagem" : "Empresa") },
   {
     id: "actions",
     label: "Ação",
