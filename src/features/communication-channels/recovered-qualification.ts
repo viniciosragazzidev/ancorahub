@@ -145,6 +145,7 @@ export async function recoveredLeadsAwaitingQualification(tenantId: string, chan
     firstContactAt: schema.leads.firstContactAt,
     qualificationStatus: schema.leads.qualificationStatus,
     distributionStatus: schema.leads.distributionStatus,
+    createdAt: schema.leads.createdAt,
   }).from(schema.leads).where(and(
     eq(schema.leads.tenantId, tenantId),
     eq(schema.leads.queueId, queueId),
@@ -155,15 +156,18 @@ export async function recoveredLeadsAwaitingQualification(tenantId: string, chan
     isNull(schema.leads.archivedAt),
     inArray(schema.leads.id, linked),
   ));
-  // Mensagem da empresa que chegou ao cliente: com ela, o lead já está sendo conduzido (pela IA ou pela equipe).
-  const reached = rows.length ? new Set((await db.selectDistinct({ leadId: schema.whatsappMessages.leadId }).from(schema.whatsappMessages)
+  // Mensagem da empresa que chegou ao cliente depois que o lead existe: com ela, o lead já está sendo conduzido (pela
+  // IA ou pela equipe). As respostas automáticas do aplicativo que vieram no histórico ("Digite sua idade…") são de
+  // antes do lead e não contam (1/12/2026: elas deixavam 24 leads parados fora do botão).
+  const createdAtById = new Map(rows.map((row) => [row.id, new Date(row.createdAt).getTime()]));
+  const reached = rows.length ? new Set((await db.select({ leadId: schema.whatsappMessages.leadId, sentAt: schema.whatsappMessages.sentAt }).from(schema.whatsappMessages)
     .where(and(
       eq(schema.whatsappMessages.tenantId, tenantId),
       inArray(schema.whatsappMessages.leadId, rows.map((row) => row.id)),
       inArray(schema.whatsappMessages.direction, ["outbound", "outgoing"]),
       inArray(schema.whatsappMessages.providerStatus, ["sent", "delivered", "read"]),
       gte(schema.whatsappMessages.sentAt, since),
-    ))).map((row) => row.leadId)) : new Set<string | null>();
+    ))).filter((row) => row.leadId && new Date(row.sentAt).getTime() > (createdAtById.get(row.leadId) ?? Infinity)).map((row) => row.leadId)) : new Set<string | null>();
   const open = (row: (typeof rows)[number]) => !row.firstContactAt && ["new", "distributed"].includes(row.status);
   // Desqualificado só entra quando foi a falha de envio (parado em espera manual), nunca uma desqualificação da conversa.
   const candidates = rows.filter((row) => !reached.has(row.id) && (row.qualificationStatus !== "disqualified" || row.distributionStatus === "manual_hold"));
