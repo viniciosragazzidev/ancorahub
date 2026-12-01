@@ -30,6 +30,8 @@ export const JOB_SCHEDULE = {
   // 02:55 UTC = 23:55 em São Paulo: a foto sai com o dia de SP que está terminando.
   // Auto-reparo WhatsApp (flags desligadas por padrão). Horário em UTC; o aviso de véspera confere a hora de São Paulo.
   "whatsapp-autorreparo": { path: "/api/internal/jobs/whatsapp-autorreparo", cron: "0 * * * *", label: "Auto-reparo do WhatsApp" },
+  // A cada 15 min: número da Meta sem eventos avisa a direção (3 h de dia, 8 h à noite).
+  "whatsapp-canais-vigia": { path: "/api/internal/jobs/whatsapp-canais-vigia", cron: "*/15 * * * *", label: "Vigia dos números do WhatsApp" },
   "negotiation-snapshot": { path: "/api/internal/jobs/negotiation-snapshot", cron: "55 2 * * *", label: "Foto diária do fechamento" },
   // 06:30 UTC = 03:30 em São Paulo: apaga o que foi dito ao Sasá há mais de 90 dias (D5).
   "sasa-cleanup": { path: "/api/internal/jobs/sasa-cleanup", cron: "30 6 * * *", label: "Limpeza do Sasá" },

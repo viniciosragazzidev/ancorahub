@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 
-import { retryCoexistenceSyncAction, saveChannelLeadIntakeAction } from "../actions";
+import { previewChannelRecoveryAction, retryCoexistenceSyncAction, runChannelRecoveryAction, saveChannelLeadIntakeAction } from "../actions";
 import { defaultChannelLeadLabel, type ChannelLeadIntake } from "../channel-lead-intake";
+import { formatSilence, isChannelSilent, silentMinutes } from "../channel-watch-core";
 import { MetaEmbeddedSignupCard } from "./meta-embedded-signup-card";
 
 export type CoexistenceChannel = {
@@ -39,6 +41,70 @@ const SYNC_LABEL: Record<string, string> = {
 
 function formatDateTime(value: Date | null) {
   return value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—";
+}
+
+/** Valor de um campo datetime-local (hora local do navegador). */
+function toLocalInput(value: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+}
+
+/**
+ * Recuperar contatos: quem escreveu primeiro para o número desde o início escolhido e não virou lead (número sem
+ * sinal, histórico recebido ao reconectar) entra agora na fila da entrada de leads, sem a IA puxar conversa.
+ */
+function RecoverContacts({ channel, intakeReady }: { channel: CoexistenceChannel; intakeReady: boolean }) {
+  const router = useRouter();
+  const [since, setSince] = useState(() => toLocalInput(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)));
+  const [preview, setPreview] = useState<{ candidates: number; queueName: string | null } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const sinceIso = () => new Date(since).toISOString();
+  const check = () => startTransition(async () => {
+    setMessage(null);
+    setPreview(null);
+    const result = await previewChannelRecoveryAction({ channelId: channel.id, since: sinceIso() }).catch(() => ({ success: false as const, error: "Não deu para contar agora. Tente de novo." }));
+    if (!result.success) {
+      setMessage(result.error);
+      return;
+    }
+    setPreview({ candidates: result.candidates, queueName: result.queueName });
+    if (!result.candidates) setMessage("Nenhum contato novo sem lead nesse período. Se o número acabou de reconectar, espere o histórico chegar e confira de novo.");
+  });
+  const run = () => startTransition(async () => {
+    setMessage(null);
+    const result = await runChannelRecoveryAction({ channelId: channel.id, since: sinceIso() }).catch(() => ({ success: false as const, error: "Não deu para recuperar agora. Os contatos continuam guardados. Tente de novo." }));
+    if (!result.success) {
+      setMessage(result.error);
+      return;
+    }
+    setPreview(null);
+    setMessage(result.message);
+    toast.success(result.message);
+    router.refresh();
+  });
+  return (
+    <section className="grid gap-3 rounded-lg border border-border p-3" aria-label="Recuperar contatos">
+      <div className="grid gap-0.5">
+        <p className="text-sm font-medium">Recuperar contatos</p>
+        <p className="text-xs leading-4 text-muted-foreground">Quem escreveu primeiro para este número desde o início abaixo e não virou lead (por exemplo, enquanto o número estava sem sinal). Entram na fila da entrada de leads, sem a IA puxar conversa. No número do aplicativo, o histórico chega depois de reconectar e aceitar o compartilhamento de conversas.</p>
+      </div>
+      <label className="grid gap-1.5 text-sm">
+        <span>Desde</span>
+        <Input type="datetime-local" value={since} onChange={(event) => { setSince(event.target.value); setPreview(null); setMessage(null); }} aria-label="Desde" />
+      </label>
+      {!intakeReady ? <p className="text-xs text-muted-foreground">Ligue a entrada de leads, escolha a fila e salve antes de recuperar.</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={pending || !since || !intakeReady} onClick={check}>{pending && !preview ? "Contando…" : "Ver quantos"}</Button>
+        {preview && preview.candidates > 0 ? (
+          <Button type="button" variant="outline" disabled={pending} onClick={run}>
+            {pending ? "Recuperando…" : `Criar ${preview.candidates} ${preview.candidates === 1 ? "lead" : "leads"}${preview.queueName ? ` na ${preview.queueName}` : ""}`}
+          </Button>
+        ) : null}
+      </div>
+      {message ? <p role="status" className="text-xs leading-4 text-muted-foreground">{message}</p> : null}
+    </section>
+  );
 }
 
 /** "Entrada de leads" of one number: new contacts become leads with this origin, in this queue. */
@@ -98,6 +164,7 @@ function LeadIntakeSheet({ channel, queues, adAccountNames, onClose }: { channel
             <SelectContent>{labels.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
           </Select>
         </div>
+        <RecoverContacts channel={channel} intakeReady={Boolean(current?.enabled && current.queueId)} />
       </SheetBody>
       <SheetFooter>
         <Button type="button" disabled={pending} onClick={save}>{pending ? "Salvando…" : "Salvar entrada de leads"}</Button>
@@ -139,6 +206,8 @@ export function CoexistenceNumbersCard({ channels, appId, configId, canConnect, 
               const canRetry = canConnect && withinWindow && (channel.syncStatus === "failed" || channel.syncStatus === "pending");
               const intake = channel.leadIntake;
               const queueName = intake?.queueId ? queues.find((queue) => queue.id === intake.queueId)?.name : null;
+              const lastEventAt = channel.lastWebhookAt ? new Date(channel.lastWebhookAt) : null;
+              const silent = channel.status === "active" && isChannelSilent(lastEventAt, new Date());
               return (
                 <li key={channel.id} className="flex flex-col gap-2 p-3 text-sm sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
@@ -149,7 +218,13 @@ export function CoexistenceNumbersCard({ channels, appId, configId, canConnect, 
                     <p className="text-xs text-muted-foreground">Entrada de leads: {intake?.enabled ? `ligada → ${queueName ?? "fila removida"}${intake.label ? ` · ${intake.label}` : ""}` : "só quem clica no anúncio"} · IA {intake?.aiQualification ? "conversa com os leads" : "não conversa"}</p>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Badge variant={channel.status === "active" ? "default" : "secondary"}>{channel.status === "active" ? "Ativo" : "Inativo"}</Badge>
+                    {silent ? (
+                      <Badge variant="warning" title="Sem mensagens no CRM por mais tempo que o normal. Reconecte o número no aplicativo e depois recupere os contatos em Entrada de leads.">
+                        Sem sinal há {formatSilence(silentMinutes(lastEventAt, new Date()) ?? 0)}
+                      </Badge>
+                    ) : (
+                      <Badge variant={channel.status === "active" ? "default" : "secondary"}>{channel.status === "active" ? "Ativo" : "Inativo"}</Badge>
+                    )}
                     {canConnect ? <Button variant="outline" size="sm" onClick={() => setIntakeFor(channel)}>Entrada de leads</Button> : null}
                     {canRetry ? <Button variant="outline" size="sm" disabled={pending} onClick={() => retry(channel.id)}>Sincronizar de novo</Button> : null}
                   </div>

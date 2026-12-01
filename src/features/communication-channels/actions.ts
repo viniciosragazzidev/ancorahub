@@ -321,3 +321,50 @@ export async function disconnectMetaCloudChannelAction(channelId: string) {
   });
   return { success: true };
 }
+
+export type ChannelRecoveryPreviewResult =
+  | { success: true; candidates: number; intakeReady: boolean; queueName: string | null }
+  | { success: false; error: string };
+export type ChannelRecoveryRunResult = { success: true; message: string } | { success: false; error: string };
+
+/** Só o Diretor, só número da Meta do próprio tenant. */
+async function recoveryChannel(channelId: string) {
+  const context = await getRequiredTenantContext();
+  if (context.role !== "director") return { error: "Somente o Diretor pode recuperar contatos do número." } as const;
+  const [channel] = await getDatabase().select({ id: schema.communicationChannels.id }).from(schema.communicationChannels)
+    .where(and(eq(schema.communicationChannels.id, channelId), eq(schema.communicationChannels.tenantId, context.tenantId), eq(schema.communicationChannels.provider, META_CLOUD_PROVIDER))).limit(1);
+  if (!channel) return { error: "Número não encontrado." } as const;
+  return { context, channel } as const;
+}
+
+/** Prévia da recuperação: quantos contatos viram lead e para qual fila. */
+export async function previewChannelRecoveryAction(input: { channelId: string; since: string }): Promise<ChannelRecoveryPreviewResult> {
+  const found = await recoveryChannel(input.channelId);
+  if ("error" in found) return { success: false, error: found.error! };
+  const since = new Date(input.since);
+  const { recoverySinceError } = await import("./channel-recovery-core");
+  const invalid = recoverySinceError(since, new Date());
+  if (invalid) return { success: false, error: invalid };
+  const { previewChannelRecovery } = await import("./channel-recovery");
+  return { success: true, ...(await previewChannelRecovery(found.context.tenantId, found.channel.id, since)) };
+}
+
+/** Cria os leads de quem escreveu no número desde o início escolhido e ainda não virou lead. */
+export async function runChannelRecoveryAction(input: { channelId: string; since: string }): Promise<ChannelRecoveryRunResult> {
+  const found = await recoveryChannel(input.channelId);
+  if ("error" in found) return { success: false, error: found.error! };
+  const since = new Date(input.since);
+  const { recoverySinceError, recoveryResultText } = await import("./channel-recovery-core");
+  const invalid = recoverySinceError(since, new Date());
+  if (invalid) return { success: false, error: invalid };
+  const { runChannelRecovery } = await import("./channel-recovery");
+  try {
+    const result = await runChannelRecovery(found.context.tenantId, found.channel.id, since);
+    await getDatabase().insert(schema.auditLogs).values({ id: randomUUID(), userId: found.context.userId, entidade: "communication_channel", entidadeId: found.channel.id, acao: "channel_lead_intake.recovered" });
+    return { success: true, message: recoveryResultText(result, result.queueName) };
+  } catch (error) {
+    if (error instanceof Error && error.message === "intake_off") return { success: false, error: "Ligue a entrada de leads e escolha a fila antes de recuperar." };
+    console.error("[channel-recovery] failed", { error: error instanceof Error ? error.message.slice(0, 200) : "unknown_error" });
+    return { success: false, error: "Não deu para recuperar agora. Os contatos continuam guardados. Tente de novo." };
+  }
+}
