@@ -121,6 +121,12 @@ export const STEP_OPTIONS = [
     targetStatus: "lost",
   },
   {
+    id: "invalid_number",
+    label: "Número inválido",
+    description: "O telefone não existe ou é de outra pessoa",
+    targetStatus: "lost",
+  },
+  {
     id: "no_interest",
     label: "Sem interesse",
     description: "Cliente optou por não seguir",

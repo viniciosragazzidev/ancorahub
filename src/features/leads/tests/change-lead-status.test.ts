@@ -31,10 +31,11 @@ describe("LEAD_STATUS_LABELS", () => {
 
 describe("MOTIVOS_PERDA", () => {
   it("contains the canonical loss reasons used by broker and management flows", () => {
-    expect(MOTIVOS_PERDA).toHaveLength(10);
+    expect(MOTIVOS_PERDA).toHaveLength(11);
     expect(MOTIVOS_PERDA).toContain("preco");
     expect(MOTIVOS_PERDA).toContain("sem_interesse");
     expect(MOTIVOS_PERDA).toContain("sem_contato");
+    expect(MOTIVOS_PERDA).toContain("numero_invalido");
     expect(MOTIVOS_PERDA).toContain("outro");
   });
 });

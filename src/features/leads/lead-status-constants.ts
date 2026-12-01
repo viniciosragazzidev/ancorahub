@@ -54,6 +54,7 @@ export const MOTIVOS_PERDA = [
   "nao_qualificado",
   "sem_interesse",
   "sem_contato",
+  "numero_invalido",
   "outro",
 ] as const;
 
@@ -69,6 +70,7 @@ export const MOTIVO_PERDA_LABELS: Record<MotivoPerda, string> = {
   nao_qualificado: "Lead não qualificado",
   sem_interesse: "Sem interesse",
   sem_contato: "Sem contato / Não atende",
+  numero_invalido: "Número inválido",
   outro: "Outro motivo",
 };
 

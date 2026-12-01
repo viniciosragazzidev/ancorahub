@@ -19,6 +19,7 @@ const STEP_SEGMENTS = [
   { value: "quote_sent", label: "Cotação" },
   { value: "negotiation", label: "Negociação" },
   { value: "no_contact", label: "Sem contato" },
+  { value: "invalid_number", label: "Número inválido" },
   { value: "no_interest", label: "Sem interesse" },
 ];
 
@@ -71,7 +72,7 @@ export function StepSheet({ c, canRegisterSale = false }: { c: LeadDetailControl
         <div className="flex flex-col gap-2">
           <SegmentedControl label="Etapa do atendimento" options={segments} value={selectedStep} onValueChange={setSelectedStep} />
           {currentStepOption ? <p className="text-sm text-(--text-secondary)">{currentStepOption.description}</p> : null}
-          {selectedStep === "no_interest" || selectedStep === "no_contact" ? (
+          {selectedStep === "no_interest" || selectedStep === "no_contact" || selectedStep === "invalid_number" ? (
             <p className="text-sm text-(--text-secondary)">Este atendimento será marcado como finalizado.</p>
           ) : null}
         </div>
@@ -129,7 +130,7 @@ export function StepSheet({ c, canRegisterSale = false }: { c: LeadDetailControl
             <RadioCards
               aria-label="Motivo da perda"
               layout="list"
-              options={MOTIVOS_PERDA.map((motivo) => ({ value: motivo, label: MOTIVO_PERDA_LABELS[motivo] }))}
+              options={MOTIVOS_PERDA.filter((motivo) => motivo !== "numero_invalido").map((motivo) => ({ value: motivo, label: MOTIVO_PERDA_LABELS[motivo] }))}
               value={lossReason}
               onValueChange={setLossReason}
             />

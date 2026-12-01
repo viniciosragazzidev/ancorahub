@@ -283,9 +283,9 @@ export function useLeadDetail({
       formData.append("newStatus", targetStatus);
       formData.append("status", targetStatus);
 
-      if (selectedStep === "no_interest" || selectedStep === "no_contact") {
+      if (selectedStep === "no_interest" || selectedStep === "no_contact" || selectedStep === "invalid_number") {
         const reason =
-          selectedStep === "no_contact" ? "sem_contato" : lossReason || "sem_interesse";
+          selectedStep === "no_contact" ? "sem_contato" : selectedStep === "invalid_number" ? "numero_invalido" : lossReason || "sem_interesse";
         formData.append("motivoPerda", reason);
         formData.append("lossReason", reason);
       }
@@ -312,7 +312,8 @@ export function useLeadDetail({
         // Entrei em contato pode ser registrado de novo a cada contato, com o relato novo.
         selectedStep !== "contacted" &&
         selectedStep !== "no_interest" &&
-        selectedStep !== "no_contact"
+        selectedStep !== "no_contact" &&
+        selectedStep !== "invalid_number"
       ) {
         toast.info("O lead já está nesta etapa.");
         resetStepDialog();
