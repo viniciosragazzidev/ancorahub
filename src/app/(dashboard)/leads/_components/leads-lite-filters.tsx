@@ -78,7 +78,9 @@ const ORIGEM_OPTIONS = [
 const PAGE_SIZES = ["10", "20", "50", "100"];
 
 export function LeadsLiteFilters(props: LeadsFiltersProps) {
-  const { hideOriginFilters = false, branches, brokers, tags = [], trailing, queueTabs, period } = props;
+  const { hideOriginFilters = false, hideManagementFilters = false, branches, brokers, tags = [], trailing, queueTabs, period } = props;
+  // Supervisor e gestor (01/12/2026): sem Origem, Campanhas Meta, Tag e Filial; o Corretor traz só a equipe ou a unidade.
+  const hideOrigin = hideOriginFilters || hideManagementFilters;
   const filters = useLeadFilters(props);
   const {
     open, setOpen, search, setSearch, status, optimisticStatus, activeCount, hasAnyFilter,
@@ -158,19 +160,22 @@ export function LeadsLiteFilters(props: LeadsFiltersProps) {
   const panelFields = (
     <div className={a1.filterGrid}>
       <PillSelect label="Tipo de lead" value={filters.tipo} onChange={filters.setTipo} options={TIPO_OPTIONS.map((option) => ({ value: option.val, label: option.label }))} />
-      {hideOriginFilters ? null : (
+      {hideOrigin ? null : (
         <PillSelect label="Origem da oportunidade" value={filters.origem} onChange={filters.setOrigem} options={ORIGEM_OPTIONS.map((option) => ({ value: option.val, label: option.label }))} />
       )}
-      {tags.length ? (
+      {tags.length && !hideManagementFilters ? (
         <PillSelect label="Tag" value={filters.tag} onChange={(value) => filters.setTag(value)} options={[{ value: "", label: "Todas as tags" }, ...tags.map((item) => ({ value: item.id, label: item.name }))]} />
       ) : null}
-      {hideOriginFilters ? null : (
+      {hideOrigin ? null : (
         <PillSelect label="Campanhas Meta" value={filters.eligibleCampaigns ? "1" : ""} onChange={(value) => filters.setEligibleCampaigns(value === "1")} options={CAMPAIGN_OPTIONS} />
       )}
       <PillSelect label="Etapa" value={status} onChange={filters.setStatus} options={STATUS_OPTIONS} />
       <PillSelect label="Qualificação" value={filters.qualification} onChange={filters.setQualification} options={QUALIFICATION_OPTIONS} />
-      {branches.length > 0 ? (
+      {branches.length > 0 && !hideManagementFilters ? (
         <PillSelect label="Filial" value={filters.branch} onChange={filters.setBranch} options={[{ value: "", label: "Todas as filiais" }, ...branches.map((item) => ({ value: item.id, label: item.name }))]} />
+      ) : null}
+      {props.importLists?.length ? (
+        <PillSelect label="Lista importada" value={filters.importList} onChange={filters.setImportList} options={[{ value: "", label: "Todas as listas" }, ...props.importLists.map((item) => ({ value: item.id, label: item.name }))]} />
       ) : null}
       {brokers.length > 0 ? (
         <PillSelect label="Corretor" value={filters.corretor} onChange={filters.setCorretor} options={[{ value: "", label: "Todos os corretores" }, ...brokers.map((item) => ({ value: item.id, label: item.name }))]} />

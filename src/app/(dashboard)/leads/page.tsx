@@ -94,6 +94,23 @@ async function loadLiteForecast(context: TenantContext, branchId: string | null)
     });
 }
 
+/** Listas importadas que quem vê pode filtrar (01/12/2026): supervisor, as dele; gestor, as da unidade; diretor, todas. */
+async function loadImportListOptions(context: TenantContext): Promise<{ id: string; name: string }[]> {
+  if (context.role !== "supervisor" && context.role !== "manager" && context.role !== "director") return [];
+  if (!(await isLeadListsReady())) return [];
+  return getDatabase()
+    .select({ id: schema.supervisorLeadLists.id, name: schema.supervisorLeadLists.name })
+    .from(schema.supervisorLeadLists)
+    .where(and(
+      eq(schema.supervisorLeadLists.tenantId, context.tenantId),
+      context.role === "supervisor" ? eq(schema.supervisorLeadLists.supervisorId, context.userId) : undefined,
+      context.role === "manager" && context.branchId ? eq(schema.supervisorLeadLists.branchId, context.branchId) : undefined,
+    ))
+    .orderBy(desc(schema.supervisorLeadLists.createdAt))
+    .limit(200)
+    .catch(() => []);
+}
+
 async function SupervisorRadarContent({ context, search, view = "equipe", listId = null }: { context: TenantContext; search: string; view?: "equipe" | "lista"; listId?: string | null }) {
   // Previsão do mês (26/11): a mesma linha do kanban, no escopo da equipe; sem Configurações (só o diretor ajusta).
   const [radar, importEnabled, forecast] = await Promise.all([
@@ -163,6 +180,8 @@ async function LeadsPageContent({
     fonte?: string;
     /** "atrasada": só leads com tarefa aberta e prazo vencido. */
     tarefa?: string;
+    /** Lista importada pela supervisão (01/12/2026). */
+    listaImportada?: string;
   }>;
 }) {
   await connection();
@@ -299,7 +318,11 @@ async function LeadsPageContent({
     return <LightLeadsList leads={lightItems} walletTabs={await isBrokerMyWalletEnabled().catch(() => false)} />;
   }
 
-  const filters = await searchParams;
+  // Supervisor e gestor (01/12/2026): sem Filial, Campanhas Meta, Tag e Origem; o servidor ignora esses filtros,
+  // mesmo os que ficaram guardados no navegador.
+  const simpleFilters = context.role === "supervisor" || context.role === "manager";
+  const rawFilters = await searchParams;
+  const filters = simpleFilters ? { ...rawFilters, branch: undefined, origem: undefined, tag: undefined, eligibleCampaigns: undefined } : rawFilters;
   const db = getDatabase();
   const canViewUnassigned = context.role === "director";
   const allowedViews = new Set(["list", "kanban", "esperando", "esfriando", "qualificacoes", "radar", "perdidos", "sem-atribuicao"]);
@@ -423,6 +446,12 @@ async function LeadsPageContent({
         ? eq(schema.leads.tipo, "PME")
         : null;
   const origemFilter = filters.origem === "manual" || filters.origem === "webhook" ? eq(schema.leads.origem, filters.origem) : null;
+  // ?listaImportada= (01/12/2026): só listas que quem vê pode ver (supervisor, as dele; gestor, as da unidade).
+  const importListOptions = await loadImportListOptions(context);
+  const importListId = filters.listaImportada && importListOptions.some((item) => item.id === filters.listaImportada) ? filters.listaImportada : null;
+  const importListFilter = importListId
+    ? sql`exists (select 1 from leads il where il.id = ${schema.leads.id} and il.import_list_id = ${importListId})`
+    : null;
   // ?tag=: leads whose conversation has this tag.
   const tagFilter = filters.tag && /^[0-9a-f-]{36}$/i.test(filters.tag)
     ? sql`exists (select 1 from lead_tag_assignments lta where lta.lead_id = ${schema.leads.id} and lta.tag_id = ${filters.tag})`
@@ -515,6 +544,7 @@ async function LeadsPageContent({
     ...(tipoFilter ? [tipoFilter] : []),
     ...(origemFilter ? [origemFilter] : []),
     ...(tagFilter ? [tagFilter] : []),
+    ...(importListFilter ? [importListFilter] : []),
     ...(qualificationFilter ? [qualificationFilter] : []),
     ...(corretorFilter ? [corretorFilter] : []),
     ...(overdueTaskFilter ? [overdueTaskFilter] : []),
@@ -541,6 +571,7 @@ async function LeadsPageContent({
         ...(tipoFilter ? [tipoFilter] : []),
         ...(origemFilter ? [origemFilter] : []),
         ...(tagFilter ? [tagFilter] : []),
+    ...(importListFilter ? [importListFilter] : []),
         ...(qualificationFilter ? [qualificationFilter] : []),
         ...(corretorFilter ? [corretorFilter] : []),
         ...(overdueTaskFilter ? [overdueTaskFilter] : []),
@@ -638,7 +669,7 @@ async function LeadsPageContent({
       ? withPerfSpan("leads.paused_branch_count", () => getCachedPausedBranchCount(context.tenantId))
       : Promise.resolve(0),
     withPerfSpan("leads.sla_settings", () => getCachedSlaSettings(context.tenantId)),
-    withPerfSpan("leads.brokers", () => getCachedLeadsBrokers(context.tenantId, context.role, context.branchId ?? null)),
+    withPerfSpan("leads.brokers", () => getCachedLeadsBrokers(context.tenantId, context.role, context.branchId ?? null, context.userId)),
     withPerfSpan("leads.qualifying_list", () => db
       .select({
         id: schema.leads.id,
@@ -869,6 +900,9 @@ async function LeadsPageContent({
     initialCorretor: filters.corretor,
     initialOrigem: filters.origem,
     hideOriginFilters: context.role === "broker",
+    hideManagementFilters: simpleFilters,
+    importLists: importListOptions,
+    initialImportList: importListId ?? undefined,
     initialPageSize: filters.pageSize,
     initialQualification: filters.qualification,
     initialSearch: filters.search,

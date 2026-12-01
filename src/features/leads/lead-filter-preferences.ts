@@ -10,9 +10,11 @@ export type LeadFilterPreferences = {
   tag: string;
   pageSize: string;
   eligibleCampaigns: boolean;
+  /** Lista importada pela supervisão (?listaImportada=, 01/12/2026). Opcional: guardado antigo não tem. */
+  importList?: string;
 };
 
-const preferenceKeys = ["search", "status", "branch", "tipo", "origem", "qualification", "corretor", "tag", "pageSize"] as const;
+const preferenceKeys = ["search", "status", "branch", "tipo", "origem", "qualification", "corretor", "tag", "pageSize", "importList"] as const;
 
 export const defaultLeadFilterPreferences: LeadFilterPreferences = {
   search: "",
@@ -25,6 +27,7 @@ export const defaultLeadFilterPreferences: LeadFilterPreferences = {
   tag: "",
   pageSize: "20",
   eligibleCampaigns: false,
+  importList: "",
 };
 
 /** Browser storage is untrusted: accept only the scalar shape owned by this UI. */
@@ -35,7 +38,7 @@ export function parseLeadFilterPreferences(raw: string | null): LeadFilterPrefer
     if (!candidate || typeof candidate !== "object") return null;
     const values = Object.fromEntries(preferenceKeys.map((key) => [
       key,
-      typeof candidate[key] === "string" && candidate[key].length <= 160 ? candidate[key] : defaultLeadFilterPreferences[key],
+      typeof candidate[key] === "string" && candidate[key].length <= 160 ? candidate[key] : (defaultLeadFilterPreferences[key] ?? ""),
     ]));
     return {
       ...defaultLeadFilterPreferences,
@@ -48,6 +51,6 @@ export function parseLeadFilterPreferences(raw: string | null): LeadFilterPrefer
 }
 
 export function hasLeadFilterQuery(params: URLSearchParams) {
-  return ["search", "status", "branch", "tipo", "origem", "qualification", "corretor", "tag", "pageSize", "eligibleCampaigns"]
+  return ["search", "status", "branch", "tipo", "origem", "qualification", "corretor", "tag", "pageSize", "eligibleCampaigns", "listaImportada"]
     .some((key) => params.has(key));
 }

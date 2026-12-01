@@ -101,11 +101,12 @@ export const getCachedActiveQueues = (tenantId: string) =>
   )();
 
 // role/branchId change the query shape (manager sees only their branch), so
-// both are part of the cache key alongside tenantId.
-export const getCachedLeadsBrokers = (tenantId: string, role: string, branchId: string | null) =>
+// both are part of the cache key alongside tenantId. Supervisor (01/12/2026): only the brokers of their team
+// (tenant_memberships.supervisor_id), so their user id joins the key.
+export const getCachedLeadsBrokers = (tenantId: string, role: string, branchId: string | null, userId?: string | null) =>
   unstable_cache(
     async () => {
-      if (role !== "manager" && role !== "director") return [];
+      if (role !== "manager" && role !== "director" && !(role === "supervisor" && userId)) return [];
       const db = getDatabase();
       return db
         .select({ id: schema.user.id, name: schema.user.name, branchId: schema.tenantMemberships.branchId })
@@ -119,10 +120,12 @@ export const getCachedLeadsBrokers = (tenantId: string, role: string, branchId: 
             eq(schema.tenantMemberships.status, "active"),
             eq(schema.user.active, true),
             role === "manager" && branchId ? eq(schema.tenantMemberships.branchId, branchId) : undefined,
+            role === "supervisor" && userId ? eq(schema.tenantMemberships.supervisorId, userId) : undefined,
           ),
-        );
+        )
+        .orderBy(schema.user.name);
     },
-    ["leads-ref-brokers", tenantId, role, branchId ?? "none"],
+    ["leads-ref-brokers", tenantId, role, branchId ?? "none", role === "supervisor" ? (userId ?? "none") : "all"],
     { revalidate: 30 },
   )();
 

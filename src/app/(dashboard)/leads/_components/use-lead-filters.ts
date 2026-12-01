@@ -25,6 +25,11 @@ export type LeadsFiltersProps = {
   initialOrigem?: string;
   /** Brokers do not filter by origin or campaign. */
   hideOriginFilters?: boolean;
+  /** Supervisor e gestor (01/12/2026): sem Filial, Campanhas Meta, Tag e Origem. */
+  hideManagementFilters?: boolean;
+  /** Listas importadas que quem vê pode filtrar (?listaImportada=, 01/12/2026). */
+  importLists?: { id: string; name: string }[];
+  initialImportList?: string;
   initialQualification?: string;
   initialCorretor?: string;
   initialPageSize?: string;
@@ -67,7 +72,12 @@ export function useLeadFilters({
   branches,
   brokers,
   tags = [],
+  hideManagementFilters = false,
+  importLists = [],
+  initialImportList,
 }: LeadsFiltersProps) {
+  // Supervisor e gestor: Filial, Origem, Tag e Campanhas Meta ficam sempre vazios (nem a URL nem o navegador voltam com eles).
+  const keep = (value: string | null | undefined) => (hideManagementFilters ? "" : (value ?? ""));
   const router = useRouter();
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
@@ -79,18 +89,19 @@ export function useLeadFilters({
   // Keep the clicked pill responsive while the server-rendered table is
   // revalidating. The URL remains the source of truth once navigation lands.
   const [optimisticStatus, setOptimisticStatus] = useState<string | null>(null);
-  const [branch, setBranch] = useState(initialBranch ?? "");
+  const [branch, setBranch] = useState(keep(initialBranch));
   const [tipo, setTipo] = useState(initialTipo ?? "");
-  const [origem, setOrigem] = useState(initialOrigem ?? "");
+  const [origem, setOrigem] = useState(keep(initialOrigem));
   const [qualification, setQualification] = useState(initialQualification ?? "");
   const [corretor, setCorretor] = useState(initialCorretor ?? "");
-  const [tag, setTag] = useState(initialTag ?? "");
+  const [tag, setTag] = useState(keep(initialTag));
   const [pageSize, setPageSize] = useState(initialPageSize ?? "20");
-  const [eligibleCampaigns, setEligibleCampaigns] = useState(initialEligibleCampaigns === "1");
+  const [eligibleCampaigns, setEligibleCampaigns] = useState(!hideManagementFilters && initialEligibleCampaigns === "1");
+  const [importList, setImportList] = useState(initialImportList ?? "");
   const [restored, setRestored] = useState(false);
 
   const currentPreferences = (): LeadFilterPreferences => ({
-    search, status, branch, tipo, origem, qualification, corretor, tag, pageSize, eligibleCampaigns,
+    search, status, branch, tipo, origem, qualification, corretor, tag, pageSize, eligibleCampaigns, importList,
   });
 
   function buildUrl(preferences: LeadFilterPreferences) {
@@ -108,6 +119,7 @@ export function useLeadFilters({
     if (preferences.tag) params.set("tag", preferences.tag); else params.delete("tag");
     if (preferences.eligibleCampaigns) params.set("eligibleCampaigns", "1"); else params.delete("eligibleCampaigns");
     if (preferences.pageSize !== "20") params.set("pageSize", preferences.pageSize); else params.delete("pageSize");
+    if (preferences.importList) params.set("listaImportada", preferences.importList); else params.delete("listaImportada");
 
     const queryStr = params.toString();
     return `/leads${queryStr ? `?${queryStr}` : ""}`;
@@ -118,7 +130,7 @@ export function useLeadFilters({
     setRestored(true);
     const stored = parseLeadFilterPreferences(window.localStorage.getItem(storageKey));
     if (!stored) return;
-    const target = buildUrl(stored);
+    const target = buildUrl(hideManagementFilters ? { ...stored, branch: "", origem: "", tag: "", eligibleCampaigns: false } : stored);
     if (`${window.location.pathname}${window.location.search}` !== target) {
       // A soft replace (24/10): window.location.replace reloaded the whole app, layout included.
       router.replace(target, { scroll: false });
@@ -135,14 +147,15 @@ export function useLeadFilters({
     setSearch(params.get("search") ?? "");
     setStatus(nextStatus);
     setOptimisticStatus(null);
-    setBranch(params.get("branch") ?? "");
+    setBranch(keep(params.get("branch")));
     setTipo(params.get("tipo") ?? "");
-    setOrigem(params.get("origem") ?? "");
+    setOrigem(keep(params.get("origem")));
     setQualification(params.get("qualification") ?? "");
     setCorretor(params.get("corretor") ?? "");
-    setTag(params.get("tag") ?? "");
-    setEligibleCampaigns(params.get("eligibleCampaigns") === "1");
+    setTag(keep(params.get("tag")));
+    setEligibleCampaigns(!hideManagementFilters && params.get("eligibleCampaigns") === "1");
     setPageSize(params.get("pageSize") ?? "20");
+    setImportList(params.get("listaImportada") ?? "");
   }, [serializedSearchParams]);
 
   function navigateTo(target: string) {
@@ -164,6 +177,7 @@ export function useLeadFilters({
     qualification,
     corretor,
     tag,
+    importList,
     eligibleCampaigns ? "eligible-campaigns" : "",
     pageSize !== "20" ? pageSize : "",
   ].filter(Boolean).length;
@@ -188,6 +202,7 @@ export function useLeadFilters({
     setTag("");
     setEligibleCampaigns(false);
     setPageSize("20");
+    setImportList("");
 
     window.localStorage.removeItem(storageKey);
     navigateTo("/leads");
@@ -203,6 +218,7 @@ export function useLeadFilters({
   if (branch) chips.push({ id: "branch", label: "Filial", value: branches.find((b) => b.id === branch)?.name ?? "Filial" });
   if (corretor) chips.push({ id: "corretor", label: "Corretor", value: brokers.find((b) => b.id === corretor)?.name ?? "Corretor" });
   if (tag) chips.push({ id: "tag", label: "Tag", value: tags.find((item) => item.id === tag)?.name ?? "Tag" });
+  if (importList) chips.push({ id: "importList", label: "Lista", value: importLists.find((item) => item.id === importList)?.name ?? "Lista importada" });
   if (pageSize !== "20") chips.push({ id: "pageSize", label: "Por página", value: `${pageSize}/pág.` });
 
   function handleRemoveChip(chipId: string) {
@@ -216,6 +232,7 @@ export function useLeadFilters({
     if (chipId === "corretor") { setCorretor(""); updated.corretor = ""; }
     if (chipId === "tag") { setTag(""); updated.tag = ""; }
     if (chipId === "pageSize") { setPageSize("20"); updated.pageSize = "20"; }
+    if (chipId === "importList") { setImportList(""); updated.importList = ""; }
 
     window.localStorage.setItem(storageKey, JSON.stringify(updated));
     navigateTo(buildUrl(updated));
@@ -241,6 +258,7 @@ export function useLeadFilters({
     tag, setTag,
     pageSize, setPageSize,
     eligibleCampaigns, setEligibleCampaigns,
+    importList, setImportList,
     currentPreferences,
     activeCount,
     hasAnyFilter,
