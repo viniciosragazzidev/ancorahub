@@ -6,6 +6,8 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 export const dynamic = "force-dynamic";
 export default async function InternalChatPage() {
   const context = await getRequiredTenantContext();
+  // "Ver como" (1/12/2026): a checagem do chat recusa a visualização de outro acesso; aviso no lugar da tela de erro.
+  if (context.viewAs) return <InternalChatUnavailable reason="view_as" />;
   let reason: InternalChatUnavailableReason = "paused";
   const home = await getInternalChatHome().catch((error: unknown) => {
     if (error instanceof InternalChatError && error.status === 503) {

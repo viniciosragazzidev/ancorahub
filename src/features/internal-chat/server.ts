@@ -16,7 +16,7 @@ import { publishDomainInvalidation } from "@/features/notifications/realtime-syn
 import { isInternalChatReady } from "./readiness";
 
 /** Por que o chat está fora: pausado pela chave da plataforma ou sem as tabelas no banco (SQL 0247 ainda não aplicado). */
-export type InternalChatUnavailableReason = "paused" | "not_ready";
+export type InternalChatUnavailableReason = "paused" | "not_ready" | "view_as";
 
 export class InternalChatError extends Error {
   constructor(message: string, readonly status: number = 400, readonly reason?: InternalChatUnavailableReason) {

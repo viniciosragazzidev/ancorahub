@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function InternalChatConversationPage({ params }: { params: Promise<{ conversationId: string }> }) {
   const { conversationId } = await params;
   const context = await getRequiredTenantContext();
+  if (context.viewAs) return <InternalChatUnavailable reason="view_as" />;
   let reason: InternalChatUnavailableReason = "paused";
   const data = await (async () => {
     try {
