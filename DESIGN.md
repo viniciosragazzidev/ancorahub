@@ -296,6 +296,7 @@ Tarefa principal da tela mais usada: no Início do corretor, ver a próxima aç�
 - 2026-11-22: Call Âncora do corretor (`/call-ancora`) refeito com o craft. "Com interesse" é a única ação primária depois da ligação (`LiteActionButton`); "Sem interesse" fica secundário; caixa postal, não atendeu e número errado ficam discretos. Por quê: é o resultado que vira lead, e os outros são frequentes e de menor peso.
 - 2026-11-22: no Call Âncora, ações raras vão para menus `⋯`: caixa postal durante a ligação, correção da classificação, pausar, encerrar e lista de teste. Por quê: só o essencial fica fixo na tela.
 - 2026-11-22: importação do design system para uma ferramenta de design recusada por ora. Por quê: não há Paper, pen.dev nem Figma configurado; o craft desenha em HTML a partir dos tokens do código.
+- 2026-12-01: IA › Agentes ganha a aba "Anúncios e filas" (seletor segmentado abaixo do título): tabela de anúncios e filas, clique abre gaveta com "Vale para" (anúncio, conjunto, campanha), "Quem chega por aqui vai para" e o agente de cada função. A gaveta mostra "Quem decide" com a ordem anúncio, conjunto, campanha, fila, padrão. Por quê: escolher o agente por anúncio ou por fila sem esconder qual regra vale.
 
 ## Open questions
 
