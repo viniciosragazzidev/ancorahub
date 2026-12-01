@@ -130,7 +130,8 @@ export async function startRecoveredLeadQualification(input: { tenantId: string;
 
 /**
  * Os leads que a recuperação criou neste número desde `since` e que o corretor ainda não atendeu: entraram com a IA
- * desligada ("ia_disabled"), ou a IA tentou e nenhuma mensagem dela chegou (texto livre recusado com 131047), na fila
+ * desligada ("ia_disabled"), ou a IA tentou e nenhuma mensagem dela chegou (texto livre recusado com 131047, que deixa
+ * o lead "disqualified" em espera manual), na fila
  * da entrada, com mensagem guardada neste número e sem primeiro contato.
  */
 export async function recoveredLeadsAwaitingQualification(tenantId: string, channelId: string, queueId: string, since: Date) {
@@ -142,10 +143,13 @@ export async function recoveredLeadsAwaitingQualification(tenantId: string, chan
     corretorId: schema.leads.corretorId,
     status: schema.leads.status,
     firstContactAt: schema.leads.firstContactAt,
+    qualificationStatus: schema.leads.qualificationStatus,
+    distributionStatus: schema.leads.distributionStatus,
   }).from(schema.leads).where(and(
     eq(schema.leads.tenantId, tenantId),
     eq(schema.leads.queueId, queueId),
-    inArray(schema.leads.qualificationStatus, ["ia_disabled", "qualifying"]),
+    // "disqualified": a primeira mensagem da IA foi recusada (131047) e o lead ficou parado fora da distribuição.
+    inArray(schema.leads.qualificationStatus, ["ia_disabled", "qualifying", "disqualified"]),
     gte(schema.leads.createdAt, since),
     isNull(schema.leads.deletedAt),
     isNull(schema.leads.archivedAt),
@@ -161,7 +165,8 @@ export async function recoveredLeadsAwaitingQualification(tenantId: string, chan
       gte(schema.whatsappMessages.sentAt, since),
     ))).map((row) => row.leadId)) : new Set<string | null>();
   const open = (row: (typeof rows)[number]) => !row.firstContactAt && ["new", "distributed"].includes(row.status);
-  const candidates = rows.filter((row) => !reached.has(row.id));
+  // Desqualificado só entra quando foi a falha de envio (parado em espera manual), nunca uma desqualificação da conversa.
+  const candidates = rows.filter((row) => !reached.has(row.id) && (row.qualificationStatus !== "disqualified" || row.distributionStatus === "manual_hold"));
   return { ready: candidates.filter(open), attended: candidates.filter((row) => !open(row)).length };
 }
 
