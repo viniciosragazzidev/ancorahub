@@ -60,12 +60,16 @@ function usePaged<T>(rows: readonly T[]) {
 export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean; own?: { actions: ReactNode; members?: EditableMember[] } | null }) {
   const base = own ? "/equipe/minha" : `/equipe/equipes/${encodeURIComponent(detail.supervisor.id)}`;
   const available = detail.brokers.filter((broker) => broker.availability === "available").length;
+  const offline = detail.brokers.filter((broker) => broker.whatsapp && !broker.whatsapp.connected).length;
+  // Temperatura dos leads da empresa em aberto (01/12/2026): o que a equipe tem nas mãos agora.
+  const open = detail.brokers.reduce((sum, broker) => sum + broker.companyOpen, 0);
+  const temperature = detail.brokers.reduce((sum, broker) => ({ hot: sum.hot + (broker.temperature?.hot ?? 0), warm: sum.warm + (broker.temperature?.warm ?? 0), cold: sum.cold + (broker.temperature?.cold ?? 0) }), { hot: 0, warm: 0, cold: 0 });
   const [brokerFilter, setBrokerFilter] = useState("");
 
   const facts: CoverFact[] = [
     { label: "Supervisão", value: detail.supervisor.name, detail: <Availability value={detail.supervisor.availability} /> },
     { label: "Unidade", value: detail.supervisor.branchName ?? "Sem unidade", detail: "onde a supervisão atende", hideOnPhone: true },
-    { label: "Disponíveis agora", value: `${fmt(available)} de ${fmt(detail.brokers.length)}`, detail: "recebendo leads" },
+    { label: "Disponíveis agora", value: `${fmt(available)} de ${fmt(detail.brokers.length)}`, detail: offline ? `recebendo leads · ${fmt(offline)} sem WhatsApp no CRM` : "recebendo leads" },
   ];
 
   return (
@@ -89,7 +93,7 @@ export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { de
 
       <StatStrip vivo label="Resumo da equipe" items={[
         { label: "Corretores", value: fmt(detail.brokers.length), detail: "na equipe", tone: "blue", icon: <UsersRound aria-hidden="true" /> },
-        { label: "Leads da empresa", value: fmt(detail.totals.company), detail: "enviados para a equipe", tone: "violet", icon: <Inbox aria-hidden="true" /> },
+        { label: "Leads da empresa", value: fmt(detail.totals.company), detail: open ? `${fmt(open)} em aberto: ${temperatureText(temperature) || "sem temperatura ainda"}` : "enviados para a equipe", tone: "violet", icon: <Inbox aria-hidden="true" /> },
         { label: "Lista para distribuir", value: fmt(detail.totals.listPending), detail: "da lista importada", tone: "amber", icon: <ListChecks aria-hidden="true" /> },
         { label: "Lista que respondeu", value: fmt(detail.totals.listReplied), detail: "responderam à lista", tone: "teal", icon: <MessageCircle aria-hidden="true" /> },
       ]} />
@@ -148,9 +152,14 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
                   <span className={cm.t1} title={broker.name}>{broker.name}</span>
                 </span>
                 <span role="cell" className={cn(cm.cell, cm.muted)} title={broker.email}>{broker.email}</span>
-                <span role="cell"><Availability value={broker.availability} /></span>
-                <span role="cell" className={cn(cm.right, cm.num)}>{fmt(broker.companyOpen)}</span>
-                <span role="cell" className={cn(cm.right, cm.num)}>{fmt(broker.listOpen)}</span>
+                <span role="cell" className={v.situation}><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></span>
+                <span role="cell" className={cn(cm.right, v.openCell)}>
+                  <Link href={`/leads?corretor=${encodeURIComponent(broker.id)}`} className={cn(cm.num, v.numLink)} onClick={(event) => event.stopPropagation()} title={`Ver os leads da empresa de ${broker.name}`}>{fmt(broker.companyOpen)}</Link>
+                  {temperatureText(broker.temperature) ? <span className={v.temp}>{temperatureText(broker.temperature)}</span> : null}
+                </span>
+                <span role="cell" className={cm.right}>
+                  <Link href={`/leads?corretor=${encodeURIComponent(broker.id)}&fonte=listagem`} className={cn(cm.num, v.numLink)} onClick={(event) => event.stopPropagation()} title={`Ver os leads da lista de ${broker.name}`}>{fmt(broker.listOpen)}</Link>
+                </span>
                 <span role="cell" className={v.end}><RowChevron /></span>
               </div>
             )) : (
@@ -164,7 +173,7 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
           <div key={broker.id} className={cn(cm.mRow, v.mRow)} role="button" tabIndex={0} onClick={() => setOpenId(broker.id)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(broker.id); }}>
             <span className={v.av} aria-hidden="true">{initialsOf(broker.name)}</span>
             <span className={cm.mBody}><span className={cm.t1}>{broker.name}</span><span className={cn(cm.sub, cm.num)}>{fmt(broker.companyOpen)} da empresa · {fmt(broker.listOpen)} da lista</span></span>
-            <Availability value={broker.availability} />
+            <span className={v.situation}><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></span>
             <RowChevron />
           </div>
         ))}
@@ -294,4 +303,18 @@ function LeadsTable({ rows: all, kind, total, initialQuery }: { rows: TeamLeadRo
       <ListFoot page={current} totalPages={totalPages} total={rows.length} pageSize={PAGE_SIZE} noun={rows.length === 1 ? "lead" : "leads"} onPage={setPage} label={`Páginas: ${label}`} />
     </>
   );
+}
+
+/** WhatsApp no CRM (01/12/2026): só aparece quando está desconectado, com desde quando. */
+function WhatsAppState({ value }: { value?: { connected: boolean; since: string | null } }) {
+  if (!value || value.connected) return null;
+  const since = value.since ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(value.since)).replace(",", " às") : null;
+  return <span className={v.whatsappOff} title={since ? `WhatsApp desconectado desde ${since}. Conversas pelo celular não chegam ao CRM.` : "WhatsApp nunca conectado ao CRM."}><StatusDot tone="warning">{since ? `Sem WhatsApp desde ${since.split(" às")[0]}` : "Sem WhatsApp"}</StatusDot></span>;
+}
+
+/** "3 quentes · 5 mornos · 2 frios": só as partes que existem. */
+function temperatureText(value?: { hot: number; warm: number; cold: number }) {
+  if (!value) return "";
+  const parts = [[value.hot, "quente", "quentes"], [value.warm, "morno", "mornos"], [value.cold, "frio", "frios"]] as const;
+  return parts.filter(([count]) => count > 0).map(([count, one, many]) => `${fmt(count)} ${count === 1 ? one : many}`).join(" · ");
 }

@@ -32,7 +32,7 @@ export function TeamDutyView({ teamName, duty, members, teamSize }: { teamName: 
         <section aria-label="Resumo do plantão" className={s.stats}>
           <div className={s.stat}><span className={s.statLabel}>De plantão hoje</span><span className={s.statValue}>{n(brokers.size)}</span><span className={s.statHint}>de {n(teamSize)} corretores da equipe</span></div>
           <div className={s.stat}><span className={s.statLabel}>Leads recebidos</span><span className={s.statValue}>{n(received)}</span><span className={s.statHint}>pelos plantonistas hoje</span></div>
-          <div className={s.stat}><span className={s.statLabel}>Sem resposta</span><span className={s.statValue}>{n(waiting)}</span><span className={s.statHint}>esperando o corretor</span></div>
+          <div className={s.stat}><span className={s.statLabel}>Sem primeiro contato</span><span className={s.statValue}>{n(waiting)}</span><span className={s.statHint}>passou do prazo e o corretor não chamou</span></div>
         </section>
 
         <section aria-label="Corretores de plantão" className={s.card}>
@@ -43,7 +43,7 @@ export function TeamDutyView({ teamName, duty, members, teamSize }: { teamName: 
                 <span role="columnheader">Plantão</span>
                 <span role="columnheader">Situação</span>
                 <span role="columnheader" className={s.r}>Leads hoje</span>
-                <span role="columnheader" className={s.r}>Sem resposta</span>
+                <span role="columnheader" className={s.r}>Sem primeiro contato</span>
                 <span role="columnheader" aria-hidden="true" />
               </div>
               {duty.length === 0 ? <div role="row" className={s.empty}><span role="cell">Ninguém da equipe está de plantão hoje.</span></div> : null}

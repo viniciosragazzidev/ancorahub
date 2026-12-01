@@ -43,8 +43,9 @@ export function DirectorLiteDashboard({ data, period, branchId, branches, now, a
   /** Supervisor (1/12/2026): plantões da equipe e links para o Plantão da equipe. */
   teamDuty?: { scheduleNames: readonly string[] } | null;
 }) {
-  const queueName = queues?.find((queue) => queue.id === queueId)?.name ?? null;
-  const attention = attentionItems(data);
+  // "Todos os leads" do supervisor não entra na frase ("entraram 344 leads em Todos os leads").
+  const queueName = queueId === "todos" ? null : queues?.find((queue) => queue.id === queueId)?.name ?? null;
+  const attention = attentionItems(data, { supervisor: Boolean(teamDuty) });
   // Uma frase com a situação (27/11/2026): quantos entraram no recorte e quantas coisas pedem decisão.
   const arrived = data.queues.totals.arrived;
   const when = customRange ? `Entre ${customRangeLabel(customRange)}` : period === "today" ? "Hoje" : period === "7d" ? "Nos últimos 7 dias" : "Nos últimos 30 dias";

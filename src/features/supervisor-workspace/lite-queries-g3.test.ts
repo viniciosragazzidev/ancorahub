@@ -104,15 +104,22 @@ describe("G3 broker profile queries respect the viewer's scope", () => {
 
   it("reports the WhatsApp as connected only for a ready connection of the broker, with its date", async () => {
     const connectedAt = new Date("2026-09-01T15:00:00.000Z");
-    mockState.queued = [[{ id: "broker-1" }], [{ connectedAt }]];
+    mockState.queued = [[{ id: "broker-1" }], [{ status: "ready", connectedAt, updatedAt: connectedAt }]];
 
-    await expect(getSupervisorLiteWhatsAppStatus({ context: supervisorContext as never, memberId: "broker-1" })).resolves.toEqual({ connected: true, connectedAt: "2026-09-01T15:00:00.000Z" });
+    await expect(getSupervisorLiteWhatsAppStatus({ context: supervisorContext as never, memberId: "broker-1" })).resolves.toEqual({ connected: true, connectedAt: "2026-09-01T15:00:00.000Z", disconnectedSince: null, everConnected: true });
   });
 
   it("reports not connected when the broker has no ready connection", async () => {
     mockState.queued = [[{ id: "broker-1" }], []];
 
-    await expect(getSupervisorLiteWhatsAppStatus({ context: supervisorContext as never, memberId: "broker-1" })).resolves.toEqual({ connected: false, connectedAt: null });
+    await expect(getSupervisorLiteWhatsAppStatus({ context: supervisorContext as never, memberId: "broker-1" })).resolves.toEqual({ connected: false, connectedAt: null, disconnectedSince: null, everConnected: false });
+  });
+
+  it("says since when the broker's WhatsApp dropped (01/12/2026)", async () => {
+    const updatedAt = new Date("2026-12-01T17:32:00.000Z");
+    mockState.queued = [[{ id: "broker-1" }], [{ status: "disconnected", connectedAt: new Date("2026-11-01T12:00:00.000Z"), updatedAt }]];
+
+    await expect(getSupervisorLiteWhatsAppStatus({ context: supervisorContext as never, memberId: "broker-1" })).resolves.toEqual({ connected: false, connectedAt: null, disconnectedSince: "2026-12-01T17:32:00.000Z", everConnected: true });
   });
 
   it("returns null for a WhatsApp status outside the viewer scope", async () => {

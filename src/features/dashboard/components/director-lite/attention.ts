@@ -20,8 +20,13 @@ const fmt = (value: number) => value.toLocaleString("pt-BR");
 const plural = (value: number, one: string, many: string) => `${fmt(value)} ${value === 1 ? one : many}`;
 const share = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 
-export function attentionItems(data: EssentialDashboard): AttentionItem[] {
+/**
+ * Supervisor (01/12/2026): só o que é da equipe e só links que ele abre. O plantão leva ao Plantão da equipe; os
+ * corretores, à Minha equipe; sem "aguardando corretor" (ele não distribui) e sem fila com frios (as filas são da empresa).
+ */
+export function attentionItems(data: EssentialDashboard, options: { supervisor?: boolean } = {}): AttentionItem[] {
   const items: AttentionItem[] = [];
+  const supervisor = Boolean(options.supervisor);
 
   // 1. Plantão rodando abaixo do mínimo de corretores: lead chega e ninguém atende.
   for (const duty of data.duties.running) {
@@ -31,14 +36,14 @@ export function attentionItems(data: EssentialDashboard): AttentionItem[] {
       title: `${duty.name} abaixo do mínimo`,
       detail: `${duty.activeBrokers}/${duty.brokerCount} corretores confirmados · ${plural(duty.available, "lead esperando", "leads esperando")}`,
       action: "Ver plantão",
-      href: `/leads/distribuicao/plantao/${duty.scheduleId}`,
+      href: supervisor ? "/equipe/plantao" : `/leads/distribuicao/plantao/${duty.scheduleId}`,
       tone: "danger",
     });
   }
 
   // 2. Leads esperando corretor.
   const waiting = data.queues.totals.waiting;
-  if (waiting > 0) {
+  if (waiting > 0 && !supervisor) {
     items.push({
       id: "waiting",
       title: `${plural(waiting, "lead aguardando", "leads aguardando")} corretor`,
@@ -53,7 +58,7 @@ export function attentionItems(data: EssentialDashboard): AttentionItem[] {
   const coldest = data.queues.rows
     .filter((row) => row.arrived >= 5 && share(row.cold, row.arrived) >= 40)
     .sort((a, b) => b.cold / b.arrived - a.cold / a.arrived)[0];
-  if (coldest) {
+  if (coldest && !supervisor) {
     items.push({
       id: `cold-${coldest.id ?? "none"}`,
       title: `${coldest.name} com ${share(coldest.cold, coldest.arrived)}% de frios`,
@@ -72,7 +77,7 @@ export function attentionItems(data: EssentialDashboard): AttentionItem[] {
       title: `${plural(total - connected, "corretor sem", "corretores sem")} WhatsApp conectado`,
       detail: `${fmt(connected)} de ${fmt(total)} conectaram o WhatsApp pessoal.`,
       action: "Ver corretores",
-      href: "/equipe",
+      href: supervisor ? "/equipe/minha" : "/equipe",
       tone: "neutral",
     });
   }

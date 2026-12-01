@@ -64,3 +64,17 @@ describe("attentionItems", () => {
     expect(attentionItems(dashboard({ rows: [{ arrived: 4, cold: 4 }, { arrived: 10, cold: 3 }] }))).toEqual([]);
   });
 });
+
+describe("attentionItems do supervisor (01/12/2026)", () => {
+  it("plantão leva ao Plantão da equipe, corretores à Minha equipe, sem aguardando corretor e sem fila com frios", () => {
+    const data = dashboard({
+      running: [{ belowMinimum: true, activeBrokers: 1 }],
+      waiting: 4,
+      rows: [{ arrived: 10, cold: 6 }],
+      whatsapp: { total: 9, connected: 1 },
+    });
+    const items = attentionItems(data, { supervisor: true });
+    expect(items.map((item) => item.href)).toEqual(["/equipe/plantao", "/equipe/minha"]);
+    expect(attentionItems(data).map((item) => item.href)).toEqual(["/leads/distribuicao/plantao/s0", "/leads?view=sem-atribuicao", "/leads?fila=q0"]);
+  });
+});

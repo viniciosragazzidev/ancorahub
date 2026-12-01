@@ -301,3 +301,8 @@
   .dutyVivo { gap: 12px; }
   .dutyVivoName strong { white-space: normal; } /* no celular o nome quebra a linha, como no artifact */
 }
+
+/* WhatsApp desconectado (01/12/2026): quem caiu e desde quando, dentro do cartão de WhatsApp. */
+.waAlert { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 14px; padding: 12px 14px; border-radius: 1.25rem; background: #f1f1f585; }
+.waAlert p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--p-text-secondary); }
+.waGroup { margin: 16px 0 6px; font-size: 12px; color: var(--p-text-muted); }

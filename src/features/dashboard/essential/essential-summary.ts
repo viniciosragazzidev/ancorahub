@@ -121,7 +121,9 @@ export function dutyStartsAt(dutyDate: string, startsAt: string): Date {
   return new Date(`${dutyDate}T${startsAt.slice(0, 5)}:00-03:00`);
 }
 
-export type BrokerWhatsAppRow = { id: string; name: string; connected: boolean; received: number; responding: number; active: number };
+export type BrokerWhatsAppRow = { id: string; name: string; connected: boolean; received: number; responding: number; active: number; disconnectedSince?: string | null };
+/** Corretor sem WhatsApp conectado (01/12/2026): desde quando caiu, ou null se nunca conectou. */
+export type DisconnectedBroker = { id: string; name: string; since: string | null };
 export type EssentialWhatsApp = {
   total: number;
   connected: number;
@@ -131,6 +133,8 @@ export type EssentialWhatsApp = {
   /** Percentual de respostas sobre os recebidos dos conectados; 0 quando não há recebidos. */
   responseRate: number;
   brokers: BrokerWhatsAppRow[];
+  /** Desconectados, quem caiu há menos tempo primeiro; quem nunca conectou no fim. */
+  disconnected: DisconnectedBroker[];
 };
 
 /** Corretores conectados x leads recebidos na janela x respondendo; atendimentos ativos agora. */
@@ -148,5 +152,8 @@ export function summarizeWhatsApp(rows: BrokerWhatsAppRow[]): EssentialWhatsApp 
     active,
     responseRate: received ? Math.round((responding / received) * 100) : 0,
     brokers,
+    disconnected: rows.filter((row) => !row.connected)
+      .map((row) => ({ id: row.id, name: row.name, since: row.disconnectedSince ?? null }))
+      .sort((a, b) => (a.since && b.since ? b.since.localeCompare(a.since) : a.since ? -1 : b.since ? 1 : a.name.localeCompare(b.name, "pt-BR"))),
   };
 }
