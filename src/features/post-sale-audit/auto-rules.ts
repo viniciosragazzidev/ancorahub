@@ -50,6 +50,17 @@ export const AUTO_RULE_LIMITS = {
 /** Etapas em que o lead está aberto com o corretor (R1 e R2). */
 export const AUTO_RULE_OPEN_STATUSES = ["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
 
+/**
+ * Negociação avançada (01/12/2026, pedido da direção): com cotação, negociação, documentação ou análise o
+ * corretor já está com o cliente; a R1 e a R2 não perguntam "o corretor falou com você?".
+ */
+export const AUTO_RULE_ADVANCED_STATUSES = ["quote_sent", "negotiation", "documentation_pending", "under_analysis"] as const;
+
+/** Conversa em andamento: cliente e corretor trocaram mensagens nesse intervalo. */
+export const AUTO_RULE_CONVERSATION_DAYS = 7;
+/** Combinado de falar depois: a última mensagem do corretor nesse intervalo. */
+export const AUTO_RULE_PROMISE_DAYS = 14;
+
 /** Oferta ainda não aceita: o corretor tem o lead de forma provisória, então não é marco da R1/R2. */
 export const AUTO_RULE_UNACCEPTED_SOURCES = ["automatic_offer", "manual_offer", "manual_unassignment"] as const;
 
@@ -373,7 +384,11 @@ export type AutoRuleSkipReason =
   | "not_converted"
   | "not_lost"
   | "loss_reason"
-  | "r1_answered";
+  | "r1_answered"
+  | "advanced_stage"
+  | "conversation_ongoing"
+  | "follow_up_scheduled"
+  | "broker_promised_return";
 
 export const AUTO_RULE_SKIP_LABELS: Record<AutoRuleSkipReason, string> = {
   disabled: "regra desligada",
@@ -388,6 +403,10 @@ export const AUTO_RULE_SKIP_LABELS: Record<AutoRuleSkipReason, string> = {
   not_lost: "lead não está perdido",
   loss_reason: "motivo de perda sem pergunta (número errado ou pediu para não contatar)",
   r1_answered: "R1 respondida nos últimos 4 dias",
+  advanced_stage: "negociação avançada (cotação, negociação, documentação ou análise)",
+  conversation_ongoing: `corretor e cliente conversaram nos últimos ${AUTO_RULE_CONVERSATION_DAYS} dias`,
+  follow_up_scheduled: "retorno agendado pelo corretor",
+  broker_promised_return: "corretor combinou falar com o cliente depois",
 };
 
 /**
@@ -413,6 +432,7 @@ export function decideAutoRuleCandidate(input: {
   if (lead.ownerRole === "director") return skip("director_owner");
   if (milestone === "accepted") {
     if (!(AUTO_RULE_OPEN_STATUSES as readonly string[]).includes(lead.status)) return skip("not_open");
+    if ((AUTO_RULE_ADVANCED_STATUSES as readonly string[]).includes(lead.status)) return skip("advanced_stage");
     if (lead.distributionStatus !== undefined && lead.distributionStatus !== "assigned") return skip("not_accepted");
     if (!lead.brokerId || (lead.assignmentSource && (AUTO_RULE_UNACCEPTED_SOURCES as readonly string[]).includes(lead.assignmentSource))) return skip("not_accepted");
   }
@@ -449,4 +469,39 @@ export function matchesPostSaleRuleFilter(ruleKey: string | null | undefined, fi
   if (filter === "all") return true;
   if (filter === "manual") return !ruleKey;
   return ruleKey === filter;
+}
+
+export type AutoRuleConversationMessage = { direction: string; senderRole: string | null; sentAt: Date; body: string | null };
+
+function normalizeText(text: string | null | undefined) {
+  return (text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** "Semana que vem falamos", "amanhã te chamo", "segunda eu te ligo": o corretor combinou falar depois. */
+export function brokerPromisedReturn(body: string | null | undefined) {
+  const text = normalizeText(body);
+  if (!text) return false;
+  return /\b(semana que vem|proxima semana|mes que vem|proximo mes|amanha|depois de amanha|segunda|terca|quarta|quinta|sexta|sabado|mais tarde|daqui a pouco|fim de semana|final de semana)\b/.test(text)
+    || /\b(te (chamo|ligo|retorno|aviso|mando|envio|procuro)|vou te (chamar|ligar|retornar|mandar|enviar|procurar)|retorno (com|pra|para) (voce|vc|a senhora|o senhor)|(nos )?falamos|volto a (falar|te chamar)|entro em contato|te dou um retorno)\b/.test(text);
+}
+
+const HUMAN_OUT = (message: AutoRuleConversationMessage) =>
+  (message.direction === "outgoing" || message.direction === "outbound") && !["assistant", "system", "bot"].includes(message.senderRole ?? "");
+const CLIENT_IN = (message: AutoRuleConversationMessage) => message.direction === "incoming" || message.direction === "inbound";
+
+/**
+ * Conversa do lead (01/12/2026): a R1 e a R2 não saem quando o corretor está tratando o cliente.
+ * - conversation_ongoing: cliente e corretor (pessoa, não a IA) trocaram mensagens nos últimos 7 dias.
+ * - follow_up_scheduled: tarefa de retorno aberta com data daqui para frente.
+ * - broker_promised_return: a última mensagem do corretor nos últimos 14 dias combina falar depois.
+ */
+export function autoRuleConversationSkip(input: { messages: readonly AutoRuleConversationMessage[]; openFollowUpAt: Date | null; now: Date }): "conversation_ongoing" | "follow_up_scheduled" | "broker_promised_return" | null {
+  const now = input.now.getTime();
+  const within = (message: AutoRuleConversationMessage, days: number) => now - message.sentAt.getTime() <= days * 86_400_000 && message.sentAt.getTime() <= now;
+  const recent = input.messages.filter((message) => within(message, AUTO_RULE_CONVERSATION_DAYS));
+  if (recent.some(CLIENT_IN) && recent.some(HUMAN_OUT)) return "conversation_ongoing";
+  if (input.openFollowUpAt && input.openFollowUpAt.getTime() >= now - 86_400_000) return "follow_up_scheduled";
+  const lastBroker = input.messages.filter((message) => HUMAN_OUT(message) && within(message, AUTO_RULE_PROMISE_DAYS)).sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())[0];
+  if (lastBroker && brokerPromisedReturn(lastBroker.body)) return "broker_promised_return";
+  return null;
 }

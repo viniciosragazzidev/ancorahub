@@ -19,6 +19,9 @@ import {
   AUTO_RULE_KEYS,
   AUTO_RULE_LIMITS,
   AUTO_RULE_OPEN_STATUSES,
+  AUTO_RULE_PROMISE_DAYS,
+  autoRuleConversationSkip,
+  type AutoRuleConversationMessage,
   AUTO_RULE_SKIP_LABELS,
   allocateAutoRuleQuotas,
   autoRuleMilestoneFloor,
@@ -196,6 +199,40 @@ export async function selectAutoRuleRecipients(input: {
       continue;
     }
     if (!milestones.has(row.id)) milestones.set(row.id, row.milestoneAt);
+  }
+  // Conversa do lead (01/12/2026): R1 e R2 não saem com conversa em andamento, retorno agendado ou combinado.
+  if (definition.milestone === "accepted" && milestones.size) {
+    const ids = [...milestones.keys()];
+    const since = new Date(now.getTime() - AUTO_RULE_PROMISE_DAYS * 86_400_000);
+    const [recentMessages, followUps] = await Promise.all([
+      db.select({ leadId: schema.whatsappMessages.leadId, direction: schema.whatsappMessages.direction, senderRole: schema.whatsappMessages.senderRole, sentAt: schema.whatsappMessages.sentAt, body: schema.whatsappMessages.body })
+        .from(schema.whatsappMessages)
+        .where(and(
+          eq(schema.whatsappMessages.tenantId, tenantId),
+          inArray(schema.whatsappMessages.leadId, ids),
+          inArray(schema.whatsappMessages.direction, ["incoming", "inbound", "outgoing", "outbound"]),
+          gte(schema.whatsappMessages.sentAt, since),
+          lte(schema.whatsappMessages.sentAt, now),
+        )),
+      db.select({ leadId: schema.leadTasks.leadId, dueAt: sql<Date | null>`max(${schema.leadTasks.dueAt})` })
+        .from(schema.leadTasks)
+        .where(and(eq(schema.leadTasks.tenantId, tenantId), inArray(schema.leadTasks.leadId, ids), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt)))
+        .groupBy(schema.leadTasks.leadId),
+    ]);
+    const byLead = new Map<string, AutoRuleConversationMessage[]>();
+    for (const message of recentMessages) {
+      if (!message.leadId || !message.sentAt) continue;
+      const list = byLead.get(message.leadId) ?? [];
+      list.push({ direction: message.direction, senderRole: message.senderRole, sentAt: new Date(message.sentAt), body: message.body });
+      byLead.set(message.leadId, list);
+    }
+    const followUpByLead = new Map(followUps.map((row) => [row.leadId, row.dueAt ? new Date(row.dueAt) : null]));
+    for (const id of ids) {
+      const reason = autoRuleConversationSkip({ messages: byLead.get(id) ?? [], openFollowUpAt: followUpByLead.get(id) ?? null, now });
+      if (!reason) continue;
+      bump(selection.skipped, reason);
+      milestones.delete(id);
+    }
   }
   const eligibleIds = [...milestones.keys()];
   for (let index = 0; index < eligibleIds.length; index += AUDIENCE_CHUNK) {

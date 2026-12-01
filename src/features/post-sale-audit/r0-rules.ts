@@ -25,8 +25,12 @@ export const R0_DEFAULTS = {
   maxCustomerMessageAgeHours: 23,
 } as const;
 
-/** Etapas em que o lead está com o corretor e ainda em negociação (sem Documentação, Em análise, vendido ou perdido). */
-export const R0_ELIGIBLE_STATUSES = ["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "awaiting_reply"] as const;
+/**
+ * Etapas em que o lead está com o corretor e o cliente ainda pode estar sem atendimento. Sem Cotação enviada,
+ * Negociação, Documentação, Em análise, vendido ou perdido (01/12/2026: a direção pediu que a qualidade não
+ * pergunte a quem já está em negociação avançada).
+ */
+export const R0_ELIGIBLE_STATUSES = ["distributed", "in_contact", "contacted", "awaiting_reply"] as const;
 
 export type R0Settings = { enabled: boolean; queueIds: string[] };
 
