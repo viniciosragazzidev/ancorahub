@@ -404,9 +404,9 @@ export async function qualifyRecoveredLeadsAction(input: { channelId: string; si
   if (!intake.aiQualification) return { success: false, error: "Ligue a Qualificação pela IA deste número e salve antes." };
   const { recoveredLeadsAwaitingQualification } = await import("./recovered-qualification");
   const { ready, attended } = await recoveredLeadsAwaitingQualification(found.context.tenantId, found.channel.id, intake.queueId, since);
-  if (!ready.length) return { success: false, error: attended ? `Nenhum lead para a IA: os ${attended} recuperados já estão em atendimento com o corretor.` : "Nenhum lead recuperado sem a IA nesse período." };
+  if (!ready.length) return { success: false, error: attended ? `Nenhum lead para a IA: os ${attended} recuperados já estão em cotação ou em conversa com o corretor.` : "Nenhum lead recuperado sem a IA nesse período." };
   await qualifyInBackground(found.context.tenantId, ready.map((lead) => lead.id), found.context.userId);
   await getDatabase().insert(schema.auditLogs).values({ id: randomUUID(), userId: found.context.userId, entidade: "communication_channel", entidadeId: found.channel.id, acao: "channel_lead_intake.recovered_qualification" });
-  const kept = attended ? ` ${attended} já ${attended === 1 ? "estava" : "estavam"} em atendimento e ${attended === 1 ? "fica" : "ficam"} com o corretor.` : "";
+  const kept = attended ? ` ${attended} já ${attended === 1 ? "estava" : "estavam"} em cotação ou em conversa e ${attended === 1 ? "fica" : "ficam"} com o corretor.` : "";
   return { success: true, message: `A IA está começando a conversa com ${ready.length} ${ready.length === 1 ? "lead" : "leads"}: mensagem livre para quem escreveu nas últimas 24 h, template para o resto.${kept} Acompanhe em Conversas.` };
 }
