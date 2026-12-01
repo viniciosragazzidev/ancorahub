@@ -7,6 +7,7 @@
  * Rail: um item por grupo do nav-registry (NAV_GROUPS). Painel: as áreas do grupo viram seções e as abas viram itens.
  * Quem vê o quê continua todo no nav-registry (papéis, permissões, cargos, chaves); este componente só desenha.
  */
+import { SupervisorVersionSwitch } from "@/features/supervisor-scope/supervisor-version-switch";
 import { useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -95,6 +96,8 @@ export type SalteSidebarProps = {
   quickActions: Array<{ id: string; label: string; href: string }>;
   /** Visão do super-admin e "ver como", no rodapé do painel. */
   superAdmin?: ReactNode;
+  /** Supervisor na versão completa (1/12/2026): voltar para a versão simples (o app), no rail e no rodapé do painel. */
+  supervisorSwitch?: boolean;
 };
 
 function PanelIcon() {
@@ -214,6 +217,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
               </PopoverContent>
             </Popover>
           ) : null}
+          {railExtras && props.supervisorSwitch ? <SupervisorVersionSwitch target="simple" variant="icon" className={s.ib} /> : null}
           {props.collapsed && !props.isMobile && !solo ? (
             <button type="button" className={s.ib} aria-label="Abrir o menu completo" title="Abrir o menu completo (Ctrl+B)" onClick={props.onToggleCollapse}>
               <PanelIcon />
@@ -289,8 +293,9 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
           })}
           </div>
         </ScrollArea>
-        {props.showDutyArea || props.callAncoraEnabled || props.superAdmin ? (
+        {props.showDutyArea || props.callAncoraEnabled || props.superAdmin || props.supervisorSwitch ? (
           <div className={s.pf}>
+            {props.supervisorSwitch ? <SupervisorVersionSwitch target="simple" variant="inline" className={s.it} onDone={props.onNavigate} /> : null}
             {props.superAdmin ? <div className={s.pfSuper}>{props.superAdmin}</div> : null}
             {props.showDutyArea ? (
               <Link href="/distribuicao?view=plantao" className={`${s.it} ${s.duty}`} aria-current={props.dutyActive ? "page" : undefined} onClick={props.onNavigate}>

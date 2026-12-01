@@ -285,6 +285,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
           callAncoraEnabled={callAncoraEnabled}
           callAncoraActive={pathname === "/call-ancora"}
           quickActions={quickActions}
+          supervisorSwitch={roleKey === "supervisor"}
           superAdmin={user?.isPlatformAdmin ? (
             <>
               <SuperAdminRoleSwitcher activeOverride={user.activeRoleOverride} compact />
