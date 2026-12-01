@@ -145,17 +145,21 @@ export default async function DashboardPage({
       const period = parseOverviewPeriod(singleParam(resolvedSearchParams.periodo));
       // Só as unidades autorizadas aparecem; sem permissão de comparar, o filtro some. Unidade fora do escopo cai em "Todas".
       // 20/11/2026: intervalo e fila no topo (no lugar da unidade) e entradas por turno, WhatsApp x formulário.
-      const queues = await listLeadQualityQueues(context.tenantId);
+      // Supervisor (01/12/2026): no lugar das filas da empresa, Leads Empresa x Leads Listagens (?fila=empresa|listagem).
+      const bySource = context.role === "supervisor";
+      const queues = bySource ? [{ id: "empresa", name: "Leads Empresa" }, { id: "listagem", name: "Leads Listagens" }] : await listLeadQualityQueues(context.tenantId);
       const rawQueue = singleParam(resolvedSearchParams.fila);
       const queueId = rawQueue && queues.some((queue) => queue.id === rawQueue) ? rawQueue : null;
+      const source = bySource && (queueId === "empresa" || queueId === "listagem") ? queueId : null;
+      const realQueueId = bySource ? null : queueId;
       const customRange = parseCustomRange(singleParam(resolvedSearchParams.periodo));
       const range = customRange ? parseLeadQualityPeriod(singleParam(resolvedSearchParams.periodo)) : null;
       const bounds = range ? leadQualityWindow(range) : null;
       const window = bounds && customRange ? { since: bounds.since, until: bounds.until ?? new Date(), label: `entre ${customRangeLabel(customRange)}` } : null;
       const [data, liteReporting, entries, dutyWhatsApp] = await Promise.all([
-        getEssentialDashboard(context, { period, branchId: null, queueId, window }),
+        getEssentialDashboard(context, { period, branchId: null, queueId: realQueueId, window, source }),
         canReadQuality ? getFeatureFlag(FEATURE_FLAGS.REPORTING_CENTER) : Promise.resolve("false"),
-        getEntriesByTurn(context, range ? { range, queueId } : { period, queueId }).catch(() => null),
+        getEntriesByTurn(context, range ? { range, queueId: realQueueId } : { period, queueId: realQueueId }).catch(() => null),
         // WhatsApp do plantão de hoje (30/11/2026): uma falha aqui não derruba o Painel.
         getDutyWhatsAppToday(context).catch(() => null),
       ]);
@@ -170,7 +174,7 @@ export default async function DashboardPage({
       const showQualityTabs = canReadQuality && liteReporting !== "false";
       // Só as abas e os links que a tela de hoje já libera para o papel (o visual Lite vale para todo o modo normal).
       const canOpenConversations = hasPermission(context.role, "acessar_conversas") && context.jobTitle !== "marketing";
-      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} teamDuty={teamDuty} />;
+      return <DirectorLiteDashboard data={data} period={period} branchId={null} branches={[]} queues={queues} queueId={queueId} entries={entries} customRange={customRange} now={new Date()} availableTabs={liteDashboardTabs(context, showQualityTabs)} dutyWhatsApp={dutyWhatsApp} canOpenConversations={canOpenConversations} showQueues={context.role !== "supervisor"} teamDuty={teamDuty} {...(bySource ? { queueAllLabel: "Todos os leads", queueLabel: "Leads" } : {})} />;
     }
 
     const [data, reportingEnabled] = await Promise.all([

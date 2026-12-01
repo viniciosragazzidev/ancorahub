@@ -15,7 +15,10 @@ import type { EntriesByTurn } from "@/features/dashboard/entries/entries-by-turn
 
 export type { DashboardBranch };
 
-export function DirectorLiteDashboard({ data, period, branchId, branches, now, availableTabs, canOpenConversations = true, queues, queueId = null, entries = null, customRange = null, dutyWhatsApp = null, showQueues = true, teamDuty = null }: {
+export function DirectorLiteDashboard({ data, period, branchId, branches, now, availableTabs, canOpenConversations = true, queues, queueId = null, entries = null, customRange = null, dutyWhatsApp = null, showQueues = true, teamDuty = null, queueAllLabel, queueLabel }: {
+  /** Supervisor (01/12/2026): o seletor do topo é Leads Empresa x Leads Listagens. */
+  queueAllLabel?: string;
+  queueLabel?: string;
   data: EssentialDashboard;
   period: OverviewPeriod;
   /** Unidade escolhida já validada contra as unidades do tenant; null = todas. */
@@ -48,7 +51,7 @@ export function DirectorLiteDashboard({ data, period, branchId, branches, now, a
   const leadsText = `${when} ${arrived === 1 ? "entrou 1 lead" : `entraram ${arrived.toLocaleString("pt-BR")} leads`}${queueName ? ` em ${queueName}` : ""}.`;
   const headline = `${leadsText} ${attention.length === 0 ? "Nada pedindo você agora." : attention.length === 1 ? "1 coisa pede você agora." : `${attention.length} coisas pedem você agora.`}`;
   return (
-    <DirectorLiteChrome now={now} tab="overview" period={period} branchId={branchId} branches={branches} firstName={data.firstName} availableTabs={availableTabs} queues={queues} queueId={queueId} customRange={customRange} allowCustomRange headline={headline} action={<AttentionDrawerButton items={attention} />}>
+    <DirectorLiteChrome now={now} tab="overview" period={period} branchId={branchId} branches={branches} firstName={data.firstName} availableTabs={availableTabs} queues={queues} queueId={queueId} customRange={customRange} allowCustomRange queueAllLabel={queueAllLabel} queueLabel={queueLabel} headline={headline} action={<AttentionDrawerButton items={attention} />}>
       {/* Cópia 1:1 do artifact (27/11/2026): "Entradas por hora" (WhatsApp x formulário) fica dentro da visão; a
           antiga tabela por turno saiu da tela. `entries` segue aceito para não mudar a página. */}
       <OperationView data={data} canOpenConversations={canOpenConversations} period={period} current={!customRange} now={now} dutyWhatsApp={dutyWhatsApp} showQueues={showQueues} teamDuty={teamDuty} />

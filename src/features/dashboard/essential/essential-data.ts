@@ -1,6 +1,8 @@
 import "server-only";
 
-import { and, count, eq, gte, inArray, isNull, like, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, like, lt, lte, not, notInArray, or, sql } from "drizzle-orm";
+
+import { isTeamListLead } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 
 import { COLD_LEAD_REQUALIFICATION_OUTBOUND_PREFIX } from "@/features/ai-qualification/cold-lead-requalification-policy";
 import { getSaoPauloDateKey } from "@/features/lead-distribution/dated-duty-roster";
@@ -51,7 +53,7 @@ export type EssentialDashboard = {
  */
 export async function getEssentialDashboard(
   context: TenantContext,
-  filter: { period: OverviewPeriod; branchId?: string | null; queueId?: string | null; window?: { since: Date; until: Date; label: string } | null },
+  filter: { period: OverviewPeriod; branchId?: string | null; queueId?: string | null; window?: { since: Date; until: Date; label: string } | null; source?: "empresa" | "listagem" | null },
   now = new Date(),
 ): Promise<EssentialDashboard> {
   const db = getDatabase();
@@ -71,6 +73,8 @@ export async function getEssentialDashboard(
     unit ? eq(schema.leads.branchId, unit) : undefined,
     // Fila escolhida no topo do Painel (20/11/2026): intervalo e fila, como nas outras abas.
     filter.queueId ? eq(schema.leads.queueId, filter.queueId) : undefined,
+    // Supervisor (01/12/2026): Leads Empresa (anúncio, formulário, distribuição) x Leads Listagens (listas da supervisão).
+    filter.source === "listagem" ? isTeamListLead() : filter.source === "empresa" ? not(isTeamListLead()) : undefined,
   );
   const today = getSaoPauloDateKey(now);
 

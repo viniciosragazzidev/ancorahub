@@ -30,7 +30,10 @@ export function dashboardHref(tab: DirectorLiteTab, periodValue: string, branchI
   return `${TAB_BASE[tab]}${TAB_BASE[tab].includes("?") ? "&" : "?"}${params.toString()}`;
 }
 
-export function DirectorLiteChrome({ now, tab, period, branchId, branches, firstName, availableTabs, queues, queueId = null, customRange = null, allowCustomRange = false, headline = null, action = null, trailing = null, children }: {
+export function DirectorLiteChrome({ now, tab, period, branchId, branches, firstName, availableTabs, queues, queueId = null, customRange = null, allowCustomRange = false, headline = null, action = null, trailing = null, queueAllLabel = "Todas as filas", queueLabel = "Fila", children }: {
+  /** Supervisor (01/12/2026): o seletor vira Leads Empresa x Leads Listagens ("Todos os leads", rótulo "Leads"). */
+  queueAllLabel?: string;
+  queueLabel?: string;
   /** Frase da situação abaixo da saudação (27/11/2026). */
   headline?: string | null;
   /** Ação do momento no topo (o botão "Precisa de você" da visão geral). */
@@ -70,10 +73,10 @@ export function DirectorLiteChrome({ now, tab, period, branchId, branches, first
   // Resumo de uma linha (skill `interface-enxuta`): o recorte já escolhido, período e unidade.
   const periodText = customRange ? customRangeLabel(customRange) : periodValue === "hoje" ? "Hoje" : `Últimos ${periodValue} dias`;
   const summary = byQueue
-    ? `${periodText} · ${queues?.find((queue) => queue.id === queueId)?.name ?? "Todas as filas"}`
+    ? `${periodText} · ${queues?.find((queue) => queue.id === queueId)?.name ?? queueAllLabel}`
     : branches.length ? `${periodText} · ${branches.find((branch) => branch.id === branchId)?.name ?? "Todas as unidades"}` : periodText;
   const units = byQueue
-    ? [{ value: "", label: "Todas as filas" }, ...(queues ?? []).map((queue) => ({ value: queue.id, label: queue.name }))]
+    ? [{ value: "", label: queueAllLabel }, ...(queues ?? []).map((queue) => ({ value: queue.id, label: queue.name }))]
     : branches.length ? [{ value: "", label: "Todas as unidades" }, ...branches.map((branch) => ({ value: branch.id, label: branch.name }))] : undefined;
 
   return (
@@ -90,7 +93,7 @@ export function DirectorLiteChrome({ now, tab, period, branchId, branches, first
             periods={periods}
             activePeriod={periodValue}
             units={units}
-            unitLabel={byQueue ? "Fila" : "Unidade"}
+            unitLabel={byQueue ? queueLabel : "Unidade"}
             activeUnit={(byQueue ? queueId : branchId) ?? ""}
             onUnit={(value) => router.push(byQueue ? dashboardHref(tab, periodValue, branchId, value || null) : dashboardHref(tab, periodValue, value || null))}
             customRange={customRange}
