@@ -158,3 +158,29 @@ describe("vínculo pelo código", () => {
     expect(matchProductionByCode("ABC", people, new Map())).toBeNull();
   });
 });
+
+describe("código do perfil e número no nome", () => {
+  const people = [
+    { id: "anderson", name: "Anderson Nascimento 86", code: "COR-012102" },
+    { id: "bruna", name: "Bruna Soares 9805", code: null },
+    { id: "carla", name: "Carla Souza", code: "0412" },
+    { id: "davi", name: "Davi Lima 500", code: "77" },
+  ];
+
+  it("sem código numérico no perfil (vazio ou COR-...), usa o número do nome (Anderson Nascimento 86 é o 86)", () => {
+    expect(matchProductionByCode("9805", people, new Map())).toBe("bruna");
+    expect(matchProductionByCode("COR-012102", people, new Map())).toBeNull();
+    expect(matchProductionByCode("86", people, new Map())).toBe("anderson");
+    expect(matchProductionByCode("086", people, new Map())).toBe("anderson");
+  });
+
+  it("com código no perfil, vale o do perfil e o número do nome é ignorado", () => {
+    expect(matchProductionByCode("412", people, new Map())).toBe("carla");
+    expect(matchProductionByCode("77", people, new Map())).toBe("davi");
+    expect(matchProductionByCode("500", people, new Map())).toBeNull();
+  });
+
+  it("o código ligado antes nesta tela vem primeiro", () => {
+    expect(matchProductionByCode("86", people, new Map([["86", "carla"]]))).toBe("carla");
+  });
+});

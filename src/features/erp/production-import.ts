@@ -144,25 +144,47 @@ export function normalizePersonName(value: string) {
 }
 
 export type ProductionMatchKind = "code" | "name" | "prefix" | "first_last" | null;
-export type ProductionBroker = { id: string; name: string };
+/** `code` = código do corretor cadastrado no perfil do sistema ("área de código"), quando existe. */
+export type ProductionBroker = { id: string; name: string; code?: string | null };
 export type ProductionMatch = { brokerId: string | null; kind: ProductionMatchKind };
 
+/** "086" e "86" são o mesmo código; texto fica como está, sem diferença de maiúsculas. */
+export function normalizeBrokerCode(value: string | null | undefined) {
+  const text = (value ?? "").trim();
+  if (!text) return "";
+  return /^[0-9]+$/.test(text) ? String(Number(text)) : text.toUpperCase();
+}
+
 /**
- * Corretor do sistema para uma linha: primeiro o código já salvo, depois o nome igual, o nome cortado na planilha
- * (começo do nome do sistema, pelo menos duas palavras) e, por último, primeiro e último nome. Só casa quando há
- * um único candidato; com dois ou mais, fica para a escolha na prévia.
- */
-/**
- * Só pelo código (02/12/2026): o código já salvo para a empresa ou o código escrito no nome do corretor no sistema
- * ("Bruna Soares 9805"), quando um único corretor tem esse número. O código vale mais que o nome da planilha.
+ * Só pelo código (02/12/2026). Ordem: o código já ligado nesta tela, o código cadastrado no perfil do corretor e,
+ * para quem não tem código no perfil, o número escrito no nome ("Anderson Nascimento 86" é o 86). Só casa quando um
+ * único corretor tem o código. O código vale mais que o nome da planilha.
  */
 export function matchProductionByCode(code: string, brokers: readonly ProductionBroker[], savedCodes: ReadonlyMap<string, string>): string | null {
   const saved = savedCodes.get(code);
   if (saved && brokers.some((broker) => broker.id === saved)) return saved;
-  if (!/^[0-9]+$/.test(code)) return null;
-  const withCode = brokers.filter((broker) => broker.name.split(/[^0-9]+/).includes(code));
-  return withCode.length === 1 ? withCode[0]!.id : null;
+  const target = normalizeBrokerCode(code);
+  if (!target) return null;
+  const byProfile = brokers.filter((broker) => hasRealProfileCode(broker) && normalizeBrokerCode(broker.code) === target);
+  if (byProfile.length) return byProfile.length === 1 ? byProfile[0]!.id : null;
+  if (!/^[0-9]+$/.test(target)) return null;
+  const byName = brokers.filter((broker) => !hasRealProfileCode(broker) && broker.name.split(/[^0-9]+/).filter(Boolean).some((part) => normalizeBrokerCode(part) === target));
+  return byName.length === 1 ? byName[0]!.id : null;
 }
+
+/**
+ * Código de verdade no perfil = só números (o código da operadora, como "86"). O código gerado pelo sistema
+ * ("COR-012102") não conta: para esse corretor vale o número escrito no nome.
+ */
+function hasRealProfileCode(broker: ProductionBroker) {
+  return Boolean(broker.code && /^[0-9]+$/.test(broker.code.trim()));
+}
+
+/**
+ * Corretor do sistema para uma linha: primeiro pelo código (acima), depois o nome igual, o nome cortado na planilha
+ * (começo do nome do sistema, pelo menos duas palavras) e, por último, primeiro e último nome. Só casa quando há
+ * um único candidato; com dois ou mais, fica para a escolha na prévia.
+ */
 
 export function matchProductionBroker(row: Pick<ProductionFileRow, "code" | "name">, brokers: readonly ProductionBroker[], savedCodes: ReadonlyMap<string, string>): ProductionMatch {
   const byCode = matchProductionByCode(row.code, brokers, savedCodes);

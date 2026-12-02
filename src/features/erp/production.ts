@@ -87,12 +87,14 @@ async function canImport() {
 /** Corretores, supervisores e gestores da empresa (ativos primeiro), para casar e vincular as linhas. */
 async function tenantPeople(tenantId: string) {
   const rows = await getDatabase()
-    .select({ id: schema.user.id, name: schema.user.name, role: schema.tenantMemberships.role, status: schema.tenantMemberships.status })
+    .select({ id: schema.user.id, name: schema.user.name, role: schema.tenantMemberships.role, status: schema.tenantMemberships.status, code: schema.brokerProfiles.internalCode })
     .from(schema.tenantMemberships)
     .innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
+    // Código do corretor cadastrado no perfil (a "área de código"); sem ele, vale o número escrito no nome.
+    .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, schema.tenantMemberships.userId), eq(schema.brokerProfiles.tenantId, schema.tenantMemberships.tenantId)))
     .where(and(eq(schema.tenantMemberships.tenantId, tenantId), inArray(schema.tenantMemberships.role, ["broker", "supervisor", "manager"])))
     .orderBy(asc(schema.user.name));
-  return rows.filter((row) => row.name?.trim()).map((row) => ({ id: row.id, name: row.name!.trim(), active: row.status === "active", role: row.role }));
+  return rows.filter((row) => row.name?.trim()).map((row) => ({ id: row.id, name: row.name!.trim(), active: row.status === "active", role: row.role, code: row.code?.trim() || null }));
 }
 
 async function savedCodes(tenantId: string) {
@@ -256,11 +258,12 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       optional("plantoes", [] as ProductionDutyRow[], () => dutyByBroker(auth, competence), failures),
       optional("supervisor_do_cadastro", new Map<string, { id: string; name: string | null }>(), () => systemSupervisors(tenantId, brokerIds), failures),
     ]);
-    const people = importer ? (await tenantPeople(tenantId)).map(({ id, name, active }) => ({ id, name, active })) : [];
-    // Linhas sem vínculo que o código já resolve (código salvo ou escrito no nome do corretor): o botão "Vincular pelo código".
+    const fullPeople = importer ? await tenantPeople(tenantId) : [];
+    const people = fullPeople.map(({ id, name, active }) => ({ id, name, active }));
+    // Linhas sem vínculo que o código já resolve (código salvo, do perfil ou escrito no nome): o botão "Vincular pelo código".
     const unlinked = entries.filter((row) => !row.brokerId);
     const codes = importer && unlinked.length ? await savedCodes(tenantId) : new Map<string, string>();
-    const linkableByCode = importer ? unlinked.filter((row) => matchProductionByCode(row.code, people, codes)).length : 0;
+    const linkableByCode = importer ? unlinked.filter((row) => matchProductionByCode(row.code, fullPeople, codes)).length : 0;
     const last = imports[0];
     return {
       ready: true,
