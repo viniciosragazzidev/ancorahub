@@ -9,13 +9,15 @@
 .hero { display: grid; gap: 16px; padding: 20px; border-radius: var(--radius-panel); background: linear-gradient(150deg, color-mix(in oklch, oklch(70% 0.17 45) 14%, var(--surface)), var(--surface-muted)); }
 .litePage .hero { border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--surface-muted); box-shadow: none; }
 .litePage .stat { border: 1px solid var(--border); border-radius: var(--radius-surface); }
-.litePage .stateOn { background: var(--success-subtle); color: var(--success-foreground); }
+.litePage .stateOn { background: color-mix(in oklab, var(--success) 10%, var(--surface)); color: var(--success); }
 .litePage .stateOn .stateDot { animation: none; }
 .litePage .fill { background: var(--primary); }
-.litePage .statAlert .statValue,
-.litePage .badgeLost { color: var(--danger-foreground); }
-.litePage .badgeOk { background: var(--success-subtle); color: var(--success-foreground); }
-.litePage .badgeWait { background: var(--info-subtle); color: var(--info-foreground); }
+.litePage .statAlert .statValue { color: var(--danger); }
+/* Badges no padrão do Badge do Lite (02/12/2026): texto na cor do status, fundo claro do mesmo tom e borda. */
+.litePage .badge { border: 1px solid transparent; }
+.litePage .badgeOk { background: color-mix(in oklab, var(--success) 10%, var(--surface)); border-color: color-mix(in oklab, var(--success) 25%, var(--border)); color: var(--success); }
+.litePage .badgeWait { background: color-mix(in oklab, var(--warning) 11%, var(--surface)); border-color: color-mix(in oklab, var(--warning) 27%, var(--border)); color: var(--warning); }
+.litePage .badgeLost { background: color-mix(in oklab, var(--danger) 10%, var(--surface)); border-color: color-mix(in oklab, var(--danger) 26%, var(--border)); color: var(--danger); }
 .progressBar { width: 100%; }
 .heroTop { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .heroText { min-width: 0; }
