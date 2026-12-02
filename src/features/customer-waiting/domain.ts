@@ -70,6 +70,11 @@ export type CustomerWaitingAssessment = {
   outsideBusinessHours: boolean;
   /** The AI wrote after the customer's last message (e.g. finishing the qualification): no AI acknowledgement is needed, only the broker. */
   aiRepliedLast: boolean;
+  /**
+   * 02/12/2026: a última resposta antes desta espera foi de uma pessoa da equipe. O cliente está respondendo o
+   * corretor (mesmo dias depois), então não é "Cliente voltou a chamar".
+   */
+  repliesToPerson: boolean;
 };
 
 export const STAGE_ORDER: Array<Exclude<CustomerWaitingStage, "watching">> = ["acknowledge", "second_charge", "director", "reassign"];
@@ -214,6 +219,7 @@ export function assessCustomerWaiting(input: {
   const nextStage = STAGE_ORDER.find((candidate) => waitingMs < thresholdMinutes(candidate, policy) * 60_000) ?? null;
   const nextStageAt = nextStage ? addBusinessMilliseconds(new Date(clockStartedAt), thresholdMinutes(nextStage, policy) * 60_000).toISOString() : null;
   const lastCustomerAt = time(unanswered[unanswered.length - 1].sentAt);
+  const lastFromCompany = [...ordered].reverse().find((message) => message.direction !== "incoming" && time(message.sentAt) < cycleStartedAt);
   const frustrated = [...unanswered].reverse().find((message) => soundsFrustrated(message.body));
   const quoteSource = frustrated ?? [...unanswered].reverse().find((message) => normalize(message.body).length > 0) ?? null;
 
@@ -232,6 +238,7 @@ export function assessCustomerWaiting(input: {
     metaWindowOpen: now - lastCustomerAt < META_WINDOW_MS,
     outsideBusinessHours: !isWithinBusinessHours(input.now),
     aiRepliedLast: ordered.some((message) => message.direction === "outbound" && time(message.sentAt) > lastCustomerAt),
+    repliesToPerson: Boolean(lastFromCompany && isHumanReply(lastFromCompany)),
   };
 }
 

@@ -1,7 +1,9 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
+
+import { isHumanReply } from "@/features/customer-waiting/domain";
 
 import { enqueueMetaTemplateMessage } from "@/features/communication-channels/outbound-service";
 import { isResponseGuardEnabled } from "@/features/customer-waiting/sweep";
@@ -90,6 +92,19 @@ export async function runClientReturnedAlerts(now = new Date(), options: { since
       if (notified.has(row.leadId) || !row.brokerId || !row.assignedAt) continue;
       if (!guardByTenant.has(row.tenantId)) guardByTenant.set(row.tenantId, await isResponseGuardEnabled(row.tenantId).catch(() => true));
       if (guardByTenant.get(row.tenantId)) continue;
+      // 02/12/2026: o cliente respondendo uma pessoa da equipe (mesmo dias depois) não "voltou a chamar".
+      const [previous] = await db
+        .select({ direction: schema.whatsappMessages.direction, senderRole: schema.whatsappMessages.senderRole, body: schema.whatsappMessages.body, mediaKind: schema.whatsappMessages.mediaKind, sentAt: schema.whatsappMessages.sentAt })
+        .from(schema.whatsappMessages)
+        .where(and(
+          eq(schema.whatsappMessages.tenantId, row.tenantId),
+          eq(schema.whatsappMessages.leadId, row.leadId),
+          lt(schema.whatsappMessages.sentAt, row.messageAt!),
+          notInArray(schema.whatsappMessages.direction, [...INBOUND_DIRECTIONS]),
+        ))
+        .orderBy(desc(schema.whatsappMessages.sentAt))
+        .limit(1);
+      if (previous && isHumanReply(previous)) continue;
       try {
         // Marked first: a failure later never makes the same lead notify twice.
         await db.insert(schema.auditLogs).values({ id: randomUUID(), userId: row.brokerId, entidade: "lead", entidadeId: row.leadId, acao: CLIENT_RETURNED_AUDIT_ACTION, createdAt: now });

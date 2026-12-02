@@ -45,11 +45,13 @@ const time = (value: Date | string) => (value instanceof Date ? value : new Date
 /**
  * Que aviso a espera pede agora: "returned" na hora quando a espera começou 24 h ou mais depois da atribuição;
  * "waiting" a partir do 1º degrau do vigia (15 min úteis); null antes disso.
+ * 02/12/2026: o cliente respondendo uma pessoa da equipe (mesmo dias depois) não "voltou a chamar"; segue o aviso
+ * normal de espera. (As mensagens no WhatsApp do corretor já ficam fora da vigia.)
  */
-export function brokerWhatsappKind(input: { cycleStartedAt: string; assignedAt: Date | string | null; stage: CustomerWaitingStage }): BrokerWhatsappKind | null {
+export function brokerWhatsappKind(input: { cycleStartedAt: string; assignedAt: Date | string | null; stage: CustomerWaitingStage; repliesToPerson?: boolean }): BrokerWhatsappKind | null {
   const assigned = input.assignedAt ? time(input.assignedAt) : NaN;
   const started = time(input.cycleStartedAt);
-  if (Number.isFinite(assigned) && Number.isFinite(started) && started - assigned >= BROKER_WHATSAPP_RETURNED_AFTER_HOURS * 3_600_000) return "returned";
+  if (!input.repliesToPerson && Number.isFinite(assigned) && Number.isFinite(started) && started - assigned >= BROKER_WHATSAPP_RETURNED_AFTER_HOURS * 3_600_000) return "returned";
   return input.stage === "watching" ? null : "waiting";
 }
 

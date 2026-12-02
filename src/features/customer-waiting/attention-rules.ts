@@ -169,9 +169,12 @@ export function analyzeLeadPeriod(input: {
     if (answered && clock >= since && clock < until && end > clock) replyMinutes.push(businessMinutes(clock, end));
   };
 
+  // 02/12/2026: a última mensagem da empresa foi de uma pessoa da equipe? Então o cliente está respondendo, não voltou.
+  let lastCompanyWasPerson = false;
   for (const message of ordered) {
     const at = time(message.sentAt);
     if (at >= until) break;
+    if (message.direction !== "incoming") lastCompanyWasPerson = isHumanReply(message);
     const aiBeforeAssignment = message.direction === "outbound" && (!Number.isFinite(assignedAt) || at < assignedAt);
     if (isHumanReply(message) || aiBeforeAssignment) {
       if (cycleStart !== null) closeCycle(at, !aiBeforeAssignment);
@@ -185,9 +188,9 @@ export function analyzeLeadPeriod(input: {
     if (!worthy) continue;
     if (cycleStart === null) cycleStart = at;
     // 02/12/2026: "Voltou a chamar" é o cliente procurando a empresa de novo no número de qualificação; responder o
-    // corretor no WhatsApp dele depois de um tempo não conta.
+    // corretor (no WhatsApp dele ou pelo número da empresa, mesmo dias depois) não conta.
     const viaCompany = message.viaCompanyNumber !== false;
-    if (!returnedAt && viaCompany && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
+    if (!returnedAt && viaCompany && !lastCompanyWasPerson && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
   }
   if (cycleStart !== null) closeCycle(until, false);
 
