@@ -25,7 +25,7 @@ describe("visão Esperando resposta", () => {
     expect(within(table).getByText("8 mensagens")).toBeTruthy();
     expect(within(table).getByText("Alguém vai me responder?")).toBeTruthy();
     expect(within(table).getByText("Mais de 2 h")).toBeTruthy();
-    expect(within(table).getByText("Redistribui em 1 h 20 min")).toBeTruthy();
+    expect(within(table).getByText("Confere com o cliente em 1 h 20 min")).toBeTruthy();
   });
 
   it("tocar na linha abre a gaveta do lead", () => {

@@ -261,7 +261,7 @@ export function attentionRedistributeHint(input: { waitingMinutes: number; statu
   if (!settings.enabled || !settings.autoRedistribute) return null;
   if (input.status === "documentation_pending" || input.status === "under_analysis") return "Não redistribui nesta etapa";
   const left = settings.redistributeMinutes - input.waitingMinutes;
-  return left > 0 ? `Redistribui em ${formatBusinessMinutes(left)}` : "Vai para a fila no próximo ciclo";
+  return left > 0 ? `Confere com o cliente em ${formatBusinessMinutes(left)}` : "Confere com o cliente no próximo ciclo";
 }
 
 /* ---------- Perguntar ao cliente ---------- */

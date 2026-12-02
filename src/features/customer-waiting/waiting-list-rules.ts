@@ -1,7 +1,7 @@
 /**
  * Visão "Esperando resposta" de /leads (27/11/2026, plano "Ninguém fica sem resposta"): regras puras da lista, sem
  * I/O, para servidor e tela. Degrau pelo tempo de espera em minutos úteis (os tempos da empresa em
- * `response-guard-settings.ts`), rótulo curto, ordem e o "Redistribui em X".
+ * `response-guard-settings.ts`), rótulo curto, ordem e o "Confere com o cliente em X".
  */
 import { customerWaitingPolicyFrom, type CustomerWaitingPolicy } from "./domain";
 import type { ResponseGuardSettings } from "./response-guard-settings";
@@ -66,7 +66,8 @@ export function waitingStepTone(step: WaitingStep): "neutral" | "warning" | "dan
 }
 
 /**
- * "Redistribui em 1 h 20 min" quando o vigia está ligado com "Redistribuir sozinho" e a etapa permite.
+ * "Confere com o cliente em 1 h 20 min" (02/12/2026: o lead só sai do corretor se o cliente confirmar) quando o
+ * vigia está ligado com "Redistribuir sozinho" e a etapa permite.
  * null quando não vai redistribuir ou o prazo já passou (o vigia cuida no próximo ciclo).
  */
 export function redistributeHint(input: { waitingMinutes: number; status: string }, settings: ResponseGuardSettings): string | null {
@@ -74,7 +75,7 @@ export function redistributeHint(input: { waitingMinutes: number; status: string
   if ((NO_AUTO_REDISTRIBUTE_STATUSES as readonly string[]).includes(input.status)) return null;
   const left = settings.redistributeMinutes - input.waitingMinutes;
   if (left <= 0) return null;
-  return `Redistribui em ${formatBusinessMinutes(left)}`;
+  return `Confere com o cliente em ${formatBusinessMinutes(left)}`;
 }
 
 /** Fala curta do cliente para a linha (até 70 caracteres, com reticências). */

@@ -240,7 +240,7 @@ export const STAGE_ACTIONS: Record<Exclude<CustomerWaitingStage, "watching">, st
   acknowledge: "Aviso ao corretor",
   second_charge: "2º aviso ao corretor, ao supervisor e ao gestor",
   director: "Aviso à direção",
-  reassign: "Redistribuição pela fila",
+  reassign: "Redistribuição se o cliente confirmar",
 };
 
 /** Short label for screens: "Cobrado 2x", "Redistribuído". */

@@ -25,7 +25,7 @@ const MINUTE_FIELDS: Array<{ id: MinuteField; label: string; hint: string }> = [
   { id: "brokerMinutes", label: "Aviso ao corretor (min)", hint: "Push e sino para o corretor do lead." },
   { id: "teamMinutes", label: "Aviso à equipe (min)", hint: "Corretor de novo, supervisor e gestor da unidade." },
   { id: "directorMinutes", label: "Aviso à direção (min)", hint: "O lead aparece como urgente." },
-  { id: "redistributeMinutes", label: "Redistribuição (min)", hint: "Passa o lead para outro corretor da fila." },
+  { id: "redistributeMinutes", label: "Redistribuição (min)", hint: "Último degrau: confere com o cliente antes de trocar o corretor." },
 ];
 
 type Draft = Omit<ResponseGuardSettings, MinuteField> & Record<MinuteField, string>;
@@ -105,7 +105,7 @@ export function ResponseGuardLite({ initial, canEdit }: { initial: ResponseGuard
       </div>
       <SwitchRow
         title="Redistribuir sozinho"
-        description="No último tempo, o lead vai para outro corretor da fila. Lead em documentação, em análise ou de diretor só avisa."
+        description="No último tempo, o lead só vai para outro corretor se o cliente confirmar que ninguém o atendeu e o corretor não responder ao último aviso. Lead em documentação, em análise ou de diretor só avisa."
         checked={draft.autoRedistribute}
         onChange={(value) => set("autoRedistribute", value)}
         disabled={!canEdit || !draft.enabled}

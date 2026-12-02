@@ -119,8 +119,8 @@ describe("degraus", () => {
   });
 
   it("dica de redistribuição", () => {
-    expect(attentionRedistributeHint({ waitingMinutes: 160, status: "in_contact" }, settings)).toBe("Redistribui em 1 h 20 min");
-    expect(attentionRedistributeHint({ waitingMinutes: 300, status: "in_contact" }, settings)).toBe("Vai para a fila no próximo ciclo");
+    expect(attentionRedistributeHint({ waitingMinutes: 160, status: "in_contact" }, settings)).toBe("Confere com o cliente em 1 h 20 min");
+    expect(attentionRedistributeHint({ waitingMinutes: 300, status: "in_contact" }, settings)).toBe("Confere com o cliente no próximo ciclo");
     expect(attentionRedistributeHint({ waitingMinutes: 300, status: "under_analysis" }, settings)).toBe("Não redistribui nesta etapa");
     expect(attentionRedistributeHint({ waitingMinutes: 30, status: "in_contact" }, { ...settings, autoRedistribute: false })).toBeNull();
     expect(worstLabel(310, settings)).toBe("Mais de 4 h · 5 h 10 min");

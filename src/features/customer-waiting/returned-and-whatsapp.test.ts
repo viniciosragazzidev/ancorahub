@@ -83,7 +83,7 @@ describe("Espera fora do alcance do vigia", () => {
   it("dentro do alcance continua dizendo quando redistribui", () => {
     const recent = new Date(now.getTime() - 2 * 86_400_000).toISOString();
     expect(outsideGuardReach(recent, now)).toBe(false);
-    expect(attentionRedistributeHint({ waitingMinutes: 300, status: "in_contact", lastCustomerMessageAt: recent }, settings, now)).toBe("Vai para a fila no próximo ciclo");
+    expect(attentionRedistributeHint({ waitingMinutes: 300, status: "in_contact", lastCustomerMessageAt: recent }, settings, now)).toBe("Confere com o cliente no próximo ciclo");
   });
 });
 
@@ -111,13 +111,14 @@ describe("Perguntar ao cliente se o corretor falou", () => {
     expect(summarizeAskResults([{ started: true }]).message).toBe("Perguntamos a 1.");
   });
 
-  it("o vigia pergunta no degrau da equipe e da direção, em horário comercial e com a chave ligada", () => {
+  it("o vigia pergunta no degrau da equipe, da direção e da redistribuição, em horário comercial e com a chave ligada", () => {
     expect(isAskClientEnabled(null)).toBe(true);
     expect(isAskClientEnabled("false")).toBe(false);
     expect(shouldAskClientOnStage({ stage: "second_charge", enabled: true, withinBusinessHours: true })).toBe(true);
     expect(shouldAskClientOnStage({ stage: "director", enabled: true, withinBusinessHours: true })).toBe(true);
     expect(shouldAskClientOnStage({ stage: "acknowledge", enabled: true, withinBusinessHours: true })).toBe(false);
-    expect(shouldAskClientOnStage({ stage: "reassign", enabled: true, withinBusinessHours: true })).toBe(false);
+    // 02/12/2026: sem a resposta do cliente o lead não sai do corretor, então pergunta também no último degrau.
+    expect(shouldAskClientOnStage({ stage: "reassign", enabled: true, withinBusinessHours: true })).toBe(true);
     expect(shouldAskClientOnStage({ stage: "second_charge", enabled: true, withinBusinessHours: false })).toBe(false);
     expect(shouldAskClientOnStage({ stage: "second_charge", enabled: false, withinBusinessHours: true })).toBe(false);
   });

@@ -34,7 +34,7 @@ describe("selo por degrau", () => {
   });
 
   it("Redistribui em X só com o vigia redistribuindo e na etapa que permite", () => {
-    expect(redistributeHint({ waitingMinutes: 160, status: "quote_sent" }, settings)).toBe("Redistribui em 1 h 20 min");
+    expect(redistributeHint({ waitingMinutes: 160, status: "quote_sent" }, settings)).toBe("Confere com o cliente em 1 h 20 min");
     expect(redistributeHint({ waitingMinutes: 160, status: "documentation_pending" }, settings)).toBeNull();
     expect(redistributeHint({ waitingMinutes: 160, status: "quote_sent" }, { ...settings, autoRedistribute: false })).toBeNull();
     expect(redistributeHint({ waitingMinutes: 160, status: "quote_sent" }, { ...settings, enabled: false })).toBeNull();

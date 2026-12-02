@@ -23,11 +23,57 @@ export { GUARD_LOOKBACK_DAYS, outsideGuardReach } from "./guard-reach";
 /**
  * Chamar o cliente que ficou sem resposta (30/11): no degrau da equipe (45 min úteis) ou no da direção, em horário
  * comercial, a IA pergunta ao cliente se o corretor já falou com ele. Atrás de customer_waiting_ask_client_<tenantId>
- * (ausente = ligada, "false" desliga). No degrau de redistribuir não pergunta: o lead sai do corretor.
+ * (ausente = ligada, "false" desliga). 02/12/2026: também no degrau de redistribuição, se ainda não perguntou, porque
+ * sem a resposta do cliente o lead não sai do corretor.
  * As proteções do cliente (pediu para não receber, pesquisa aberta, número da empresa, janela de 23 h do Meta,
  * uma por ciclo e uma a cada 7 dias) ficam na R0 (post-sale-audit/r0-rules.ts, decideGuardR0Ask).
  */
-export const ASK_CLIENT_STAGES: readonly GuardStage[] = ["second_charge", "director"];
+export const ASK_CLIENT_STAGES: readonly GuardStage[] = ["second_charge", "director", "reassign"];
+
+/**
+ * Proteção do corretor (02/12/2026): o lead nunca sai do corretor só pelo tempo. No degrau de redistribuição ele sai
+ * apenas quando, juntos: o cliente disse à IA que ninguém o atendeu, o corretor não mexeu no lead desde o começo da
+ * espera (etapa, nota, tarefa), ele recebeu um último aviso e passaram 30 minutos úteis sem resposta. Sem a
+ * confirmação do cliente, fica com o corretor e a direção decide.
+ */
+export const RESPONSE_GUARD_FINAL_NOTICE_ACTION = "lead.customer_waiting.final_notice";
+export const FINAL_NOTICE_MINUTES = 30;
+
+export type ConfirmedRedistributionStep =
+  | { action: "wait"; reason: "not_due" | "client_not_confirmed" | "broker_activity" | "final_notice_pending" | "outside_business_hours" }
+  | { action: "final_notice" }
+  | { action: "redistribute" };
+
+export function decideConfirmedRedistribution(input: {
+  stage: CustomerWaitingStage;
+  /** Quando o cliente respondeu à IA que ninguém o atendeu, neste ciclo. */
+  clientSaidNotAttendedAt: Date | null;
+  /** Última ação do corretor no lead desde o começo da espera (etapa, nota, tarefa). */
+  brokerActivityAt: Date | null;
+  finalNoticeAt: Date | null;
+  now: Date;
+  withinBusinessHours: boolean;
+}): ConfirmedRedistributionStep {
+  if (input.stage !== "reassign") return { action: "wait", reason: "not_due" };
+  if (!input.clientSaidNotAttendedAt) return { action: "wait", reason: "client_not_confirmed" };
+  if (input.brokerActivityAt) return { action: "wait", reason: "broker_activity" };
+  if (!input.withinBusinessHours) return { action: "wait", reason: "outside_business_hours" };
+  if (!input.finalNoticeAt) return { action: "final_notice" };
+  const sinceNotice = input.finalNoticeAt.getTime() < input.now.getTime() ? businessMillisecondsBetween(input.finalNoticeAt, input.now) : 0;
+  if (sinceNotice < FINAL_NOTICE_MINUTES * 60_000) return { action: "wait", reason: "final_notice_pending" };
+  return { action: "redistribute" };
+}
+
+/** Último aviso ao corretor: o cliente confirmou que ninguém falou com ele. */
+export function finalNotice(leadName: string) {
+  const lead = leadName.trim() || "Cliente";
+  return {
+    title: `${lead} disse que ninguém falou com ele`,
+    message: `Responda ${lead} em até ${FINAL_NOTICE_MINUTES} minutos. Sem resposta, o lead vai para outro corretor.`,
+    pushTitle: `${lead} disse que ninguém falou com ele`,
+    pushBody: `Responda em até ${FINAL_NOTICE_MINUTES} minutos para não perder o lead.`,
+  };
+}
 
 export function customerWaitingAskClientKey(tenantId: string) {
   return `customer_waiting_ask_client_${tenantId}`;
@@ -124,7 +170,8 @@ export function firstNameOf(name: string | null | undefined) {
   return (name ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
-export type RedistributionSkip = "disabled" | "director_owner" | "auto_sale" | "status";
+/** awaiting_client (02/12/2026): o tempo passou, mas o lead só sai com a confirmação do cliente. */
+export type RedistributionSkip = "disabled" | "director_owner" | "auto_sale" | "status" | "awaiting_client";
 
 /** Etapas em que o lead pode trocar de corretor (sem Documentação, Em análise, vendido ou perdido). */
 export const GUARD_REDISTRIBUTE_STATUSES = ["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "awaiting_reply"] as const;
@@ -143,6 +190,7 @@ export function decideGuardRedistribution(input: {
 }
 
 const SKIP_TEXT: Record<RedistributionSkip, string> = {
+  awaiting_client: "O lead continua com o corretor: só vai para outro se o cliente confirmar que ninguém o atendeu.",
   disabled: "A redistribuição automática está desligada.",
   director_owner: "Não foi redistribuído porque é lead de diretor.",
   auto_sale: "Não foi redistribuído porque está em venda automatizada.",

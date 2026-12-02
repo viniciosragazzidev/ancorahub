@@ -17,7 +17,10 @@ import {
   afterHoursMessageId,
   afterHoursReplyText,
   decideAfterHoursReply,
+  decideConfirmedRedistribution,
   decideGuardRedistribution,
+  finalNotice,
+  RESPONSE_GUARD_FINAL_NOTICE_ACTION,
   effectiveWaiting,
   formatWaitMinutes,
   guardCycleKey,
@@ -143,6 +146,16 @@ export async function runResponseGuardForTenant(tenantId: string, settings: Resp
       }
     }
 
+    // Proteção do corretor (02/12/2026): no degrau de redistribuição, o lead só sai com a confirmação do cliente,
+    // sem ação do corretor no lead e depois de um último aviso de 30 minutos.
+    for (const cycle of cycles.filter((item) => item.waiting.stage === "reassign")) {
+      try {
+        if (await confirmAndRedistribute({ tenantId, settings, now, cycle, policy, since, withinBusinessHours })) result.redistributed += 1;
+      } catch (error) {
+        console.error("[response-guard] confirm_redistribution_failed", { tenantId, leadId: cycle.lead.leadId, error: errorText(error) });
+      }
+    }
+
     // WhatsApp do corretor (30/11): uma vez por espera, só casos novos, em horário comercial e com limites.
     try {
       result.brokerWhatsapp = await notifyBrokersOnWhatsapp({ tenantId, now, withinBusinessHours, cycles });
@@ -244,14 +257,10 @@ async function fireStage(input: {
   const { audience, brokerName, ownerRole } = await loadAudience(input.tenantId, lead);
   const stageAuditId = randomUUID();
 
-  let redistributed = false;
-  let skip: RedistributionSkip | null = null;
-  if (input.stage === "reassign") {
-    const { isLeadInActiveAutoSale } = await import("@/features/auto-sale/repository");
-    const inAutoSale = await isLeadInActiveAutoSale(input.tenantId, lead.id).catch(() => true);
-    const decision = decideGuardRedistribution({ settings: input.settings, status: lead.status, ownerRole, inAutoSale });
-    if (!decision.redistribute) skip = decision.skip;
-  }
+  // 02/12/2026: o degrau de redistribuição só avisa. O lead sai do corretor apenas com a confirmação do cliente
+  // (confirmAndRedistribute, decideConfirmedRedistribution).
+  const redistributed = false;
+  const skip: RedistributionSkip | null = input.stage === "reassign" ? "awaiting_client" : null;
 
   await db.insert(schema.auditLogs).values({
     id: stageAuditId,
@@ -274,10 +283,6 @@ async function fireStage(input: {
     },
     createdAt: input.now,
   });
-
-  if (input.stage === "reassign" && !skip) {
-    redistributed = await redistributeLead({ tenantId: input.tenantId, lead, actorId: input.actorId, now: input.now, cycleKey: input.cycleKey, waitingMinutes: input.waitingMinutes });
-  }
 
   const minutes = stageMinutes(input.stage, input.settings);
   const sent = new Set<string>();
@@ -333,6 +338,124 @@ async function fireStage(input: {
 }
 
 type GuardCycle = { lead: CustomerWaitingLead; waiting: ReturnType<typeof effectiveWaiting>; cycleKey: string };
+
+const R0_RULE = "R0";
+
+/**
+ * Proteção do corretor (02/12/2026): roda a cada passada para quem está no degrau de redistribuição. Lê se o cliente
+ * disse à IA que ninguém o atendeu (R0 "r0_not_attended" depois do começo da espera), se o corretor mexeu no lead
+ * (etapa ou nota) e se o último aviso já saiu. Manda o último aviso ou, passados 30 minutos úteis, confere de novo a
+ * espera e só então redistribui. Devolve true quando o lead foi para a fila.
+ */
+async function confirmAndRedistribute(input: {
+  tenantId: string;
+  settings: ResponseGuardSettings;
+  now: Date;
+  cycle: GuardCycle;
+  policy: ReturnType<typeof customerWaitingPolicyFrom>;
+  since: Date | null;
+  withinBusinessHours: boolean;
+}): Promise<boolean> {
+  const db = getDatabase();
+  const { lead: waitingLead, cycleKey, waiting } = input.cycle;
+  const leadId = waitingLead.leadId;
+  const brokerId = waitingLead.brokerId;
+  const clock = waiting.clockStartedAt;
+  const facts = await db.execute(sql`
+    select
+      (select max(s.completed_at) from post_sale_surveys s
+        where s.tenant_id = ${input.tenantId} and s.lead_id = ${leadId} and s.rule_key = ${R0_RULE}
+          and s.outcome = 'r0_not_attended' and s.completed_at >= ${clock}::timestamptz) as client_at,
+      greatest(
+        (select max(i.created_at) from lead_interactions i
+          where i.lead_id = ${leadId} and i.user_id = ${brokerId} and i.created_at > ${clock}::timestamptz),
+        (select max(h.changed_at) from lead_stage_history h
+          where h.tenant_id = ${input.tenantId} and h.lead_id = ${leadId} and h.actor_user_id = ${brokerId} and h.changed_at > ${clock}::timestamptz)
+      ) as broker_at,
+      (select max(a.created_at) from audit_logs a
+        where a.entidade = 'lead' and a.entidade_id = ${leadId} and a.acao = ${RESPONSE_GUARD_FINAL_NOTICE_ACTION}
+          and a.metadata->>'cycleKey' = ${cycleKey}) as notice_at
+  `);
+  const row = ((Array.isArray(facts) ? facts : (facts as { rows?: unknown[] }).rows ?? [])[0] ?? {}) as Record<string, unknown>;
+  const asDate = (value: unknown) => (value ? new Date(value as string) : null);
+  const step = decideConfirmedRedistribution({
+    stage: waiting.stage,
+    clientSaidNotAttendedAt: asDate(row.client_at),
+    brokerActivityAt: asDate(row.broker_at),
+    finalNoticeAt: asDate(row.notice_at),
+    now: input.now,
+    withinBusinessHours: input.withinBusinessHours,
+  });
+  if (step.action === "wait") return false;
+
+  const lead = await loadLead(input.tenantId, leadId);
+  if (!lead || lead.corretorId !== brokerId) return false;
+  const actorId = await resolveSystemUserId(input.tenantId);
+
+  if (step.action === "final_notice") {
+    await db.insert(schema.auditLogs).values({
+      id: randomUUID(),
+      userId: actorId,
+      entidade: "lead",
+      entidadeId: lead.id,
+      acao: RESPONSE_GUARD_FINAL_NOTICE_ACTION,
+      metadata: { cycleKey, brokerId, clientSaidNotAttendedAt: row.client_at ?? null },
+      createdAt: input.now,
+    });
+    const notice = finalNotice(lead.nome);
+    await publishNotification({
+      capability: "lead_waiting_reply",
+      tenantId: input.tenantId,
+      recipientUserId: brokerId,
+      leadId: lead.id,
+      type: "lead_waiting_reply",
+      title: notice.title,
+      message: notice.message,
+      pushTitle: notice.pushTitle,
+      pushBody: notice.pushBody,
+      url: `/leads/${lead.id}`,
+      tag: `lead-${lead.id}`,
+      idempotencyKey: `response-guard:${lead.id}:${cycleKey}:final:${brokerId}`,
+    }).catch((error) => console.warn("[response-guard] final_notice_failed", { leadId: lead.id, error: errorText(error) }));
+    return false;
+  }
+
+  // Última conferência antes de tirar o lead: a espera ainda é a mesma, sem resposta de ninguém por nenhum canal.
+  const fresh = await loadCustomerWaitingLeads({ tenantId: input.tenantId, now: input.now, lookbackDays: LOOKBACK_DAYS, leadIds: [leadId], policy: input.policy, clockFloor: input.since });
+  if (!fresh.some((item) => item.brokerId === brokerId && item.assessment.cycleStartedAt === waitingLead.assessment.cycleStartedAt)) return false;
+
+  const { audience, brokerName, ownerRole } = await loadAudience(input.tenantId, lead);
+  const { isLeadInActiveAutoSale } = await import("@/features/auto-sale/repository");
+  const inAutoSale = await isLeadInActiveAutoSale(input.tenantId, lead.id).catch(() => true);
+  const decision = decideGuardRedistribution({ settings: input.settings, status: lead.status, ownerRole, inAutoSale });
+  if (!decision.redistribute) return false;
+
+  const redistributed = await redistributeLead({ tenantId: input.tenantId, lead, actorId, now: input.now, cycleKey, waitingMinutes: waiting.waitingMinutes });
+  if (!redistributed) return false;
+  const sent = new Set<string>();
+  for (const group of STAGE_AUDIENCE.reassign) {
+    for (const recipientId of audience[group]) {
+      if (sent.has(recipientId)) continue;
+      sent.add(recipientId);
+      const notice = guardNotice({ stage: "reassign", audience: group, leadName: lead.nome, brokerName, minutes: waiting.waitingMinutes, redistributed: true });
+      await publishNotification({
+        capability: "lead_waiting_reply",
+        tenantId: input.tenantId,
+        recipientUserId: recipientId,
+        leadId: lead.id,
+        type: "lead_waiting_reply",
+        title: notice.title,
+        message: notice.message,
+        pushTitle: notice.pushTitle,
+        pushBody: notice.pushBody,
+        url: `/leads/${lead.id}`,
+        tag: `lead-${lead.id}`,
+        idempotencyKey: `response-guard:${lead.id}:${cycleKey}:redistributed:${recipientId}`,
+      }).catch((error) => console.warn("[response-guard] notice_failed", { leadId: lead.id, stage: "reassign", error: errorText(error) }));
+    }
+  }
+  return true;
+}
 
 /** "Ana" de "Ana Paula Lima". */
 function firstWord(name: string | null | undefined, fallback: string) {
