@@ -81,7 +81,6 @@ import { QUICK_SALE_PARAM } from "@/features/broker-workspace/quick-sale";
 import { isBrokerQuickSaleEnabled } from "@/features/broker-workspace/quick-sale-flag";
 import { listAvailableCatalogPlans } from "@/features/global-catalog/queries";
 import { getCachedLegacyPlans } from "@/features/leads/reference-data";
-import { LeadQuotesSection } from "@/features/leads/components/lead-quotes-section";
 import { legacyLeadLivesCount, resolveLeadCommercialValues } from "@/features/leads/commercial-values";
 
 import { loadBrokerAdContext } from "@/features/leads/broker-ad-context.server";
@@ -811,17 +810,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
               tasks: tasks.map((task) => ({ id: task.id, title: task.title, description: task.description, priority: task.priority, assigneeName: task.assigneeName ?? null, dueAt: task.dueAt?.toISOString() ?? null, completedAt: task.completedAt?.toISOString() ?? null })),
               assignees: brokers,
               documents: { leadId: lead.id, requirements, documents: leadDocs, checklist, beneficiaries: beneficiaries.map((beneficiary) => ({ id: beneficiary.id, name: beneficiary.name, isHolder: beneficiary.isHolder })) },
-              quotes: commercialValuesEnabled && !shouldMask ? {
-                leadId: lead.id,
-                leadName: lead.nome,
-                leadPhone: canSeePersonalData ? lead.telefone : null,
-                beneficiaryCount: commercialValues.livesCount ?? null,
-                plans: quotePlans,
-                monthlyValue: commercialValues.monthlyValue == null ? null : String(commercialValues.monthlyValue),
-                livesCount: commercialValues.livesCount ?? null,
-                commercialValueSource: commercialValues.source ?? null,
-                canDeleteQuotes: context.role !== "broker",
-              } : null,
+              quotes: null,
               people: { people: beneficiaries, consent: Boolean(lead.consentimentoLgpd) },
             }}
             menuGroups={[
@@ -984,19 +973,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
                   canManage={context.role !== "broker" || lead.corretorId === context.userId}
                 />
               ),
-              commercial: commercialValuesEnabled && !shouldMask ? (
-                <LeadQuotesSection
-                  leadId={lead.id}
-                  leadName={lead.nome}
-                  leadPhone={canSeePersonalData ? lead.telefone : null}
-                  beneficiaryCount={commercialValues.livesCount}
-                  plans={quotePlans}
-                  monthlyValue={commercialValues.monthlyValue == null ? null : String(commercialValues.monthlyValue)}
-                  livesCount={commercialValues.livesCount}
-                  commercialValueSource={commercialValues.source}
-                  canDeleteQuotes={context.role !== "broker"}
-                />
-              ) : null,
+              commercial: null,
               startQualification: <StartQualificationButton leadId={lead.id} leadName={lead.nome} variant="default" size="sm" />,
               person: <PersonRecordDetails kind="lead" hideRegistrationDate={false} createdAt={lead.createdAt} consentimentoLgpd={lead.consentimentoLgpd} dependents={beneficiaries} documentCount={leadDocs.length} formData={formData} />,
               beneficiaries: <BeneficiariesSection leadId={lead.id} contactName={lead.nome} initialBeneficiaries={beneficiaries} />,
@@ -1362,20 +1339,6 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
                   <PersonRecordDetails kind="lead" hideRegistrationDate={isBrokerRole} createdAt={lead.createdAt} consentimentoLgpd={lead.consentimentoLgpd} dependents={beneficiaries} documentCount={leadDocs.length} formData={formData} />
                   <BeneficiariesSection leadId={lead.id} contactName={lead.nome} initialBeneficiaries={beneficiaries} />
                 </div>
-
-                {commercialValuesEnabled && !shouldMask ? (
-                  <LeadQuotesSection
-                    leadId={lead.id}
-                    leadName={lead.nome}
-                    leadPhone={canSeePersonalData ? lead.telefone : null}
-                    beneficiaryCount={commercialValues.livesCount}
-                    plans={quotePlans}
-                    monthlyValue={commercialValues.monthlyValue == null ? null : String(commercialValues.monthlyValue)}
-                    livesCount={commercialValues.livesCount}
-                    commercialValueSource={commercialValues.source}
-                    canDeleteQuotes={context.role !== "broker"}
-                  />
-                ) : null}
 
                 {hasPermission(context.role, "acessar_conversas") ? (
                   <LeadChat leadId={lead.id} phone={canSeePersonalData ? lead.telefone : null} />
