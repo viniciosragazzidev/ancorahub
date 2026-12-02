@@ -16,7 +16,20 @@ export type ClientReturnedCandidate = {
   assignedAt: Date | null;
   messageAt: Date;
   alreadyNotified: boolean;
+  /** Última mensagem da conversa antes desta, em qualquer direção (null: nenhuma no alcance lido). */
+  previousMessageAt?: Date | null;
 };
+
+/**
+ * "Voltou a chamar" é o cliente que sumiu e reapareceu (02/12/2026): a conversa estava parada há 24 h ou mais. Mensagem
+ * nova no meio de uma conversa em andamento (o corretor falou há pouco, o cliente respondeu) nunca conta.
+ */
+export function conversationWasIdle(previousAt: Date | string | null | undefined, messageAt: Date | string, idleHours = CLIENT_RETURNED_AFTER_HOURS) {
+  if (!previousAt) return true;
+  const previous = new Date(previousAt).getTime();
+  if (!Number.isFinite(previous)) return true;
+  return new Date(messageAt).getTime() - previous >= idleHours * 60 * 60 * 1000;
+}
 
 /**
  * Only a message that reached the company's official number (29/10): the Meta channel shared by
@@ -34,6 +47,7 @@ export function isOfficialNumberInbound(message: { provider: string | null; chan
 /** One notice per lead, ever, and only when the message came long enough after the distribution. */
 export function shouldNotifyClientReturned(candidate: ClientReturnedCandidate, afterHours = CLIENT_RETURNED_AFTER_HOURS) {
   if (!candidate.brokerId || !candidate.assignedAt || candidate.alreadyNotified) return false;
+  if (!conversationWasIdle(candidate.previousMessageAt, candidate.messageAt, afterHours)) return false;
   return candidate.messageAt.getTime() - candidate.assignedAt.getTime() >= afterHours * 60 * 60 * 1000;
 }
 

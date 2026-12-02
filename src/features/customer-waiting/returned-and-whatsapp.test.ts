@@ -159,6 +159,14 @@ describe("WhatsApp do corretor", () => {
     expect(brokerWhatsappKind({ cycleStartedAt: at("10:00"), assignedAt: at("09:00"), stage: "acknowledge" })).toBe("waiting");
   });
 
+  it("no meio de uma conversa não é volta do cliente (02/12)", () => {
+    // Lead antigo, mas o corretor falou há 10 min: nada na hora, só o aviso comum a partir do 1º degrau.
+    expect(brokerWhatsappKind({ cycleStartedAt: at("10:00"), assignedAt: at("09:00", "2026-11-28"), stage: "watching", previousMessageAt: at("09:50") })).toBeNull();
+    expect(brokerWhatsappKind({ cycleStartedAt: at("10:00"), assignedAt: at("09:00", "2026-11-28"), stage: "acknowledge", previousMessageAt: at("09:50") })).toBe("waiting");
+    // Conversa parada desde a véspera: volta do cliente.
+    expect(brokerWhatsappKind({ cycleStartedAt: at("10:00"), assignedAt: at("09:00", "2026-11-28"), stage: "watching", previousMessageAt: at("09:00", "2026-11-28") })).toBe("returned");
+  });
+
   it("chave ligada por padrão; 'false' desliga", () => {
     expect(isBrokerWhatsappEnabled(null)).toBe(true);
     expect(isBrokerWhatsappEnabled("false")).toBe(false);

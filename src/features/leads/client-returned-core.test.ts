@@ -13,6 +13,13 @@ describe("cliente voltou a chamar (29/10)", () => {
     expect(shouldNotifyClientReturned({ ...base, messageAt: at("2026-10-28T09:59:00") })).toBe(false);
   });
 
+  it("conversa em andamento nunca é volta do cliente (02/12)", () => {
+    const base = { leadId: "l1", brokerId: "b1", assignedAt: at("2026-10-20T10:00:00"), alreadyNotified: false, messageAt: at("2026-10-28T10:00:00") };
+    expect(shouldNotifyClientReturned({ ...base, previousMessageAt: at("2026-10-28T09:40:00") })).toBe(false);
+    expect(shouldNotifyClientReturned({ ...base, previousMessageAt: at("2026-10-27T10:00:00") })).toBe(true);
+    expect(shouldNotifyClientReturned({ ...base, previousMessageAt: null })).toBe(true);
+  });
+
   it("only once per lead and only for a lead with a broker", () => {
     const messageAt = at("2026-10-29T10:00:00");
     expect(shouldNotifyClientReturned({ leadId: "l1", brokerId: "b1", assignedAt: at("2026-10-20T10:00:00"), messageAt, alreadyNotified: true })).toBe(false);

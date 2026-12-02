@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, sql } from "drizzle-orm";
 
 import { isHumanReply } from "@/features/customer-waiting/domain";
 
@@ -76,7 +76,19 @@ export async function runClientReturnedAlerts(now = new Date(), options: { since
     // The newest official-number message of each lead (re-checked here on top of the query).
     const byLead = new Map<string, (typeof rows)[number]>();
     for (const row of rows) if (row.messageAt && isOfficialNumberInbound(row) && !byLead.has(row.leadId)) byLead.set(row.leadId, row);
-    const leads = [...byLead.values()].filter((row) => shouldNotifyClientReturned({ ...row, messageAt: row.messageAt!, alreadyNotified: false }));
+    // Conversa em andamento não é "voltou a chamar" (02/12/2026): a última mensagem antes desta rajada do cliente,
+    // em qualquer direção (o corretor, a IA ou o próprio cliente fora da janela lida), precisa ter 24 h ou mais.
+    const candidateIds = [...byLead.keys()];
+    const previousByLead = new Map(candidateIds.length ? (await db
+      .select({ leadId: schema.whatsappMessages.leadId, at: sql<Date | string | null>`max(${schema.whatsappMessages.sentAt})` })
+      .from(schema.whatsappMessages)
+      .where(and(
+        inArray(schema.whatsappMessages.leadId, candidateIds),
+        lte(schema.whatsappMessages.sentAt, now),
+        sql`not (${schema.whatsappMessages.direction} in ('incoming', 'inbound') and ${schema.whatsappMessages.sentAt} >= ${since})`,
+      ))
+      .groupBy(schema.whatsappMessages.leadId)).map((row) => [row.leadId, row.at ? new Date(row.at) : null] as const) : []);
+    const leads = [...byLead.values()].filter((row) => shouldNotifyClientReturned({ ...row, messageAt: row.messageAt!, alreadyNotified: false, previousMessageAt: previousByLead.get(row.leadId) ?? null }));
     result.checked = leads.length;
     if (!leads.length) return result;
 

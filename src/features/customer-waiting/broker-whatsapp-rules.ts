@@ -9,6 +9,8 @@
  * - só em horário comercial: fora dele não sai, e no começo do expediente sai só se o cliente ainda espera.
  * Atrás de `customer_waiting_broker_whatsapp_<tenantId>` (ausente = ligada, "false" desliga).
  */
+import { conversationWasIdle } from "@/features/leads/client-returned-core";
+
 import type { CustomerWaitingStage } from "./domain";
 
 export const BROKER_WHATSAPP_ACTION = "lead.customer_waiting.broker_whatsapp";
@@ -48,10 +50,12 @@ const time = (value: Date | string) => (value instanceof Date ? value : new Date
  * 02/12/2026: o cliente respondendo uma pessoa da equipe (mesmo dias depois) não "voltou a chamar"; segue o aviso
  * normal de espera. (As mensagens no WhatsApp do corretor já ficam fora da vigia.)
  */
-export function brokerWhatsappKind(input: { cycleStartedAt: string; assignedAt: Date | string | null; stage: CustomerWaitingStage; repliesToPerson?: boolean }): BrokerWhatsappKind | null {
+export function brokerWhatsappKind(input: { cycleStartedAt: string; assignedAt: Date | string | null; stage: CustomerWaitingStage; repliesToPerson?: boolean; previousMessageAt?: string | null }): BrokerWhatsappKind | null {
   const assigned = input.assignedAt ? time(input.assignedAt) : NaN;
   const started = time(input.cycleStartedAt);
-  if (!input.repliesToPerson && Number.isFinite(assigned) && Number.isFinite(started) && started - assigned >= BROKER_WHATSAPP_RETURNED_AFTER_HOURS * 3_600_000) return "returned";
+  // 02/12/2026: também só é "voltou" se a conversa estava parada há 24 h; no meio de uma conversa vale só o aviso de 15 min.
+  const idle = conversationWasIdle(input.previousMessageAt, input.cycleStartedAt, BROKER_WHATSAPP_RETURNED_AFTER_HOURS);
+  if (!input.repliesToPerson && idle && Number.isFinite(assigned) && Number.isFinite(started) && started - assigned >= BROKER_WHATSAPP_RETURNED_AFTER_HOURS * 3_600_000) return "returned";
   return input.stage === "watching" ? null : "waiting";
 }
 

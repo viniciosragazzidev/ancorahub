@@ -160,6 +160,8 @@ export function analyzeLeadPeriod(input: {
   let returnedAt: string | null = null;
   const earlierTexts = new Set<string>();
   let cycleStart: number | null = null;
+  // Última mensagem antes da atual (qualquer direção): "voltou" só depois de 24 h de conversa parada (02/12/2026).
+  let previousAt = -Infinity;
 
   const closeCycle = (end: number, answered: boolean) => {
     if (cycleStart === null || !Number.isFinite(assignedAt)) return;
@@ -175,6 +177,9 @@ export function analyzeLeadPeriod(input: {
     const at = time(message.sentAt);
     if (at >= until) break;
     if (message.direction !== "incoming") lastCompanyWasPerson = isHumanReply(message);
+    const idleBefore = at - previousAt >= returnedMs;
+    // A conversa no WhatsApp do próprio corretor fica fora: conta a conversa no número da empresa.
+    if (message.viaCompanyNumber !== false) previousAt = at;
     const aiBeforeAssignment = message.direction === "outbound" && (!Number.isFinite(assignedAt) || at < assignedAt);
     if (isHumanReply(message) || aiBeforeAssignment) {
       if (cycleStart !== null) closeCycle(at, !aiBeforeAssignment);
@@ -188,9 +193,10 @@ export function analyzeLeadPeriod(input: {
     if (!worthy) continue;
     if (cycleStart === null) cycleStart = at;
     // 02/12/2026: "Voltou a chamar" é o cliente procurando a empresa de novo no número de qualificação; responder o
-    // corretor (no WhatsApp dele ou pelo número da empresa, mesmo dias depois) não conta.
+    // corretor (no WhatsApp dele ou pelo número da empresa, mesmo dias depois) não conta, nem mensagem no meio de uma
+    // conversa em andamento (precisa de 24 h de conversa parada).
     const viaCompany = message.viaCompanyNumber !== false;
-    if (!returnedAt && viaCompany && !lastCompanyWasPerson && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
+    if (!returnedAt && viaCompany && !lastCompanyWasPerson && idleBefore && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
   }
   if (cycleStart !== null) closeCycle(until, false);
 

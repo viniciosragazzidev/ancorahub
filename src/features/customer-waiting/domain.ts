@@ -75,6 +75,8 @@ export type CustomerWaitingAssessment = {
    * corretor (mesmo dias depois), então não é "Cliente voltou a chamar".
    */
   repliesToPerson: boolean;
+  /** Última mensagem da conversa (qualquer direção) antes do ciclo; null sem nenhuma no alcance lido. */
+  previousMessageAt: string | null;
 };
 
 export const STAGE_ORDER: Array<Exclude<CustomerWaitingStage, "watching">> = ["acknowledge", "second_charge", "director", "reassign"];
@@ -211,6 +213,7 @@ export function assessCustomerWaiting(input: {
   if (!unanswered.length) return null;
 
   const cycleStartedAt = time(unanswered[0].sentAt);
+  const previous = [...ordered].reverse().find((message) => time(message.sentAt) < cycleStartedAt);
   const floor = input.clockFloor ? time(input.clockFloor) : NaN;
   const clockStartedAt = Math.max(cycleStartedAt, Number.isFinite(assignedAt) ? assignedAt : -Infinity, Number.isFinite(floor) ? floor : -Infinity);
   const now = input.now.getTime();
@@ -237,6 +240,7 @@ export function assessCustomerWaiting(input: {
     customerQuote: quoteSource?.body?.trim().slice(0, 160) ?? null,
     metaWindowOpen: now - lastCustomerAt < META_WINDOW_MS,
     outsideBusinessHours: !isWithinBusinessHours(input.now),
+    previousMessageAt: previous ? new Date(time(previous.sentAt)).toISOString() : null,
     aiRepliedLast: ordered.some((message) => message.direction === "outbound" && time(message.sentAt) > lastCustomerAt),
     repliesToPerson: Boolean(lastFromCompany && isHumanReply(lastFromCompany)),
   };

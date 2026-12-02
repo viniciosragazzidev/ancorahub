@@ -489,7 +489,7 @@ async function notifyBrokersOnWhatsapp(input: { tenantId: string; now: Date; wit
   const candidates: (BrokerWhatsappCandidate & { cycle: GuardCycle })[] = [];
   for (const cycle of [...input.cycles].sort((a, b) => b.waiting.waitingMinutes - a.waiting.waitingMinutes)) {
     if (cycle.waiting.stage === "reassign") continue;
-    const kind = brokerWhatsappKind({ cycleStartedAt: cycle.lead.assessment.cycleStartedAt, assignedAt: cycle.lead.assignedAt, stage: cycle.waiting.stage, repliesToPerson: cycle.lead.assessment.repliesToPerson });
+    const kind = brokerWhatsappKind({ cycleStartedAt: cycle.lead.assessment.cycleStartedAt, assignedAt: cycle.lead.assignedAt, stage: cycle.waiting.stage, repliesToPerson: cycle.lead.assessment.repliesToPerson, previousMessageAt: cycle.lead.assessment.previousMessageAt });
     if (!kind) continue;
     candidates.push({ leadId: cycle.lead.leadId, brokerId: cycle.lead.brokerId, cycleKey: cycle.cycleKey, cycleStartedAt: cycle.lead.assessment.cycleStartedAt, kind, cycle });
   }
