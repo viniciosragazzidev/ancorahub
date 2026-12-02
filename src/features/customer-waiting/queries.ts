@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 
 import { getDatabase } from "@/shared/db";
 
+import { onBrokerWhatsappSql } from "./broker-side-sql";
+
 import { assessCustomerWaiting, type CustomerWaitingAssessment, type CustomerWaitingMessage, type CustomerWaitingPolicy } from "./domain";
 
 /** Active statuses where a broker owns the conversation (same list as Negociações, plus "distributed"). */
@@ -81,6 +83,7 @@ export async function loadCustomerWaitingLeads(input: {
           and i.direction = 'incoming'
           and i.sent_at >= ${since}::timestamptz
           and i.sent_at > coalesce(a.at, '-infinity'::timestamptz)
+          and not ${onBrokerWhatsappSql("i")}
       )
     )
     select p.id as lead_id, p.nome as lead_name, p.branch_id, p.corretor_id as broker_id, p.assigned_at,
@@ -88,6 +91,8 @@ export async function loadCustomerWaitingLeads(input: {
     from pending p
     inner join whatsapp_messages m on m.lead_id = p.id and m.tenant_id = ${input.tenantId}
     where m.sent_at >= ${since}::timestamptz
+      -- 02/12/2026: o cliente no WhatsApp do corretor fica fora da vigia (só o número da empresa conta).
+      and not (m.direction = 'incoming' and ${onBrokerWhatsappSql("m")})
     order by p.id, m.sent_at
   `);
 

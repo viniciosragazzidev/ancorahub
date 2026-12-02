@@ -108,6 +108,13 @@ describe("message rules", () => {
     expect(needsReply(incoming("2026-10-20T15:33:20Z", "Obrigada pela atenção"), new Set())).toBe(false);
     expect(needsReply(incoming("2026-10-20T15:33:20Z", "Obrigada, mas qual o valor para 2 pessoas?"), new Set())).toBe(true);
   });
+  it("a sign-off with a date does not ask for an answer (02/12/2026, caso Fernando Paizão)", () => {
+    for (const text of ["Boa tarde! Até amanhã no fim do dia, tomarei a decisão", "Amanhã te dou retorno", "Semana que vem eu decido", "até segunda", "Vou tomar a decisão com minha esposa"]) {
+      expect(needsReply(incoming("2026-10-20T15:33:20Z", text), new Set())).toBe(false);
+    }
+    expect(needsReply(incoming("2026-10-20T15:33:20Z", "Até amanhã consegue me mandar a cotação?"), new Set())).toBe(true);
+    expect(needsReply(incoming("2026-10-20T15:33:20Z", "Quero fechar o plano amanhã, me manda o contrato"), new Set())).toBe(true);
+  });
   it("recognizes frustration", () => {
     expect(soundsFrustrated("QUAL O VALOR  PARA A IDADE DE 67 ANOS SEM NPJ")).toBe(true);
     expect(soundsFrustrated("Esqueceram de me dar os valores")).toBe(true);

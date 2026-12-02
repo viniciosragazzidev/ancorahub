@@ -33,6 +33,7 @@ import {
 import { R0_RULE_KEY } from "@/features/post-sale-audit/r0-rules";
 
 import { BROKER_WHATSAPP_ACTION } from "./broker-whatsapp-rules";
+import { onBrokerWhatsappSql } from "./broker-side-sql";
 import type { CustomerWaitingMessage } from "./domain";
 import { RESPONSE_GUARD_REDISTRIBUTED_ACTION, RESPONSE_GUARD_STAGE_ACTION } from "./guard-rules";
 import type { ResponseGuardSettings } from "./response-guard-settings";
@@ -106,6 +107,7 @@ export async function loadAttention(
             select 1 from whatsapp_messages i
             where i.tenant_id = ${tenantId} and i.lead_id = leads.id and i.direction in ('incoming', 'inbound')
               and i.sent_at >= ${since}::timestamptz and i.sent_at < ${until}::timestamptz
+              and not ${onBrokerWhatsappSql("i")}
           )
       ),
       candidates as materialized (
@@ -118,17 +120,16 @@ export async function loadAttention(
       select c.id as lead_id, c.assigned_at, c.first_assigned_at, c.corretor_id, c.nome, c.telefone, c.status, c.broker_name,
         c.previous_owner_id, pu.name as previous_name,
         m.direction, m.sender_role, left(m.body, 400) as body, m.media_kind, m.sent_at,
-        -- Número de qualificação (02/12/2026): número da empresa (WAHA da empresa ou canal oficial compartilhado),
-        -- nunca o WhatsApp do corretor. Só aí a mensagem conta como "Voltou a chamar".
-        (m.whatsapp_connection_id is null and (
-          m.waha_number_id is not null
-          or exists (select 1 from communication_channels cc where cc.id = m.communication_channel_id and cc.channel_type = 'shared' and cc.owner_user_id is null)
-        )) as via_company
+        -- Número de qualificação (02/12/2026): o número da empresa, nunca o WhatsApp do corretor. Só aí a mensagem
+        -- conta como "Voltou a chamar".
+        not ${onBrokerWhatsappSql("m")} as via_company
       from candidates c
       left join "user" pu on pu.id = c.previous_owner_id
       inner join whatsapp_messages m on m.lead_id = c.id and m.tenant_id = ${tenantId}
       where (c.assigned_at is not null or c.first_assigned_at is not null)
         and m.sent_at >= ${from}::timestamptz and m.sent_at < ${until}::timestamptz
+        -- 02/12/2026: o cliente no WhatsApp do corretor fica fora da vigia (espera e "Voltou a chamar").
+        and not (m.direction in ('incoming', 'inbound') and ${onBrokerWhatsappSql("m")})
       order by c.id, m.sent_at
     `),
     db.execute(sql`

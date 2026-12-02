@@ -113,8 +113,16 @@ function isShortThanks(text: string) {
  */
 const WILL_RETURN = /\b(vou (analisar|pensar|ver|avaliar|conversar|falar|olhar|decidir|verificar|conferir)|estou (analisando|vendo|pensando|avaliando)|to (analisando|vendo|pensando|avaliando)|vou dar uma (olhada|analisada|pensada)|(depois|mais tarde|amanha) (te |lhe )?(falo|retorno|aviso|respondo|chamo)|te (retorno|aviso|falo|chamo) (depois|mais tarde|amanha)|qualquer (coisa|duvida) (te |lhe )?(chamo|falo|aviso|procuro)|assim que (eu )?(ver|analisar|decidir|puder))\b/;
 
+/**
+ * Despedidas com prazo (02/12/2026, caso Fernando Paizão): "Boa tarde! Até amanhã no fim do dia, tomarei a decisão",
+ * "amanhã te dou retorno", "semana que vem eu decido". O cliente marcou quando volta: ninguém deve resposta.
+ */
+const SIGN_OFF = /\b(ate (amanha|segunda|terca|quarta|quinta|sexta|sabado|mais tarde|logo|breve|depois|a semana que vem|semana que vem)|(tomarei|vou tomar|tomo) (a|uma|minha) decisao|(amanha|segunda|terca|quarta|quinta|sexta|semana que vem|mais tarde) (eu )?(te |lhe )?(falo|retorno|aviso|respondo|chamo|decido|confirmo|dou (um |o )?retorno|dou uma resposta))\b/;
+
 function isWillReturn(text: string, raw: string | null | undefined) {
-  return !(raw ?? "").includes("?") && text.split(" ").length <= 14 && WILL_RETURN.test(text);
+  if ((raw ?? "").includes("?")) return false;
+  const words = text.split(" ").length;
+  return (words <= 14 && WILL_RETURN.test(text)) || (words <= 18 && SIGN_OFF.test(text));
 }
 
 /** A person of the company wrote: official number or the broker's WAHA. The AI ("outbound"/assistant) never counts. */

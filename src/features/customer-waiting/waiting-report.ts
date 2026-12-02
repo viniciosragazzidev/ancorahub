@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 
 import { getDatabase } from "@/shared/db";
 
+import { onBrokerWhatsappSql } from "./broker-side-sql";
 import type { CustomerWaitingMessage } from "./domain";
 import { groupWaitedByBroker, waitedOverThreshold, type WaitedBrokerLine } from "./waiting-report-rules";
 import { getResponseGuardSettings } from "./waiting-list";
@@ -50,6 +51,7 @@ export async function loadWaitedOverReport(tenantId: string, window: { since: Da
           select 1 from whatsapp_messages i
           where i.tenant_id = ${tenantId} and i.lead_id = l.id and i.direction = 'incoming'
             and i.sent_at >= ${from}::timestamptz and i.sent_at < ${until}::timestamptz
+            and not ${onBrokerWhatsappSql("i")}
         )
     )
     select c.id as lead_id, c.broker_name, c.assigned_at,
@@ -57,6 +59,8 @@ export async function loadWaitedOverReport(tenantId: string, window: { since: Da
     from candidates c
     inner join whatsapp_messages m on m.lead_id = c.id and m.tenant_id = ${tenantId}
     where m.sent_at >= ${from}::timestamptz and m.sent_at < ${until}::timestamptz
+      -- 02/12/2026: o cliente no WhatsApp do corretor fica fora da vigia (só o número da empresa conta).
+      and not (m.direction = 'incoming' and ${onBrokerWhatsappSql("m")})
     order by c.id, m.sent_at
   `);
   const byLead = new Map<string, { brokerName: string | null; assignedAt: Date | string | null; messages: CustomerWaitingMessage[] }>();
