@@ -2,6 +2,7 @@ import { and, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { normalizePhone } from "@/shared/utils/phone";
 import { schema } from "@/shared/db";
+import { brokerVisibleMessageCondition } from "./broker-message-visibility";
 
 /**
  * Restrict conversation-message reads to the leads already visible in the page.
@@ -9,6 +10,16 @@ import { schema } from "@/shared/db";
  * normalized suffix logic used by the conversation assembler.
  */
 export function loadedLeadMessageScope(input: {
+  message: typeof schema.whatsappMessages;
+  leads: Array<{ id: string; phone: string | null }>;
+  /** Corretor vendo (02/12/2026): sem a conversa com o corretor anterior e sem o pós-venda. */
+  brokerViewerId?: string | null;
+}) {
+  const scope = leadMessageScope(input);
+  return input.brokerViewerId ? (and(scope, brokerVisibleMessageCondition(input.brokerViewerId)) ?? scope) : scope;
+}
+
+function leadMessageScope(input: {
   message: typeof schema.whatsappMessages;
   leads: Array<{ id: string; phone: string | null }>;
 }) {

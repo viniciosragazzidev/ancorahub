@@ -320,6 +320,7 @@ export default async function ConversationsPage({
     const loadedLeadsScope = loadedLeadMessageScope({
       message: schema.whatsappMessages,
       leads: leads.map((lead) => ({ id: lead.id, phone: lead.telefone })),
+      brokerViewerId: context.role === "broker" ? context.userId : null,
     });
     const [listIndexResult, documentRows, aiConversationRows] = leadIds.length
       ? await Promise.all([
@@ -390,7 +391,7 @@ export default async function ConversationsPage({
     const openThreadIndexRows = openThread
       ? await loadMessageIndex(
           openThread.leadId
-            ? loadedLeadMessageScope({ message: schema.whatsappMessages, leads: [{ id: openThread.leadId, phone: openThread.phone }] })
+            ? loadedLeadMessageScope({ message: schema.whatsappMessages, leads: [{ id: openThread.leadId, phone: openThread.phone }], brokerViewerId: context.role === "broker" ? context.userId : null })
             : and(
                 isNull(schema.whatsappMessages.leadId),
                 sql`right(regexp_replace(coalesce(${schema.whatsappMessages.phone}, ''), '[^0-9]', '', 'g'), 8) = ${String(openThread.phone ?? "").replace(/\D/g, "").slice(-8)}`,

@@ -93,6 +93,7 @@ import Link from "next/link";
 import { Phone, Clock, Share, Buildings, UserPlus, LockKey, ChatCircleText } from "@/components/huge-icons";
 import { PersonRecordDetails } from "@/features/customer-record/components/person-record-details";
 import { notStatusBroadcastSql } from "@/features/conversations/status-broadcast";
+import { brokerVisibleMessageCondition } from "@/features/conversations/broker-message-visibility";
 import {
   resolveLeadNextBestAction,
   NextBestActionCard,
@@ -432,7 +433,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
       !ficha && lightContact.reveal
         ? db.select({ id: schema.whatsappMessages.id, body: schema.whatsappMessages.body, direction: schema.whatsappMessages.direction, sentAt: schema.whatsappMessages.sentAt, senderRole: schema.whatsappMessages.senderRole, mediaKind: schema.whatsappMessages.mediaKind })
           .from(schema.whatsappMessages)
-          .where(and(eq(schema.whatsappMessages.tenantId, context.tenantId), eq(schema.whatsappMessages.leadId, lead.id), notStatusBroadcastSql(schema.whatsappMessages.messageId), sql`not (${schema.whatsappMessages.mediaKind} is null and lower(trim(coalesce(${schema.whatsappMessages.body}, ''))) in ('', '[text]'))`))
+          .where(and(eq(schema.whatsappMessages.tenantId, context.tenantId), eq(schema.whatsappMessages.leadId, lead.id), notStatusBroadcastSql(schema.whatsappMessages.messageId), sql`not (${schema.whatsappMessages.mediaKind} is null and lower(trim(coalesce(${schema.whatsappMessages.body}, ''))) in ('', '[text]'))`, context.role === "broker" ? brokerVisibleMessageCondition(context.userId) : undefined))
           .orderBy(desc(schema.whatsappMessages.sentAt))
           .limit(100)
         : Promise.resolve([]),

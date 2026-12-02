@@ -11,6 +11,7 @@ import { hasPermission } from "@/shared/auth/permissions";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { notStatusBroadcastSql } from "@/features/conversations/status-broadcast";
+import { brokerVisibleMessageCondition } from "@/features/conversations/broker-message-visibility";
 import { getSystemSetting } from "@/features/system-settings/queries";
 import { AssistantChat } from "@/components/chat/assistant-chat";
 import { ASSISTANTS } from "@/features/broker-workspace/chat/assistant-scripts";
@@ -84,6 +85,8 @@ export default async function BrokerConversationsPage({ searchParams }: { search
   const visibleMessage = and(
     notStatusBroadcastSql(schema.whatsappMessages.messageId),
     sql`not (${schema.whatsappMessages.mediaKind} is null and lower(trim(coalesce(${schema.whatsappMessages.body}, ''))) in ('', '[text]'))`,
+    // Lead redistribuído (02/12/2026): sem a conversa com o corretor anterior e sem o pós-venda.
+    brokerVisibleMessageCondition(context.userId),
   );
   const latestLeadMessagesPromise = leadIds.length
     ? db.selectDistinctOn([schema.whatsappMessages.leadId], messageFields)

@@ -149,8 +149,10 @@ export async function POST(request: NextRequest) {
     }
 
     const suffixColumn = sql`right(regexp_replace(coalesce(${message.phone}, ''), '[^0-9]', '', 'g'), 8)`;
+    // Lead redistribuído (02/12/2026): o corretor não vê a conversa com o corretor anterior nem o pós-venda.
+    const brokerViewerId = context.role === "broker" ? context.userId : null;
     const matchedVisibleLead = visibleLeadRows.length
-      ? loadedLeadMessageScope({ message, leads: visibleLeadRows })
+      ? loadedLeadMessageScope({ message, leads: visibleLeadRows, brokerViewerId })
       : undefined;
     const cursorAt = new Date(parsed.data.cursor.sentAt);
     const cursorSentAt = sql<Date>`date_trunc('milliseconds', ${message.sentAt})`;
@@ -213,7 +215,7 @@ export async function POST(request: NextRequest) {
     const affectedLeads = visibleLeadRows.filter((lead) => affectedIds.has(lead.id));
     const affectedSynthetic = requestedSyntheticPhones.filter(({ id }) => affectedIds.has(id));
     const affectedLeadScope = affectedLeads.length
-      ? loadedLeadMessageScope({ message, leads: affectedLeads })
+      ? loadedLeadMessageScope({ message, leads: affectedLeads, brokerViewerId })
       : undefined;
     const affectedSyntheticScope = affectedSynthetic.length
       ? and(
@@ -323,7 +325,7 @@ export async function POST(request: NextRequest) {
     let latestInboundChannelId: string | null = null;
     if (openLead || openSyntheticPhone) {
       const openScope = openLead
-        ? loadedLeadMessageScope({ message, leads: [{ id: openLead.id, phone: openLead.phone }] })
+        ? loadedLeadMessageScope({ message, leads: [{ id: openLead.id, phone: openLead.phone }], brokerViewerId })
         : and(isNull(message.leadId), isNull(message.clientId), eq(suffixColumn, openSyntheticPhone!.slice(-8)))!;
       const openCursorMessages = await db.select({
         id: message.id,
