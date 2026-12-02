@@ -36,6 +36,25 @@ function MemberFields({ form, set }: { form: Form; set: (patch: Partial<Form>) =
   );
 }
 
+type Bond = "" | "interno" | "externo";
+
+/** Vínculo do corretor (02/12/2026): interno ou externo, escolhido já no cadastro, como no app simples. */
+function BondField({ value, onChange }: { value: Bond; onChange: (value: Bond) => void }) {
+  return (
+    <section className={s.card} aria-label="Vínculo">
+      <span className={s.label}>Vínculo</span>
+      <div className={s.segment} role="group" aria-label="Vínculo do corretor">
+        {(["interno", "externo"] as const).map((option) => (
+          <button key={option} type="button" className={s.segmentOption} aria-pressed={value === option} onClick={() => onChange(option)}>
+            {option === "interno" ? "Interno" : "Externo"}
+          </button>
+        ))}
+      </div>
+      <span className={s.rowHint}>Obrigatório. Interno é da casa; externo trabalha como parceiro.</span>
+    </section>
+  );
+}
+
 /**
  * Novo corretor (1/12/2026, versão completa do supervisor): cadastra um corretor que ainda não tem acesso, já na
  * equipe e na unidade do supervisor. Mesma ação do cadastro de hoje; o convite sai pelo WhatsApp e e-mail.
@@ -44,10 +63,16 @@ export function NewMemberButton({ branchId }: { branchId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>({ name: "", email: "", phone: "", cpf: "", brokerCode: "" });
+  const [bond, setBond] = useState<Bond>("");
   const [pending, startTransition] = useTransition();
   const set = (patch: Partial<Form>) => setForm((current) => ({ ...current, ...patch }));
   const save = () => startTransition(async () => {
+    if (!bond) {
+      toast.error("Escolha se o corretor é interno ou externo.");
+      return;
+    }
     const data = new FormData();
+    data.set("bond", bond);
     data.set("name", form.name);
     data.set("email", form.email);
     data.set("phone", form.phone);
@@ -65,6 +90,7 @@ export function NewMemberButton({ branchId }: { branchId: string }) {
       ? `${form.name} entrou na equipe. O convite de acesso saiu pelo WhatsApp.`
       : `${form.name} entrou na equipe. Envie o convite de acesso pelo perfil do corretor.`);
     setForm({ name: "", email: "", phone: "", cpf: "", brokerCode: "" });
+    setBond("");
     setOpen(false);
     router.refresh();
   });
@@ -80,7 +106,7 @@ export function NewMemberButton({ branchId }: { branchId: string }) {
         description="Cadastra quem ainda não tem acesso ao CRM. Ele entra direto na sua equipe."
         footer={(
           <div className={s.foot} style={{ justifyContent: "flex-end" }}>
-            <button type="button" className={s.primary} disabled={pending || form.name.trim().length < 2 || form.phone.trim().length < 8} onClick={save}>
+            <button type="button" className={s.primary} disabled={pending || !bond || form.name.trim().length < 2 || form.phone.trim().length < 8} onClick={save}>
               {pending ? "Cadastrando…" : "Cadastrar corretor"}
             </button>
           </div>
@@ -88,6 +114,7 @@ export function NewMemberButton({ branchId }: { branchId: string }) {
       >
         <div className={s.body}>
           <MemberFields form={form} set={set} />
+          <BondField value={bond} onChange={setBond} />
         </div>
       </PlSheet>
     </>

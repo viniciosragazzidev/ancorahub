@@ -31,3 +31,7 @@
 .primary:disabled { opacity: 0.6; cursor: default; }
 .status { margin: 0; font-size: 13px; color: var(--text-secondary); }
 @media (max-width: 640px) { .input, .search input { font-size: 16px; } }
+.segment { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-control); background: var(--surface-muted); }
+.segmentOption { flex: 1; min-height: 44px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.segmentOption[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-resting); }
+.segmentOption:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
