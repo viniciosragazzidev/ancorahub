@@ -162,7 +162,7 @@ a.pill.quiet, a.pill.quiet:hover { color: var(--c-foreground); }
   .tabs { padding: 12px; }
   .tabs .seg { width: 100%; }
   .tabs .seg .sg { flex: 1; }
-  .tabs .acts .search { flex: 1; }
+  .tabs .acts { display: none; }
   .tw { display: none; }
   .mList { display: block; }
   .mini { grid-template-columns: 1fr 1fr; row-gap: 12px; }
