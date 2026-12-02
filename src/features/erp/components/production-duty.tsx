@@ -6,46 +6,39 @@
  * plantão), filtro "Sem produção" e tabela paginada. A linha abre o painel com a comparação com a média do grupo.
  */
 import { useMemo, useState } from "react";
+import { Download } from "lucide-react";
 
 import { LiteFilterChips } from "@/components/lite/controls";
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
 import page from "@/components/lite/page/lite-page.module.css";
 import { formatCents } from "../contracts";
-import { summarizeDutyProduction, type DutyProductionRow } from "../production-import";
+import { DUTY_SORT_LABELS, DUTY_SORTS, sortAndFilterDutyRows, summarizeDutyProduction, type DutyProductionRow, type DutySort } from "../production-import";
 import { ErpCell, ErpList, ErpNote, ErpPanel, ErpStatus, type ErpColumn } from "../ui/erp-kit";
 import { formatCompetence, plural } from "../ui/format";
 
 import styles from "./production-duty.module.css";
 
-type Sort = "production" | "shifts" | "perShift";
-
-const SORTS: Array<{ id: Sort; label: string }> = [
-  { id: "production", label: "Maior produção" },
-  { id: "shifts", label: "Mais plantões" },
-  { id: "perShift", label: "Melhor por plantão" },
-];
+const SORTS = DUTY_SORTS.map((id) => ({ id, label: DUTY_SORT_LABELS[id] }));
 
 const PAGE_SIZE = 15;
 const fmt = (value: number) => value.toLocaleString("pt-BR");
 
-function sortRows(rows: DutyProductionRow[], sort: Sort) {
-  const list = [...rows];
-  if (sort === "shifts") return list.sort((a, b) => b.worked - a.worked || b.monthlyCents - a.monthlyCents);
-  if (sort === "perShift") return list.sort((a, b) => (b.perShiftCents ?? -1) - (a.perShiftCents ?? -1) || b.monthlyCents - a.monthlyCents);
-  return list;
+/** Link do PDF com a mesma ordem, filtro e busca da tela. */
+function pdfHref(competence: string, sort: DutySort, onlyZero: boolean, query: string) {
+  const params = new URLSearchParams({ competence, sort });
+  if (onlyZero) params.set("zero", "1");
+  if (query.trim()) params.set("q", query.trim());
+  return `/api/erp/production/duty-pdf?${params.toString()}`;
 }
 
 export function ProductionDuty({ rows, totalMonthlyCents, competence, query, error = null }: { rows: DutyProductionRow[]; totalMonthlyCents: number; competence: string; query: string; error?: string | null }) {
-  const [sort, setSort] = useState<Sort>("production");
+  const [sort, setSort] = useState<DutySort>("production");
   const [onlyZero, setOnlyZero] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const summary = useMemo(() => summarizeDutyProduction(rows, totalMonthlyCents), [rows, totalMonthlyCents]);
   const month = formatCompetence(competence, "long");
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase("pt-BR");
-    return sortRows(rows.filter((row) => (!onlyZero || (row.worked > 0 && row.monthlyCents === 0)) && (!needle || row.brokerName.toLocaleLowerCase("pt-BR").includes(needle))), sort);
-  }, [rows, onlyZero, query, sort]);
+  const visible = useMemo(() => sortAndFilterDutyRows(rows, { sort, onlyZero, query }), [rows, onlyZero, query, sort]);
   const { pageRows, pagination, reset } = useLitePages(visible, PAGE_SIZE);
   const max = Math.max(1, ...rows.map((row) => row.monthlyCents));
   const open = rows.find((row) => row.brokerId === openId) ?? null;
@@ -115,7 +108,12 @@ export function ProductionDuty({ rows, totalMonthlyCents, competence, query, err
       <div role="group" aria-label="Ordenar" className={page.countTabs}>
         {SORTS.map((item) => <button key={item.id} type="button" className={page.countTab} data-active={sort === item.id ? "true" : undefined} aria-pressed={sort === item.id} onClick={() => { setSort(item.id); reset(); }}>{item.label}</button>)}
       </div>
-      {summary.withoutProduction ? <LiteFilterChips label="Produção" active={[onlyZero ? "zero" : "todos"]} onToggle={(id) => { setOnlyZero(id === "zero"); reset(); }} chips={[{ id: "todos", label: "Todos", count: rows.length }, { id: "zero", label: "Plantão sem produção", count: summary.withoutProduction }]} /> : null}
+      <div className={styles.controlsEnd}>
+        {summary.withoutProduction ? <LiteFilterChips label="Produção" active={[onlyZero ? "zero" : "todos"]} onToggle={(id) => { setOnlyZero(id === "zero"); reset(); }} chips={[{ id: "todos", label: "Todos", count: rows.length }, { id: "zero", label: "Plantão sem produção", count: summary.withoutProduction }]} /> : null}
+        <a className={page.button} href={pdfHref(competence, sort, onlyZero, query)} download aria-label={`Exportar PDF de Produção x plantões de ${month}, na ordem e filtro desta tela`}>
+          <Download aria-hidden="true" size={16} />Exportar PDF
+        </a>
+      </div>
     </div>
 
     <ErpList

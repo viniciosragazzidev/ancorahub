@@ -131,6 +131,14 @@
   gap: 8px;
 }
 
+.controlsEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 /* Célula de mensalidades com barrinha relativa ao maior valor da lista. */
 .amount {
   display: grid;

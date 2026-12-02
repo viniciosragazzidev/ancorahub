@@ -316,3 +316,16 @@ export function groupProductionBySupervisor(
     .map((group) => ({ ...group, sharePercent: total > 0 ? Math.round((group.monthlyCents / total) * 1000) / 10 : 0, members: group.members.sort((a, b) => b.monthlyCents - a.monthlyCents) }))
     .sort((a, b) => (a.key === "none" ? 1 : 0) - (b.key === "none" ? 1 : 0) || b.monthlyCents - a.monthlyCents);
 }
+
+export type DutySort = "production" | "shifts" | "perShift";
+export const DUTY_SORTS: readonly DutySort[] = ["production", "shifts", "perShift"];
+export const DUTY_SORT_LABELS: Record<DutySort, string> = { production: "Maior produção", shifts: "Mais plantões", perShift: "Melhor por plantão" };
+
+/** Mesma ordem e filtro da tela, para o PDF sair igual ao que a pessoa está vendo. */
+export function sortAndFilterDutyRows(rows: readonly DutyProductionRow[], options: { sort: DutySort; onlyZero?: boolean; query?: string }) {
+  const needle = (options.query ?? "").trim().toLocaleLowerCase("pt-BR");
+  const list = rows.filter((row) => (!options.onlyZero || (row.worked > 0 && row.monthlyCents === 0)) && (!needle || row.brokerName.toLocaleLowerCase("pt-BR").includes(needle)));
+  if (options.sort === "shifts") return list.sort((a, b) => b.worked - a.worked || b.monthlyCents - a.monthlyCents);
+  if (options.sort === "perShift") return list.sort((a, b) => (b.perShiftCents ?? -1) - (a.perShiftCents ?? -1) || b.monthlyCents - a.monthlyCents);
+  return list;
+}
