@@ -95,11 +95,12 @@ a.pill.quiet, a.pill.quiet:hover { color: var(--c-foreground); }
 .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mute { color: var(--c-text-muted); }
 .tot { background: #fbfbfc; font-weight: 500; }
-/* Por campanha, separado por fila (02/12/2026): uma linha por fila logo abaixo da campanha. */
-.qrow { padding-top: 8px; padding-bottom: 8px; border-top-style: dashed; color: var(--c-text-secondary); }
-.qrow .qn { display: block; padding-left: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mq { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--c-text-secondary); font-variant-numeric: tabular-nums; }
-.mq span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Por campanha (02/12/2026): a fila de entrada em cima, com os totais dela, e as campanhas que a alimentam embaixo. */
+.qhead { background: var(--c-surface-muted); }
+.qhead .t1 { font-weight: 500; }
+.crow { border-top-style: dashed; }
+.cn { min-width: 0; padding-left: 16px; }
+.mr.crow { padding-left: 32px; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--c-border); font-size: 12px; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
 .badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: var(--c-surface-muted); color: var(--c-text-secondary); white-space: nowrap; }
 .bWarn { background: color-mix(in oklab, var(--c-warning) 10%, white); color: var(--c-warning); }

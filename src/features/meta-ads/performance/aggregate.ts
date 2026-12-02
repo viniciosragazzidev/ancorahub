@@ -16,6 +16,7 @@ export type PerfLead = {
   createdAt: Date;
   campaignId: string;
   adId: string | null;
+  /** Fila de entrada: para onde a campanha mandou o lead (antes de qualquer regra ou troca). */
   queueId: string | null;
   corretorId: string | null;
   status: string;
@@ -73,7 +74,8 @@ export type PerfQueue = PerfTotals & {
   brokerCount: number;
   waitingNow: number;
   lost: number;
-  campaigns: Array<{ id: string; name: string; accountName: string | null; spend: number | null; leads: number; sales: number }>;
+  /** Campanhas que mandaram leads para esta fila, com os números só desses leads. */
+  campaigns: Array<PerfTotals & { id: string; name: string; accountName: string | null }>;
   brokers: PerfBroker[];
 };
 
@@ -244,12 +246,10 @@ export function buildPerformance(input: {
     const campaignsOfQueue = [...perCampaign.entries()].map(([campaignId, campaignLeads]) => {
       const share = ratio(campaignLeads.length, byCampaign.get(campaignId)?.length ?? 0);
       return {
+        ...totalsOf(campaignLeads, spendAvailable ? (spendByCampaign.get(campaignId) ?? 0) * share : null),
         id: campaignId,
         name: lookup.campaigns.get(campaignId)?.name ?? `Campanha ${campaignId}`,
         accountName: lookup.campaigns.get(campaignId)?.accountName ?? null,
-        spend: spendAvailable ? (spendByCampaign.get(campaignId) ?? 0) * share : null,
-        leads: campaignLeads.length,
-        sales: campaignLeads.filter((lead) => lead.status === "converted").length,
       };
     }).sort((a, b) => b.leads - a.leads);
     const spend = spendAvailable ? campaignsOfQueue.reduce((sum, campaign) => sum + (campaign.spend ?? 0), 0) : null;

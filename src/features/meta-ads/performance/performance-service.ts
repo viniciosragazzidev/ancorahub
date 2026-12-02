@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { MOTIVO_PERDA_LABELS, type MotivoPerda } from "@/features/leads/lead-status-constants";
 import { getDatabase, schema } from "@/shared/db";
@@ -21,6 +21,33 @@ export type PerformancePage = PerformanceData & {
 const NUMERIC_CAMPAIGN = /^\d{6,}$/;
 const campaignOf = (lead: { metaCampaignId: string | null; sourceCampaign: string | null }) =>
   lead.metaCampaignId ?? (lead.sourceCampaign && NUMERIC_CAMPAIGN.test(lead.sourceCampaign) ? lead.sourceCampaign : null);
+
+/**
+ * Fila de entrada de cada lead: a fila de origem da primeira troca registrada (ou a primeira fila recebida, se ele
+ * entrou sem fila). Lead sem troca não aparece no mapa (fica a fila atual, que é a de entrada).
+ */
+async function readQueueHistory(tenantId: string, leadIds: string[]) {
+  const result = new Map<string, { entry: string | null }>();
+  const db = getDatabase();
+  for (let index = 0; index < leadIds.length; index += 5000) {
+    const chunk = leadIds.slice(index, index + 5000);
+    const rows = await db.select({
+      leadId: schema.leadDistributionEvents.leadId,
+      fromQueueId: schema.leadDistributionEvents.fromQueueId,
+      toQueueId: schema.leadDistributionEvents.toQueueId,
+    }).from(schema.leadDistributionEvents)
+      .where(and(
+        eq(schema.leadDistributionEvents.tenantId, tenantId),
+        inArray(schema.leadDistributionEvents.leadId, chunk),
+        sql`(${schema.leadDistributionEvents.fromQueueId} is not null or ${schema.leadDistributionEvents.toQueueId} is not null)`,
+      ))
+      .orderBy(asc(schema.leadDistributionEvents.createdAt));
+    for (const row of rows) {
+      if (!result.has(row.leadId)) result.set(row.leadId, { entry: row.fromQueueId ?? row.toQueueId });
+    }
+  }
+  return result;
+}
 
 /**
  * Marketing › Desempenho (02/12/2026): números por campanha e por fila do período. Leads de campanha do tenant todo
@@ -80,6 +107,9 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
       .from(schema.leads).where(leadWhere(startOfDay(period.previousFrom), endOfDayExclusive(period.previousTo))),
   ]);
 
+  // Fila de entrada e motivo da troca, pelo histórico de distribuição (02/12/2026).
+  const queueHistory = await readQueueHistory(tenantId, leadRows.map((row) => row.id));
+
   const convertedIds = leadRows.filter((row) => row.status === "converted").map((row) => row.id);
   const saleRows = convertedIds.length
     ? await db.select({ leadId: schema.sales.leadId, value: sql<string>`coalesce(sum(${schema.sales.saleValue}), 0)` })
@@ -99,7 +129,7 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
       createdAt: row.createdAt,
       campaignId,
       adId: row.metaAdId,
-      queueId: row.queueId,
+      queueId: queueHistory.get(row.id)?.entry ?? row.queueId,
       corretorId: row.corretorId,
       status: row.status,
       qualificationStatus: row.qualificationStatus,
