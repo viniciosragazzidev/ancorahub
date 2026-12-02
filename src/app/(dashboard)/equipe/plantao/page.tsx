@@ -1,35 +1,31 @@
 import { redirect } from "next/navigation";
 
-import { TeamDutyView } from "@/features/supervisor-scope/team-duty-view";
-import { TeamOnDutyList } from "@/features/supervisor-workspace/team-on-duty-list";
-import { getSupervisorWorkspaceData } from "@/features/supervisor-workspace/queries";
-import { getSupervisorTeamPageData } from "@/features/supervisor-workspace/my-team-queries";
-import { isSupervisorManagementShell, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
+import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
+import { TeamDutyWeek1a1 } from "@/features/team-duty-week/team-duty-week-1a1";
+import { buildTeamDutyWeek, teamDutyWeekDays } from "@/features/team-duty-week/week-domain";
+import { getSupervisorTeamBrokerIds, getTeamDutyWeek } from "@/features/team-duty-week/week-queries";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupervisorDutyPage() {
+/**
+ * Plantões da equipe (supervisor). 02/12/2026: semana de segunda a sexta, 1:1 com o artifact "Plantões · Supervisor e
+ * gestor": os plantões dos corretores da equipe, com presença confirmada, aguardando, falta, pausa e troca. O clique no
+ * plantão abre a sheet com os corretores; hoje, cada um abre o plantão dele ao vivo. Só leitura.
+ */
+export default async function SupervisorDutyPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
   const context = await getRequiredTenantContext();
   if (context.role !== "supervisor" || !(await isSupervisorWorkspace(context))) redirect("/dashboard");
+  const { semana } = await searchParams;
+  const emptyWeek = () => buildTeamDutyWeek({ rows: [], brokerIds: [], week: teamDutyWeekDays(semana, new Date()), presence: [], swaps: [], invites: [] });
 
-  const workspace = await getSupervisorWorkspaceData(context).catch(() => null);
-
-  // Versão completa (1/12/2026): a tela do artifact, com quantos leads cada plantonista recebeu e quantos esperam.
-  if (await isSupervisorManagementShell(context)) {
-    const team = await getSupervisorTeamPageData().catch(() => null);
-    if (workspace && team) {
-      return <TeamDutyView teamName={team.team?.name ?? "sua equipe"} duty={workspace.duty} members={team.members} teamSize={team.members.length} />;
-    }
+  try {
+    const brokerIds = await getSupervisorTeamBrokerIds(context);
+    if (!brokerIds.length) return <TeamDutyWeek1a1 week={emptyWeek()} basePath="/equipe/plantao" state="no-team" />;
+    const week = await getTeamDutyWeek({ tenantId: context.tenantId, brokerIds, requestedWeek: semana });
+    return <TeamDutyWeek1a1 week={week} basePath="/equipe/plantao" />;
+  } catch (error) {
+    console.error("[equipe/plantao] falha ao carregar os plantões da equipe", error instanceof Error ? error.message : error);
+    return <TeamDutyWeek1a1 week={emptyWeek()} basePath="/equipe/plantao" state="error" />;
   }
-
-  return (
-    <main className="arc-venancor lite-page flex min-h-full flex-col gap-5 bg-(--surface) text-(--foreground)">
-      <header>
-        <h1 className="lite-page-title">Plantão da equipe</h1>
-        <p className="lite-page-subtitle">Veja quem da sua equipe está no plantão hoje.</p>
-      </header>
-      {workspace ? <TeamOnDutyList duty={workspace.duty} /> : <p role="status" className="rounded-3xl bg-(--surface-muted) p-5 text-sm text-(--text-secondary)">Não foi possível carregar a equipe agora. Tente novamente em instantes.</p>}
-    </main>
-  );
 }

@@ -21,9 +21,11 @@ export type UnitDutyRow = {
   validFrom: Date;
   validUntil: Date | null;
   pausedAt: Date | null;
+  /** Linha da escala (02/12/2026): liga a presença, a falta e a troca de cada data. */
+  assignmentId?: string;
 };
 
-export type UnitDutyBroker = { id: string; name: string; startsAt: string; endsAt: string; paused: boolean };
+export type UnitDutyBroker = { id: string; name: string; startsAt: string; endsAt: string; paused: boolean; assignmentId?: string };
 
 export type UnitDutyOccurrence = {
   key: string;
@@ -71,7 +73,7 @@ export function buildUnitDutyOccurrences(rows: readonly UnitDutyRow[], unitBroke
     const key = `${row.scheduleId}|${day}`;
     const occurrence = occurrences.get(key) ?? { key, scheduleId: row.scheduleId, scheduleName: row.scheduleName, date: day, startsAt: row.startsAt, endsAt: row.endsAt, brokers: [] };
     if (occurrence.brokers.some((broker) => broker.id === row.brokerId)) return;
-    occurrence.brokers.push({ id: row.brokerId, name: row.brokerName, startsAt: row.startsAt, endsAt: row.endsAt, paused: Boolean(row.pausedAt) });
+    occurrence.brokers.push({ id: row.brokerId, name: row.brokerName, startsAt: row.startsAt, endsAt: row.endsAt, paused: Boolean(row.pausedAt), ...(row.assignmentId ? { assignmentId: row.assignmentId } : {}) });
     if (row.startsAt < occurrence.startsAt) occurrence.startsAt = row.startsAt;
     if (row.endsAt > occurrence.endsAt) occurrence.endsAt = row.endsAt;
     occurrences.set(key, occurrence);

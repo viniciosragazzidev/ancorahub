@@ -297,6 +297,8 @@ Tarefa principal da tela mais usada: no Início do corretor, ver a próxima aç�
 - 2026-11-22: no Call Âncora, ações raras vão para menus `⋯`: caixa postal durante a ligação, correção da classificação, pausar, encerrar e lista de teste. Por quê: só o essencial fica fixo na tela.
 - 2026-11-22: importação do design system para uma ferramenta de design recusada por ora. Por quê: não há Paper, pen.dev nem Figma configurado; o craft desenha em HTML a partir dos tokens do código.
 - 2026-12-01: IA › Agentes ganha a aba "Anúncios e filas" (seletor segmentado abaixo do título): tabela de anúncios e filas, clique abre gaveta com "Vale para" (anúncio, conjunto, campanha), "Quem chega por aqui vai para" e o agente de cada função. A gaveta mostra "Quem decide" com a ordem anúncio, conjunto, campanha, fila, padrão. Por quê: escolher o agente por anúncio ou por fila sem esconder qual regra vale.
+- 2026-12-02: Plantões do supervisor (`/equipe/plantao`) e do gestor (`/equipe/plantoes`) viram uma semana de segunda a sexta, 1:1 com o artifact "Plantões · Supervisor e gestor". Cada plantão mostra só uma linha de situação ("2 de 4 confirmaram") e, no máximo, um selo de cor ("1 falta" ou "Todos confirmados"); a sheet lista cada corretor com Presença confirmada, Aguardando, Faltou, Na escala, Convite pendente ou Pausado. Só leitura. Por quê: ver de relance quem veio e quem faltou, sem as ações do diretor.
+- 2026-12-02: "Aceito" na escala = já entrou (tem conta); quem ainda não aceitou o convite aparece como "Convite pendente". Por quê: o sistema não tem aceite da escala; presença e falta só existem no dia.
 
 ## Open questions
 
