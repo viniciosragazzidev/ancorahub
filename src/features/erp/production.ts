@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -13,6 +13,7 @@ import {
   decodeProductionFile,
   isCompetence,
   matchProductionBroker,
+  matchProductionByCode,
   parseProductionRows,
   previousCompetence,
   ProductionImportError,
@@ -185,6 +186,8 @@ export type ProductionData =
     lastImport: { fileName: string; createdAt: string; createdByName: string | null; rowCount: number } | null;
     canImport: boolean;
     people: Array<{ id: string; name: string; active: boolean }>;
+    /** Linhas sem vínculo que o código resolve sozinho (só para quem importa). */
+    linkableByCode: number;
     /** Plantões do mês por corretor: presenças confirmadas, escalas e faltas. */
     duty: ProductionDutyRow[];
     /** Motivo quando os plantões não puderam ser lidos (a visão diz isso em vez de "ninguém pegou plantão"). */
@@ -239,6 +242,10 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       optional("supervisor_do_cadastro", new Map<string, { id: string; name: string | null }>(), () => systemSupervisors(tenantId, brokerIds), failures),
     ]);
     const people = importer ? (await tenantPeople(tenantId)).map(({ id, name, active }) => ({ id, name, active })) : [];
+    // Linhas sem vínculo que o código já resolve (código salvo ou escrito no nome do corretor): o botão "Vincular pelo código".
+    const unlinked = entries.filter((row) => !row.brokerId);
+    const codes = importer && unlinked.length ? await savedCodes(tenantId) : new Map<string, string>();
+    const linkableByCode = importer ? unlinked.filter((row) => matchProductionByCode(row.code, people, codes)).length : 0;
     const last = imports[0];
     return {
       ready: true,
@@ -248,6 +255,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       lastImport: last ? { fileName: last.fileName, createdAt: last.createdAt.toISOString(), createdByName: last.createdByName ?? null, rowCount: last.rowCount } : null,
       canImport: importer,
       people,
+      linkableByCode,
       duty,
       dutyError: failures.find((failure) => failure.startsWith("plantoes")) ?? null,
     };
@@ -388,6 +396,47 @@ export async function linkProductionEntry(rawEntryId: unknown, rawBrokerId: unkn
       await tx.update(schema.brokerProductionImports).set({ linkedCount: Number(linked) }).where(and(eq(schema.brokerProductionImports.tenantId, tenantId), eq(schema.brokerProductionImports.id, entry.importId)));
       await auditErp(tx, { tenantId, actorId: userId, action: "erp.production.linked", entityType: "broker_production_entry", entityId: entry.id, metadata: { code: entry.code, brokerId, previous: entry.previous } });
       return { brokerId };
+    });
+  } catch (error) {
+    if (isProductionSchemaMissing(error)) throw new ErpError(MISSING_MESSAGE);
+    throw error;
+  }
+}
+
+/**
+ * "Vincular pelo código" (02/12/2026): liga de uma vez as linhas sem vínculo do mês cujo código resolve o corretor
+ * (código já salvo ou escrito no nome do corretor no sistema) e grava o código para os próximos meses. Não mexe nas
+ * linhas que já têm corretor.
+ */
+export async function linkProductionByCode(rawCompetence: unknown) {
+  const auth = await importAuth();
+  if (!isCompetence(rawCompetence)) throw new ErpError("Escolha o mês da produção.");
+  const tenantId = auth.context.tenantId;
+  const userId = auth.context.userId;
+  try {
+    const [people, codes] = await Promise.all([tenantPeople(tenantId), savedCodes(tenantId)]);
+    return await getDatabase().transaction(async (tx) => {
+      const entries = await tx.select({ id: schema.brokerProductionEntries.id, code: schema.brokerProductionEntries.externalCode, importId: schema.brokerProductionEntries.importId })
+        .from(schema.brokerProductionEntries)
+        .where(and(eq(schema.brokerProductionEntries.tenantId, tenantId), eq(schema.brokerProductionEntries.competence, rawCompetence), isNull(schema.brokerProductionEntries.brokerId)));
+      const now = new Date();
+      const linked: Array<{ id: string; code: string; brokerId: string }> = [];
+      for (const entry of entries) {
+        const brokerId = matchProductionByCode(entry.code, people, codes);
+        if (!brokerId) continue;
+        await tx.update(schema.brokerProductionEntries).set({ brokerId, updatedAt: now })
+          .where(and(eq(schema.brokerProductionEntries.tenantId, tenantId), eq(schema.brokerProductionEntries.id, entry.id), isNull(schema.brokerProductionEntries.brokerId)));
+        await tx.insert(schema.brokerExternalCodes).values({ tenantId, code: entry.code, brokerId, updatedBy: userId, updatedAt: now })
+          .onConflictDoUpdate({ target: [schema.brokerExternalCodes.tenantId, schema.brokerExternalCodes.code], set: { brokerId, updatedBy: userId, updatedAt: now } });
+        linked.push({ id: entry.id, code: entry.code, brokerId });
+      }
+      for (const importId of new Set(entries.map((entry) => entry.importId))) {
+        const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(schema.brokerProductionEntries)
+          .where(and(eq(schema.brokerProductionEntries.tenantId, tenantId), eq(schema.brokerProductionEntries.importId, importId), isNotNull(schema.brokerProductionEntries.brokerId)));
+        await tx.update(schema.brokerProductionImports).set({ linkedCount: Number(count) }).where(and(eq(schema.brokerProductionImports.tenantId, tenantId), eq(schema.brokerProductionImports.id, importId)));
+      }
+      await auditErp(tx, { tenantId, actorId: userId, action: "erp.production.linked_by_code", entityType: "broker_production_import", entityId: rawCompetence, metadata: { competence: rawCompetence, linked: linked.length, codes: linked.map((item) => item.code).slice(0, 200) } });
+      return { linked: linked.length, remaining: entries.length - linked.length };
     });
   } catch (error) {
     if (isProductionSchemaMissing(error)) throw new ErpError(MISSING_MESSAGE);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeProductionFile, groupProductionBySupervisor, matchProductionBroker, mergeProductionWithDuty, parseBrlCents, summarizeDutyProduction, parseProductionRows, previousCompetence, ProductionImportError } from "./production-import";
+import { decodeProductionFile, groupProductionBySupervisor, matchProductionBroker, matchProductionByCode, mergeProductionWithDuty, parseBrlCents, summarizeDutyProduction, parseProductionRows, previousCompetence, ProductionImportError } from "./production-import";
 
 const CSV = [
   "Corretor,Nome,Supervisor,Nome,Total Mensalidade,Taxas,Qtd.Contratos,Qtd.Vidas",
@@ -134,5 +134,26 @@ describe("total por supervisor", () => {
       { id: "3", fileName: "CAIO", brokerId: null, brokerName: null, supervisorCode: null, supervisorName: null, monthlyCents: 100, contracts: 1, lives: 1 },
     ], []);
     expect(groups.map((group) => [group.key, group.supervisorName, group.brokers, group.monthlyCents])).toEqual([["u:s1", "Sueli", 2, 500], ["none", "Sem supervisor", 1, 100]]);
+  });
+});
+
+describe("vínculo pelo código", () => {
+  const people = [
+    { id: "bruna", name: "Bruna Soares 9805" },
+    { id: "edi", name: "Edinaldo Luiz 7185" },
+    { id: "ana", name: "Ana 12" },
+    { id: "bia", name: "Bia 12" },
+  ];
+
+  it("o código vale mais que o nome da planilha (9805 é a Bruna, mesmo com outro nome no arquivo)", () => {
+    expect(matchProductionByCode("9805", people, new Map())).toBe("bruna");
+    expect(matchProductionBroker({ code: "9805", name: "GLEICE BARROS FAJARDO" }, people, new Map())).toEqual({ brokerId: "bruna", kind: "code" });
+  });
+
+  it("código salvo antes, número no nome depois; dois corretores com o mesmo número não casam", () => {
+    expect(matchProductionByCode("12", people, new Map())).toBeNull();
+    expect(matchProductionByCode("12", people, new Map([["12", "ana"]]))).toBe("ana");
+    expect(matchProductionByCode("718", people, new Map())).toBeNull();
+    expect(matchProductionByCode("ABC", people, new Map())).toBeNull();
   });
 });

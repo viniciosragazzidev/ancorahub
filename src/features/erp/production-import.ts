@@ -152,14 +152,21 @@ export type ProductionMatch = { brokerId: string | null; kind: ProductionMatchKi
  * (começo do nome do sistema, pelo menos duas palavras) e, por último, primeiro e último nome. Só casa quando há
  * um único candidato; com dois ou mais, fica para a escolha na prévia.
  */
+/**
+ * Só pelo código (02/12/2026): o código já salvo para a empresa ou o código escrito no nome do corretor no sistema
+ * ("Bruna Soares 9805"), quando um único corretor tem esse número. O código vale mais que o nome da planilha.
+ */
+export function matchProductionByCode(code: string, brokers: readonly ProductionBroker[], savedCodes: ReadonlyMap<string, string>): string | null {
+  const saved = savedCodes.get(code);
+  if (saved && brokers.some((broker) => broker.id === saved)) return saved;
+  if (!/^[0-9]+$/.test(code)) return null;
+  const withCode = brokers.filter((broker) => broker.name.split(/[^0-9]+/).includes(code));
+  return withCode.length === 1 ? withCode[0]!.id : null;
+}
+
 export function matchProductionBroker(row: Pick<ProductionFileRow, "code" | "name">, brokers: readonly ProductionBroker[], savedCodes: ReadonlyMap<string, string>): ProductionMatch {
-  const saved = savedCodes.get(row.code);
-  if (saved && brokers.some((broker) => broker.id === saved)) return { brokerId: saved, kind: "code" };
-  // Nome no sistema com o código da planilha ("Edinaldo Luiz 7185"): casa pelo código, se for um só.
-  if (/^[0-9]+$/.test(row.code)) {
-    const withCode = brokers.filter((broker) => broker.name.split(/[^0-9]+/).includes(row.code));
-    if (withCode.length === 1) return { brokerId: withCode[0]!.id, kind: "code" };
-  }
+  const byCode = matchProductionByCode(row.code, brokers, savedCodes);
+  if (byCode) return { brokerId: byCode, kind: "code" };
   const target = normalizePersonName(row.name);
   if (!target) return { brokerId: null, kind: null };
   const normalized = brokers.map((broker) => ({ id: broker.id, name: normalizePersonName(broker.name) }));

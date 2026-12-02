@@ -15,7 +15,7 @@ import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";
 import { formatCents } from "../contracts";
 import type { ProductionData, ProductionEntryView } from "../production";
-import { applyProductionImportAction, linkProductionEntryAction, previewProductionImportAction } from "../production-actions";
+import { applyProductionImportAction, linkProductionByCodeAction, linkProductionEntryAction, previewProductionImportAction } from "../production-actions";
 import { groupProductionBySupervisor, mergeProductionWithDuty, PRODUCTION_MATCH_LABELS, previousCompetence, type ProductionMatchKind } from "../production-import";
 import { ProductionDuty } from "./production-duty";
 import { ProductionSupervisors } from "./production-supervisors";
@@ -37,6 +37,7 @@ function personOptions(people: Person[]) {
 }
 
 export function ProductionWorkspace({ data }: { data: Ready }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [onlyUnlinked, setOnlyUnlinked] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -82,7 +83,25 @@ export function ProductionWorkspace({ data }: { data: Ready }) {
       </div>
     </div>
     {view === "supervisores" ? <ProductionSupervisors groups={supervisorGroups} competence={data.competence} query={query} /> : view === "plantoes" ? <ProductionDuty rows={dutyRows} totalMonthlyCents={totalMonthly} competence={data.competence} query={query} error={data.dutyError} /> : <>
-    {unlinked ? <LiteFilterChips label="Vínculo" active={[onlyUnlinked ? "sem" : "todos"]} onToggle={(id) => { setOnlyUnlinked(id === "sem"); reset(); }} chips={[{ id: "todos", label: "Todos", count: data.entries.length }, { id: "sem", label: "Sem vínculo", count: unlinked }]} /> : null}
+    {unlinked ? <div className={styles.controls}>
+      <LiteFilterChips label="Vínculo" active={[onlyUnlinked ? "sem" : "todos"]} onToggle={(id) => { setOnlyUnlinked(id === "sem"); reset(); }} chips={[{ id: "todos", label: "Todos", count: data.entries.length }, { id: "sem", label: "Sem vínculo", count: unlinked }]} />
+      {data.canImport && data.linkableByCode ? <LiteActionButton
+        size="sm"
+        tone="secondary"
+        busyLabel="Vinculando…"
+        doneLabel="Vinculados pelo código"
+        keeps="Os vínculos que já existiam continuam iguais."
+        aria-label={`Vincular pelo código ${data.linkableByCode} ${data.linkableByCode === 1 ? "linha sem vínculo" : "linhas sem vínculo"}`}
+        onAction={async () => {
+          const result = await linkProductionByCodeAction(data.competence);
+          if (!result.ok) return { ok: false, error: result.message };
+          router.refresh();
+          return { ok: true };
+        }}
+      >
+        Vincular pelo código ({data.linkableByCode})
+      </LiteActionButton> : null}
+    </div> : null}
     <ErpList
       title="Produção por corretor"
       description={data.lastImport ? `Planilha ${data.lastImport.fileName}, enviada em ${formatInstant(data.lastImport.createdAt)}${data.lastImport.createdByName ? ` por ${data.lastImport.createdByName}` : ""}.` : undefined}

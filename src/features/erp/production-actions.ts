@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { erpAction } from "./action-result";
-import { applyProductionImport, linkProductionEntry, previewProductionImport } from "./production";
+import { applyProductionImport, linkProductionByCode, linkProductionEntry, previewProductionImport } from "./production";
 import { ErpError } from "./contracts";
 import { z } from "zod";
 
@@ -26,6 +26,15 @@ export async function applyProductionImportAction(form: FormData) {
     let links: unknown = {};
     try { links = JSON.parse(String(form.get("links") ?? "{}")); } catch { throw new ErpError("Os vínculos da prévia vieram incompletos. Gere a prévia de novo."); }
     const result = await applyProductionImport(form.get("file"), form.get("competence"), links);
+    revalidatePath("/financeiro/producao");
+    return result;
+  });
+}
+
+/** Liga pelo código as linhas sem vínculo do mês (código salvo ou escrito no nome do corretor). */
+export async function linkProductionByCodeAction(competence: string) {
+  return run(async () => {
+    const result = await linkProductionByCode(competence);
     revalidatePath("/financeiro/producao");
     return result;
   });
