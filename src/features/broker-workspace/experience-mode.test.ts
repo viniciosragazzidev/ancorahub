@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TenantContext } from "@/shared/auth/types";
 
-const state = vi.hoisted(() => ({ cookieMode: "LIGHT", preferredMode: "NORMAL", role: "manager", managerFlag: "false", contextFailure: false, setCookie: vi.fn(), auditValues: vi.fn().mockResolvedValue(undefined) }));
+const state = vi.hoisted(() => ({ cookieMode: "LIGHT", supervisorChoice: "", preferredMode: "NORMAL", role: "manager", managerFlag: "false", contextFailure: false, setCookie: vi.fn(), auditValues: vi.fn().mockResolvedValue(undefined) }));
 
 // Mock next/headers
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    get: (name: string) => (name === "ancora_experience_mode" ? { value: state.cookieMode } : undefined),
+    get: (name: string) => (name === "ancora_experience_mode" ? { value: state.cookieMode } : name === "ancora_supervisor_version" && state.supervisorChoice ? { value: state.supervisorChoice } : undefined),
     set: state.setCookie,
   }),
 }));
@@ -36,6 +36,7 @@ import { getDatabase } from "@/shared/db";
 
 beforeEach(() => {
   state.cookieMode = "LIGHT";
+  state.supervisorChoice = "";
   state.preferredMode = "NORMAL";
   state.role = "manager";
   state.managerFlag = "false";
@@ -146,5 +147,27 @@ describe("getExperienceMode", () => {
     state.setCookie.mockClear();
     expect(await setExperienceModeAction("LIGHT")).toMatchObject({ success: false, mode: "NORMAL" });
     expect(state.setCookie).not.toHaveBeenCalled();
+  });
+});
+
+describe("supervisor: versão completa como padrão (02/12/2026)", () => {
+  const supervisor: TenantContext = { userId: "sup-1", tenantId: "tenant-1", role: "supervisor", jobTitle: "supervisor", branchId: "branch-1", supervisorTeamScope: true } as TenantContext;
+  it("abre na completa mesmo com o cookie e a preferência antigos em LIGHT", async () => {
+    state.managerFlag = "true";
+    state.cookieMode = "LIGHT";
+    state.preferredMode = "LIGHT";
+    expect(await getExperienceMode(supervisor)).toBe("NORMAL");
+  });
+  it("vai para a simples só quando escolheu no botão e o Lite do supervisor está ligado", async () => {
+    state.supervisorChoice = "simple";
+    state.managerFlag = "true";
+    expect(await getExperienceMode(supervisor)).toBe("LIGHT");
+    state.managerFlag = "false";
+    expect(await getExperienceMode(supervisor)).toBe("NORMAL");
+  });
+  it("a troca grava a escolha do supervisor", async () => {
+    state.role = "supervisor";
+    expect(await setExperienceModeAction("NORMAL")).toMatchObject({ success: true, mode: "NORMAL" });
+    expect(state.setCookie).toHaveBeenCalledWith("ancora_supervisor_version", "full", expect.any(Object));
   });
 });
