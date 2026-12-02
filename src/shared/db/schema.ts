@@ -6293,3 +6293,66 @@ export const aiDirectionQuestions = pgTable(
     index("ai_direction_questions_conversation_idx").on(table.conversationId),
   ],
 );
+
+/**
+ * Financeiro › Produção (02/12/2026): produção mensal por corretor importada de planilha, sem lead.
+ * Um lote por envio; reenviar o mesmo mês substitui as linhas dele (o lote antigo fica como "replaced").
+ * SQL em drizzle/0251_broker_production_imports.sql.
+ */
+export const brokerProductionImports = pgTable(
+  "broker_production_imports",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    competence: text("competence").notNull(),
+    fileName: text("file_name").notNull(),
+    sha256: text("sha256").notNull(),
+    rowCount: integer("row_count").notNull().default(0),
+    linkedCount: integer("linked_count").notNull().default(0),
+    monthlyCents: bigint("monthly_cents", { mode: "number" }).notNull().default(0),
+    contracts: integer("contracts").notNull().default(0),
+    lives: integer("lives").notNull().default(0),
+    status: text("status").$type<"active" | "replaced">().notNull().default("active"),
+    createdBy: text("created_by").notNull().references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("broker_production_imports_tenant_competence_idx").on(table.tenantId, table.competence, table.createdAt)],
+);
+
+export const brokerProductionEntries = pgTable(
+  "broker_production_entries",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    importId: text("import_id").notNull().references(() => brokerProductionImports.id, { onDelete: "cascade" }),
+    competence: text("competence").notNull(),
+    externalCode: text("external_code").notNull(),
+    externalName: text("external_name").notNull(),
+    supervisorCode: text("supervisor_code"),
+    supervisorName: text("supervisor_name"),
+    brokerId: text("broker_id").references(() => user.id, { onDelete: "set null" }),
+    monthlyCents: bigint("monthly_cents", { mode: "number" }).notNull().default(0),
+    taxesCents: bigint("taxes_cents", { mode: "number" }).notNull().default(0),
+    contracts: integer("contracts").notNull().default(0),
+    lives: integer("lives").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("broker_production_entries_tenant_competence_code_unique").on(table.tenantId, table.competence, table.externalCode),
+    index("broker_production_entries_tenant_broker_idx").on(table.tenantId, table.brokerId, table.competence),
+  ],
+);
+
+/** Código do corretor na planilha da operadora/supervisão (890, 7185...) ligado ao usuário do sistema. */
+export const brokerExternalCodes = pgTable(
+  "broker_external_codes",
+  {
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    brokerId: text("broker_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.tenantId, table.code] })],
+);

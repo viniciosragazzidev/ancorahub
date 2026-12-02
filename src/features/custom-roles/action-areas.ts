@@ -45,6 +45,7 @@ const REGRAS: readonly Regra[] = [
   ["src/features/erp/platform-actions", livre],
   ["src/features/erp/governance-actions", cap("erp_manage_modules")],
   ["src/features/erp/import-actions", cap("erp_import_data")],
+  ["src/features/erp/production-actions", cap("erp_import_data")],
   ["src/features/erp/implantation-actions", cap("erp_manage_operations")],
   ["src/features/erp/payout-actions", cap("erp_view_finance")],
   ["src/features/erp/commission-actions", cap("erp_prepare_finance")],

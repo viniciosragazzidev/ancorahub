@@ -155,6 +155,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "adiantamentos", label: "Adiantamentos", description: "Adiantamentos feitos aos corretores", href: "/financeiro/adiantamentos", permission: "erp_view_finance", requires: "erp" },
       { id: "caixa", label: "Caixa", description: "Saldo e fluxo de caixa por período", href: "/financeiro/fluxo-caixa", permission: "erp_view_finance", requires: "erp" },
       { id: "fechamentos", label: "Fechamentos", description: "Fechamento do mês e conferência final", href: "/financeiro/fechamentos", permission: "erp_view_finance", requires: "erp" },
+      { id: "producao", label: "Produção", description: "Produção do mês por corretor, importada da planilha", href: "/financeiro/producao", permission: "erp_view_finance", requires: "erp" },
     ],
   },
   {

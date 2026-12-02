@@ -2,7 +2,7 @@
 export const ERP_IMPLEMENTED_PATHS: ReadonlySet<string> = new Set([
   "/administracao/erp", "/implantacoes", "/administracao/importacoes",
   "/financeiro", "/financeiro/comissoes", "/financeiro/recebiveis", "/financeiro/despesas", "/financeiro/conciliacao",
-  "/financeiro/repasses", "/financeiro/recibos", "/financeiro/adiantamentos", "/financeiro/fluxo-caixa", "/financeiro/fechamentos",
+  "/financeiro/repasses", "/financeiro/recibos", "/financeiro/adiantamentos", "/financeiro/fluxo-caixa", "/financeiro/fechamentos", "/financeiro/producao",
   "/indicacoes", "/metas", "/campanhas-incentivo",
   "/relatorios/producao", "/relatorios/operadoras", "/relatorios/crescimento", "/relatorios/diario", "/tv",
 ]);

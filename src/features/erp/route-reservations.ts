@@ -56,6 +56,7 @@ export const ERP_ROUTE_PLAN: readonly RouteReservation[] = [
   reserve("recibos", "/financeiro/recibos", "Recibos", "ver_comissao_propria", PERSONAL_FINANCE),
   reserve("adiantamentos", "/financeiro/adiantamentos", "Adiantamentos", "erp_view_finance", [...PERSONAL_FINANCE, "finance-approver"]),
   reserve("fechamentos", "/financeiro/fechamentos", "Fechamentos", "erp_view_finance", [...FINANCE, "finance-approver"]),
+  reserve("producao-financeiro", "/financeiro/producao", "Produção importada", "erp_view_finance", FINANCE),
   reserve("indicacoes", "/indicacoes", "Indicações", "acessar_leads", [...PERFORMANCE, "operations"]),
   reserve("metas", "/metas", "Metas", "acessar_dashboard", PERFORMANCE),
   reserve("incentivos", "/campanhas-incentivo", "Incentivos", "acessar_dashboard", [...PERFORMANCE, "finance-reviewer"]),
