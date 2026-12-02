@@ -144,8 +144,8 @@ async function dutyByBroker(auth: Awaited<ReturnType<typeof requireErpAccess>>, 
       .groupBy(assignments.brokerId),
     db.select({
       brokerId: presence.brokerId,
-      worked: sql<number>`count(*) filter (where ${presence.status} = confirmed)::int`,
-      absent: sql<number>`count(*) filter (where ${presence.status} = absent)::int`,
+      worked: sql<number>`count(*) filter (where ${presence.status} = ${"confirmed"})::int`,
+      absent: sql<number>`count(*) filter (where ${presence.status} = ${"absent"})::int`,
     })
       .from(presence)
       .innerJoin(assignments, and(eq(assignments.id, presence.assignmentId), eq(assignments.tenantId, presence.tenantId)))
