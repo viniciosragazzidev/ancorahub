@@ -25,6 +25,7 @@ import { getManagerLiteTeam } from "@/features/manager-workspace/manager-lite-te
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { listAgentOffUsers } from "@/features/agent/access";
 import { Team1a1 } from "./_components/team-1a1";
+import { companyBrokerCode } from "@/features/erp/production-import";
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ visao?: string }> }) {
   const context = await getRequiredTenantContext();
@@ -108,6 +109,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         branchId: sql<string | null>`case when ${schema.tenantMemberships.id} is null then ${schema.brokerProfiles.branchId} else ${schema.tenantMemberships.branchId} end`,
         branchName: schema.branches.name,
         supervisorId: schema.tenantMemberships.supervisorId,
+        internalCode: schema.brokerProfiles.internalCode,
       })
       .from(schema.brokerProfiles)
       .leftJoin(schema.user, eq(schema.brokerProfiles.userId, schema.user.id))
@@ -163,6 +165,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         branchId: schema.tenantMemberships.branchId,
         branchName: schema.branches.name,
         supervisorId: schema.tenantMemberships.supervisorId,
+        internalCode: schema.brokerProfiles.internalCode,
       })
       .from(schema.tenantMemberships)
       .innerJoin(schema.user, eq(schema.tenantMemberships.userId, schema.user.id))
@@ -245,7 +248,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     ).values(),
   ]
     .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-    .map((member) => {
+    .map(({ internalCode, ...member }) => {
       const target = {
         role: member.role,
         branchId: member.branchId,
@@ -254,6 +257,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
       return {
         ...member,
+        // Código do corretor na empresa (02/12): o numérico do perfil ou o número escrito no nome; o COR-... gerado não conta.
+        brokerCode: companyBrokerCode(member.name, internalCode),
         canEditAuthority: canEditMemberAuthority(context, target),
         canManage: podeGerirEquipe && canManageMember(context, target),
         agentEnabled: context.role === "director" && member.role === "director" ? !agentOff.includes(target.userId) : undefined,

@@ -49,6 +49,8 @@ export type TeamMemberLite = {
   agentEnabled?: boolean;
   /** Sessão mais recente (ISO); null quando nunca entrou. */
   lastAccessAt?: string | null;
+  /** Código do corretor na empresa (o numérico do perfil ou o número do nome); null sem código. */
+  brokerCode?: string | null;
 };
 
 export type BranchOption = { id: string; name: string };

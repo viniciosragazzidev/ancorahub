@@ -167,6 +167,14 @@ export function brokerCompanyCodes(broker: ProductionBroker) {
   return codes;
 }
 
+/** Código do corretor para mostrar (Equipe): o numérico do perfil; sem ele, o primeiro número de até 5 dígitos do nome. */
+export function companyBrokerCode(name: string | null | undefined, profileCode: string | null | undefined): string | null {
+  const profile = profileCode?.trim() ?? "";
+  if (COMPANY_CODE.test(profile)) return profile;
+  for (const part of (name ?? "").split(/[^0-9]+/)) if (COMPANY_CODE.test(part)) return part;
+  return null;
+}
+
 /**
  * Só pelo código (02/12/2026). Primeiro o código já ligado nesta tela; depois a conferência nos dois lugares do
  * sistema, o código do perfil e o número escrito no nome ("Anderson Nascimento 86" é o 86). Só casa quando um único

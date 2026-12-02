@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeProductionFile, groupProductionBySupervisor, matchProductionBroker, matchProductionByCode, mergeProductionWithDuty, parseBrlCents, summarizeDutyProduction, parseProductionRows, previousCompetence, ProductionImportError } from "./production-import";
+import { companyBrokerCode, decodeProductionFile, groupProductionBySupervisor, matchProductionBroker, matchProductionByCode, mergeProductionWithDuty, parseBrlCents, summarizeDutyProduction, parseProductionRows, previousCompetence, ProductionImportError } from "./production-import";
 
 const CSV = [
   "Corretor,Nome,Supervisor,Nome,Total Mensalidade,Taxas,Qtd.Contratos,Qtd.Vidas",
@@ -207,5 +207,15 @@ describe("conferência nos dois: perfil e nome (até 5 dígitos)", () => {
   it("COR-... e números com mais de 5 dígitos não são código da empresa", () => {
     expect(matchProductionByCode("123456", people, new Map())).toBeNull();
     expect(matchProductionByCode("12102", people, new Map())).toBeNull();
+  });
+});
+
+describe("código mostrado em Equipe", () => {
+  it("usa o numérico do perfil; sem ele, o número do nome; COR-... não conta", () => {
+    expect(companyBrokerCode("Anderson Nascimento 86", "COR-012102")).toBe("86");
+    expect(companyBrokerCode("Elisa Prado", "12345")).toBe("12345");
+    expect(companyBrokerCode("Fabio 321", "654")).toBe("654");
+    expect(companyBrokerCode("Adriana de Barros Gabriel", "COR-000123")).toBeNull();
+    expect(companyBrokerCode("Hugo 123456", null)).toBeNull();
   });
 });
