@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 
 import { DutyNowView } from "@/features/broker-workspace/components/duty-now-view";
 import { getBrokerDutyNowForViewer } from "@/features/broker-workspace/team-member-duty-now";
+import { getDatabase, schema } from "@/shared/db";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
+import { eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +35,12 @@ export default async function BrokerDutyPage({ params, searchParams }: { params:
   }
 
   const duty = result.duty;
+  // Gestor e supervisor (02/12/2026): a tela diz de quem é o plantão e lista os leads em tabela.
+  const [broker] = await getDatabase().select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, brokerId)).limit(1);
   return (
     <DutyNowView
       nowIso={now.toISOString()}
+      broker={{ id: brokerId, name: broker?.name ?? "Corretor" }}
       data={{
         ...duty,
         startsAt: duty.startsAt.toISOString(),

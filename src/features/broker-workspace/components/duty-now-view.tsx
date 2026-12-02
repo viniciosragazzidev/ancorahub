@@ -48,7 +48,13 @@ function remaining(endsAt: number, now: number) {
 }
 
 /** The plantão happening now: window, live progress, numbers and every lead received in it. */
-export function DutyNowView({ data, nowIso, canManageAvailability = false }: { data: DutyNowViewData; nowIso: string; canManageAvailability?: boolean }) {
+export function DutyNowView({ data, nowIso, canManageAvailability = false, broker }: {
+  data: DutyNowViewData;
+  nowIso: string;
+  canManageAvailability?: boolean;
+  /** Visão do gestor ou supervisor (02/12/2026): de quem é o plantão; os leads viram tabela. */
+  broker?: { id: string; name: string };
+}) {
   const litePage = useDirectorLitePage();
   const reduce = useReducedMotion();
   const router = useRouter();
@@ -100,12 +106,18 @@ export function DutyNowView({ data, nowIso, canManageAvailability = false }: { d
   const content = (
     <div className={litePage ? `arc-venancor ${css.page} ${css.litePage}` : `arc-venancor ${css.page}`}>
       <div className={css.inner}>
+        {broker ? (
+          <header className={css.viewerHead}>
+            <h1 className={css.viewerTitle}>Plantão de {broker.name}</h1>
+            {data.queueName || data.branchName ? <p className={css.viewerSub}>{[data.queueName, data.branchName].filter(Boolean).join(" · ")}</p> : null}
+          </header>
+        ) : null}
         {data.choices.length > 1 ? (
-          <nav aria-label="Seus plantões agora" className={css.choices}>
+          <nav aria-label={broker ? `Plantões de ${broker.name} agora` : "Seus plantões agora"} className={css.choices}>
             {data.choices.map((choice) => (
               <Link
                 key={choice.scheduleId}
-                href={`/plantoes/agora?plantao=${choice.scheduleId}`}
+                href={broker ? `/plantoes/corretor/${encodeURIComponent(broker.id)}?plantao=${choice.scheduleId}` : `/plantoes/agora?plantao=${choice.scheduleId}`}
                 className={css.choice}
                 aria-current={choice.scheduleId === data.scheduleId ? "page" : undefined}
                 replace
@@ -150,6 +162,30 @@ export function DutyNowView({ data, nowIso, canManageAvailability = false }: { d
           <h2 id="duty-leads" className={css.sectionTitle}>Leads deste plantão (hoje) <span className={css.count}>{data.leads.length}</span></h2>
           {!data.leads.length ? (
             <p className={css.empty}>{data.state === "ativo" ? "Nenhum lead ainda. Fique de olho: as ofertas chegam aqui e no seu celular." : "Nenhum lead ainda neste plantão. Continue disponível: as ofertas vão aparecer aqui."}</p>
+          ) : broker ? (
+            <div className={css.table} role="table" aria-label={`Leads do plantão de ${broker.name}`}>
+              <div className={`${css.tr} ${css.th}`} role="row">
+                <span role="columnheader">Lead</span>
+                <span role="columnheader">Origem</span>
+                <span role="columnheader" className={css.num}>Chegou</span>
+                <span role="columnheader" className={css.num}>Aceito em</span>
+                <span role="columnheader" className={css.end}>Situação</span>
+              </div>
+              {data.leads.map((lead) => {
+                const cells = (
+                  <>
+                    <span role="cell" className={css.tdName}>{lead.name}</span>
+                    <span role="cell" className={css.tdMuted}>{lead.origin === "oferta" ? "Oferta do plantão" : "Atribuição"}</span>
+                    <span role="cell" className={css.num}>{hhmm(lead.at)}</span>
+                    <span role="cell" className={css.num}>{lead.acceptSeconds !== null ? formatDuration(lead.acceptSeconds) : <span className={css.tdMuted}>Sem aceite</span>}</span>
+                    <span role="cell" className={css.end}><span className={`${css.badge} ${TONE_CLASS[lead.tone]}`}>{lead.status}</span></span>
+                  </>
+                );
+                return lead.openable
+                  ? <Link key={lead.leadId} href={`/leads/${lead.leadId}`} className={css.tr} role="row">{cells}</Link>
+                  : <div key={lead.leadId} className={`${css.tr} ${css.rowStatic}`} role="row">{cells}</div>;
+              })}
+            </div>
           ) : (
             <ul className={css.list}>
               {data.leads.map((lead, index) => (
