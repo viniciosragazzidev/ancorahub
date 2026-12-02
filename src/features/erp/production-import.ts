@@ -156,7 +156,7 @@ export function matchProductionBroker(row: Pick<ProductionFileRow, "code" | "nam
   const saved = savedCodes.get(row.code);
   if (saved && brokers.some((broker) => broker.id === saved)) return { brokerId: saved, kind: "code" };
   // Nome no sistema com o código da planilha ("Edinaldo Luiz 7185"): casa pelo código, se for um só.
-  if (/^d+$/.test(row.code)) {
+  if (/^[0-9]+$/.test(row.code)) {
     const withCode = brokers.filter((broker) => broker.name.split(/[^0-9]+/).includes(row.code));
     if (withCode.length === 1) return { brokerId: withCode[0]!.id, kind: "code" };
   }
