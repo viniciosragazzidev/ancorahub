@@ -236,7 +236,7 @@ function staleSince(iso: string, now: Date) {
   return day(at) === day(now) ? time : `${day(at)} às ${time}`;
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false, listing = null }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false, listing = null, liveDuty = null }: {
   /** Vínculo interno/externo (regras de adiantamento, 30/11/2026). null: não mostra (não é corretor). */
   bond?: { value: BrokerBond | null; ready: boolean; canEdit: boolean } | null;
   /** Último acesso (lista da equipe), para a capa. */
@@ -255,6 +255,8 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   postSaleEvaluation?: ReactNode;
   /** "Leads Listagem" (01/12/2026): leads das listas da supervisão que caíram para o corretor. */
   listing?: { received: number; messaged: number; replied: number; qualified: number } | null;
+  /** Plantão rodando agora pela leitura da tela ao vivo (escala mensal e semanal); vence a escala semanal do perfil. */
+  liveDuty?: { scheduleName: string; startsAt: string; endsAt: string } | null;
   /** WhatsApp do corretor (10/11): conectado ou não. null = não é corretor ou não deu para ler. */
   whatsapp?: { connected: boolean; connectedAt: string | null; disconnectedSince?: string | null; everConnected?: boolean } | null;
   now: string;
@@ -290,7 +292,7 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   // Capa (Equipe vivo, 29/11/2026): disponibilidade com ponto quando o acesso está ativo; fora isso, a situação do acesso.
   const availability = AVAILABILITY[member.availabilityStatus] ?? member.availabilityStatus;
   const today = dayKey.format(at);
-  const dutyToday = dutyDays.find((day) => day.date === today) ?? null;
+  const dutyToday = liveDuty ?? dutyDays.find((day) => day.date === today) ?? null;
   const coverFacts: CoverFact[] = [
     { label: "Na equipe desde", value: longDate.format(new Date(member.joinedAt)), detail: member.email },
     ...(isBroker ? [{ label: "Plantão hoje", value: dutyToday ? dutyToday.scheduleName : "Sem plantão hoje", detail: dutyToday ? `${dutyToday.startsAt} às ${dutyToday.endsAt}` : availability }] : []),
