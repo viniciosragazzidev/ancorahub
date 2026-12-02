@@ -5,11 +5,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { AppProviders } from "@/components/app-providers";
 import Script from "next/script";
+import { Suspense } from "react";
 import { SplashScreen } from "@/components/splash-screen";
 import { SPLASH_BOOT_SCRIPT } from "@/components/splash-boot";
 import { InterfaceMotionProvider } from "@/components/motion/interface-motion-provider";
 import { RouteViewTransition } from "@/components/motion/route-view-transition";
 import { SkipToContent } from "@/components/skip-to-content";
+import { NavigationFeedback } from "@/components/navigation-feedback";
 import { MarkerFilterDefs } from "@/components/icons/marker-icons";
 import { shouldUseDirectorLiteStyle } from "@/features/director-lite/style-flag";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
@@ -149,7 +151,7 @@ export default async function RootLayout({
         <SplashScreen />
         <InterfaceMotionProvider enabled={isDirectorDevPreview ? false : undefined}>
           <AppProviders forceLightTheme={directorLiteEnabled} directorLiteEnabled={directorLiteEnabled}>
-            <TooltipProvider><div id="main-content" tabIndex={-1}><RouteViewTransition>{children}</RouteViewTransition></div></TooltipProvider>
+            <Suspense fallback={null}><NavigationFeedback /></Suspense><TooltipProvider><div id="main-content" tabIndex={-1}><RouteViewTransition>{children}</RouteViewTransition></div></TooltipProvider>
             <Toaster directorLiteEnabled={directorLiteEnabled} />
           </AppProviders>
         </InterfaceMotionProvider>

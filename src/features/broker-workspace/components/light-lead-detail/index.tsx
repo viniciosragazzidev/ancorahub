@@ -9,7 +9,6 @@ import { arrivalView, nextStepFor } from "@/features/broker-workspace/chat/lead-
 import { LeadSocialLayout } from "@/features/broker-workspace/chat/lead-social-layout";
 import { RegisterSalePanel } from "@/app/(dashboard)/leads/[id]/register-sale-panel";
 import { RegisterSaleWizard } from "@/app/(dashboard)/leads/[id]/register-sale-wizard";
-import { LeadQuotesSection } from "@/features/leads/components/lead-quotes-section";
 
 import { LeadActionBar } from "./action-bar";
 import { AdOriginCard } from "./ad-origin-card";
@@ -107,7 +106,6 @@ export function LightLeadDetail({
         <ClientInfoCard lead={lead} c={c} mode="management" withSummary />
         <PeopleReadOnly lead={lead} />
         <SaleSection c={c} mode="management" />
-        {commercialValuesEnabled && isManagement ? <LeadQuotesSection key={lead.id} leadId={lead.id} leadName={lead.nome} leadPhone={lead.telefone} beneficiaryCount={lead.livesCount} plans={quotePlans} monthlyValue={lead.monthlyValue} livesCount={lead.livesCount} commercialValueSource={lead.commercialValueSource} canDeleteQuotes={isManagement} /> : null}
         <DetailsZone lead={lead} c={c} showAiInsight={false} />
         {/* De onde veio no fim (02/12/2026): fila, campanha e o anúncio com a foto. */}
         {isManagement ? <LeadOriginSection leadId={lead.id} /> : <AdOriginCard ad={lead.adContext} />}
@@ -191,7 +189,6 @@ export function LightLeadDetail({
           <IdentityHeader lead={lead} c={c} mode="management" />
           <ClientInfoCard lead={lead} c={c} mode="management" />
           <SaleSection c={c} mode="management" />
-          {commercialValuesEnabled ? <LeadQuotesSection key={lead.id} leadId={lead.id} leadName={lead.nome} leadPhone={lead.telefone} beneficiaryCount={lead.livesCount} plans={quotePlans} monthlyValue={lead.monthlyValue} livesCount={lead.livesCount} commercialValueSource={lead.commercialValueSource} canDeleteQuotes={isManagement} /> : null}
           <DetailsZone lead={lead} c={c} showAiInsight={false} />
           <LeadOriginSection leadId={lead.id} />
         </div>

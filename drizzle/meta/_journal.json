@@ -1289,6 +1289,13 @@
                         "when":  1796100000000,
                         "tag":  "0249_ai_agents",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  186,
+                        "version":  "7",
+                        "when":  1796200000000,
+                        "tag":  "0250_meta_ad_spend_daily",
+                        "breakpoints":  true
                     }
                 ]
 }

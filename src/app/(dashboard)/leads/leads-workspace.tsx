@@ -23,7 +23,7 @@ import {
 } from "@dnd-kit/sortable";
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowLeft, ArrowUpRight, ArrowsClockwise, Calculator, ChatCircleText, FileText, ListChecks, Phone, SlidersHorizontal, Sparkle, SquaresFour, Target, UserList, UserSwitch, WhatsappLogo, X, XCircle } from "@/components/huge-icons";
+import { ArrowLeft, ArrowUpRight, ArrowsClockwise, ChatCircleText, FileText, ListChecks, Phone, SlidersHorizontal, Sparkle, SquaresFour, Target, UserList, UserSwitch, WhatsappLogo, X, XCircle } from "@/components/huge-icons";
 import { NegotiationsRadarTab } from "@/features/conversation-intelligence/components/negotiations-radar-tab";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -315,11 +315,6 @@ export function LeadsWorkspace({
   const directorLite = useDirectorLitePage();
   const [workspaceLeads, setWorkspaceLeads] = useState<LeadWorkspaceItem[]>(leads);
   const [selectedLead, setSelectedLead] = useState<LeadWorkspaceItem | null>(null);
-  const [quoteLeadId, setQuoteLeadId] = useState<string | null>(null);
-  const openQuoteForLead = useCallback((lead: LeadWorkspaceItem) => {
-    setQuoteLeadId(lead.id);
-    setSelectedLead(lead);
-  }, []);
   const selectedMetaDetails = selectedLead
     ? readMetaLeadDisplayDetails(selectedLead.sourceChannel, selectedLead.sourceMetadata)
     : null;
@@ -878,7 +873,6 @@ export function LeadsWorkspace({
               groupedLeads={groupedLeads}
               onMoveColumn={moveKanbanColumn}
               onOpen={setSelectedLead}
-              onQuote={openQuoteForLead}
               commercialValuesEnabled={commercialValuesEnabled}
               isSelected={multiSelect.isSelected}
               onToggle={multiSelect.toggle}
@@ -929,7 +923,6 @@ export function LeadsWorkspace({
                       status={status}
                       leads={groupedLeads[status] ?? []}
                       onOpen={setSelectedLead}
-                      onQuote={openQuoteForLead}
                       commercialValuesEnabled={commercialValuesEnabled}
                       isSelected={multiSelect.isSelected}
                       onToggle={multiSelect.toggle}
@@ -949,7 +942,6 @@ export function LeadsWorkspace({
                   status={activeDragId}
                   leads={groupedLeads[activeDragId] ?? []}
                   onOpen={() => {}}
-                  onQuote={() => {}}
                   commercialValuesEnabled={false}
                   isSelected={() => false}
                   onToggle={() => {}}
@@ -1172,15 +1164,11 @@ export function LeadsWorkspace({
         brokers={brokers}
         branches={branches}
         manualAssignmentChoiceEnabled={manualAssignmentChoiceEnabled}
-        commercialValuesEnabled={commercialValuesEnabled}
-        quotePlans={quotePlans}
-        initialQuoteOpen={quoteLeadId === selectedLead.id}
         slaFirstContactMinutes={slaFirstContactMinutes}
         slaStagnantDays={slaStagnantDays}
         onOpenChange={(open) => {
           if (!open) {
             setSelectedLead(null);
-            setQuoteLeadId(null);
           }
         }}
         onManagementCommitted={handleDrawerManagementCommitted}
@@ -1207,7 +1195,6 @@ function SortableKanbanColumn({
   status,
   leads,
   onOpen,
-  onQuote,
   commercialValuesEnabled,
   isSelected,
   onToggle,
@@ -1217,7 +1204,6 @@ function SortableKanbanColumn({
   status: string;
   leads: LeadWorkspaceItem[];
   onOpen: (lead: LeadWorkspaceItem) => void;
-  onQuote: (lead: LeadWorkspaceItem) => void;
   commercialValuesEnabled: boolean;
   isSelected: (id: string) => boolean;
   onToggle: (id: string) => void;
@@ -1243,7 +1229,6 @@ function SortableKanbanColumn({
       <KanbanColumn
         leads={leads}
         onOpen={onOpen}
-        onQuote={onQuote}
         commercialValuesEnabled={commercialValuesEnabled}
         status={status}
         isSelected={isSelected}
@@ -1258,7 +1243,6 @@ function SortableKanbanColumn({
 function KanbanColumn({
   leads,
   onOpen,
-  onQuote,
   commercialValuesEnabled,
   status,
   isSelected,
@@ -1268,7 +1252,6 @@ function KanbanColumn({
 }: {
   leads: LeadWorkspaceItem[];
   onOpen: (lead: LeadWorkspaceItem) => void;
-  onQuote: (lead: LeadWorkspaceItem) => void;
   commercialValuesEnabled: boolean;
   status: string;
   isSelected: (id: string) => boolean;
@@ -1298,7 +1281,7 @@ function KanbanColumn({
 
       <div className="mt-3 space-y-3 overflow-y-auto" style={{ maxHeight: "calc(80vh - 7rem)" }}>
         {leads.map((lead) => (
-          <KanbanLeadCard key={lead.id} lead={lead} onOpen={onOpen} onQuote={onQuote} commercialValuesEnabled={commercialValuesEnabled} isSelected={isSelected} onToggle={onToggle} slaFirstContactMinutes={slaFirstContactMinutes} slaStagnantDays={slaStagnantDays} />
+          <KanbanLeadCard key={lead.id} lead={lead} onOpen={onOpen} commercialValuesEnabled={commercialValuesEnabled} isSelected={isSelected} onToggle={onToggle} slaFirstContactMinutes={slaFirstContactMinutes} slaStagnantDays={slaStagnantDays} />
         ))}
         {!leads.length ? (
           <div className="rounded-[var(--radius-card)] border border-dashed border-border bg-background/40 px-4 py-8 text-center">
@@ -1315,7 +1298,6 @@ function KanbanColumn({
 function KanbanLeadCard({
   lead,
   onOpen,
-  onQuote,
   commercialValuesEnabled,
   isSelected,
   onToggle,
@@ -1324,7 +1306,6 @@ function KanbanLeadCard({
 }: {
   lead: LeadWorkspaceItem;
   onOpen: (lead: LeadWorkspaceItem) => void;
-  onQuote: (lead: LeadWorkspaceItem) => void;
   commercialValuesEnabled: boolean;
   isSelected: (id: string) => boolean;
   onToggle: (id: string) => void;
@@ -1423,11 +1404,6 @@ function KanbanLeadCard({
           {hideArrival ? null : <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{formatDate(lead.createdAt, { day: "2-digit", month: "short" })}</span>}
         </div>
       </div>
-      {commercialValuesEnabled ? (
-        <Button type="button" variant="outline" className="mx-3 mb-3 min-h-11 w-[calc(100%-1.5rem)] justify-center gap-2" onClick={() => onQuote(lead)}>
-          <Calculator aria-hidden="true" /> Fazer cotação
-        </Button>
-      ) : null}
     </Card>
   );
 }

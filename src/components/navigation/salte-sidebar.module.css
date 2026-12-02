@@ -46,6 +46,7 @@
 .ri:hover .ic { background: color-mix(in oklab, var(--surface) 70%, transparent); }
 .ri .lb { white-space: nowrap; font-size: 11px; font-weight: 500; line-height: 14px; }
 .ri[aria-current="page"] .ic { background: var(--surface); box-shadow: inset 0 0 0 1px rgb(16 16 40 / 0.05); color: var(--chat-action-text, oklch(48% 0.2 258)); }
+.ri[data-nav-pending] .ic { background: var(--surface); box-shadow: inset 0 0 0 1px rgb(16 16 40 / 0.05); color: var(--chat-action-text, oklch(48% 0.2 258)); }
 .ri[aria-current="page"] .lb { color: var(--chat-action-text, oklch(48% 0.2 258)); font-weight: 500; }
 .ri[aria-current="page"]::before {
   content: ""; position: absolute; left: 0; top: 16px; width: 3px; height: 24px; border-radius: 0 3px 3px 0;
@@ -93,6 +94,8 @@
 .it:hover { background: var(--surface-muted, #f8f8f9); color: var(--foreground); }
 .it[aria-current="page"] { background: var(--surface-muted, #f8f8f9); color: var(--foreground); font-weight: 500; }
 .it[aria-current="page"] svg { color: var(--foreground); }
+/* Clique tomado (02/12/2026): o item fica selecionado na hora, antes da rota chegar (NavigationFeedback). */
+.it[data-nav-pending] { background: var(--surface-muted, #f8f8f9); color: var(--foreground); font-weight: 500; }
 /* Contagem da área num selo discreto (cinza), nunca laranja. */
 .ct {
   margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9999px; display: inline-grid; place-items: center;

@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { TEAM_LIST_SOURCE } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { isBrokerAcquisitionConversation } from "./conversation-filters";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, like, lte, notInArray, or, sql } from "drizzle-orm";
 
@@ -138,6 +140,7 @@ export default async function ConversationsPage({
           origem: schema.leads.origem,
           branchId: schema.leads.branchId,
           queueName: schema.leadQueues.name,
+          sourceChannel: schema.leads.sourceChannel,
           corretorId: schema.leads.corretorId,
           corretorNome: schema.user.name,
           branchName: schema.branches.name,
@@ -808,7 +811,8 @@ export default async function ConversationsPage({
         qualificationStatus: lead.qualificationStatus,
         origem: context.role === "broker" ? "" : lead.origem,
         branchId: lead.branchId,
-        queueName: lead.queueName,
+        // Supervisor (02/12/2026): sem filas; no lugar do nome da fila, Leads Empresa ou Leads Listagem (como em Leads).
+        queueName: context.role === "supervisor" && !isBrokerAcquisitionConversation(lead) ? (lead.sourceChannel === TEAM_LIST_SOURCE ? "Leads Listagem" : "Leads Empresa") : lead.queueName,
         corretorId: lead.corretorId,
         corretorNome: lead.corretorNome,
         branchName: lead.branchName,

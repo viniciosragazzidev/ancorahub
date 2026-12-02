@@ -13,7 +13,7 @@ import Link from "next/link";
 import {
   Activity, Archive, ArrowLeftRight, BadgeDollarSign, BellRing, Bot, CalendarClock, CheckCheck, ClipboardCheck, FileText, Files,
   Gift, HandCoins, Handshake, HeartHandshake, HeartPulse, Hourglass, Inbox, KeyRound, LayoutGrid, LifeBuoy, LineChart, Link2, ListChecks,
-  ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
+  ChartColumn, ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
   Receipt, ReceiptText, Repeat, Route, Settings, ShieldCheck, Sparkles, Target, ToggleRight, Trophy, Tv, Upload, UserCheck,
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
 } from "lucide-react";
@@ -50,7 +50,7 @@ const TAB_ICONS: Record<string, IconType> = {
   "equipe:pessoas": Users, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:whatsapp": MessageSquare, "equipe:cargos": KeyRound, "equipe:recuperacoes": LifeBuoy,
   "atendimento-ia:inicio": Sparkles, "atendimento-ia:alertas": BellRing,
   "atendimento-ia:execucoes": Activity, "atendimento-ia:perguntas-direcao": MessageCircleQuestion,
-  "marketing:campanhas": Megaphone, "marketing:links": Link2,
+  "marketing:campanhas": Megaphone, "marketing:desempenho": ChartColumn, "marketing:links": Link2,
   "configuracoes:ajustes": Settings, "configuracoes:whatsapp": MessageSquare, "configuracoes:integracoes": Plug,
 };
 
@@ -120,9 +120,12 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
   const locationKey = location ? `${location.area.id}:${location.tab.id}` : null;
   const shownGroupId = picked && picked.from === locationKey ? picked.group : routeGroup?.id ?? groups[0]?.id ?? null;
   const shownGroup = groups.find((group) => group.id === shownGroupId) ?? null;
-  // 1/12/2026 (pedido do diretor): o painel fica aberto por padrão também nas áreas de uma página só (Início,
-  // Conversas); recolher continua no botão. Antes (29/11), essas áreas mostravam só os ícones.
-  const solo = false;
+  // Painel aberto por padrão nas áreas com mais de uma página (1/12/2026). Início (Painel) e Conversas têm uma página só:
+  // sem painel, o rail basta (pedido do diretor em 2/12/2026, como em 29/11). No celular a gaveta segue igual.
+  const shownTabCount = shownGroup
+    ? shownGroup.areas.reduce((total, { area }) => total + navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null).length, 0)
+    : 0;
+  const solo = !props.isMobile && shownGroup !== null && shownTabCount <= 1;
   const railExtras = !props.isMobile && (solo || props.collapsed);
 
   const navigate = (groupId: string) => {

@@ -74,8 +74,9 @@ export function parseGraphAdCreative(creative: GraphAdCreative | null | undefine
     title: cleanAdText(firstText(creative?.title, link?.name, video?.title, feed?.titles?.[0]?.text, child?.name), AD_TITLE_MAX),
     body: cleanAdText(firstText(creative?.body, link?.message, video?.message, feed?.bodies?.[0]?.text, link?.description, child?.description), AD_BODY_MAX),
     mediaType: isVideo ? "video" : isCarousel ? "carousel" : creative ? "image" : null,
-    // A miniatura pedida em 600 px é a mais nítida; as outras são fallback.
-    imageUrl: safeImageUrl(firstText(creative?.thumbnail_url, creative?.image_url, link?.picture, child?.picture, video?.image_url, feed?.images?.[0]?.url)),
+    // A imagem original primeiro (02/12/2026): a miniatura da Meta vem cortada em quadrado e cortava o anúncio
+    // (a tabela de preços sem o topo e o fim). A miniatura fica por último.
+    imageUrl: safeImageUrl(firstText(creative?.image_url, video?.image_url, link?.picture, child?.picture, feed?.images?.[0]?.url, creative?.thumbnail_url)),
   };
 }
 
@@ -93,7 +94,7 @@ export function parseReferralCreative(referral: {
     title: cleanAdText(referral.headline, AD_TITLE_MAX),
     body: cleanAdText(referral.body, AD_BODY_MAX),
     mediaType: media === "video" ? "video" : media === "image" ? "image" : null,
-    imageUrl: safeImageUrl(referral.thumbnail_url ?? referral.image_url),
+    imageUrl: safeImageUrl(referral.image_url ?? referral.thumbnail_url),
   };
 }
 
