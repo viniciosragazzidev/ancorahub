@@ -155,6 +155,11 @@ export type ProductionMatch = { brokerId: string | null; kind: ProductionMatchKi
 export function matchProductionBroker(row: Pick<ProductionFileRow, "code" | "name">, brokers: readonly ProductionBroker[], savedCodes: ReadonlyMap<string, string>): ProductionMatch {
   const saved = savedCodes.get(row.code);
   if (saved && brokers.some((broker) => broker.id === saved)) return { brokerId: saved, kind: "code" };
+  // Nome no sistema com o código da planilha ("Edinaldo Luiz 7185"): casa pelo código, se for um só.
+  if (/^d+$/.test(row.code)) {
+    const withCode = brokers.filter((broker) => broker.name.split(/[^0-9]+/).includes(row.code));
+    if (withCode.length === 1) return { brokerId: withCode[0]!.id, kind: "code" };
+  }
   const target = normalizePersonName(row.name);
   if (!target) return { brokerId: null, kind: null };
   const normalized = brokers.map((broker) => ({ id: broker.id, name: normalizePersonName(broker.name) }));
@@ -178,7 +183,7 @@ export function matchProductionBroker(row: Pick<ProductionFileRow, "code" | "nam
 }
 
 export const PRODUCTION_MATCH_LABELS: Record<Exclude<ProductionMatchKind, null>, string> = {
-  code: "Código salvo",
+  code: "Código",
   name: "Mesmo nome",
   prefix: "Nome parecido",
   first_last: "Primeiro e último nome",

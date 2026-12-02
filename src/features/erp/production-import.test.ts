@@ -57,6 +57,11 @@ describe("casamento com o corretor do sistema", () => {
   ];
   const none = new Map<string, string>();
 
+  it("casa pelo código quando o nome no sistema traz o código", () => {
+    expect(matchProductionBroker({ code: "7185", name: "EDINALDO LUIZ DA SILVA" }, [...brokers, { id: "x", name: "Edinaldo Luiz 7185" }], none)).toEqual({ brokerId: "x", kind: "code" });
+    expect(matchProductionBroker({ code: "71", name: "FULANO" }, [{ id: "x", name: "Edinaldo Luiz 7185" }], none)).toEqual({ brokerId: null, kind: null });
+  });
+
   it("usa o código salvo antes do nome", () => {
     expect(matchProductionBroker({ code: "890", name: "Outro Nome" }, brokers, new Map([["890", "c"]]))).toEqual({ brokerId: "c", kind: "code" });
   });
