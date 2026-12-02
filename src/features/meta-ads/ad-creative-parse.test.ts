@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cleanAdText, hasAdContent, parseGraphAdCreative, parseReferralCreative, safeImageUrl } from "./ad-creative-parse";
 
 describe("criativo do anúncio", () => {
-  it("lê título, texto e miniatura do criativo simples", () => {
+  it("lê título, texto e a imagem original do criativo simples (a miniatura vem cortada em quadrado)", () => {
     expect(parseGraphAdCreative({
       title: "Amil custo-benefício",
       body: "Planos a partir de R$ 89 no Rio",
@@ -13,8 +13,12 @@ describe("criativo do anúncio", () => {
       title: "Amil custo-benefício",
       body: "Planos a partir de R$ 89 no Rio",
       mediaType: "image",
-      imageUrl: "https://scontent.xx.fbcdn.net/thumb.jpg",
+      imageUrl: "https://scontent.xx.fbcdn.net/full.jpg",
     });
+  });
+
+  it("sem imagem original, usa a miniatura", () => {
+    expect(parseGraphAdCreative({ title: "Plano", thumbnail_url: "https://scontent.xx.fbcdn.net/thumb.jpg" }).imageUrl).toBe("https://scontent.xx.fbcdn.net/thumb.jpg");
   });
 
   it("cai no object_story_spec quando o criativo não tem título nem texto", () => {
