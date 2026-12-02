@@ -46,10 +46,12 @@ export function inviteMessage(name: string | null, link: string) {
   return `Olá${name ? `, ${name}` : ""}! Seja bem-vindo(a) à nossa equipe.\n\nPara concluir o seu cadastro e ativar o seu acesso ao CRM, acesse o seu link de ativação exclusivo abaixo:\n\n${link}\n\nSe precisar de ajuda com o seu primeiro acesso, estou à disposição!`;
 }
 
-export function TeamInviteLite({ branches, canInviteManager, canInviteDirector = false, customRoles = [], onDone }: {
+export function TeamInviteLite({ branches, canInviteManager, canInviteDirector = false, canInviteSupervisor = false, customRoles = [], onDone }: {
   branches: { id: string; name: string }[];
   canInviteManager: boolean;
   canInviteDirector?: boolean;
+  /** Diretor e gestor (02/12/2026): o gestor cria só supervisor e corretor. */
+  canInviteSupervisor?: boolean;
   customRoles?: InviteCustomRole[];
   /** Fechar o painel que hospeda o formulário (quando houver). */
   onDone?: () => void;
@@ -67,10 +69,13 @@ export function TeamInviteLite({ branches, canInviteManager, canInviteDirector =
   const csvRef = useRef<HTMLFormElement>(null);
   const { status, confirm, fail, clear } = useActionStatus();
 
-  const jobOptions = JOB_TITLES.filter((item) => (item.value === "director" ? canInviteDirector : canInviteManager || (item.value !== "manager" && item.value !== "supervisor")));
+  const jobOptions = canInviteManager
+    ? JOB_TITLES.filter((item) => item.value !== "director" || canInviteDirector)
+    : JOB_TITLES.filter((item) => item.value === "broker" || (item.value === "supervisor" && canInviteSupervisor));
   const roleOptions = [
     ...(canInviteDirector ? ["director"] : []),
-    ...(canInviteManager && jobTitle !== "director" ? ["manager", "supervisor"] : []),
+    ...(canInviteManager && jobTitle !== "director" ? ["manager"] : []),
+    ...((canInviteManager || canInviteSupervisor) && jobTitle !== "director" ? ["supervisor"] : []),
     ...(jobTitle !== "manager" && jobTitle !== "director" && jobTitle !== "supervisor" ? ["broker"] : []),
   ].map((value) => ({ value, label: ROLE_LABELS[value]! }));
   const roleLocked = jobTitle === "manager" || jobTitle === "director" || jobTitle === "supervisor" || jobTitle === "broker";

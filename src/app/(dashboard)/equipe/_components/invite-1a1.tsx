@@ -67,9 +67,11 @@ function daysLeft(expiresAt: string | null, now: number) {
   return `vence em ${days} ${days === 1 ? "dia" : "dias"}`;
 }
 
-export function Invite1a1({ branches, canInviteManager, canInviteDirector = false, customRoles = [], invites, renderedAt }: {
+export function Invite1a1({ branches, canInviteManager, canInviteDirector = false, canInviteSupervisor = false, customRoles = [], invites, renderedAt }: {
   branches: { id: string; name: string }[];
   canInviteManager: boolean;
+  /** Diretor e gestor (02/12/2026): o gestor cria só supervisor e corretor. */
+  canInviteSupervisor?: boolean;
   canInviteDirector?: boolean;
   customRoles?: InviteCustomRole[];
   invites: PendingInvite[];
@@ -95,10 +97,13 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
   const now = new Date(renderedAt).getTime();
 
 
-  const jobOptions = JOB_TITLES.filter((item) => (item.value === "director" ? canInviteDirector : canInviteManager || (item.value !== "manager" && item.value !== "supervisor")));
+  const jobOptions = canInviteManager
+    ? JOB_TITLES.filter((item) => item.value !== "director" || canInviteDirector)
+    : JOB_TITLES.filter((item) => item.value === "broker" || (item.value === "supervisor" && canInviteSupervisor));
   const roleOptions = [
     ...(canInviteDirector ? ["director"] : []),
-    ...(canInviteManager && jobTitle !== "director" ? ["manager", "supervisor"] : []),
+    ...(canInviteManager && jobTitle !== "director" ? ["manager"] : []),
+    ...((canInviteManager || canInviteSupervisor) && jobTitle !== "director" ? ["supervisor"] : []),
     ...(jobTitle !== "manager" && jobTitle !== "director" && jobTitle !== "supervisor" ? ["broker"] : []),
   ].map((value) => ({ value, label: ROLE_LABELS[value]! }));
   const roleLocked = jobTitle === "manager" || jobTitle === "director" || jobTitle === "supervisor" || jobTitle === "broker";

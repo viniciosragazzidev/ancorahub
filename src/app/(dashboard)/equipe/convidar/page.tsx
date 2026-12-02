@@ -38,6 +38,7 @@ export default async function CreateTeamMemberPage() {
       <Invite1a1
         branches={visibleBranches}
         canInviteManager={context.role === "director"}
+        canInviteSupervisor={context.role === "director" || context.role === "manager"}
         canInviteDirector={context.role === "director"}
         customRoles={customRoles}
         invites={invites}

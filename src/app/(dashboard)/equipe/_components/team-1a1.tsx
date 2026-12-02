@@ -67,7 +67,7 @@ export function MemberStatusDot({ status }: { status: TeamMemberLite["status"] }
 }
 
 /** Ações do topo: "Convidar" (único primário, em painel lateral) e o ⋯ com cargos e permissões. */
-export function TeamActions1a1({ isDirector, branches, customRoles }: { isDirector: boolean; branches: BranchOption[]; customRoles: CustomRoleOption[] }) {
+export function TeamActions1a1({ isDirector, isManager = false, branches, customRoles }: { isDirector: boolean; isManager?: boolean; branches: BranchOption[]; customRoles: CustomRoleOption[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
@@ -79,8 +79,8 @@ export function TeamActions1a1({ isDirector, branches, customRoles }: { isDirect
       {isDirector ? (
         <PlMenu triggerClassName={t.more} triggerLabel="Mais ações" trigger={<DotsIcon />} items={[{ label: "Cargos e permissões", onSelect: () => router.push("/equipe/cargos") }]} />
       ) : null}
-      <LiteSidePanel open={open} onOpenChange={setOpen} title="Novo funcionário" description={isDirector ? "Você pode criar diretores, gestores e corretores." : "Você pode criar apenas corretores."}>
-        <TeamInviteLite branches={branches} canInviteManager={isDirector} canInviteDirector={isDirector} customRoles={customRoles} onDone={() => setOpen(false)} />
+      <LiteSidePanel open={open} onOpenChange={setOpen} title="Novo funcionário" description={isDirector ? "Você pode criar diretores, gestores e corretores." : isManager ? "Você pode criar supervisores e corretores." : "Você pode criar apenas corretores."}>
+        <TeamInviteLite branches={branches} canInviteManager={isDirector} canInviteDirector={isDirector} canInviteSupervisor={isDirector || isManager} customRoles={customRoles} onDone={() => setOpen(false)} />
       </LiteSidePanel>
     </>
   );
@@ -322,7 +322,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
     <ComercialPage
       title="Equipe"
       summary={summary}
-      actions={canInvite ? <TeamActions1a1 isDirector={currentRole === "director"} branches={branches} customRoles={customRoles} /> : undefined}
+      actions={canInvite ? <TeamActions1a1 isDirector={currentRole === "director"} isManager={currentRole === "manager"} branches={branches} customRoles={customRoles} /> : undefined}
     >
       <TeamViews1a1 active="membros" />
 

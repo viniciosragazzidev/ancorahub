@@ -49,15 +49,15 @@ export function TeamTabsLite({ active }: { active: "membros" | "unidades" | "equ
 }
 
 /** Ações do cabeçalho: cargos e permissões (diretor) e novo funcionário em painel lateral. */
-export function TeamHeaderActionsLite({ isDirector, branches, customRoles }: { isDirector: boolean; branches: BranchOption[]; customRoles: CustomRoleOption[] }) {
+export function TeamHeaderActionsLite({ isDirector, isManager = false, branches, customRoles }: { isDirector: boolean; isManager?: boolean; branches: BranchOption[]; customRoles: CustomRoleOption[] }) {
   const [open, setOpen] = useState(false);
   return (
     <span className={styles.headerActions}>
       {/* Sem aria-label: o nome vem do texto (escondido só na tela estreita). Com aria-label, a regra de ícones do
           cabeçalho do Diretor encolhia o botão para 28px sem fundo. */}
       <button type="button" className={page.primaryButton} onClick={() => setOpen(true)}><UserPlus aria-hidden="true" size={16} /><span className={styles.longLabel}>Novo funcionário</span></button>
-      <LiteSidePanel open={open} onOpenChange={setOpen} title="Novo funcionário" description={isDirector ? "Você pode criar diretores, gestores e corretores." : "Você pode criar apenas corretores."}>
-        <TeamInviteLite branches={branches} canInviteManager={isDirector} canInviteDirector={isDirector} customRoles={customRoles} onDone={() => setOpen(false)} />
+      <LiteSidePanel open={open} onOpenChange={setOpen} title="Novo funcionário" description={isDirector ? "Você pode criar diretores, gestores e corretores." : isManager ? "Você pode criar supervisores e corretores." : "Você pode criar apenas corretores."}>
+        <TeamInviteLite branches={branches} canInviteManager={isDirector} canInviteDirector={isDirector} canInviteSupervisor={isDirector || isManager} customRoles={customRoles} onDone={() => setOpen(false)} />
       </LiteSidePanel>
       {/* Anatomia de página: um CTA primário; o resto no "Mais ações". */}
       {isDirector ? <LiteMenu label="Mais ações" items={[{ id: "cargos", label: "Cargos e permissões", href: "/equipe/cargos" }]} /> : null}
