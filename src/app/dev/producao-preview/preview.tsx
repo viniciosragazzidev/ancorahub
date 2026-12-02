@@ -16,7 +16,7 @@ const data: Ready = {
   competences: ["2026-11"],
   entries: NAMES.slice(0, 16).map((name, index) => ({
     id: `e${index}`, code: String(890 + index * 7), fileName: name.toUpperCase(), supervisorCode: index % 3 === 1 ? "12" : index % 3 === 2 ? "15" : null, supervisorName: index % 3 === 1 ? "Ana Supervisora" : index % 3 === 2 ? "Carlos Supervisor" : null,
-    brokerId: index === 6 ? null : `b${index}`, brokerName: index === 6 ? null : name,
+    brokerId: index === 6 ? null : `b${index}`, brokerName: index === 6 ? null : name, systemSupervisorId: index % 3 === 0 && index !== 6 ? "s9" : null, systemSupervisorName: index % 3 === 0 && index !== 6 ? "Marta Supervisora" : null,
     monthlyCents: VALUES[index]!, taxesCents: 0, contracts: 1 + (index % 9), lives: 2 + index * 3,
   })),
   lastImport: { fileName: "producao-novembro.csv", createdAt: "2026-12-02T14:00:00.000Z", createdByName: "Vinicios", rowCount: 16 },

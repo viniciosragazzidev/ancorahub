@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { getDatabase, schema } from "@/shared/db";
@@ -23,6 +24,8 @@ import {
  * mensalidade, taxas, contratos e vidas), sem lead. Ver: `erp_view_finance` no escopo do perfil (empresa, unidade
  * ou a própria produção). Importar e vincular: `erp_import_data` + `erp_prepare_finance` com escopo da empresa.
  */
+
+const supervisorUser = alias(schema.user, "production_supervisor_user");
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -78,6 +81,9 @@ export type ProductionEntryView = {
   fileName: string;
   supervisorCode: string | null;
   supervisorName: string | null;
+  /** Supervisor do cadastro do corretor (vale quando a planilha vem sem supervisor). */
+  systemSupervisorId: string | null;
+  systemSupervisorName: string | null;
   brokerId: string | null;
   brokerName: string | null;
   monthlyCents: number;
@@ -163,6 +169,8 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
         fileName: schema.brokerProductionEntries.externalName,
         supervisorCode: schema.brokerProductionEntries.supervisorCode,
         supervisorName: schema.brokerProductionEntries.supervisorName,
+        systemSupervisorId: schema.tenantMemberships.supervisorId,
+        systemSupervisorName: supervisorUser.name,
         brokerId: schema.brokerProductionEntries.brokerId,
         brokerName: schema.user.name,
         monthlyCents: schema.brokerProductionEntries.monthlyCents,
@@ -173,6 +181,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
         .from(schema.brokerProductionEntries)
         .leftJoin(schema.user, eq(schema.user.id, schema.brokerProductionEntries.brokerId))
         .leftJoin(schema.tenantMemberships, and(eq(schema.tenantMemberships.userId, schema.brokerProductionEntries.brokerId), eq(schema.tenantMemberships.tenantId, tenantId)))
+        .leftJoin(supervisorUser, eq(supervisorUser.id, schema.tenantMemberships.supervisorId))
         .where(and(
           eq(schema.brokerProductionEntries.tenantId, tenantId),
           eq(schema.brokerProductionEntries.competence, competence),
@@ -193,7 +202,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       ready: true,
       competence,
       competences,
-      entries: entries.map((row) => ({ ...row, brokerName: row.brokerName ?? null, monthlyCents: Number(row.monthlyCents), taxesCents: Number(row.taxesCents) })),
+      entries: entries.map((row) => ({ ...row, brokerName: row.brokerName ?? null, systemSupervisorId: row.systemSupervisorId ?? null, systemSupervisorName: row.systemSupervisorName?.trim() || null, monthlyCents: Number(row.monthlyCents), taxesCents: Number(row.taxesCents) })),
       lastImport: last ? { fileName: last.fileName, createdAt: last.createdAt.toISOString(), createdByName: last.createdByName ?? null, rowCount: last.rowCount } : null,
       canImport: importer,
       people,

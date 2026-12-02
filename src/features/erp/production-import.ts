@@ -288,16 +288,19 @@ export type SupervisorProductionRow = {
  * quando não há código). Linha sem supervisor fica em "Sem supervisor", sempre por último.
  */
 export function groupProductionBySupervisor(
-  entries: ReadonlyArray<{ id: string; fileName: string; brokerId: string | null; brokerName: string | null; supervisorCode: string | null; supervisorName: string | null; monthlyCents: number; contracts: number; lives: number }>,
+  entries: ReadonlyArray<{ id: string; fileName: string; brokerId: string | null; brokerName: string | null; supervisorCode: string | null; supervisorName: string | null; systemSupervisorId?: string | null; systemSupervisorName?: string | null; monthlyCents: number; contracts: number; lives: number }>,
   duty: ReadonlyArray<{ brokerId: string; worked: number }>,
 ): SupervisorProductionRow[] {
   const workedBy = new Map(duty.map((row) => [row.brokerId, row.worked]));
   const total = entries.reduce((sum, entry) => sum + entry.monthlyCents, 0);
   const groups = new Map<string, SupervisorProductionRow>();
   for (const entry of entries) {
-    const name = entry.supervisorName?.trim() || null;
+    // A planilha manda; sem supervisor nela, vale o supervisor do cadastro do corretor vinculado.
+    const fileName = entry.supervisorName?.trim() || null;
     const code = entry.supervisorCode?.trim() || null;
-    const key = code ? `c:${code}` : name ? `n:${normalizePersonName(name)}` : "none";
+    const fromSystem = !code && !fileName && entry.systemSupervisorId ? entry.systemSupervisorId : null;
+    const name = fileName ?? (fromSystem ? entry.systemSupervisorName?.trim() || "Supervisor" : null);
+    const key = code ? `c:${code}` : fileName ? `n:${normalizePersonName(fileName)}` : fromSystem ? `u:${fromSystem}` : "none";
     const group = groups.get(key) ?? { key, supervisorCode: code, supervisorName: name ?? "Sem supervisor", brokers: 0, monthlyCents: 0, contracts: 0, lives: 0, sharePercent: 0, worked: 0, members: [] };
     if (group.supervisorName === "Sem supervisor" && name) group.supervisorName = name;
     const worked = entry.brokerId ? workedBy.get(entry.brokerId) ?? 0 : 0;

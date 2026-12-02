@@ -126,4 +126,13 @@ describe("total por supervisor", () => {
     ]);
     expect(groups[1]!.members.map((member) => member.name)).toEqual(["Ana", "Bia"]);
   });
+
+  it("sem supervisor na planilha, usa o supervisor do cadastro do corretor", () => {
+    const groups = groupProductionBySupervisor([
+      { id: "1", fileName: "ANA", brokerId: "a", brokerName: "Ana", supervisorCode: null, supervisorName: null, systemSupervisorId: "s1", systemSupervisorName: "Sueli", monthlyCents: 300, contracts: 1, lives: 1 },
+      { id: "2", fileName: "BIA", brokerId: "b", brokerName: "Bia", supervisorCode: null, supervisorName: null, systemSupervisorId: "s1", systemSupervisorName: "Sueli", monthlyCents: 200, contracts: 1, lives: 1 },
+      { id: "3", fileName: "CAIO", brokerId: null, brokerName: null, supervisorCode: null, supervisorName: null, monthlyCents: 100, contracts: 1, lives: 1 },
+    ], []);
+    expect(groups.map((group) => [group.key, group.supervisorName, group.brokers, group.monthlyCents])).toEqual([["u:s1", "Sueli", 2, 500], ["none", "Sem supervisor", 1, 100]]);
+  });
 });
