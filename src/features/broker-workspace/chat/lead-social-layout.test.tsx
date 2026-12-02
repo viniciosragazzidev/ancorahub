@@ -45,3 +45,18 @@ describe("LeadSocialLayout", () => {
     expect(screen.getByText("Responder o cliente")).toBeTruthy();
   });
 });
+
+describe("LeadSocialLayout com dados primeiro (corretor)", () => {
+  it("abre nos dados e o botão do topo vira para as mensagens e volta", () => {
+    render(<LeadSocialLayout dataFirst header={<p>Maria</p>} next={<p>Próximo passo</p>} details={<p>Dados completos</p>} conversation={<p>Conversa da qualificação</p>} />);
+    expect(screen.getByText("Dados completos")).toBeTruthy();
+    expect(screen.getByText("Próximo passo")).toBeTruthy();
+    expect(screen.queryByText("Conversa da qualificação")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver mensagens" }));
+    expect(screen.getByText("Conversa da qualificação")).toBeTruthy();
+    expect(screen.getByLabelText("Dados do lead")).toHaveProperty("hidden", true);
+    fireEvent.click(screen.getByRole("button", { name: "Ver dados do lead" }));
+    expect(screen.getByLabelText("Dados do lead")).toHaveProperty("hidden", false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

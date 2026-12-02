@@ -17,7 +17,8 @@ import { DeclineSheet } from "./decline-sheet";
 import { DetailsZone } from "./details-panel";
 import { stageLabel } from "./format";
 import { ClosingOutcomeCard } from "./closing-outcome-card";
-import { ClientInfoCard, IdentityHeader } from "./identity-zone";
+import { AcceptGate } from "./accept-gate";
+import { ClientInfoCard, IdentityHeader, QualificationSummary } from "./identity-zone";
 import { LeadNotices } from "./lead-notices";
 import { ObservationsSection } from "./observations-section";
 import { PeopleDataSection, PeopleReadOnly } from "./people-data-section";
@@ -128,9 +129,16 @@ export function LightLeadDetail({
       firstContactDueAt: lead.firstContactDueAt ? new Date(lead.firstContactDueAt) : null,
     });
     const statusTone = c.isDistributed ? "info" : c.leadStatus === "converted" ? "success" : "neutral";
+    // Lead novo do corretor (01/12/2026): só o nome e "Aceitar"; aceitou, a tela vira os dados e o WhatsApp abre.
+    if (!isManagement && lead.isCurrentBroker && c.isDistributed) {
+      return <AcceptGate name={lead.nome} accepting={c.accepting} onAccept={c.handleAccept} />;
+    }
+    // Dados primeiro (01/12/2026): os dados completos e, embaixo, o resumo da IA; "Mensagens" abre a qualificação.
+    const dataFirst = !isManagement;
     return (
       <>
         <LeadSocialLayout
+          dataFirst={dataFirst}
           backHref="/leads?tab=minha-fila"
           detailOverlayActive={c.showSaleConfirm || c.showUpdateSheet || c.showDeclineModal}
           actions={<LeadActionBar lead={lead} c={c} inline compact />}
@@ -139,7 +147,15 @@ export function LightLeadDetail({
           next={<NextStepCard step={step} />}
           // Observações a um toque, ao lado de "Dados" (25/11).
           headerAction={lead.observations ? (className) => <ObservationsSection observations={lead.observations ?? []} compactClassName={className} /> : undefined}
-          details={
+          details={dataFirst ? (
+            <>
+              <ClosingOutcomeCard lead={lead} c={c} />
+              <ClientInfoCard lead={lead} c={c} />
+              <PeopleDataSection lead={lead} c={c} showRecordDetails={false} />
+              <QualificationSummary summary={lead.summary} />
+              <AdOriginCard ad={lead.adContext} />
+            </>
+          ) :
             <div className="flex flex-col gap-4">
               <LeadHeaderBar name={lead.nome} statusLabel={stageLabel(c.leadStatus)} statusTone={statusTone} arrival={arrival} />
               <ClosingOutcomeCard lead={lead} c={c} />
@@ -150,6 +166,7 @@ export function LightLeadDetail({
               <SaleSection c={c} conversation={conversationSale} aiSalePrompt={lead.aiSalePrompt ?? null} registrationV2Enabled={saleRegistrationV2Enabled} hasActiveSale={lead.hasActiveSale} justRegistered={saleRegistered} />
             </div>
           }
+          side={dataFirst ? <SaleSection c={c} conversation={conversationSale} aiSalePrompt={lead.aiSalePrompt ?? null} registrationV2Enabled={saleRegistrationV2Enabled} hasActiveSale={lead.hasActiveSale} justRegistered={saleRegistered} /> : undefined}
           conversation={conversation}
         />
         <DeclineSheet lead={lead} c={c} />

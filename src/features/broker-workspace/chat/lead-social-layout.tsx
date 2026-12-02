@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye } from "lucide-react";
+import { ArrowLeft, Eye, MessageCircle } from "lucide-react";
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
 import { Button } from "@/components/arc/button/button";
 import page from "@/components/lite/page/lite-page.module.css";
@@ -23,8 +23,71 @@ function BackButton({ fallbackHref }: { fallbackHref: string }) {
   );
 }
 
-/** Conversation first. The eye owns all lead context, at every screen width. */
-export function LeadSocialLayout({ header, next, details, side, conversation, detailOverlayActive = false, actions, backHref, headerAction }: {
+/**
+ * Conversation first. The eye owns all lead context, at every screen width.
+ * dataFirst (corretor, 01/12/2026): the lead's data fills the screen and the top button flips to the messages
+ * (the qualification and the WhatsApp history); the same button flips back to the data.
+ */
+export function LeadSocialLayout({ dataFirst = false, ...props }: LeadSocialLayoutProps & { dataFirst?: boolean }) {
+  return dataFirst ? <DataFirstLayout {...props} /> : <ConversationFirstLayout {...props} />;
+}
+
+type LeadSocialLayoutProps = {
+  header: ReactNode;
+  next: ReactNode;
+  details?: ReactNode;
+  side?: ReactNode;
+  conversation: ReactNode;
+  detailOverlayActive?: boolean;
+  actions?: ReactNode;
+  /** Where the back button goes when there is no previous screen of the app (opened from a link or a notification). */
+  backHref?: string;
+  /** One more button beside "Dados" (25/11: Observações), with the same look; it gets the button class. */
+  headerAction?: (className: string) => ReactNode;
+};
+
+function DataFirstLayout({ header, next, details, side, conversation, detailOverlayActive = false, actions, backHref, headerAction }: LeadSocialLayoutProps) {
+  const [view, setView] = useState<"data" | "messages">("data");
+  // The conversation mounts on the first open (it scrolls to the last message while visible) and stays mounted.
+  const [messagesOpened, setMessagesOpened] = useState(false);
+  const showMessages = view === "messages";
+  function flip() {
+    if (!showMessages) setMessagesOpened(true);
+    setView(showMessages ? "data" : "messages");
+  }
+  return <div className={`${styles.root} ${styles.focusRoot}`}>
+    <header className={styles.focusHeader}>
+      <div className={styles.focusIdentity}>
+        {backHref ? <BackButton fallbackHref={backHref} /> : null}
+        <div className={styles.phoneHeaderMain}>{header}</div>
+        {!detailOverlayActive && headerAction ? headerAction(styles.dataButton) : null}
+        {!detailOverlayActive ? (
+          <Button variant="ghost" size="sm" className={styles.dataButton} aria-label={showMessages ? "Ver dados do lead" : "Ver mensagens"} title={showMessages ? "Ver dados do lead" : "Ver mensagens"} onClick={flip}>
+            {showMessages ? <Eye size={18} aria-hidden="true" /> : <MessageCircle size={18} aria-hidden="true" />}
+            <span className={styles.dataShort} aria-hidden="true">{showMessages ? "Dados" : "Mensagens"}</span>
+            <span className={styles.dataLong} aria-hidden="true">{showMessages ? "Dados do lead" : "Ver mensagens"}</span>
+          </Button>
+        ) : null}
+      </div>
+      {actions ? <div className={styles.focusActions}>{actions}</div> : null}
+    </header>
+    <section className={styles.dataView} hidden={showMessages} aria-label="Dados do lead">
+      <div className={styles.dataInner}>
+        {details}
+        {next}
+        {side}
+      </div>
+    </section>
+    {messagesOpened ? (
+      <section className={styles.conversation} hidden={!showMessages} aria-labelledby="lead-conversation-title">
+        <h2 id="lead-conversation-title" className={styles.srOnly}>Mensagens do lead</h2>
+        <div className={styles.conversationBody}>{conversation}</div>
+      </section>
+    ) : null}
+  </div>;
+}
+
+function ConversationFirstLayout({ header, next, details, side, conversation, detailOverlayActive = false, actions, backHref, headerAction }: {
   header: ReactNode;
   next: ReactNode;
   details?: ReactNode;

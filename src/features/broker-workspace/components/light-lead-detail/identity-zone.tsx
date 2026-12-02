@@ -92,3 +92,15 @@ export function ClientInfoCard({ lead, c, mode = "broker", withSummary = false }
     </section>
   );
 }
+
+/** O que o cliente contou na qualificação, resumido pela IA: embaixo dos dados, na tela do corretor (01/12/2026). */
+export function QualificationSummary({ summary }: { summary: string | null | undefined }) {
+  const text = summary?.trim();
+  if (!text) return null;
+  return (
+    <section aria-labelledby="qualification-summary-heading" className="arc-venancor rounded-3xl bg-(--surface) p-5 shadow-(--shadow-resting)">
+      <h2 id="qualification-summary-heading" className="text-base font-medium text-(--foreground)">Resumo da qualificação</h2>
+      <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-(--text-secondary)">{text}</p>
+    </section>
+  );
+}
