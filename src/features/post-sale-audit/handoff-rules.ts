@@ -77,7 +77,7 @@ export function decidePostSaleHandoff(input: PostSaleHandoffEligibilityInput): {
 
 /** Texto da nota do lead e da notificação ao corretor antigo. */
 export function postSaleHandoffNote(input: { leadName: string; contactStatus: "stalled" | "no_contact" | string }) {
-  const why = input.contactStatus === "no_contact" ? "ficou sem contato" : "ficou sem continuidade do atendimento";
+  const why = input.contactStatus === "complaint" ? "não ficou satisfeito com o atendimento" : input.contactStatus === "no_contact" ? "ficou sem contato" : "ficou sem continuidade do atendimento";
   return {
     timeline: `Pós-venda: o cliente contou que ${why}. O lead voltou para a fila e vai para outro corretor.`,
     brokerTitle: "Lead passado para outro corretor",

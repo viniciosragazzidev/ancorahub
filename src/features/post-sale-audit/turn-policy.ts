@@ -34,6 +34,8 @@ export type PolicyNames = {
 export type PostSaleHandoffState = {
   status: "pending" | "done" | "skipped";
   contactStatus: ContactStatus;
+  /** complaint (02/12/2026): foi atendido, mas reclamou do atendimento do corretor. */
+  cause?: "complaint";
   reason: string;
   requestedAt?: string;
   doneAt?: string;
@@ -67,7 +69,8 @@ export type PolicyTurn = Omit<PostSaleTurn, "answers"> & {
 };
 
 /** Motivo gravado na distribuição e na auditoria. */
-export function handoffReason(contactStatus: ContactStatus, broker: string) {
+export function handoffReason(contactStatus: ContactStatus, broker: string, cause?: "complaint") {
+  if (cause === "complaint") return `pós-venda: cliente reclamou do atendimento do corretor ${broker}`;
   return contactStatus === "no_contact"
     ? `pós-venda: cliente sem contato do corretor ${broker}`
     : `pós-venda: cliente sem continuidade do corretor ${broker}`;
@@ -150,6 +153,11 @@ function texts(names: PolicyNames) {
     handoffStalled: v("handoff_stalled", [
       `Entendi, ${names.lead}, e sinto muito pela falta de retorno. Vou passar seu atendimento para outro corretor, que vai te chamar em seguida.`,
       `Poxa, ${names.lead}, sinto muito que o atendimento não andou. Já estou passando você para outro corretor, que vai te chamar em seguida.`,
+    ]),
+    // Reclamou do atendimento (02/12/2026): tranquiliza, mostra que ouviu e passa para outro corretor.
+    handoffComplaint: v("handoff_complaint", [
+      `Entendi, ${names.lead}, e sinto muito que o atendimento não foi como você esperava. Já anotei o que é importante para você e vou passar seu atendimento para outro corretor, que vai te chamar em seguida de forma objetiva.`,
+      `Obrigada por me contar, ${names.lead}, e me desculpe pela experiência. Registrei o que você precisa e já estou passando você para outro corretor, que vai te chamar em seguida, direto ao ponto.`,
     ]),
     handoffNoContact: v("handoff_no_contact", [
       `Combinado, ${names.lead}, e desculpe pela falta de contato. Vou passar seu atendimento para outro corretor, que vai te chamar em seguida.`,
@@ -361,7 +369,7 @@ export function decidePostSaleTurn(input: {
 }
 
 /** R0 (cliente voltou a escrever): mesmas intenções, por cima da classificação da R0. */
-export function decideR0Turn(input: { answer: R0Answer; reading: PostSaleIntentReading; names: PolicyNames; text?: string }): R0Turn & { wrongNumber?: boolean; policy: PolicyKind; handoff?: boolean; contactStatus?: ContactStatus | null } {
+export function decideR0Turn(input: { answer: R0Answer; reading: PostSaleIntentReading; names: PolicyNames; text?: string }): R0Turn & { wrongNumber?: boolean; policy: PolicyKind; handoff?: boolean; handoffCause?: "complaint"; contactStatus?: ContactStatus | null } {
   const intents = input.reading.intents ?? [];
   const t = texts(input.names);
   const optOut = Boolean(input.answer.optOut) || intents.includes("opt_out") || (input.text ? isClearPostSaleOptOut(input.text) : false);
@@ -378,6 +386,13 @@ export function decideR0Turn(input: { answer: R0Answer; reading: PostSaleIntentR
     category: notAttended ? "not_attended" : resume && input.answer.category === "other_subject" ? "wants_more" : input.answer.category,
     contactStatus,
   };
+  // Reclamou do atendimento do corretor (02/12/2026, caso Helyne): foi atendido, mas não do jeito que precisava
+  // (empurrou o mais caro, não foi objetivo). A IA tranquiliza o cliente e o lead vai para outro corretor. Sumiço e
+  // "ninguém falou comigo" seguem pelo caminho do não atendido logo abaixo.
+  const complaintAboutService = intents.includes("complaint") && input.reading.complaintKind !== "disappeared" && contactStatus !== "no_contact";
+  if (!optOut && !decided && complaintAboutService && input.names.canHandoff) {
+    return { status: "completed", outcome: "r0_not_attended", awaitsTeam: true, text: t.handoffComplaint, policy: "handoff", handoff: true, handoffCause: "complaint", contactStatus: "stalled" };
+  }
   if (!optOut && notAttended && input.names.canHandoff) {
     const stalled = contactStatus !== "no_contact";
     return { status: "completed", outcome: "r0_not_attended", awaitsTeam: true, text: stalled ? t.handoffStalled : t.handoffNoContact, policy: "handoff", handoff: true, contactStatus: stalled ? "stalled" : "no_contact" };

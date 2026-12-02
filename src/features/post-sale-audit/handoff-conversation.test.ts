@@ -238,6 +238,18 @@ describe("R0 (cliente voltou a escrever)", () => {
     expect(turn.text).not.toMatch(/outro corretor/);
   });
 
+  it("foi atendido mas reclamou do atendimento: tranquiliza e passa para outro corretor (02/12, caso Helyne)", () => {
+    const text = "Não , falou comigo como sempre começando pelo mais caro e não tenho tempo nem saco p jogar conversa fora , deixei claro que estou satisfeita com meu plano atual meu interesse é apenas diminuir custos já que tenho empresa .Não gosto de nenhum hospital em Jacarepaguá, sendo ágil e objetiva o atendimento vai rápido. Obrigada";
+    const reading = detectPostSaleIntents(text);
+    expect(reading.intents).toContain("complaint");
+    const turn = decideR0Turn({ answer: classifyR0AnswerByKeywords(text), reading, text, names: { lead: "Helyne", broker: "Kelly", canHandoff: true } });
+    expect(turn).toMatchObject({ status: "completed", policy: "handoff", handoff: true, handoffCause: "complaint" });
+    expect(turn.text).toMatch(/sinto muito|desculpe/i);
+    expect(turn.text).toMatch(/outro corretor/);
+    const off = decideR0Turn({ answer: classifyR0AnswerByKeywords(text), reading, text, names: { lead: "Helyne", broker: "Kelly", canHandoff: false } });
+    expect(off.handoff).toBeUndefined();
+  });
+
   it("quer cotação nova e foi atendido: não troca", () => {
     const text = "Fui atendido, queria uma nova cotação com meu marido";
     const turn = decideR0Turn({ answer: classifyR0AnswerByKeywords(text), reading: detectPostSaleIntents(text), text, names: { lead: "Ana", broker: "Alan", canHandoff: true } });

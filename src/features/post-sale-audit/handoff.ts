@@ -88,7 +88,7 @@ export async function runPendingPostSaleHandoff(survey: Survey) {
   }
   const actorId = await resolveSystemUserId(survey.tenantId);
   const previousBrokerId = survey.brokerId;
-  const note = postSaleHandoffNote({ leadName: lead.nome ?? "Cliente", contactStatus: handoff.contactStatus });
+  const note = postSaleHandoffNote({ leadName: lead.nome ?? "Cliente", contactStatus: handoff.cause === "complaint" ? "complaint" : handoff.contactStatus });
   const released = await db.transaction(async (tx) => {
     const [row] = await tx.update(schema.leads)
       .set({ ...buildDeclinedLeadReleaseUpdate(now), redistributionCount: sql`${schema.leads.redistributionCount} + 1` })

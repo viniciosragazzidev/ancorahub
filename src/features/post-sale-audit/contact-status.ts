@@ -91,7 +91,10 @@ export function detectContactStatus(text: string | null | undefined): ContactSta
   if (!value) return null;
   if (DECLINED.test(value)) return "declined";
   if (STALLED.test(value)) return "stalled";
-  if (NO_CONTACT.test(value)) return "no_contact";
+  // Frase por frase (02/12/2026, caso Helyne): "Não, falou comigo..." é a resposta "não" seguida de "falou comigo";
+  // sem a vírgula, virava "não falou comigo" e o cliente atendido aparecia como sem contato.
+  const clauses = (text ?? "").split(/[,.;:!?\n]+/).map(normalize).filter(Boolean);
+  if (clauses.some((clause) => NO_CONTACT.test(clause))) return "no_contact";
   if (TALKED_OK.test(value)) return "talked_ok";
   return null;
 }

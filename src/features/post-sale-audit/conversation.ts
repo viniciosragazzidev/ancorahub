@@ -418,7 +418,7 @@ async function processR0Answer(input: PostSaleInbound, currentSurvey: typeof sch
       ...(turn.contactStatus ? { contactStatus: turn.contactStatus } : {}),
       ...(intentState.list.length ? { intents: intentState } : {}),
       ...(turn.status === "opted_out" ? { optOut: true } : {}),
-      ...(turn.handoff && turn.contactStatus ? { handoff: { status: "pending", contactStatus: turn.contactStatus, reason: handoffReason(turn.contactStatus, brokerName), requestedAt: now.toISOString() } } : {}),
+      ...(turn.handoff && turn.contactStatus ? { handoff: { status: "pending", contactStatus: turn.contactStatus, ...(turn.handoffCause ? { cause: turn.handoffCause } : {}), reason: handoffReason(turn.contactStatus, brokerName, turn.handoffCause), requestedAt: now.toISOString() } } : {}),
     },
     outcome: turn.outcome,
     alertsHandledAt: null,
