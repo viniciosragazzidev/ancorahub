@@ -10,12 +10,16 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 
 import { LiteActionButton, LiteFilterChips, LiteSelect } from "@/components/lite/controls";
+import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
 import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";
 import { formatCents } from "../contracts";
 import type { ProductionData, ProductionEntryView } from "../production";
 import { applyProductionImportAction, linkProductionEntryAction, previewProductionImportAction } from "../production-actions";
-import { PRODUCTION_MATCH_LABELS, previousCompetence, type ProductionMatchKind } from "../production-import";
+import { groupProductionBySupervisor, mergeProductionWithDuty, PRODUCTION_MATCH_LABELS, previousCompetence, type ProductionMatchKind } from "../production-import";
+import { ProductionDuty } from "./production-duty";
+import { ProductionSupervisors } from "./production-supervisors";
+import styles from "./production-duty.module.css";
 import { ErpCell, ErpList, ErpMonthFilter, ErpNote, ErpPanel, ErpStatus, ErpToolbar, useUrlPanel, type ErpColumn } from "../ui/erp-kit";
 import { competenceOptions, formatCompetence, formatInstant, plural } from "../ui/format";
 
@@ -36,6 +40,7 @@ export function ProductionWorkspace({ data }: { data: Ready }) {
   const [query, setQuery] = useState("");
   const [onlyUnlinked, setOnlyUnlinked] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<"corretores" | "supervisores" | "plantoes">("corretores");
   const importPanel = useUrlPanel("importar");
 
   const unlinked = data.entries.filter((entry) => !entry.brokerId).length;
@@ -45,6 +50,10 @@ export function ProductionWorkspace({ data }: { data: Ready }) {
       && (!needle || [entry.brokerName, entry.fileName, entry.code, entry.supervisorName].some((value) => value?.toLocaleLowerCase("pt-BR").includes(needle))));
   }, [data.entries, onlyUnlinked, query]);
   const open = data.entries.find((entry) => entry.id === openId) ?? null;
+  const { pageRows, pagination, reset } = useLitePages(rows, 15);
+  const dutyRows = useMemo(() => mergeProductionWithDuty(data.entries, data.duty), [data.entries, data.duty]);
+  const supervisorGroups = useMemo(() => groupProductionBySupervisor(data.entries, data.duty), [data.entries, data.duty]);
+  const totalMonthly = useMemo(() => data.entries.reduce((sum, entry) => sum + entry.monthlyCents, 0), [data.entries]);
 
   const columns: ErpColumn<ProductionEntryView>[] = [
     {
@@ -62,22 +71,32 @@ export function ProductionWorkspace({ data }: { data: Ready }) {
       <ErpMonthFilter label="Mês" value={data.competence} current={previousCompetence()} allLabel={null} />
       <label className={page.search}>
         <Search aria-hidden="true" size={18} className={page.searchIcon} />
-        <input type="search" className={page.searchInput} aria-label="Buscar corretor, código ou supervisor" placeholder="Buscar corretor, código ou supervisor" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input type="search" className={page.searchInput} aria-label="Buscar corretor, código ou supervisor" placeholder="Buscar corretor, código ou supervisor" value={query} onChange={(event) => { setQuery(event.target.value); reset(); }} />
       </label>
     </ErpToolbar>
-    {unlinked ? <LiteFilterChips label="Vínculo" active={[onlyUnlinked ? "sem" : "todos"]} onToggle={(id) => setOnlyUnlinked(id === "sem")} chips={[{ id: "todos", label: "Todos", count: data.entries.length }, { id: "sem", label: "Sem vínculo", count: unlinked }]} /> : null}
+    <div className={styles.views}>
+      <div role="group" aria-label="Visão" className={page.countTabs}>
+        <button type="button" className={page.countTab} data-active={view === "corretores" ? "true" : undefined} aria-pressed={view === "corretores"} onClick={() => setView("corretores")}>Por corretor <span className={styles.viewCount}>{data.entries.length}</span></button>
+        <button type="button" className={page.countTab} data-active={view === "supervisores" ? "true" : undefined} aria-pressed={view === "supervisores"} onClick={() => setView("supervisores")}>Por supervisor <span className={styles.viewCount}>{supervisorGroups.length}</span></button>
+        <button type="button" className={page.countTab} data-active={view === "plantoes" ? "true" : undefined} aria-pressed={view === "plantoes"} onClick={() => setView("plantoes")}>Produção x plantões <span className={styles.viewCount}>{dutyRows.length}</span></button>
+      </div>
+    </div>
+    {view === "supervisores" ? <ProductionSupervisors groups={supervisorGroups} competence={data.competence} query={query} /> : view === "plantoes" ? <ProductionDuty rows={dutyRows} totalMonthlyCents={totalMonthly} competence={data.competence} query={query} /> : <>
+    {unlinked ? <LiteFilterChips label="Vínculo" active={[onlyUnlinked ? "sem" : "todos"]} onToggle={(id) => { setOnlyUnlinked(id === "sem"); reset(); }} chips={[{ id: "todos", label: "Todos", count: data.entries.length }, { id: "sem", label: "Sem vínculo", count: unlinked }]} /> : null}
     <ErpList
       title="Produção por corretor"
       description={data.lastImport ? `Planilha ${data.lastImport.fileName}, enviada em ${formatInstant(data.lastImport.createdAt)}${data.lastImport.createdByName ? ` por ${data.lastImport.createdByName}` : ""}.` : undefined}
       columns={columns}
-      rows={rows}
+      rows={pageRows}
       rowKey={(entry) => entry.id}
       onRowOpen={(entry) => setOpenId(entry.id)}
       count={rows.length}
       countLabel={["corretor", "corretores"]}
       emptyTitle={data.entries.length ? "Ninguém com esse filtro" : `Sem produção em ${formatCompetence(data.competence, "long")}`}
       emptyText={data.entries.length ? "Limpe a busca ou o filtro de vínculo." : data.canImport ? "Use Importar planilha para trazer a produção do mês." : "A produção aparece aqui depois que o financeiro importar a planilha."}
+      footer={<LitePagination label="Páginas da produção por corretor" itemNoun="corretores" {...pagination} />}
     />
+    </>}
 
     <ErpPanel open={open !== null} onOpenChange={(next) => { if (!next) setOpenId(null); }} title={open?.brokerName ?? open?.fileName ?? "Produção"} description={open ? `${formatCompetence(data.competence, "long")} · código ${open.code}` : undefined}>
       {open ? <EntryDetails key={open.id} entry={open} people={data.people} canLink={data.canImport} onDone={() => setOpenId(null)} /> : null}

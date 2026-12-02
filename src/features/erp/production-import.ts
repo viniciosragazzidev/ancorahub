@@ -205,3 +205,106 @@ export function decodeProductionFile(bytes: Uint8Array) {
     return new TextDecoder("windows-1252").decode(bytes);
   }
 }
+
+export type DutyProductionRow = {
+  brokerId: string;
+  brokerName: string;
+  worked: number;
+  scheduled: number;
+  absent: number;
+  monthlyCents: number;
+  contracts: number;
+  lives: number;
+  /** Mensalidades por plantão feito; null sem plantão feito. */
+  perShiftCents: number | null;
+};
+
+/**
+ * Produção x plantões (02/12/2026): cada corretor que pegou plantão no mês (feito ou escalado), com a produção
+ * importada dele (somando os códigos ligados a ele) e a média por plantão feito. Quem pegou plantão e não produziu
+ * aparece com zero. Ordem: maior produção, depois mais plantões.
+ */
+export function mergeProductionWithDuty(
+  entries: ReadonlyArray<{ brokerId: string | null; monthlyCents: number; contracts: number; lives: number }>,
+  duty: ReadonlyArray<{ brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number }>,
+): DutyProductionRow[] {
+  const production = new Map<string, { monthlyCents: number; contracts: number; lives: number }>();
+  for (const entry of entries) {
+    if (!entry.brokerId) continue;
+    const item = production.get(entry.brokerId) ?? { monthlyCents: 0, contracts: 0, lives: 0 };
+    item.monthlyCents += entry.monthlyCents;
+    item.contracts += entry.contracts;
+    item.lives += entry.lives;
+    production.set(entry.brokerId, item);
+  }
+  return duty
+    .filter((row) => row.worked > 0 || row.scheduled > 0)
+    .map((row) => {
+      const made = production.get(row.brokerId) ?? { monthlyCents: 0, contracts: 0, lives: 0 };
+      return { ...row, ...made, perShiftCents: row.worked ? Math.round(made.monthlyCents / row.worked) : null };
+    })
+    .sort((a, b) => b.monthlyCents - a.monthlyCents || b.worked - a.worked || a.brokerName.localeCompare(b.brokerName, "pt-BR"));
+}
+
+export function summarizeDutyProduction(rows: readonly DutyProductionRow[], totalMonthlyCents: number) {
+  // "Pegou plantão" = fez ao menos um (presença confirmada). Quem só estava na escala conta à parte.
+  const took = rows.filter((row) => row.worked > 0);
+  const worked = took.reduce((sum, row) => sum + row.worked, 0);
+  const monthlyCents = took.reduce((sum, row) => sum + row.monthlyCents, 0);
+  return {
+    brokers: took.length,
+    worked,
+    monthlyCents,
+    sharePercent: totalMonthlyCents > 0 ? Math.round((monthlyCents / totalMonthlyCents) * 100) : null,
+    perShiftCents: worked ? Math.round(monthlyCents / worked) : null,
+    perBrokerCents: took.length ? Math.round(monthlyCents / took.length) : null,
+    withoutProduction: took.filter((row) => row.monthlyCents === 0).length,
+    onlyScheduled: rows.length - took.length,
+  };
+}
+
+export type SupervisorProductionRow = {
+  key: string;
+  supervisorCode: string | null;
+  supervisorName: string;
+  brokers: number;
+  monthlyCents: number;
+  contracts: number;
+  lives: number;
+  /** Fatia da produção do mês (0 a 100). */
+  sharePercent: number;
+  /** Plantões feitos pelos corretores vinculados da equipe. */
+  worked: number;
+  members: Array<{ entryId: string; name: string; brokerId: string | null; monthlyCents: number; contracts: number; lives: number; worked: number }>;
+};
+
+/**
+ * Total por supervisor (02/12/2026): agrupa as linhas da planilha pelo supervisor que veio nela (código, ou o nome
+ * quando não há código). Linha sem supervisor fica em "Sem supervisor", sempre por último.
+ */
+export function groupProductionBySupervisor(
+  entries: ReadonlyArray<{ id: string; fileName: string; brokerId: string | null; brokerName: string | null; supervisorCode: string | null; supervisorName: string | null; monthlyCents: number; contracts: number; lives: number }>,
+  duty: ReadonlyArray<{ brokerId: string; worked: number }>,
+): SupervisorProductionRow[] {
+  const workedBy = new Map(duty.map((row) => [row.brokerId, row.worked]));
+  const total = entries.reduce((sum, entry) => sum + entry.monthlyCents, 0);
+  const groups = new Map<string, SupervisorProductionRow>();
+  for (const entry of entries) {
+    const name = entry.supervisorName?.trim() || null;
+    const code = entry.supervisorCode?.trim() || null;
+    const key = code ? `c:${code}` : name ? `n:${normalizePersonName(name)}` : "none";
+    const group = groups.get(key) ?? { key, supervisorCode: code, supervisorName: name ?? "Sem supervisor", brokers: 0, monthlyCents: 0, contracts: 0, lives: 0, sharePercent: 0, worked: 0, members: [] };
+    if (group.supervisorName === "Sem supervisor" && name) group.supervisorName = name;
+    const worked = entry.brokerId ? workedBy.get(entry.brokerId) ?? 0 : 0;
+    group.brokers += 1;
+    group.monthlyCents += entry.monthlyCents;
+    group.contracts += entry.contracts;
+    group.lives += entry.lives;
+    group.worked += worked;
+    group.members.push({ entryId: entry.id, name: entry.brokerName ?? entry.fileName, brokerId: entry.brokerId, monthlyCents: entry.monthlyCents, contracts: entry.contracts, lives: entry.lives, worked });
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map((group) => ({ ...group, sharePercent: total > 0 ? Math.round((group.monthlyCents / total) * 1000) / 10 : 0, members: group.members.sort((a, b) => b.monthlyCents - a.monthlyCents) }))
+    .sort((a, b) => (a.key === "none" ? 1 : 0) - (b.key === "none" ? 1 : 0) || b.monthlyCents - a.monthlyCents);
+}

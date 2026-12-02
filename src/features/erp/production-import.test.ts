@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeProductionFile, matchProductionBroker, parseBrlCents, parseProductionRows, previousCompetence, ProductionImportError } from "./production-import";
+import { decodeProductionFile, groupProductionBySupervisor, matchProductionBroker, mergeProductionWithDuty, parseBrlCents, summarizeDutyProduction, parseProductionRows, previousCompetence, ProductionImportError } from "./production-import";
 
 const CSV = [
   "Corretor,Nome,Supervisor,Nome,Total Mensalidade,Taxas,Qtd.Contratos,Qtd.Vidas",
@@ -70,5 +70,55 @@ describe("casamento com o corretor do sistema", () => {
   it("não chuta quando há dois candidatos ou nenhum", () => {
     expect(matchProductionBroker({ code: "4", name: "ANA PAULA" }, brokers, none)).toEqual({ brokerId: null, kind: null });
     expect(matchProductionBroker({ code: "5", name: "JOSE NINGUEM" }, brokers, none)).toEqual({ brokerId: null, kind: null });
+  });
+});
+
+
+describe("produção x plantões", () => {
+  const entries = [
+    { brokerId: "a", monthlyCents: 100_000, contracts: 2, lives: 5 },
+    { brokerId: "a", monthlyCents: 50_000, contracts: 1, lives: 1 },
+    { brokerId: "b", monthlyCents: 20_000, contracts: 1, lives: 2 },
+    { brokerId: "z", monthlyCents: 900_000, contracts: 9, lives: 9 },
+    { brokerId: null, monthlyCents: 10_000, contracts: 1, lives: 1 },
+  ];
+  const duty = [
+    { brokerId: "a", brokerName: "Ana", worked: 3, scheduled: 4, absent: 1 },
+    { brokerId: "b", brokerName: "Bia", worked: 0, scheduled: 2, absent: 2 },
+    { brokerId: "c", brokerName: "Caio", worked: 2, scheduled: 2, absent: 0 },
+    { brokerId: "d", brokerName: "Duda", worked: 0, scheduled: 0, absent: 0 },
+  ];
+
+  it("soma a produção de cada corretor que pegou plantão, com zero para quem não produziu", () => {
+    const rows = mergeProductionWithDuty(entries, duty);
+    expect(rows.map((row) => [row.brokerId, row.monthlyCents, row.worked, row.perShiftCents])).toEqual([
+      ["a", 150_000, 3, 50_000],
+      ["b", 20_000, 0, null],
+      ["c", 0, 2, 0],
+    ]);
+  });
+
+  it("resume só quem fez plantão contra a produção total; quem só estava na escala conta à parte", () => {
+    const rows = mergeProductionWithDuty(entries, duty);
+    expect(summarizeDutyProduction(rows, 1_080_000)).toEqual({ brokers: 2, worked: 5, monthlyCents: 150_000, sharePercent: 14, perShiftCents: 30_000, perBrokerCents: 75_000, withoutProduction: 1, onlyScheduled: 1 });
+  });
+});
+
+describe("total por supervisor", () => {
+  const entries = [
+    { id: "1", fileName: "ANA", brokerId: "a", brokerName: "Ana", supervisorCode: "12", supervisorName: "Sueli", monthlyCents: 300, contracts: 1, lives: 2 },
+    { id: "2", fileName: "BIA", brokerId: "b", brokerName: "Bia", supervisorCode: "12", supervisorName: "SUELI", monthlyCents: 100, contracts: 1, lives: 1 },
+    { id: "3", fileName: "CAIO", brokerId: null, brokerName: null, supervisorCode: null, supervisorName: "Rui", monthlyCents: 500, contracts: 2, lives: 3 },
+    { id: "4", fileName: "DUDA", brokerId: "d", brokerName: "Duda", supervisorCode: null, supervisorName: null, monthlyCents: 1100, contracts: 3, lives: 4 },
+  ];
+
+  it("agrupa pelo código do supervisor, soma a equipe e deixa Sem supervisor por último", () => {
+    const groups = groupProductionBySupervisor(entries, [{ brokerId: "a", worked: 3 }, { brokerId: "d", worked: 9 }]);
+    expect(groups.map((group) => [group.supervisorName, group.brokers, group.monthlyCents, group.sharePercent, group.worked])).toEqual([
+      ["Rui", 1, 500, 25, 0],
+      ["Sueli", 2, 400, 20, 3],
+      ["Sem supervisor", 1, 1100, 55, 9],
+    ]);
+    expect(groups[1]!.members.map((member) => member.name)).toEqual(["Ana", "Bia"]);
   });
 });

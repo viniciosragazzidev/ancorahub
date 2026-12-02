@@ -86,6 +86,51 @@ export type ProductionEntryView = {
   lives: number;
 };
 
+export type ProductionDutyRow = { brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number };
+
+/** Primeiro dia do mês e do mês seguinte ("2026-11" → "2026-11-01", "2026-12-01"). */
+function monthBounds(competence: string) {
+  const [year, month] = competence.split("-").map(Number);
+  const next = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
+  return { from: `${competence}-01`, to: `${next}-01` };
+}
+
+/**
+ * Plantões de cada corretor no mês (02/12/2026): feitos = presença confirmada (um por turno), escalados = vagas na
+ * escala do mês (plantão e dia distintos, só as ativas), faltas = presença marcada como falta. No escopo do perfil.
+ */
+async function dutyByBroker(auth: Awaited<ReturnType<typeof requireErpAccess>>, competence: string): Promise<ProductionDutyRow[]> {
+  const db = getDatabase();
+  const tenantId = auth.context.tenantId;
+  const { from, to } = monthBounds(competence);
+  const assignments = schema.dutyRosterAssignments;
+  const presence = schema.dutyPresenceConfirmations;
+  const [scheduled, worked] = await Promise.all([
+    db.select({ brokerId: assignments.brokerId, total: sql<number>`count(distinct (${assignments.scheduleId}, ${assignments.dutyDate}))::int` })
+      .from(assignments)
+      .where(and(eq(assignments.tenantId, tenantId), eq(assignments.status, "active"), sql`${assignments.dutyDate} >= ${from}::date and ${assignments.dutyDate} < ${to}::date`,
+        erpScopeSql(auth.scope, assignments.branchId, assignments.brokerId)))
+      .groupBy(assignments.brokerId),
+    db.select({
+      brokerId: presence.brokerId,
+      worked: sql<number>`count(*) filter (where ${presence.status} = confirmed)::int`,
+      absent: sql<number>`count(*) filter (where ${presence.status} = absent)::int`,
+    })
+      .from(presence)
+      .innerJoin(assignments, and(eq(assignments.id, presence.assignmentId), eq(assignments.tenantId, presence.tenantId)))
+      .where(and(eq(presence.tenantId, tenantId), sql`${presence.dutyDate} >= ${from}::date and ${presence.dutyDate} < ${to}::date`,
+        erpScopeSql(auth.scope, assignments.branchId, presence.brokerId)))
+      .groupBy(presence.brokerId),
+  ]);
+  const ids = [...new Set([...scheduled, ...worked].map((row) => row.brokerId))];
+  if (!ids.length) return [];
+  const names = new Map((await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, ids))).map((row) => [row.id, row.name?.trim() || "Corretor"]));
+  const rows = new Map<string, ProductionDutyRow>(ids.map((id) => [id, { brokerId: id, brokerName: names.get(id) ?? "Corretor", worked: 0, scheduled: 0, absent: 0 }]));
+  for (const row of scheduled) rows.get(row.brokerId)!.scheduled = Number(row.total);
+  for (const row of worked) { const item = rows.get(row.brokerId)!; item.worked = Number(row.worked); item.absent = Number(row.absent); }
+  return [...rows.values()];
+}
+
 export type ProductionData =
   | { ready: false; message: string }
   | {
@@ -96,6 +141,8 @@ export type ProductionData =
     lastImport: { fileName: string; createdAt: string; createdByName: string | null; rowCount: number } | null;
     canImport: boolean;
     people: Array<{ id: string; name: string; active: boolean }>;
+    /** Plantões do mês por corretor: presenças confirmadas, escalas e faltas. */
+    duty: ProductionDutyRow[];
   };
 
 export async function getProductionData(raw: { competence?: string } = {}): Promise<ProductionData> {
@@ -139,6 +186,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
         .orderBy(desc(schema.brokerProductionImports.createdAt)).limit(1),
       canImport(),
     ]);
+    const duty = await dutyByBroker(auth, competence);
     const people = importer ? (await tenantPeople(tenantId)).map(({ id, name, active }) => ({ id, name, active })) : [];
     const last = imports[0];
     return {
@@ -149,6 +197,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       lastImport: last ? { fileName: last.fileName, createdAt: last.createdAt.toISOString(), createdByName: last.createdByName ?? null, rowCount: last.rowCount } : null,
       canImport: importer,
       people,
+      duty,
     };
   } catch (error) {
     if (isProductionSchemaMissing(error)) return { ready: false, message: MISSING_MESSAGE };
