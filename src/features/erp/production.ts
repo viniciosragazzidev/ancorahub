@@ -118,7 +118,7 @@ export type ProductionEntryView = {
   lives: number;
 };
 
-export type ProductionDutyRow = { brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number };
+export type ProductionDutyRow = { brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number; leadsReceived: number };
 
 /** Primeiro dia do mês e do mês seguinte ("2026-11" → "2026-11-01", "2026-12-01"). */
 function monthBounds(competence: string) {
@@ -156,10 +156,25 @@ async function dutyByBroker(auth: Awaited<ReturnType<typeof requireErpAccess>>, 
   ]);
   const ids = [...new Set([...scheduled, ...worked].map((row) => row.brokerId))];
   if (!ids.length) return [];
+  // Leads recebidos no plantão: ofertas aceitas que vieram de um plantão (lead_offers.duty_schedule_id), no mês em São Paulo.
+  const offers = schema.leadOffers;
+  const received = await db.select({ brokerId: offers.brokerId, total: sql<number>`count(distinct ${offers.leadId})::int` })
+    .from(offers)
+    .innerJoin(schema.leads, and(eq(schema.leads.id, offers.leadId), eq(schema.leads.tenantId, offers.tenantId)))
+    .where(and(
+      eq(offers.tenantId, tenantId),
+      isNotNull(offers.dutyScheduleId),
+      isNotNull(offers.acceptedAt),
+      sql`${offers.acceptedAt} >= (${from}::timestamp at time zone ${"America/Sao_Paulo"}) and ${offers.acceptedAt} < (${to}::timestamp at time zone ${"America/Sao_Paulo"})`,
+      inArray(offers.brokerId, ids),
+      erpScopeSql(auth.scope, schema.leads.branchId, offers.brokerId),
+    ))
+    .groupBy(offers.brokerId);
   const names = new Map((await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, ids))).map((row) => [row.id, row.name?.trim() || "Corretor"]));
-  const rows = new Map<string, ProductionDutyRow>(ids.map((id) => [id, { brokerId: id, brokerName: names.get(id) ?? "Corretor", worked: 0, scheduled: 0, absent: 0 }]));
+  const rows = new Map<string, ProductionDutyRow>(ids.map((id) => [id, { brokerId: id, brokerName: names.get(id) ?? "Corretor", worked: 0, scheduled: 0, absent: 0, leadsReceived: 0 }]));
   for (const row of scheduled) rows.get(row.brokerId)!.scheduled = Number(row.total);
   for (const row of worked) { const item = rows.get(row.brokerId)!; item.worked = Number(row.worked); item.absent = Number(row.absent); }
+  for (const row of received) { const item = rows.get(row.brokerId); if (item) item.leadsReceived = Number(row.total); }
   return [...rows.values()];
 }
 

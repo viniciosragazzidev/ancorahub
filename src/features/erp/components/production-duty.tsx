@@ -52,9 +52,10 @@ export function ProductionDuty({ rows, totalMonthlyCents, competence, query, err
       id: "shifts", label: "Plantões", numeric: true,
       render: (row) => <span className={styles.shifts}>
         <span>{fmt(row.worked)} {row.worked === 1 ? "feito" : "feitos"}</span>
-        <span className={styles.sub}>de {fmt(row.scheduled)} na escala{row.absent ? ` · ${plural(row.absent, "falta", "faltas")}` : ""}</span>
+        {row.absent ? <span className={styles.sub}>{plural(row.absent, "falta", "faltas")}</span> : null}
       </span>,
     },
+    { id: "leads", label: "Leads recebidos", numeric: true, render: (row) => row.leadsReceived ? fmt(row.leadsReceived) : <span className={page.muted}>Nenhum</span> },
     {
       id: "monthly", label: "Mensalidades", numeric: true,
       render: (row) => <span className={styles.amount}>
@@ -99,7 +100,7 @@ export function ProductionDuty({ rows, totalMonthlyCents, competence, query, err
       <dl className={styles.figures}>
         <div className={styles.figure}><dt>Plantões feitos</dt><dd>{fmt(summary.worked)}</dd></div>
         <div className={styles.figure}><dt>Média por plantão</dt><dd>{summary.perShiftCents === null ? "Sem dado" : formatCents(summary.perShiftCents)}</dd></div>
-        <div className={styles.figure}><dt>Média por corretor</dt><dd>{summary.perBrokerCents === null ? "Sem dado" : formatCents(summary.perBrokerCents)}</dd></div>
+        <div className={styles.figure}><dt>Leads recebidos no plantão</dt><dd>{fmt(summary.leadsReceived)}</dd></div>
         <div className={styles.figure}><dt>Plantão sem produção</dt><dd>{fmt(summary.withoutProduction)}</dd></div>
       </dl>
     </section>
@@ -118,7 +119,7 @@ export function ProductionDuty({ rows, totalMonthlyCents, competence, query, err
 
     <ErpList
       title="Produção x plantões"
-      description="Plantões feitos = presença confirmada no mês. Na escala = vagas publicadas no mês. Por plantão = mensalidades divididas pelos plantões feitos."
+      description="Plantões feitos = presença confirmada no mês. Leads recebidos = leads que o corretor aceitou pelo plantão no mês. Por plantão = mensalidades divididas pelos plantões feitos."
       columns={columns}
       rows={pageRows}
       rowKey={(row) => row.brokerId}
@@ -145,7 +146,7 @@ function DutyDetails({ row, groupPerShift, groupMax }: { row: DutyProductionRow;
       : `Abaixo da média do grupo em ${formatCents(groupPerShift - row.perShiftCents)} por plantão.`;
   return <>
     <div className={page.stats} style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-      <div className={page.stat}><span className={page.statLabel}>Plantões feitos</span><span className={page.statValue}>{fmt(row.worked)}</span><span className={page.statHint}>de {fmt(row.scheduled)} na escala{row.absent ? ` · ${plural(row.absent, "falta", "faltas")}` : ""}</span></div>
+      <div className={page.stat}><span className={page.statLabel}>Plantões feitos</span><span className={page.statValue}>{fmt(row.worked)}</span><span className={page.statHint}>{plural(row.leadsReceived, "lead recebido", "leads recebidos")}{row.absent ? ` · ${plural(row.absent, "falta", "faltas")}` : ""}</span></div>
       <div className={page.stat}><span className={page.statLabel}>Mensalidades</span><span className={page.statValue}>{formatCents(row.monthlyCents)}</span><span className={page.statHint}>{plural(row.contracts, "contrato", "contratos")} · {plural(row.lives, "vida", "vidas")}</span></div>
     </div>
     {row.perShiftCents !== null && groupPerShift !== null ? <section className={styles.compare} aria-label="Por plantão comparado com o grupo">

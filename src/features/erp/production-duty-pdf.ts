@@ -30,9 +30,9 @@ export async function encodeProductionDutyPdf(input: {
 
   const columns: Array<{ label: string; width: number; align: "left" | "right" }> = [
     { label: "#", width: 30, align: "right" },
-    { label: "Corretor", width: 210, align: "left" },
+    { label: "Corretor", width: 190, align: "left" },
     { label: "Plantões feitos", width: 80, align: "right" },
-    { label: "Na escala", width: 62, align: "right" },
+    { label: "Leads recebidos", width: 82, align: "right" },
     { label: "Faltas", width: 50, align: "right" },
     { label: "Mensalidades", width: 105, align: "right" },
     { label: "Contratos", width: 62, align: "right" },
@@ -75,7 +75,7 @@ export async function encodeProductionDutyPdf(input: {
       ["Plantões feitos", s.worked.toLocaleString("pt-BR")],
       ["Fatia da produção do mês", s.sharePercent === null ? "Sem dado" : `${s.sharePercent}% de ${formatCents(input.totalMonthlyCents)}`],
       ["Média por plantão", s.perShiftCents === null ? "Sem dado" : formatCents(s.perShiftCents)],
-      ["Média por corretor", s.perBrokerCents === null ? "Sem dado" : formatCents(s.perBrokerCents)],
+      ["Leads recebidos no plantão", s.leadsReceived.toLocaleString("pt-BR")],
       ["Plantão sem produção", s.withoutProduction.toLocaleString("pt-BR")],
     ];
     const boxWidth = tableWidth / boxes.length;
@@ -118,7 +118,7 @@ export async function encodeProductionDutyPdf(input: {
       String(index + 1),
       row.brokerName,
       row.worked.toLocaleString("pt-BR"),
-      row.scheduled.toLocaleString("pt-BR"),
+      row.leadsReceived.toLocaleString("pt-BR"),
       row.absent ? row.absent.toLocaleString("pt-BR") : "-",
       formatCents(row.monthlyCents),
       row.contracts.toLocaleString("pt-BR"),

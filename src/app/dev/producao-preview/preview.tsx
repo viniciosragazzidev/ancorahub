@@ -24,7 +24,7 @@ const data: Ready = {
   people: NAMES.map((name, index) => ({ id: `b${index}`, name, active: true })),
   linkableByCode: 1,
   dutyError: null,
-  duty: NAMES.map((name, index) => ({ brokerId: `b${index}`, brokerName: name, worked: index % 5 === 4 ? 0 : 2 + ((index * 3) % 9), scheduled: 3 + ((index * 3) % 9), absent: index % 4 === 0 ? 1 : 0 })).filter((_, index) => index !== 0 && index !== 2),
+  duty: NAMES.map((name, index) => ({ brokerId: `b${index}`, brokerName: name, worked: index % 5 === 4 ? 0 : 2 + ((index * 3) % 9), scheduled: 3 + ((index * 3) % 9), absent: index % 4 === 0 ? 1 : 0, leadsReceived: 3 + (index % 7) })).filter((_, index) => index !== 0 && index !== 2),
 };
 
 export function ProductionPreview() {

@@ -224,6 +224,8 @@ export type DutyProductionRow = {
   worked: number;
   scheduled: number;
   absent: number;
+  /** Leads recebidos no plantão (ofertas de plantão aceitas no mês). */
+  leadsReceived: number;
   monthlyCents: number;
   contracts: number;
   lives: number;
@@ -238,7 +240,7 @@ export type DutyProductionRow = {
  */
 export function mergeProductionWithDuty(
   entries: ReadonlyArray<{ brokerId: string | null; monthlyCents: number; contracts: number; lives: number }>,
-  duty: ReadonlyArray<{ brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number }>,
+  duty: ReadonlyArray<{ brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number; leadsReceived?: number }>,
 ): DutyProductionRow[] {
   const production = new Map<string, { monthlyCents: number; contracts: number; lives: number }>();
   for (const entry of entries) {
@@ -253,7 +255,7 @@ export function mergeProductionWithDuty(
     .filter((row) => row.worked > 0 || row.scheduled > 0)
     .map((row) => {
       const made = production.get(row.brokerId) ?? { monthlyCents: 0, contracts: 0, lives: 0 };
-      return { ...row, ...made, perShiftCents: row.worked ? Math.round(made.monthlyCents / row.worked) : null };
+      return { ...row, leadsReceived: row.leadsReceived ?? 0, ...made, perShiftCents: row.worked ? Math.round(made.monthlyCents / row.worked) : null };
     })
     .sort((a, b) => b.monthlyCents - a.monthlyCents || b.worked - a.worked || a.brokerName.localeCompare(b.brokerName, "pt-BR"));
 }
@@ -270,6 +272,7 @@ export function summarizeDutyProduction(rows: readonly DutyProductionRow[], tota
     sharePercent: totalMonthlyCents > 0 ? Math.round((monthlyCents / totalMonthlyCents) * 100) : null,
     perShiftCents: worked ? Math.round(monthlyCents / worked) : null,
     perBrokerCents: took.length ? Math.round(monthlyCents / took.length) : null,
+    leadsReceived: took.reduce((sum, row) => sum + row.leadsReceived, 0),
     withoutProduction: took.filter((row) => row.monthlyCents === 0).length,
     onlyScheduled: rows.length - took.length,
   };

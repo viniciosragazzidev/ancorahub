@@ -88,9 +88,9 @@ describe("produção x plantões", () => {
     { brokerId: null, monthlyCents: 10_000, contracts: 1, lives: 1 },
   ];
   const duty = [
-    { brokerId: "a", brokerName: "Ana", worked: 3, scheduled: 4, absent: 1 },
-    { brokerId: "b", brokerName: "Bia", worked: 0, scheduled: 2, absent: 2 },
-    { brokerId: "c", brokerName: "Caio", worked: 2, scheduled: 2, absent: 0 },
+    { brokerId: "a", brokerName: "Ana", worked: 3, scheduled: 4, absent: 1, leadsReceived: 7 },
+    { brokerId: "b", brokerName: "Bia", worked: 0, scheduled: 2, absent: 2, leadsReceived: 2 },
+    { brokerId: "c", brokerName: "Caio", worked: 2, scheduled: 2, absent: 0, leadsReceived: 4 },
     { brokerId: "d", brokerName: "Duda", worked: 0, scheduled: 0, absent: 0 },
   ];
 
@@ -105,7 +105,8 @@ describe("produção x plantões", () => {
 
   it("resume só quem fez plantão contra a produção total; quem só estava na escala conta à parte", () => {
     const rows = mergeProductionWithDuty(entries, duty);
-    expect(summarizeDutyProduction(rows, 1_080_000)).toEqual({ brokers: 2, worked: 5, monthlyCents: 150_000, sharePercent: 14, perShiftCents: 30_000, perBrokerCents: 75_000, withoutProduction: 1, onlyScheduled: 1 });
+    expect(summarizeDutyProduction(rows, 1_080_000)).toEqual({ brokers: 2, worked: 5, monthlyCents: 150_000, sharePercent: 14, perShiftCents: 30_000, perBrokerCents: 75_000, leadsReceived: 11, withoutProduction: 1, onlyScheduled: 1 });
+    expect(rows.find((row) => row.brokerId === "a")!.leadsReceived).toBe(7);
   });
 });
 
