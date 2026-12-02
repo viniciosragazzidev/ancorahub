@@ -76,19 +76,16 @@ describe("kanban Lite de /leads", () => {
     expect(screen.getByRole("menuitem", { name: "Abrir WhatsApp" })).toHaveAttribute("href", "https://wa.me/5521900000101");
   });
 
-  it("mostra totais da coluna e abre a cotação a partir do cartão", () => {
-    const onQuote = vi.fn();
+  it("mostra totais da coluna e não oferece cotação no cartão", () => {
     const lead = { ...maria, monthlyValue: "1234.56", livesCount: 2 };
     renderKanban({
       groupedLeads: { new: [lead], in_contact: [], quote_sent: [] },
       commercialValuesEnabled: true,
-      onQuote,
     });
 
     expect(screen.getByText((text) => text.includes("1.234,56") && text.includes("2 vidas"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ações de Maria Nova" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Fazer cotação" }));
-    expect(onQuote).toHaveBeenCalledWith(lead);
+    expect(screen.queryByRole("menuitem", { name: "Fazer cotação" })).not.toBeInTheDocument();
   });
 
   it("cartão abre o drawer e o ⋯ seleciona para o lote", () => {

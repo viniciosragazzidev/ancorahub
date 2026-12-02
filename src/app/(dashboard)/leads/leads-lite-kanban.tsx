@@ -34,7 +34,6 @@ export type LeadsLiteKanbanProps = {
   groupedLeads: Record<string, LeadWorkspaceItem[]>;
   onMoveColumn: (activeId: string, overId: string) => void;
   onOpen: (lead: LeadWorkspaceItem) => void;
-  onQuote?: (lead: LeadWorkspaceItem) => void;
   commercialValuesEnabled?: boolean;
   isSelected: (id: string) => boolean;
   onToggle: (id: string) => void;
@@ -71,7 +70,7 @@ const KANBAN_SKIN: LiteKanbanSkin = {
 const noActor = () => "none" as const;
 
 export function LeadsLiteKanban({
-  statuses, groupedLeads, onMoveColumn, onOpen, onQuote, commercialValuesEnabled = false, isSelected, onToggle, selectedIds, onClearSelection, bulk,
+  statuses, groupedLeads, onMoveColumn, onOpen, commercialValuesEnabled = false, isSelected, onToggle, selectedIds, onClearSelection, bulk,
   slaFirstContactMinutes = 15, slaStagnantDays = 3, stageActor = noActor, onStageCommitted, forecast = null, columnsMenu,
 }: LeadsLiteKanbanProps) {
   const columns = useMemo(
@@ -127,7 +126,6 @@ export function LeadsLiteKanban({
           const actor = stageActor(lead);
           const next = nextStageFor(lead.status, actor);
           const items: Leads1a1MenuItem[] = [{ id: "open", label: "Abrir", onSelect: () => onOpen(lead) }];
-          if (commercialValuesEnabled && onQuote) items.push({ id: "quote", label: "Fazer cotação", onSelect: () => onQuote(lead) });
           if (next) {
             const label = `Próxima etapa: ${liteStageLabel(next.status)}`;
             if (next.mode === "page") items.push({ id: "next", label, href: `/leads/${lead.id}` });
