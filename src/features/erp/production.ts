@@ -59,11 +59,13 @@ function postgresMessage(error: unknown): string {
 }
 
 /** Leitura complementar (supervisor do cadastro, plantões): se falhar, a tela segue sem ela e o erro real vai para o log. */
-async function optional<T>(label: string, fallback: T, work: () => Promise<T>): Promise<T> {
+async function optional<T>(label: string, fallback: T, work: () => Promise<T>, failures?: string[]): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    console.warn("[erp.production] leitura opcional falhou", { label, code: postgresCode(error), message: postgresMessage(error).slice(0, 240) });
+    const code = postgresCode(error);
+    console.warn("[erp.production] leitura opcional falhou", { label, code, message: postgresMessage(error).slice(0, 240) });
+    failures?.push(`${label}: ${code ?? (error instanceof Error ? error.name : "erro")} ${postgresMessage(error).slice(0, 160)}`.trim());
     return fallback;
   }
 }
@@ -185,6 +187,8 @@ export type ProductionData =
     people: Array<{ id: string; name: string; active: boolean }>;
     /** Plantões do mês por corretor: presenças confirmadas, escalas e faltas. */
     duty: ProductionDutyRow[];
+    /** Motivo quando os plantões não puderam ser lidos (a visão diz isso em vez de "ninguém pegou plantão"). */
+    dutyError: string | null;
   };
 
 export async function getProductionData(raw: { competence?: string } = {}): Promise<ProductionData> {
@@ -229,9 +233,10 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       canImport(),
     ]);
     const brokerIds = [...new Set(entries.map((row) => row.brokerId).filter((id): id is string => Boolean(id)))];
+    const failures: string[] = [];
     const [duty, supervisors] = await Promise.all([
-      optional("plantoes", [] as ProductionDutyRow[], () => dutyByBroker(auth, competence)),
-      optional("supervisor_do_cadastro", new Map<string, { id: string; name: string | null }>(), () => systemSupervisors(tenantId, brokerIds)),
+      optional("plantoes", [] as ProductionDutyRow[], () => dutyByBroker(auth, competence), failures),
+      optional("supervisor_do_cadastro", new Map<string, { id: string; name: string | null }>(), () => systemSupervisors(tenantId, brokerIds), failures),
     ]);
     const people = importer ? (await tenantPeople(tenantId)).map(({ id, name, active }) => ({ id, name, active })) : [];
     const last = imports[0];
@@ -244,6 +249,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
       canImport: importer,
       people,
       duty,
+      dutyError: failures.find((failure) => failure.startsWith("plantoes")) ?? null,
     };
   } catch (error) {
     if (isProductionSchemaMissing(error)) return { ready: false, message: MISSING_MESSAGE };

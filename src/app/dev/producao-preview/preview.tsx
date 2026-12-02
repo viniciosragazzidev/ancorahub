@@ -22,6 +22,7 @@ const data: Ready = {
   lastImport: { fileName: "producao-novembro.csv", createdAt: "2026-12-02T14:00:00.000Z", createdByName: "Vinicios", rowCount: 16 },
   canImport: true,
   people: NAMES.map((name, index) => ({ id: `b${index}`, name, active: true })),
+  dutyError: null,
   duty: NAMES.map((name, index) => ({ brokerId: `b${index}`, brokerName: name, worked: index % 5 === 4 ? 0 : 2 + ((index * 3) % 9), scheduled: 3 + ((index * 3) % 9), absent: index % 4 === 0 ? 1 : 0 })).filter((_, index) => index !== 0 && index !== 2),
 };
 

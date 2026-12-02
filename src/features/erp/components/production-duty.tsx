@@ -35,7 +35,7 @@ function sortRows(rows: DutyProductionRow[], sort: Sort) {
   return list;
 }
 
-export function ProductionDuty({ rows, totalMonthlyCents, competence, query }: { rows: DutyProductionRow[]; totalMonthlyCents: number; competence: string; query: string }) {
+export function ProductionDuty({ rows, totalMonthlyCents, competence, query, error = null }: { rows: DutyProductionRow[]; totalMonthlyCents: number; competence: string; query: string; error?: string | null }) {
   const [sort, setSort] = useState<Sort>("production");
   const [onlyZero, setOnlyZero] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -71,6 +71,13 @@ export function ProductionDuty({ rows, totalMonthlyCents, competence, query }: {
     },
     { id: "perShift", label: "Por plantão", numeric: true, render: (row) => row.perShiftCents === null ? <span className={page.muted}>Sem plantão feito</span> : formatCents(row.perShiftCents) },
   ];
+
+  if (error) {
+    return <section className={styles.hero} aria-label="Produção x plantões" role="alert">
+      <p className={styles.headline}>Não consegui ler os plantões de {month} agora.</p>
+      <ErpNote>A produção continua certa nas outras visões. Atualize a página para tentar de novo; se repetir, mande este código ao suporte: {error}</ErpNote>
+    </section>;
+  }
 
   if (!rows.length) {
     return <section className={styles.hero} aria-label="Produção x plantões">

@@ -81,7 +81,7 @@ export function ProductionWorkspace({ data }: { data: Ready }) {
         <button type="button" className={page.countTab} data-active={view === "plantoes" ? "true" : undefined} aria-pressed={view === "plantoes"} onClick={() => setView("plantoes")}>Produção x plantões <span className={styles.viewCount}>{dutyRows.length}</span></button>
       </div>
     </div>
-    {view === "supervisores" ? <ProductionSupervisors groups={supervisorGroups} competence={data.competence} query={query} /> : view === "plantoes" ? <ProductionDuty rows={dutyRows} totalMonthlyCents={totalMonthly} competence={data.competence} query={query} /> : <>
+    {view === "supervisores" ? <ProductionSupervisors groups={supervisorGroups} competence={data.competence} query={query} /> : view === "plantoes" ? <ProductionDuty rows={dutyRows} totalMonthlyCents={totalMonthly} competence={data.competence} query={query} error={data.dutyError} /> : <>
     {unlinked ? <LiteFilterChips label="Vínculo" active={[onlyUnlinked ? "sem" : "todos"]} onToggle={(id) => { setOnlyUnlinked(id === "sem"); reset(); }} chips={[{ id: "todos", label: "Todos", count: data.entries.length }, { id: "sem", label: "Sem vínculo", count: unlinked }]} /> : null}
     <ErpList
       title="Produção por corretor"
