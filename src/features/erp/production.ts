@@ -42,7 +42,30 @@ function postgresCode(error: unknown): string | null {
 /** Tabela ainda não criada: a migração 0251 não rodou. */
 export function isProductionSchemaMissing(error: unknown) {
   const code = postgresCode(error);
-  return code === "42P01" || code === "42703";
+  if (code !== "42P01" && code !== "42703") return false;
+  // Só as tabelas desta tela: outra tabela ou coluna faltando é outro problema e não deve virar "rode a migração".
+  return /broker_production_|broker_external_codes/.test(postgresMessage(error));
+}
+
+function postgresMessage(error: unknown): string {
+  let current: unknown = error;
+  const parts: string[] = [];
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth += 1) {
+    const message = (current as { message?: unknown }).message;
+    if (typeof message === "string") parts.push(message);
+    current = (current as { cause?: unknown }).cause;
+  }
+  return parts.join(" ");
+}
+
+/** Leitura complementar (supervisor do cadastro, plantões): se falhar, a tela segue sem ela e o erro real vai para o log. */
+async function optional<T>(label: string, fallback: T, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    console.warn("[erp.production] leitura opcional falhou", { label, code: postgresCode(error), message: postgresMessage(error).slice(0, 240) });
+    return fallback;
+  }
 }
 
 const MISSING_MESSAGE = "A importação de produção ainda não está instalada. Rode a migração 0251 (npm run db:migrate) e tente de novo.";
@@ -137,6 +160,19 @@ async function dutyByBroker(auth: Awaited<ReturnType<typeof requireErpAccess>>, 
   return [...rows.values()];
 }
 
+/** Supervisor do cadastro de cada corretor (tenant_memberships.supervisor_id). */
+async function systemSupervisors(tenantId: string, brokerIds: string[]) {
+  const result = new Map<string, { id: string; name: string | null }>();
+  if (!brokerIds.length) return result;
+  const rows = await getDatabase()
+    .select({ brokerId: schema.tenantMemberships.userId, supervisorId: schema.tenantMemberships.supervisorId, supervisorName: supervisorUser.name })
+    .from(schema.tenantMemberships)
+    .leftJoin(supervisorUser, eq(supervisorUser.id, schema.tenantMemberships.supervisorId))
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), inArray(schema.tenantMemberships.userId, brokerIds)));
+  for (const row of rows) if (row.supervisorId) result.set(row.brokerId, { id: row.supervisorId, name: row.supervisorName ?? null });
+  return result;
+}
+
 export type ProductionData =
   | { ready: false; message: string }
   | {
@@ -169,8 +205,6 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
         fileName: schema.brokerProductionEntries.externalName,
         supervisorCode: schema.brokerProductionEntries.supervisorCode,
         supervisorName: schema.brokerProductionEntries.supervisorName,
-        systemSupervisorId: schema.tenantMemberships.supervisorId,
-        systemSupervisorName: supervisorUser.name,
         brokerId: schema.brokerProductionEntries.brokerId,
         brokerName: schema.user.name,
         monthlyCents: schema.brokerProductionEntries.monthlyCents,
@@ -181,7 +215,6 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
         .from(schema.brokerProductionEntries)
         .leftJoin(schema.user, eq(schema.user.id, schema.brokerProductionEntries.brokerId))
         .leftJoin(schema.tenantMemberships, and(eq(schema.tenantMemberships.userId, schema.brokerProductionEntries.brokerId), eq(schema.tenantMemberships.tenantId, tenantId)))
-        .leftJoin(supervisorUser, eq(supervisorUser.id, schema.tenantMemberships.supervisorId))
         .where(and(
           eq(schema.brokerProductionEntries.tenantId, tenantId),
           eq(schema.brokerProductionEntries.competence, competence),
@@ -195,14 +228,18 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
         .orderBy(desc(schema.brokerProductionImports.createdAt)).limit(1),
       canImport(),
     ]);
-    const duty = await dutyByBroker(auth, competence);
+    const brokerIds = [...new Set(entries.map((row) => row.brokerId).filter((id): id is string => Boolean(id)))];
+    const [duty, supervisors] = await Promise.all([
+      optional("plantoes", [] as ProductionDutyRow[], () => dutyByBroker(auth, competence)),
+      optional("supervisor_do_cadastro", new Map<string, { id: string; name: string | null }>(), () => systemSupervisors(tenantId, brokerIds)),
+    ]);
     const people = importer ? (await tenantPeople(tenantId)).map(({ id, name, active }) => ({ id, name, active })) : [];
     const last = imports[0];
     return {
       ready: true,
       competence,
       competences,
-      entries: entries.map((row) => ({ ...row, brokerName: row.brokerName ?? null, systemSupervisorId: row.systemSupervisorId ?? null, systemSupervisorName: row.systemSupervisorName?.trim() || null, monthlyCents: Number(row.monthlyCents), taxesCents: Number(row.taxesCents) })),
+      entries: entries.map((row) => ({ ...row, brokerName: row.brokerName ?? null, systemSupervisorId: row.brokerId ? supervisors.get(row.brokerId)?.id ?? null : null, systemSupervisorName: row.brokerId ? supervisors.get(row.brokerId)?.name?.trim() || null : null, monthlyCents: Number(row.monthlyCents), taxesCents: Number(row.taxesCents) })),
       lastImport: last ? { fileName: last.fileName, createdAt: last.createdAt.toISOString(), createdByName: last.createdByName ?? null, rowCount: last.rowCount } : null,
       canImport: importer,
       people,
@@ -210,6 +247,7 @@ export async function getProductionData(raw: { competence?: string } = {}): Prom
     };
   } catch (error) {
     if (isProductionSchemaMissing(error)) return { ready: false, message: MISSING_MESSAGE };
+    console.error("[erp.production] leitura da tela falhou", { code: postgresCode(error), message: postgresMessage(error).slice(0, 240) });
     throw error;
   }
 }
