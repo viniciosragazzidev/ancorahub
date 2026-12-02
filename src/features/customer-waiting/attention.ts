@@ -117,7 +117,13 @@ export async function loadAttention(
       )
       select c.id as lead_id, c.assigned_at, c.first_assigned_at, c.corretor_id, c.nome, c.telefone, c.status, c.broker_name,
         c.previous_owner_id, pu.name as previous_name,
-        m.direction, m.sender_role, left(m.body, 400) as body, m.media_kind, m.sent_at
+        m.direction, m.sender_role, left(m.body, 400) as body, m.media_kind, m.sent_at,
+        -- Número de qualificação (02/12/2026): número da empresa (WAHA da empresa ou canal oficial compartilhado),
+        -- nunca o WhatsApp do corretor. Só aí a mensagem conta como "Voltou a chamar".
+        (m.whatsapp_connection_id is null and (
+          m.waha_number_id is not null
+          or exists (select 1 from communication_channels cc where cc.id = m.communication_channel_id and cc.channel_type = 'shared' and cc.owner_user_id is null)
+        )) as via_company
       from candidates c
       left join "user" pu on pu.id = c.previous_owner_id
       inner join whatsapp_messages m on m.lead_id = c.id and m.tenant_id = ${tenantId}
@@ -184,7 +190,7 @@ export async function loadAttention(
       previousId: str(row.previous_owner_id), previousName: str(row.previous_name),
       name: String(row.nome ?? ""), phone: String(row.telefone ?? ""), status: String(row.status ?? ""), messages: [],
     };
-    entry.messages.push({ direction: String(row.direction) === "inbound" ? "incoming" : String(row.direction), senderRole: str(row.sender_role), body: str(row.body), mediaKind: str(row.media_kind), sentAt: row.sent_at as string });
+    entry.messages.push({ direction: String(row.direction) === "inbound" ? "incoming" : String(row.direction), senderRole: str(row.sender_role), body: str(row.body), mediaKind: str(row.media_kind), sentAt: row.sent_at as string, viaCompanyNumber: row.via_company === true || row.via_company === "t" });
     byLead.set(leadId, entry);
   }
 

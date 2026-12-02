@@ -185,7 +185,7 @@ export function AttentionView({ data, period, queues, queueId, viewer, preview =
   );
 
   const stripStats = [
-    { id: "returned" as const, tone: "blue", icon: <ReplyIcon />, label: "Voltaram a chamar", short: "Voltaram a chamar", value: data.returned.total, note: `Escreveram de novo depois de distribuídos. ${nf.format(data.returned.stillWaiting)} ainda sem resposta`, shortNote: `${nf.format(data.returned.stillWaiting)} sem resposta` },
+    { id: "returned" as const, tone: "blue", icon: <ReplyIcon />, label: "Voltaram a chamar", short: "Voltaram a chamar", value: data.returned.total, note: `Escreveram de novo no número da empresa. ${nf.format(data.returned.stillWaiting)} ainda sem resposta`, shortNote: `${nf.format(data.returned.stillWaiting)} sem resposta` },
     { id: "not_attended" as const, tone: "violet", icon: <ChatXIcon />, label: "Disseram que não foram atendidos", short: "Não foram atendidos", value: data.notAttended, note: "Na pergunta automática do pós-venda", shortNote: "No pós-venda" },
     { id: "redistributed" as const, tone: "teal", icon: <ShuffleIcon />, label: "Redistribuídos por falta de resposta", short: "Redistribuídos", value: data.redistributed, note: `O vigia tirou do corretor depois de ${formatBusinessMinutes(settings.redistributeMinutes)}`, shortNote: "Pelo vigia" },
   ];

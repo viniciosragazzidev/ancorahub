@@ -184,7 +184,10 @@ export function analyzeLeadPeriod(input: {
     if (text) earlierTexts.add(text);
     if (!worthy) continue;
     if (cycleStart === null) cycleStart = at;
-    if (!returnedAt && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
+    // 02/12/2026: "Voltou a chamar" é o cliente procurando a empresa de novo no número de qualificação; responder o
+    // corretor no WhatsApp dele depois de um tempo não conta.
+    const viaCompany = message.viaCompanyNumber !== false;
+    if (!returnedAt && viaCompany && at >= since && Number.isFinite(firstAssigned) && at - firstAssigned >= returnedMs) returnedAt = new Date(at).toISOString();
   }
   if (cycleStart !== null) closeCycle(until, false);
 

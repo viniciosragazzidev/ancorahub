@@ -41,6 +41,17 @@ describe("Voltou a chamar conta da 1ª distribuição", () => {
     expect(result.returnedAt).toBe(new Date(at("08:00")).toISOString());
   });
 
+  it("só conta quando o cliente volta pelo número de qualificação, não quando responde o corretor no WhatsApp dele", () => {
+    const base = { assignedAt: at("10:00", "2026-11-25"), firstAssignedAt: at("10:00", "2026-11-25"), ...period, thresholdMinutes: 120 };
+    const toBroker = analyzeLeadPeriod({ ...base, messages: [{ ...incoming(at("08:00"), "Oi, consegue me mandar a cotação de novo?"), viaCompanyNumber: false }] });
+    expect(toBroker.returnedAt).toBeNull();
+    const toCompany = analyzeLeadPeriod({ ...base, messages: [
+      { ...incoming(at("08:00"), "Oi, consegue me mandar a cotação de novo?"), viaCompanyNumber: false },
+      { ...incoming(at("09:30"), "Olá, quero falar sobre plano de saúde"), viaCompanyNumber: true },
+    ] });
+    expect(toCompany.returnedAt).toBe(new Date(at("09:30")).toISOString());
+  });
+
   it("sem a 1ª distribuição vale a atribuição de agora, como antes", () => {
     const result = analyzeLeadPeriod({ messages: [incoming(at("08:00"), "Oi, ainda quero a cotação")], assignedAt: at("07:00"), ...period, thresholdMinutes: 120 });
     expect(result.returnedAt).toBeNull();

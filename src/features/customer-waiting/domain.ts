@@ -45,6 +45,11 @@ export type CustomerWaitingMessage = {
   body: string | null;
   mediaKind: string | null;
   sentAt: Date | string;
+  /**
+   * Chegou no número da empresa (o de qualificação), não no WhatsApp do corretor (02/12/2026). Só a área Sem resposta
+   * preenche; "Voltou a chamar" conta apenas com `true`. Sem o campo, a regra de antes vale (qualquer canal).
+   */
+  viaCompanyNumber?: boolean;
 };
 
 export type CustomerWaitingAssessment = {
