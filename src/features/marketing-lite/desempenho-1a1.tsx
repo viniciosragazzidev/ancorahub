@@ -10,7 +10,7 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { triggerManualMetaSync } from "@/features/meta-ads/actions";
@@ -26,7 +26,8 @@ type View = "c" | "f";
 type SortKey = "leads" | "spend" | "cpl" | "sales" | "conversion" | "revenue";
 
 const CC = "minmax(200px,2fr) 96px 60px 84px 84px 92px 56px 76px 92px 92px";
-const FC = "minmax(200px,2fr) 80px 96px 60px 84px 96px 92px 56px 76px 68px 92px";
+// Onze colunas: nome mais estreito e espaço de 8px para caber no cartão de 1072px sem rolar.
+const FC = "minmax(140px,2fr) 80px 96px 60px 84px 96px 92px 56px 76px 68px 92px";
 const STALE_MS = 6 * 3_600_000;
 const MOBILE_ROWS = 4;
 
@@ -37,6 +38,16 @@ const money = (value: number) => brl0.format(Math.round(value)).replace(/ /g, "
 const money2 = (value: number) => brl2.format(value).replace(/ /g, " ");
 const pct = (ratio: number, digits = 1) => `${(ratio * 100).toFixed(digits).replace(".", ",")}%`;
 const minutes = (value: number | null) => (value === null ? null : value >= 120 ? `${Math.round(value / 60)} h` : `${value} min`);
+
+/** Celular (prancheta Desempenho: celular): textos mais curtos, como no artifact. */
+const MOBILE_QUERY = "(max-width: 767px)";
+function useIsMobile() {
+  return useSyncExternalStore(
+    (onChange) => { const media = window.matchMedia(MOBILE_QUERY); media.addEventListener("change", onChange); return () => media.removeEventListener("change", onChange); },
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+}
 
 function Icon({ d }: { d: ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -144,6 +155,7 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
   const [openCampaign, setOpenCampaign] = useState<PerfCampaign | null>(null);
   const [openQueue, setOpenQueue] = useState<PerfQueue | null>(null);
   const [syncState, setSyncState] = useState<"idle" | "sending" | "failed">("idle");
+  const mobile = useIsMobile();
 
   const go = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params?.toString() ?? "");
@@ -162,13 +174,13 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
   const periodName = period.key === "hoje" ? "Hoje" : period.key === "7d" ? "Últimos 7 dias" : period.key === "30d" ? "Últimos 30 dias" : period.key === "mes" ? "Este mês" : "Datas escolhidas";
   const range = period.from === period.to ? shortDay(period.from) : `${shortDay(period.from)} a ${shortDay(period.to)}`;
   const queueCount = data.queues.length;
-  const summary = `${periodName} · ${range} · ${count.format(data.campaigns.length)} ${data.campaigns.length === 1 ? "campanha" : "campanhas"} · ${count.format(queueCount)} ${queueCount === 1 ? "fila" : "filas"}`;
+  const summary = `${periodName}${mobile ? "" : ` · ${range}`} · ${count.format(data.campaigns.length)} ${data.campaigns.length === 1 ? "campanha" : "campanhas"} · ${count.format(queueCount)} ${queueCount === 1 ? "fila" : "filas"}`;
   const stale = data.spendUpdatedAt ? now - new Date(data.spendUpdatedAt).getTime() > STALE_MS : false;
 
   const leadsDiff = previous.leads > 0 ? (totals.leads - previous.leads) / previous.leads : null;
   const leadsDetail = leadsDiff === null
     ? `nenhum lead em ${before}`
-    : Math.round(leadsDiff * 100) === 0 ? `igual a ${before}` : `${Math.abs(Math.round(leadsDiff * 100))}% a ${leadsDiff > 0 ? "mais" : "menos"} que ${before}`;
+    : Math.round(leadsDiff * 100) === 0 ? (mobile ? "igual" : `igual a ${before}`) : `${Math.abs(Math.round(leadsDiff * 100))}% a ${leadsDiff > 0 ? "mais" : "menos"}${mobile ? "" : ` que ${before}`}`;
   const avgDay = funnel.leads / Math.max(1, n);
   const peak = data.daily.reduce((best, value, index) => (value > best.value ? { value, index } : best), { value: 0, index: 0 });
 
@@ -249,16 +261,16 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
         {data.connected ? (
           <p className={s.sync} aria-live="polite">
             <span className={cn(s.dot, data.spendUpdatedAt && !stale ? s.good : s.warn)} />
-            {data.spendUpdatedAt
-              ? `Investimento da Meta atualizado ${ago(data.spendUpdatedAt, now)} · leads e vendas em tempo real`
-              : "O investimento da Meta ainda não chegou · leads e vendas em tempo real"}
+            <span>{data.spendUpdatedAt
+              ? (mobile ? `Investimento atualizado ${ago(data.spendUpdatedAt, now)}` : `Investimento da Meta atualizado ${ago(data.spendUpdatedAt, now)} · leads e vendas em tempo real`)
+              : (mobile ? "Investimento ainda não chegou" : "O investimento da Meta ainda não chegou · leads e vendas em tempo real")}</span>
           </p>
         ) : null}
       </div>
       <div className={s.acts}>
         {periodSeg}
-        <Select label="Conta de anúncios" allLabel="Todas as contas" value={accountId} options={data.accounts} onChange={(value) => go({ conta: value || null })} />
-        <Select label="Fila" allLabel="Todas as filas" value={queueId} options={data.queueOptions} onChange={(value) => go({ fila: value || null })} />
+        <Select label="Conta de anúncios" allLabel={mobile ? "Contas" : "Todas as contas"} value={accountId} options={data.accounts} onChange={(value) => go({ conta: value || null })} />
+        <Select label="Fila" allLabel={mobile ? "Filas" : "Todas as filas"} value={queueId} options={data.queueOptions} onChange={(value) => go({ fila: value || null })} />
       </div>
     </div>
   );
@@ -306,7 +318,7 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
     </button>
   );
   const queueRow = (row: PerfQueue) => (
-    <button key={row.id ?? "none"} type="button" className={cn(s.row, s.rowBtn)} style={{ gridTemplateColumns: FC }} onClick={() => setOpenQueue(row)} aria-haspopup="dialog">
+    <button key={row.id ?? "none"} type="button" className={cn(s.row, s.rowBtn)} style={{ gridTemplateColumns: FC, columnGap: 8 }} onClick={() => setOpenQueue(row)} aria-haspopup="dialog">
       <span style={{ minWidth: 0 }}>{nameSub(row.name, row.campaigns.map((c) => c.name).join(", ") || null)}</span>
       <span className={s.r}>{row.brokerCount ? count.format(row.brokerCount) : <span className={s.mute}>0</span>}</span>
       <span className={s.r}>{cash(row.spend)}</span>
@@ -339,22 +351,22 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
           <section className={cn(s.card, s.strip)} aria-label="Resumo do período">
             <div className={s.stat}><p className={s.sl}>Investimento</p><p className={cn(s.sv, totals.spend === null && s.svMuted)}>{totals.spend === null ? "Sem dado" : money(totals.spend)}</p><p className={s.sd}>{totals.spend === null ? "a Meta ainda não mandou" : `${money(totals.spend / Math.max(1, n))} por dia`}</p></div>
             <div className={s.stat}><p className={s.sl}>Leads</p><p className={s.sv}>{count.format(totals.leads)}</p><p className={s.sd}>{leadsDetail}</p></div>
-            <div className={s.stat}><p className={s.sl}>Custo por lead</p><p className={cn(s.sv, totals.cpl === null && s.svMuted)}>{totals.cpl === null ? "Sem dado" : money2(totals.cpl)}</p><p className={s.sd}>{previous.cpl === null ? "sem comparação" : `${money2(previous.cpl)} n${beforeShort === "ontem" ? "o dia anterior" : beforeShort}`}</p></div>
+            <div className={s.stat}><p className={s.sl}>Custo por lead</p><p className={cn(s.sv, totals.cpl === null && s.svMuted)}>{totals.cpl === null ? "Sem dado" : money2(totals.cpl)}</p><p className={s.sd}>{previous.cpl === null ? "sem comparação" : mobile ? `era ${money2(previous.cpl)}` : `${money2(previous.cpl)} n${beforeShort === "ontem" ? "o dia anterior" : beforeShort}`}</p></div>
             <div className={s.stat}><p className={s.sl}>Qualificados</p><p className={s.sv}>{count.format(totals.qualified)}</p><p className={s.sd}>{pct(totals.qualifiedPct)} dos leads</p></div>
             <div className={s.stat}><p className={s.sl}>Vendas</p><p className={s.sv}>{count.format(totals.sales)}</p><p className={s.sd}>{pct(totals.conversion)} dos leads</p></div>
-            <div className={s.stat}><p className={s.sl}>Custo por venda</p><p className={cn(s.sv, totals.costPerSale === null && s.svMuted)}>{totals.costPerSale === null ? "Sem dado" : money(totals.costPerSale)}</p><p className={s.sd}>{money(totals.revenue)} de receita mensal</p></div>
+            <div className={s.stat}><p className={s.sl}>Custo por venda</p><p className={cn(s.sv, totals.costPerSale === null && s.svMuted)}>{totals.costPerSale === null ? "Sem dado" : money(totals.costPerSale)}</p><p className={s.sd}>{money(totals.revenue)} de receita{mobile ? "" : " mensal"}</p></div>
           </section>
 
           <div className={s.two}>
             <section className={cn(s.card, s.cardIn)} aria-label="Leads por dia">
-              <div><h2 className={s.ct}>Leads por dia</h2><p className={s.cs}>Média de {count.format(Math.round(avgDay))} por dia{peak.value > 0 && n > 1 ? ` · pico de ${count.format(peak.value)} em ${shortDay(data.days[peak.index]!)}` : ""}</p></div>
+              <div><h2 className={s.ct}>Leads por dia</h2><p className={s.cs}>Média de {count.format(Math.round(avgDay))}{mobile ? "" : " por dia"}{peak.value > 0 && n > 1 ? ` · pico de ${count.format(peak.value)} em ${shortDay(data.days[peak.index]!)}` : ""}</p></div>
               <Bars className={s.chart} values={data.daily} height={120} label={`Leads por dia, entre ${Math.min(...data.daily)} e ${Math.max(...data.daily)} por dia`} />
-              <div className={s.axis}>{axisLabels(data.days, 5).map((label, i) => <span key={`${label}-${i}`}>{label}</span>)}</div>
+              <div className={s.axis}>{axisLabels(data.days, mobile ? 3 : 5).map((label, i) => <span key={`${label}-${i}`}>{label}</span>)}</div>
             </section>
             <section className={cn(s.card, s.cardIn)} aria-label="Do lead à venda">
-              <div><h2 className={s.ct}>Do lead à venda</h2><p className={s.cs}>Leads de campanha que entraram no período</p></div>
+              <div><h2 className={s.ct}>Do lead à venda</h2>{mobile ? null : <p className={s.cs}>Leads de campanha que entraram no período</p>}</div>
               <ol className={s.fun}>
-                {([["Leads", funnel.leads], ["Em atendimento", funnel.inService], ["Qualificados", funnel.qualified], ["Proposta enviada", funnel.proposal], ["Venda", funnel.sales]] as const).map(([label, value]) => {
+                {([["Leads", funnel.leads], [mobile ? "Atendimento" : "Em atendimento", funnel.inService], ["Qualificados", funnel.qualified], [mobile ? "Proposta" : "Proposta enviada", funnel.proposal], ["Venda", funnel.sales]] as const).map(([label, value]) => {
                   const ratio = funnel.leads ? value / funnel.leads : 0;
                   return (
                     <li key={label} className={s.fr}>
@@ -366,7 +378,7 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
                   );
                 })}
               </ol>
-              <p className={s.cs}>{count.format(funnel.lost)} {funnel.lost === 1 ? "perdido" : "perdidos"} no período{data.topLossLabel ? ` · o motivo mais comum é ${data.topLossLabel.toLocaleLowerCase("pt-BR")}` : ""}</p>
+              {mobile ? null : <p className={s.cs}>{count.format(funnel.lost)} {funnel.lost === 1 ? "perdido" : "perdidos"} no período{data.topLossLabel ? ` · o motivo mais comum é ${data.topLossLabel.toLocaleLowerCase("pt-BR")}` : ""}</p>}
             </section>
           </div>
 
@@ -399,11 +411,11 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
                 </>
               ) : (
                 <>
-                  <div className={cn(s.row, s.th)} style={{ gridTemplateColumns: FC }}>
+                  <div className={cn(s.row, s.th)} style={{ gridTemplateColumns: FC, columnGap: 8 }}>
                     <span>Fila</span>{head("Corretores", null)}{head("Investimento", "spend")}{head("Leads", "leads")}{head("1ª resposta", null)}{head("Sem resposta", null)}{head("Qualificados", null)}{head("Vendas", "sales")}{head("Conversão", "conversion")}{head("Perdidos", null)}{head("Receita", "revenue")}
                   </div>
                   {queues.map(queueRow)}
-                  <div className={cn(s.row, s.tot)} style={{ gridTemplateColumns: FC }}>
+                  <div className={cn(s.row, s.tot)} style={{ gridTemplateColumns: FC, columnGap: 8 }}>
                     <span>{nameSub("Total", `${count.format(queueCount)} ${queueCount === 1 ? "fila" : "filas"}`)}</span>
                     <span className={s.r}>{count.format(brokerTotal)}</span><span className={s.r}>{cash(totals.spend)}</span><span className={s.r}>{count.format(totals.leads)}</span>
                     <span className={s.r}>{reply(totals.firstResponseMin)}</span><span className={s.r}>{count.format(waitingTotal)} agora</span><span className={s.r}>{pct(totals.qualifiedPct, 0)}</span>
