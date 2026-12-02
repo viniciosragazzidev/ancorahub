@@ -13,7 +13,7 @@ import Link from "next/link";
 import {
   Activity, Archive, ArrowLeftRight, BadgeDollarSign, BellRing, Bot, CalendarClock, CheckCheck, ClipboardCheck, FileText, Files,
   Gift, HandCoins, Handshake, HeartHandshake, HeartPulse, Hourglass, Inbox, KeyRound, LayoutGrid, LifeBuoy, LineChart, Link2, ListChecks,
-  ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
+  ChartColumn, ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
   Receipt, ReceiptText, Repeat, Route, Settings, ShieldCheck, Sparkles, Target, ToggleRight, Trophy, Tv, Upload, UserCheck,
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
 } from "lucide-react";
@@ -50,7 +50,7 @@ const TAB_ICONS: Record<string, IconType> = {
   "equipe:pessoas": Users, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:whatsapp": MessageSquare, "equipe:cargos": KeyRound, "equipe:recuperacoes": LifeBuoy,
   "atendimento-ia:inicio": Sparkles, "atendimento-ia:alertas": BellRing,
   "atendimento-ia:execucoes": Activity, "atendimento-ia:perguntas-direcao": MessageCircleQuestion,
-  "marketing:campanhas": Megaphone, "marketing:links": Link2,
+  "marketing:campanhas": Megaphone, "marketing:desempenho": ChartColumn, "marketing:links": Link2,
   "configuracoes:ajustes": Settings, "configuracoes:whatsapp": MessageSquare, "configuracoes:integracoes": Plug,
 };
 

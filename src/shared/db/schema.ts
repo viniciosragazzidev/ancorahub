@@ -2140,6 +2140,29 @@ export const metaAds = pgTable(
   ],
 );
 
+/** Gasto diário de cada anúncio (Marketing › Desempenho, 02/12/2026), lido do /insights da Meta na sincronização. */
+export const metaAdSpendDaily = pgTable(
+  "meta_ad_spend_daily",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    adAccountId: text("ad_account_id").notNull(),
+    campaignId: text("campaign_id").notNull(),
+    adSetId: text("ad_set_id"),
+    adId: text("ad_id").notNull(),
+    date: date("date").notNull(),
+    spend: numeric("spend", { precision: 14, scale: 2 }).notNull().default("0"),
+    impressions: integer("impressions").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("meta_ad_spend_daily_tenant_ad_date_unique").on(table.tenantId, table.adId, table.date),
+    index("meta_ad_spend_daily_tenant_date_idx").on(table.tenantId, table.date, table.campaignId),
+  ],
+);
+
 /**
  * O que o cliente viu no anúncio (10/11/2026): título, texto e imagem do criativo.
  * Cache por empresa e anúncio, preenchido pelo referral do WhatsApp e pela Graph.

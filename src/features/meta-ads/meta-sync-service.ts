@@ -8,6 +8,7 @@ import { subscribePageToLeadgen } from "@/features/communication-channels/meta-c
 
 import { isMetaAdsReadPermissionError, isMetaPermissionError, isMetaRateLimitError, MetaGraphClient, type MetaGraphApiError } from "./meta-graph-client";
 import { decryptMetaToken } from "./meta-oauth";
+import { syncAccountAdSpend } from "./meta-spend-sync";
 import { isMetaAdAccountId, isMetaPageId } from "./meta-id-validation";
 import type { MetaSyncWarning } from "./types";
 
@@ -311,6 +312,18 @@ export async function runMetaTenantSync(
               message: `Não foi possível sincronizar os anúncios da conta ${account.name || account.adAccountId}. ${adError instanceof Error ? adError.message : "Erro na API da Meta."}`,
             });
           }
+        }
+
+        // Gasto por anúncio e por dia (Marketing › Desempenho, 02/12/2026). Falha aqui não derruba o resto da conta.
+        try {
+          totalSynced += await syncAccountAdSpend(client, tenantId, account.adAccountId, now);
+        } catch (spendError) {
+          if (isMetaRateLimitError(spendError)) throw spendError;
+          console.error(`[meta-sync] Warning fetching ad spend for account ${account.adAccountId}:`, spendError);
+          warnings.push({
+            code: "asset_access_limited",
+            message: `Não foi possível ler o investimento da conta ${account.name || account.adAccountId}. ${spendError instanceof Error ? spendError.message : "Erro na API da Meta."}`,
+          });
         }
 
         try {

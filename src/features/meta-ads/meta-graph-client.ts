@@ -346,6 +346,33 @@ export class MetaGraphClient {
     }
   }
 
+  /**
+   * Gasto por anúncio e por dia (Marketing › Desempenho, 02/12/2026). `since`/`until` em AAAA-MM-DD, no fuso da conta.
+   * Pede só números públicos de veiculação (gasto, impressões, cliques); nada de dado de pessoa.
+   */
+  async fetchAdSpendDaily(adAccountId: string, since: string, until: string): Promise<Array<{
+    campaign_id?: string;
+    adset_id?: string;
+    ad_id?: string;
+    spend?: string;
+    impressions?: string;
+    clicks?: string;
+    date_start?: string;
+  }>> {
+    this.assertMetaObjectId(adAccountId, "conta de anuncios", isMetaAdAccountId);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+      throw new MetaGraphApiError("Intervalo de datas inválido para o gasto da Meta.", 400, 100);
+    }
+    const formattedAccountId = normalizeMetaAdAccountId(adAccountId);
+    return this.fetchAllPages(`/${formattedAccountId}/insights`, {
+      level: "ad",
+      fields: "campaign_id,adset_id,ad_id,spend,impressions,clicks,date_start",
+      time_increment: "1",
+      time_range: JSON.stringify({ since, until }),
+      limit: "500",
+    }, 50_000);
+  }
+
   /** Busca conjuntos de anúncios (AdSets) paginados de uma campanha */
   async fetchAdSets(campaignId: string): Promise<Array<{
     id: string;
