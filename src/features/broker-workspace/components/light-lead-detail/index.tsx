@@ -13,6 +13,7 @@ import { LeadQuotesSection } from "@/features/leads/components/lead-quotes-secti
 
 import { LeadActionBar } from "./action-bar";
 import { AdOriginCard } from "./ad-origin-card";
+import { LeadOriginSection } from "./lead-origin-section";
 import { DeclineSheet } from "./decline-sheet";
 import { DetailsZone } from "./details-panel";
 import { stageLabel } from "./format";
@@ -102,13 +103,14 @@ export function LightLeadDetail({
   if (variant === "details") {
     return (
       <div className="arc-venancor flex w-full flex-col gap-4 text-foreground">
-        {/* As mesmas informações do corretor (16/11/2026), só para leitura: de onde veio, cliente com resumo, pessoas. */}
-        <AdOriginCard ad={lead.adContext} />
+        {/* As mesmas informações do corretor (16/11/2026), só para leitura: cliente com resumo, pessoas e, no fim, de onde veio. */}
         <ClientInfoCard lead={lead} c={c} mode="management" withSummary />
         <PeopleReadOnly lead={lead} />
         <SaleSection c={c} mode="management" />
         {commercialValuesEnabled && isManagement ? <LeadQuotesSection key={lead.id} leadId={lead.id} leadName={lead.nome} leadPhone={lead.telefone} beneficiaryCount={lead.livesCount} plans={quotePlans} monthlyValue={lead.monthlyValue} livesCount={lead.livesCount} commercialValueSource={lead.commercialValueSource} canDeleteQuotes={isManagement} /> : null}
         <DetailsZone lead={lead} c={c} showAiInsight={false} />
+        {/* De onde veio no fim (02/12/2026): fila, campanha e o anúncio com a foto. */}
+        {isManagement ? <LeadOriginSection leadId={lead.id} /> : <AdOriginCard ad={lead.adContext} />}
       </div>
     );
   }
@@ -191,6 +193,7 @@ export function LightLeadDetail({
           <SaleSection c={c} mode="management" />
           {commercialValuesEnabled ? <LeadQuotesSection key={lead.id} leadId={lead.id} leadName={lead.nome} leadPhone={lead.telefone} beneficiaryCount={lead.livesCount} plans={quotePlans} monthlyValue={lead.monthlyValue} livesCount={lead.livesCount} commercialValueSource={lead.commercialValueSource} canDeleteQuotes={isManagement} /> : null}
           <DetailsZone lead={lead} c={c} showAiInsight={false} />
+          <LeadOriginSection leadId={lead.id} />
         </div>
       </div>
     );

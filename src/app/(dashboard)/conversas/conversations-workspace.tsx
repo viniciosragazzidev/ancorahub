@@ -67,6 +67,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OwnershipContext } from "@/components/ownership-context";
+import { LeadOriginSection } from "@/features/broker-workspace/components/light-lead-detail/lead-origin-section";
 import { BrokerProfileLink } from "@/components/broker-profile-link";
 import {
   ArrowLeft,
@@ -3420,6 +3421,7 @@ function WwProfile({ client, viewerRole, tagsSlot }: { client: ConversationItem;
       <div className={cn(ww.card, ww.cardBody, ww.notes)}>
         <LeadNotesSection key={client.id} leadId={client.id} initialNote={client.privateNotes} />
       </div>
+      {viewerRole && viewerRole !== "broker" ? <LeadOriginSection leadId={client.id} hide={["queue"]} /> : null}
       <p className={ww.profileFoot}>Documentos, links e resumo do atendimento ficam no lead completo.</p>
     </div>
   );

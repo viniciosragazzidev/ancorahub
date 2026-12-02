@@ -16,6 +16,7 @@ import { distributionRemovalTag } from "@/features/lead-distribution/distributio
 import { computeLeadHealth, type LeadHealth } from "@/features/leads/components/lead-health-badge";
 import type { LeadWorkspaceItem } from "@/features/leads/components/lead-workspace-types";
 import { formatDate } from "@/features/quotes/utils";
+import { LeadOriginSection } from "@/features/broker-workspace/components/light-lead-detail/lead-origin-section";
 
 import { qualificationOf } from "../leads-lite-list";
 import a1 from "../leads-1a1.module.css";
@@ -161,6 +162,9 @@ export function LeadDrawer1a1({
 
         {quotes ? <section className={`${a1.card} ${a1.section}`}>{quotes}</section> : null}
         {history}
+
+        {/* De onde veio (02/12/2026): fila, campanha e o anúncio com a foto, como o corretor vê. */}
+        <LeadOriginSection leadId={lead.id} hide={["queue"]} />
 
         <Link className={`${a1.pill} ${a1.pillQuiet} ${a1.pillQuietFlat}`} href={`/leads/${lead.id}`}>Abrir atendimento completo</Link>
       </aside>
