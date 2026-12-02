@@ -30,6 +30,8 @@ export type InviteCustomRole = { id: string; name: string; scope: "none" | "own"
 const JOB_TITLES = [
   { value: "director", label: "Diretor" },
   { value: "manager", label: "Gestor" },
+  // Supervisor (02/12/2026): o servidor já aceitava; faltava a opção no cadastro Lite.
+  { value: "supervisor", label: "Supervisor" },
   { value: "broker", label: "Corretor" },
   { value: "marketing", label: "Marketing" },
   { value: "finance", label: "Financeiro" },
@@ -37,7 +39,7 @@ const JOB_TITLES = [
   { value: "support", label: "Suporte" },
 ] as const;
 
-const ROLE_LABELS: Record<string, string> = { director: "Acesso global (direção)", manager: "Gestão da unidade", broker: "Operação individual" };
+const ROLE_LABELS: Record<string, string> = { director: "Acesso global (direção)", manager: "Gestão da unidade", supervisor: "Supervisão da equipe", broker: "Operação individual" };
 
 /** Mensagem de convite: o mesmo texto da tela atual. */
 export function inviteMessage(name: string | null, link: string) {
@@ -65,13 +67,13 @@ export function TeamInviteLite({ branches, canInviteManager, canInviteDirector =
   const csvRef = useRef<HTMLFormElement>(null);
   const { status, confirm, fail, clear } = useActionStatus();
 
-  const jobOptions = JOB_TITLES.filter((item) => (item.value === "director" ? canInviteDirector : canInviteManager || item.value !== "manager"));
+  const jobOptions = JOB_TITLES.filter((item) => (item.value === "director" ? canInviteDirector : canInviteManager || (item.value !== "manager" && item.value !== "supervisor")));
   const roleOptions = [
     ...(canInviteDirector ? ["director"] : []),
-    ...(canInviteManager && jobTitle !== "director" ? ["manager"] : []),
-    ...(jobTitle !== "manager" && jobTitle !== "director" ? ["broker"] : []),
+    ...(canInviteManager && jobTitle !== "director" ? ["manager", "supervisor"] : []),
+    ...(jobTitle !== "manager" && jobTitle !== "director" && jobTitle !== "supervisor" ? ["broker"] : []),
   ].map((value) => ({ value, label: ROLE_LABELS[value]! }));
-  const roleLocked = jobTitle === "manager" || jobTitle === "director" || jobTitle === "broker";
+  const roleLocked = jobTitle === "manager" || jobTitle === "director" || jobTitle === "supervisor" || jobTitle === "broker";
 
   const chooseJobTitle = (value: string) => {
     setJobTitle(value);
