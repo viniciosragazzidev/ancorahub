@@ -155,29 +155,34 @@ export function normalizeBrokerCode(value: string | null | undefined) {
   return /^[0-9]+$/.test(text) ? String(Number(text)) : text.toUpperCase();
 }
 
+/** Código da empresa: só números, de 1 a 5 dígitos (o "COR-012102" gerado pelo sistema e números maiores ficam de fora). */
+const COMPANY_CODE = /^[0-9]{1,5}$/;
+
+/** Códigos da empresa de um corretor: o do perfil (se for da empresa) e os números de até 5 dígitos escritos no nome. */
+export function brokerCompanyCodes(broker: ProductionBroker) {
+  const codes = new Set<string>();
+  const profile = broker.code?.trim() ?? "";
+  if (COMPANY_CODE.test(profile)) codes.add(normalizeBrokerCode(profile));
+  for (const part of broker.name.split(/[^0-9]+/)) if (COMPANY_CODE.test(part)) codes.add(normalizeBrokerCode(part));
+  return codes;
+}
+
 /**
- * Só pelo código (02/12/2026). Ordem: o código já ligado nesta tela, o código cadastrado no perfil do corretor e,
- * para quem não tem código no perfil, o número escrito no nome ("Anderson Nascimento 86" é o 86). Só casa quando um
- * único corretor tem o código. O código vale mais que o nome da planilha.
+ * Só pelo código (02/12/2026). Primeiro o código já ligado nesta tela; depois a conferência nos dois lugares do
+ * sistema, o código do perfil e o número escrito no nome ("Anderson Nascimento 86" é o 86). Só casa quando um único
+ * corretor tem o código; se dois têm, desempata quem tem o código no perfil. O código vale mais que o nome da planilha.
  */
 export function matchProductionByCode(code: string, brokers: readonly ProductionBroker[], savedCodes: ReadonlyMap<string, string>): string | null {
   const saved = savedCodes.get(code);
   if (saved && brokers.some((broker) => broker.id === saved)) return saved;
-  const target = normalizeBrokerCode(code);
-  if (!target) return null;
-  const byProfile = brokers.filter((broker) => hasRealProfileCode(broker) && normalizeBrokerCode(broker.code) === target);
-  if (byProfile.length) return byProfile.length === 1 ? byProfile[0]!.id : null;
-  if (!/^[0-9]+$/.test(target)) return null;
-  const byName = brokers.filter((broker) => !hasRealProfileCode(broker) && broker.name.split(/[^0-9]+/).filter(Boolean).some((part) => normalizeBrokerCode(part) === target));
-  return byName.length === 1 ? byName[0]!.id : null;
-}
-
-/**
- * Código de verdade no perfil = só números (o código da operadora, como "86"). O código gerado pelo sistema
- * ("COR-012102") não conta: para esse corretor vale o número escrito no nome.
- */
-function hasRealProfileCode(broker: ProductionBroker) {
-  return Boolean(broker.code && /^[0-9]+$/.test(broker.code.trim()));
+  const raw = code.trim();
+  if (!COMPANY_CODE.test(raw)) return null;
+  const target = normalizeBrokerCode(raw);
+  const matches = brokers.filter((broker) => brokerCompanyCodes(broker).has(target));
+  if (matches.length === 1) return matches[0]!.id;
+  if (matches.length < 2) return null;
+  const byProfile = matches.filter((broker) => COMPANY_CODE.test(broker.code?.trim() ?? "") && normalizeBrokerCode(broker.code) === target);
+  return byProfile.length === 1 ? byProfile[0]!.id : null;
 }
 
 /**

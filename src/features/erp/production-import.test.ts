@@ -174,13 +174,38 @@ describe("código do perfil e número no nome", () => {
     expect(matchProductionByCode("086", people, new Map())).toBe("anderson");
   });
 
-  it("com código no perfil, vale o do perfil e o número do nome é ignorado", () => {
+  it("com código no perfil, acha pelo perfil e também pelo número do nome", () => {
     expect(matchProductionByCode("412", people, new Map())).toBe("carla");
     expect(matchProductionByCode("77", people, new Map())).toBe("davi");
-    expect(matchProductionByCode("500", people, new Map())).toBeNull();
+    expect(matchProductionByCode("500", people, new Map())).toBe("davi");
   });
 
   it("o código ligado antes nesta tela vem primeiro", () => {
     expect(matchProductionByCode("86", people, new Map([["86", "carla"]]))).toBe("carla");
+  });
+});
+
+describe("conferência nos dois: perfil e nome (até 5 dígitos)", () => {
+  const people = [
+    { id: "anderson", name: "Anderson Nascimento 86", code: "COR-012102" },
+    { id: "elisa", name: "Elisa Prado", code: "12345" },
+    { id: "fabio", name: "Fabio 321", code: "654" },
+    { id: "gil", name: "Gil Ramos 654" , code: null },
+    { id: "hugo", name: "Hugo 123456", code: null },
+  ];
+
+  it("acha pelo perfil ou pelo nome, os dois valem", () => {
+    expect(matchProductionByCode("86", people, new Map())).toBe("anderson");
+    expect(matchProductionByCode("12345", people, new Map())).toBe("elisa");
+    expect(matchProductionByCode("321", people, new Map())).toBe("fabio");
+  });
+
+  it("dois com o mesmo código: desempata quem tem no perfil", () => {
+    expect(matchProductionByCode("654", people, new Map())).toBe("fabio");
+  });
+
+  it("COR-... e números com mais de 5 dígitos não são código da empresa", () => {
+    expect(matchProductionByCode("123456", people, new Map())).toBeNull();
+    expect(matchProductionByCode("12102", people, new Map())).toBeNull();
   });
 });
