@@ -64,6 +64,9 @@ export function TeamInviteLite({ branches, canInviteManager, canInviteDirector =
   const [customRoleId, setCustomRoleId] = useState("");
   const [branchId, setBranchId] = useState("");
   const [branchError, setBranchError] = useState(false);
+  // Vínculo do corretor (02/12/2026): interno ou externo, escolhido já no convite.
+  const [bond, setBond] = useState("");
+  const [bondError, setBondError] = useState(false);
   const [created, setCreated] = useState<{ name: string; link: string; whatsapp: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const csvRef = useRef<HTMLFormElement>(null);
@@ -93,6 +96,10 @@ export function TeamInviteLite({ branches, canInviteManager, canInviteDirector =
   const submit = (data: FormData) => {
     if (!branchId) {
       setBranchError(true);
+      return;
+    }
+    if (jobTitle === "broker" && !bond) {
+      setBondError(true);
       return;
     }
     const name = String(data.get("name") ?? "");
@@ -223,6 +230,13 @@ export function TeamInviteLite({ branches, canInviteManager, canInviteDirector =
               <input type="hidden" name="role" value={role} />
             </div>
           </div>
+          {jobTitle === "broker" ? (
+            <div className={form.field}>
+              <LiteSelect label="Vínculo" value={bond} placeholder="Interno ou externo" onChange={(value) => { setBond(value); setBondError(false); }} options={[{ value: "interno", label: "Interno" }, { value: "externo", label: "Externo" }]} />
+              <input type="hidden" name="bond" value={bond} />
+              {bondError ? <span className={styles.error} role="alert">Escolha se o corretor é interno ou externo.</span> : null}
+            </div>
+          ) : null}
           {jobTitle === "broker" ? (
             <label className={form.field}>
               <span className={form.label}>Código do corretor (opcional)</span>

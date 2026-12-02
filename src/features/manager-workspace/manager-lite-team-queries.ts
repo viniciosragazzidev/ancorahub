@@ -88,7 +88,7 @@ export async function getManagerLiteTeam(context: TenantContext): Promise<Manage
     unitName: branchRows[0]?.name ?? null,
     slaMinutes: leadData.slaMinutes,
     renderedAt: new Date().toISOString(),
-    unassignedBrokers: members.filter((member) => member.status === "active" && rows.find((row) => (row.userId ?? row.id) === member.id)?.supervisorId === null)
+    unassignedBrokers: members.filter((member) => member.status === "active" && rows.find((row) => (row.userId ?? row.id) === member.id)?.supervisorId == null || rows.find((row) => (row.userId ?? row.id) === member.id)?.supervisorId === context.userId)
       .map((member) => ({ userId: member.userId!, name: member.name })),
     supervisorInvites: supervisorInviteRows.map((invite) => ({ ...invite, createdAt: invite.createdAt.toISOString() })),
     counts: {

@@ -8,6 +8,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { requireCanCreateRole } from "@/shared/auth/team-permissions";
 import { getDatabase, schema } from "@/shared/db";
 import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
+import { brokerOpenToSupervisor } from "./broker-open-to-supervisor";
 import { supervisedBrokersField } from "./supervised-brokers";
 import { generateNextInternalCode, createBrokerInvitation } from "./onboarding-helpers";
 import { enqueueBrokerInvitation } from "./broker-invitation-delivery";
@@ -35,6 +36,11 @@ export const createUserInput = z.object({
   customRoleId: z.preprocess(
     (value) => typeof value === "string" && (value.trim() === "" || value === "__none__") ? null : value,
     z.string().uuid().nullable().optional(),
+  ),
+  // Vínculo do corretor (02/12/2026): escolhido no convite; vazio deixa para definir depois no perfil.
+  bond: z.preprocess(
+    (value) => typeof value === "string" && value.trim() === "" ? null : value,
+    z.enum(["interno", "externo"]).nullable().optional(),
   ),
 });
 
@@ -65,6 +71,9 @@ export async function createTeamUser(rawInput: unknown) {
   }
 
   const db = getDatabase();
+  const bond = input.role === "broker" ? input.bond ?? null : null;
+  // Import sob demanda: o módulo de regras do ERP é pesado e só importa quando há vínculo a gravar.
+  const bondReady = bond ? await (await import("@/features/erp/rules/advance-rules-server")).isBrokerBondReady(db) : false;
 
   if (input.customRoleId) {
     if (input.role === "director") throw new Error("Cargos personalizados não podem ser vinculados a um acesso de Diretor.");
@@ -161,7 +170,7 @@ export async function createTeamUser(rawInput: unknown) {
           eq(schema.tenantMemberships.status, "active"),
           eq(schema.user.status, "active"),
           eq(schema.user.active, true),
-          sql`${schema.tenantMemberships.supervisorId} is null`,
+          brokerOpenToSupervisor(),
           inArray(schema.tenantMemberships.userId, selectedBrokerIds),
         )).for("update");
       if (eligible.length !== selectedBrokerIds.length) {
@@ -202,6 +211,9 @@ export async function createTeamUser(rawInput: unknown) {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    if (bond && bondReady) {
+      await tx.execute(sql`UPDATE broker_profiles SET vinculo = ${bond} WHERE id = ${brokerProfileId} AND tenant_id = ${context.tenantId}`);
+    }
 
     const invitation = await createBrokerInvitation(
       tx,
@@ -213,7 +225,9 @@ export async function createTeamUser(rawInput: unknown) {
       input.jobTitle,
       input.customRoleId ?? null,
       {
-        supervisorId: context.role === "supervisor" && input.role === "broker" ? context.userId : null,
+        // Corretor entra sob a supervisão de quem convidou: o supervisor (na equipe dele) ou o gestor (02/12/2026), que
+        // depois pode transferir a um supervisor ou deixar um supervisor requerer. Diretor: sem responsável, como antes.
+        supervisorId: input.role === "broker" && (context.role === "supervisor" || context.role === "manager") ? context.userId : null,
         supervisedBrokerIds: selectedBrokerIds,
       },
     );

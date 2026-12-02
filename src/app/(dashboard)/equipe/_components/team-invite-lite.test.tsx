@@ -55,6 +55,7 @@ describe("TeamInviteLite", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Nome" }), { target: { value: "Ana Souza" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Telefone" }), { target: { value: "21999990000" } });
     pick(/^Unidade/, "Centro");
+    pick(/^Vínculo/, "Interno");
     await act(async () => { fireEvent.submit(screen.getByRole("button", { name: "Criar acesso" }).closest("form")!); });
     expect(screen.getByRole("alert")).toHaveTextContent("Já existe um membro com esse telefone. O que você preencheu continua aqui.");
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();

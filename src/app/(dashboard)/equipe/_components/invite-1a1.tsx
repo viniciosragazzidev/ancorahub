@@ -80,6 +80,9 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
 }) {
   const router = useRouter();
   const [jobTitle, setJobTitle] = useState("broker");
+  // Vínculo do corretor (02/12/2026): interno ou externo, escolhido já no convite.
+  const [bond, setBond] = useState("");
+  const [bondError, setBondError] = useState(false);
   const [role, setRole] = useState("broker");
   const [customRoleId, setCustomRoleId] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -125,6 +128,10 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
     if (!branchId) {
       setBranchError(true);
       return { ok: false as const, error: "Escolha a unidade da pessoa.", retryable: false };
+    }
+    if (jobTitle === "broker" && !bond) {
+      setBondError(true);
+      return { ok: false as const, error: "Escolha se o corretor é interno ou externo.", retryable: false };
     }
     const data = new FormData(form);
     const result = await createTeamUserAction({ success: false }, data);
@@ -247,6 +254,13 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
                   <input type="hidden" name="branchId" value={branchId} />
                   {branchError ? <span className={x.error} role="alert">Escolha a unidade da pessoa.</span> : null}
                 </div>
+                {jobTitle === "broker" ? (
+                  <div className={x.field}>
+                    <LiteSelect label="Vínculo" value={bond} placeholder="Interno ou externo" onChange={(value) => { setBond(value); setBondError(false); }} options={[{ value: "interno", label: "Interno" }, { value: "externo", label: "Externo" }]} />
+                    <input type="hidden" name="bond" value={bond} />
+                    {bondError ? <span className={x.error} role="alert">Escolha se o corretor é interno ou externo.</span> : null}
+                  </div>
+                ) : null}
                 {jobTitle === "broker" ? (
                   <label className={x.field}>
                     <span className={x.label}>Código do corretor (opcional)</span>

@@ -2,11 +2,12 @@
 
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase, schema } from "@/shared/db";
 import { buildCredentialAccount } from "@/shared/auth/credential-account";
+import { brokerOpenToSupervisor } from "@/features/team/broker-open-to-supervisor";
 import { classifyExistingTeamIdentity } from "@/features/team/identity-reuse-policy";
 import { enqueueBrokerAccountActivationNotice, type BrokerAccountActivationNoticeStatus } from "@/features/team/broker-account-activation-delivery";
 import { isOnboardingPasswordLongEnough } from "@/features/team/onboarding-password-policy";
@@ -140,7 +141,8 @@ export async function completeOnboardingAction(
             eq(schema.tenantMemberships.tenantId, invitation.tenantId),
             eq(schema.tenantMemberships.userId, invitation.supervisorId),
             eq(schema.tenantMemberships.branchId, invitation.branchId),
-            eq(schema.tenantMemberships.role, "supervisor"),
+            // Supervisor da equipe, ou o gestor que convidou (o corretor entra sob a supervisão dele, 02/12/2026).
+            inArray(schema.tenantMemberships.role, ["supervisor", "manager"]),
             eq(schema.tenantMemberships.status, "active"),
             eq(schema.user.status, "active"),
             eq(schema.user.active, true),
@@ -247,7 +249,7 @@ export async function completeOnboardingAction(
               eq(schema.tenantMemberships.status, "active"),
               eq(schema.user.status, "active"),
               eq(schema.user.active, true),
-              isNull(schema.tenantMemberships.supervisorId),
+              brokerOpenToSupervisor(),
               inArray(schema.tenantMemberships.userId, requestedIds),
             )).for("update");
           const availableIds = stillAvailable.map((row) => row.userId);
@@ -258,7 +260,7 @@ export async function completeOnboardingAction(
                 eq(schema.tenantMemberships.branchId, invitation.branchId),
                 eq(schema.tenantMemberships.role, "broker"),
                 eq(schema.tenantMemberships.status, "active"),
-                isNull(schema.tenantMemberships.supervisorId),
+                brokerOpenToSupervisor(),
                 inArray(schema.tenantMemberships.userId, availableIds),
               ));
           }

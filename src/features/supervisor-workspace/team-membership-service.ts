@@ -2,8 +2,9 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 
+import { brokerOpenToSupervisor } from "@/features/team/broker-open-to-supervisor";
 import { SUPERVISOR_MAX_BROKERS } from "@/features/team/supervised-brokers";
 import { getDatabase, schema } from "@/shared/db";
 import type { getRequiredTenantContext } from "@/shared/auth/tenant-context";
@@ -52,7 +53,7 @@ export async function addBrokerToSupervisorTeam(tx: Tx, input: {
       eq(memberships.status, "active"),
       eq(schema.user.status, "active"),
       eq(schema.user.active, true),
-      isNull(memberships.supervisorId),
+      brokerOpenToSupervisor(),
     )).limit(1);
   if (!available) return { ok: false, reason: "Esse corretor não está mais livre na sua unidade." };
 
@@ -63,7 +64,7 @@ export async function addBrokerToSupervisorTeam(tx: Tx, input: {
       eq(memberships.role, "broker"),
       eq(memberships.status, "active"),
       eq(memberships.branchId, input.branchId),
-      isNull(memberships.supervisorId),
+      brokerOpenToSupervisor(),
     ))
     .returning({ userId: memberships.userId });
   if (!rows.length) return { ok: false, reason: "Esse corretor acabou de entrar em outra equipe." };

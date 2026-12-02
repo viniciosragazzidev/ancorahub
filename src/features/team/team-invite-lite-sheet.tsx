@@ -19,6 +19,8 @@ export function TeamInviteLiteSheet(props: {
 }) {
   const [role, setRole] = useState<"broker" | "supervisor">("broker");
   const [selectedBrokerIds, setSelectedBrokerIds] = useState<string[]>([]);
+  // Vínculo do corretor (02/12/2026): interno ou externo, escolhido já no convite.
+  const [bond, setBond] = useState<"" | "interno" | "externo">("");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState("");
   const [activationUrl, setActivationUrl] = useState("");
@@ -33,6 +35,11 @@ export function TeamInviteLiteSheet(props: {
     formData.set("role", inviteRole);
     formData.set("jobTitle", inviteRole);
     formData.set("branchId", props.branchId);
+    if (inviteRole === "broker" && !bond) {
+      setMessage("Escolha se o corretor é interno ou externo.");
+      return;
+    }
+    formData.set("bond", inviteRole === "broker" ? bond : "");
     formData.set("supervisedBrokerIds", JSON.stringify(inviteRole === "supervisor" ? selectedBrokerIds : []));
     startTransition(async () => {
       const result = await createTeamUserAction({}, formData);
@@ -71,6 +78,18 @@ export function TeamInviteLiteSheet(props: {
         <label className="grid gap-1.5 text-sm font-medium">Nome<Input name="name" required minLength={2} maxLength={120} disabled={pending} autoComplete="name" /></label>
         <label className="grid gap-1.5 text-sm font-medium">E-mail <span className="font-normal text-muted-foreground">(opcional)</span><Input name="email" type="email" maxLength={254} disabled={pending} autoComplete="email" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Telefone<Input name="phone" type="tel" required minLength={8} maxLength={30} disabled={pending} autoComplete="tel" placeholder="(21) 99999-9999" /></label>
+        {inviteRole === "broker" ? (
+          <fieldset className="grid gap-2">
+            <legend className="text-sm font-medium">Vínculo</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["interno", "externo"] as const).map((value) => (
+                <Button key={value} type="button" variant={bond === value ? "default" : "outline"} aria-pressed={bond === value} disabled={pending} onClick={() => setBond(value)}>
+                  {value === "interno" ? "Interno" : "Externo"}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         {inviteRole === "broker" ? (
           <label className="grid gap-1.5 text-sm font-medium">
             <span>Código do corretor <span className="font-normal text-muted-foreground">(opcional)</span></span>

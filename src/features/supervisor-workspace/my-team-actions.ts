@@ -2,12 +2,13 @@
 
 import { randomUUID } from "node:crypto";
 
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { publishNotification } from "@/features/notifications/send-push-helper";
+import { brokerOpenToSupervisor } from "@/features/team/broker-open-to-supervisor";
 import { SUPERVISOR_MAX_BROKERS } from "@/features/team/supervised-brokers";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
@@ -115,7 +116,7 @@ export async function inviteBrokerToMyTeamAction(rawInput: unknown): Promise<Act
           eq(schema.tenantMemberships.status, "active"),
           eq(schema.user.status, "active"),
           eq(schema.user.active, true),
-          isNull(schema.tenantMemberships.supervisorId),
+          brokerOpenToSupervisor(),
         )).limit(1);
       if (!broker) return { ok: false as const, message: "Esse corretor não está mais livre na sua unidade." };
       const [alreadyPending] = await tx.select({ id: schema.supervisorTeamInvites.id }).from(schema.supervisorTeamInvites)
