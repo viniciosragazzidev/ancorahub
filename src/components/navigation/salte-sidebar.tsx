@@ -120,9 +120,12 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
   const locationKey = location ? `${location.area.id}:${location.tab.id}` : null;
   const shownGroupId = picked && picked.from === locationKey ? picked.group : routeGroup?.id ?? groups[0]?.id ?? null;
   const shownGroup = groups.find((group) => group.id === shownGroupId) ?? null;
-  // 1/12/2026 (pedido do diretor): o painel fica aberto por padrão também nas áreas de uma página só (Início,
-  // Conversas); recolher continua no botão. Antes (29/11), essas áreas mostravam só os ícones.
-  const solo = false;
+  // Painel aberto por padrão nas áreas com mais de uma página (1/12/2026). Início (Painel) e Conversas têm uma página só:
+  // sem painel, o rail basta (pedido do diretor em 2/12/2026, como em 29/11). No celular a gaveta segue igual.
+  const shownTabCount = shownGroup
+    ? shownGroup.areas.reduce((total, { area }) => total + navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null).length, 0)
+    : 0;
+  const solo = !props.isMobile && shownGroup !== null && shownTabCount <= 1;
   const railExtras = !props.isMobile && (solo || props.collapsed);
 
   const navigate = (groupId: string) => {
