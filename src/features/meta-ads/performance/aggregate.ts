@@ -26,6 +26,11 @@ export type PerfLead = {
   firstContactLatencySeconds: number | null;
   lossReason: string | null;
   revenue: number;
+  /**
+   * 02/12/2026: o lead está como venda (converted) e tem a venda registrada. false = conta como venda, mas a venda
+   * ainda não foi registrada (pendente). Ausente conta como registrada.
+   */
+  saleRegistered?: boolean;
 };
 
 export type PerfSpend = { campaignId: string; adId: string; date: string; spend: number };
@@ -44,6 +49,8 @@ export type PerfTotals = {
   qualified: number;
   qualifiedPct: number;
   sales: number;
+  /** Vendas sem a venda registrada ainda (lead em converted sem registro): contam, com ressalva na tela. */
+  pendingSales: number;
   conversion: number;
   costPerSale: number | null;
   revenue: number;
@@ -131,6 +138,7 @@ function totalsOf(leads: PerfLead[], spend: number | null): PerfTotals {
     qualified,
     qualifiedPct: ratio(qualified, leads.length),
     sales,
+    pendingSales: leads.filter((lead) => lead.status === "converted" && lead.saleRegistered === false).length,
     conversion: ratio(sales, leads.length),
     costPerSale: per(spend, sales),
     revenue: leads.reduce((sum, lead) => sum + (lead.status === "converted" ? lead.revenue : 0), 0),

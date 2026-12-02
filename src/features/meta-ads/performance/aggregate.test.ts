@@ -43,6 +43,15 @@ describe("desempenho por campanha e fila", () => {
     expect(data.daily).toEqual([1, 4]);
   });
 
+  it("lead como venda sem a venda registrada conta, mas fica pendente de registro (02/12/2026)", () => {
+    const withPending = buildPerformance({
+      days, lookup, previous: { leads: 0, spend: null }, spend: null,
+      leads: [lead({ status: "converted", saleRegistered: true }), lead({ status: "converted", saleRegistered: false }), lead({ status: "converted", saleRegistered: false })],
+    });
+    expect(withPending.totals).toMatchObject({ sales: 3, pendingSales: 2 });
+    expect(data.totals.pendingSales).toBe(0);
+  });
+
   it("monta o funil e o motivo de perda mais comum", () => {
     expect(data.funnel).toEqual({ leads: 5, inService: 4, qualified: 2, proposal: 2, sales: 1, lost: 1, topLossReason: "Preço" });
   });

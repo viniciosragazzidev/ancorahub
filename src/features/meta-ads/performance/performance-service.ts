@@ -140,6 +140,8 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
         ?? (row.firstContactAt ? Math.max(0, Math.round((row.firstContactAt.getTime() - row.createdAt.getTime()) / 1000)) : null),
       lossReason: lossReason ?? null,
       revenue: saleValue.get(row.id) ?? (Number(row.monthlyValue) || 0),
+      // 02/12/2026: lead em "converted" sem venda registrada conta como venda, pendente de registro.
+      saleRegistered: row.status === "converted" ? saleValue.has(row.id) : undefined,
     });
   }
   const previousLeads = previousRows.filter((row) => {
