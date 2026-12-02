@@ -35,7 +35,7 @@ const brl0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL"
 const brl2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (value: number) => brl0.format(Math.round(value)).replace(/ /g, " ");
 const money2 = (value: number) => brl2.format(value).replace(/ /g, " ");
-const pct = (ratio: number, digits = 1) => `${(ratio * 100).toFixed(digits).replace(".", ",").replace(/,0$/, "")}%`;
+const pct = (ratio: number, digits = 1) => `${(ratio * 100).toFixed(digits).replace(".", ",")}%`;
 const minutes = (value: number | null) => (value === null ? null : value >= 120 ? `${Math.round(value / 60)} h` : `${value} min`);
 
 function Icon({ d }: { d: ReactNode }) {
