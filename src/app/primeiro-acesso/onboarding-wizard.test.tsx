@@ -80,15 +80,15 @@ describe("OnboardingWizard", () => {
     expect(mocks.toastError).toHaveBeenCalledWith("Por favor, informe sua data de nascimento.");
   });
 
-  it("checks the password length and the confirmation before the terms", () => {
+  it("checks the password is filled and the confirmation before the terms", () => {
     render(<OnboardingWizard invitation={invitation} profile={profile} />);
     next("Confirmar dados");
     fireEvent.change(screen.getByLabelText("Data de nascimento"), { target: { value: "1990-05-10" } });
     next("Validar dados");
 
-    fireEvent.change(screen.getByLabelText("Senha de acesso"), { target: { value: "a" } });
+    fireEvent.change(screen.getByLabelText("Senha de acesso"), { target: { value: "" } });
     next("Confirmar senha");
-    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(/A senha deve ter no mínimo/));
+    expect(mocks.toastError).toHaveBeenCalledWith("Digite uma senha.");
 
     fireEvent.change(screen.getByLabelText("Senha de acesso"), { target: { value: "SenhaForte#12345" } });
     fireEvent.change(screen.getByLabelText("Confirme sua senha"), { target: { value: "outra" } });

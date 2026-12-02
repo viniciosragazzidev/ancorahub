@@ -105,7 +105,7 @@ export function OnboardingWizard({ invitation, profile }: Props) {
       setStep(3);
     } else if (step === 3) {
       if (!isOnboardingPasswordLongEnough(password)) {
-        toast.error(`A senha deve ter no mínimo ${ONBOARDING_PASSWORD_MIN_LENGTH} caracteres.`);
+        toast.error("Digite uma senha.");
         return;
       }
       if (password !== confirmPassword) {
@@ -274,7 +274,7 @@ export function OnboardingWizard({ invitation, profile }: Props) {
                 label="Senha de acesso"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={`Mínimo ${ONBOARDING_PASSWORD_MIN_LENGTH} caracteres`}
+                placeholder="Crie sua senha"
                 minLength={ONBOARDING_PASSWORD_MIN_LENGTH}
                 maxLength={128}
                 required

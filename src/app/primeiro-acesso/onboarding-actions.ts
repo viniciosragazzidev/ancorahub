@@ -20,7 +20,7 @@ const completeOnboardingSchema = z.object({
   phone: z.string().trim().min(8).max(30),
   cpf: z.string().trim().max(20).optional().or(z.literal("")),
   birthDate: z.string().trim().min(10).max(10), // YYYY-MM-DD
-  password: z.string().refine(isOnboardingPasswordLongEnough, "A senha deve ter no mínimo 3 caracteres.").max(128),
+  password: z.string().refine(isOnboardingPasswordLongEnough, "Digite uma senha.").max(128),
   termsAccepted: z.literal("on"),
 });
 
