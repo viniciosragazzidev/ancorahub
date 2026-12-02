@@ -8,6 +8,7 @@
  * escopo checado no servidor.
  */
 import Link from "next/link";
+import { LeadOriginSection } from "@/features/broker-workspace/components/light-lead-detail/lead-origin-section";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -675,6 +676,8 @@ function LeadDrawer({ item, initialAction, settings, now, viewer, preview, onClo
             </div>
           </>
         ) : null}
+        {/* De onde veio (02/12/2026): fila, campanha e o anúncio com a foto. */}
+        <LeadOriginSection leadId={item.leadId} />
       </div>
       <div className={css.dFoot}>
         <Link className={`${css.pill} ${css.pillPrimary}`} href={`/conversas?leadId=${encodeURIComponent(item.leadId)}`}><ChatIcon />Abrir conversa</Link>

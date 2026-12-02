@@ -19,7 +19,11 @@ const LONG_BODY = 140;
  * viu no anúncio, para o corretor não oferecer um plano mais caro do que o
  * anunciado. Nunca o nome da campanha, IDs ou verba (ver broker-ad-context.ts).
  */
-export function AdOriginCard({ ad }: { ad: BrokerAdContext | null | undefined }) {
+export function AdOriginCard({ ad, origin }: {
+  ad: BrokerAdContext | null | undefined;
+  /** Só para a gestão (02/12/2026): a fila e o nome da campanha. O corretor nunca vê a campanha. */
+  origin?: { queueName: string | null; campaignName: string | null } | null;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -34,29 +38,44 @@ export function AdOriginCard({ ad }: { ad: BrokerAdContext | null | undefined })
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fullscreen]);
 
-  if (!ad) return null;
+  const originRows = [
+    origin?.queueName ? { label: "Fila", value: origin.queueName } : null,
+    origin?.campaignName ? { label: "Campanha", value: origin.campaignName } : null,
+  ].filter((row): row is { label: string; value: string } => row !== null);
+  if (!ad && !originRows.length) return null;
 
-  const image = ad.imageUrl && !imageFailed ? ad.imageUrl : null;
-  const longBody = Boolean(ad.body && ad.body.length > LONG_BODY);
-  const hasCreative = Boolean(ad.title || ad.body || image);
-  const imageAlt = ad.title ? `Anúncio: ${ad.title}` : "Imagem do anúncio";
+  const image = ad?.imageUrl && !imageFailed ? ad.imageUrl : null;
+  const longBody = Boolean(ad?.body && ad.body.length > LONG_BODY);
+  const hasCreative = Boolean(ad?.title || ad?.body || image);
+  const imageAlt = ad?.title ? `Anúncio: ${ad.title}` : "Imagem do anúncio";
 
   return (
     <section aria-labelledby={`${id}-heading`} data-tour="micro-lead-ad-origin" className="arc-venancor rounded-3xl bg-(--surface) p-5 shadow-(--shadow-resting)">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id={`${id}-heading`} className="text-sm font-medium text-(--foreground)">De onde veio</h2>
-        <span className="text-xs text-(--text-muted)">{ENTRY_LABEL[ad.entry]}</span>
+        {ad ? <span className="text-xs text-(--text-muted)">{ENTRY_LABEL[ad.entry]}</span> : null}
       </div>
 
-      {ad.offer ? (
-        <div className="mt-3">
+      {originRows.length ? (
+        <dl className="mt-3 flex flex-col gap-1.5">
+          {originRows.map((row) => (
+            <div key={row.label} className="flex min-w-0 items-baseline justify-between gap-4">
+              <dt className="text-xs text-(--text-muted)">{row.label}</dt>
+              <dd className="min-w-0 break-words text-right text-sm font-medium text-(--foreground) [overflow-wrap:anywhere]">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      {ad?.offer ? (
+        <div className={originRows.length ? "mt-3 border-t border-(--border-subtle) pt-3" : "mt-3"}>
           <p className="text-xs text-(--text-muted)">Plano anunciado</p>
           <p className="mt-0.5 whitespace-pre-wrap break-words text-sm font-medium text-(--foreground) [overflow-wrap:anywhere]">{ad.offer}</p>
         </div>
       ) : null}
 
-      {hasCreative ? (
-        <div className={ad.offer ? "mt-3 border-t border-(--border-subtle) pt-3" : "mt-3"}>
+      {ad && hasCreative ? (
+        <div className={ad.offer || originRows.length ? "mt-3 border-t border-(--border-subtle) pt-3" : "mt-3"}>
           <p className="text-xs text-(--text-muted)">O que o cliente viu</p>
           <div className="mt-2 flex min-w-0 gap-3">
             {image ? (

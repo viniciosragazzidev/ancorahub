@@ -12,6 +12,8 @@ import type { TenantContext } from "@/shared/auth/types";
 export type ExperienceMode = "LIGHT" | "NORMAL";
 
 const COOKIE_NAME = "ancora_experience_mode";
+/** Escolha do supervisor entre a versão completa ("full", o padrão) e a simples ("simple"), feita no botão de troca. */
+const SUPERVISOR_VERSION_COOKIE = "ancora_supervisor_version";
 
 /**
  * The stored preference, read once per request: the layout, the page and the
@@ -49,15 +51,25 @@ export async function getExperienceMode(customContext?: TenantContext): Promise<
   if (context.role === "broker") return "LIGHT";
 
   let cookieVal: string | undefined;
+  let supervisorChoice: string | undefined;
   try {
     const cookieStore = await cookies();
     cookieVal = cookieStore.get(COOKIE_NAME)?.value;
+    supervisorChoice = cookieStore.get(SUPERVISOR_VERSION_COOKIE)?.value;
   } catch {
     // If reading cookies fails outside request context, proceed to context check
   }
 
   // Gestor na versão antiga (10/11): sempre o modo normal, sem o Lite do gestor, com cookie ou preferência antigos.
   if (context.role === "manager") return "NORMAL";
+
+  // Supervisor (02/12/2026): a versão completa é o padrão. O cookie e a preferência antigos não valem (a coluna nasce
+  // LIGHT para todos); só a escolha feita no botão "Voltar para a versão simples" leva ao Lite do supervisor.
+  if (context.role === "supervisor") {
+    if (supervisorChoice !== "simple") return "NORMAL";
+    const { isSupervisorLiteAvailable } = await import("./lite-audience");
+    return (await isSupervisorLiteAvailable(context)) ? "LIGHT" : "NORMAL";
+  }
 
   if (cookieVal === "LIGHT" || cookieVal === "NORMAL") return cookieVal;
 
@@ -134,6 +146,9 @@ export async function setExperienceModeAction(newMode: ExperienceMode): Promise<
       maxAge: 365 * 24 * 60 * 60,
       sameSite: "lax",
     });
+    if (context.role === "supervisor") {
+      cookieStore.set(SUPERVISOR_VERSION_COOKIE, mode === "LIGHT" ? "simple" : "full", { path: "/", maxAge: 365 * 24 * 60 * 60, sameSite: "lax" });
+    }
 
 
     return { success: true, mode };

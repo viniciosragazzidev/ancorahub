@@ -18,6 +18,7 @@ import { liteStageLabel } from "../lite-stage-labels";
 import { CopyPhoneButton, HeaderActions, LeadTimeline1a1, MainTabs, PerfilShell, type MenuGroup, type PrimaryAction, type TimelineEvent } from "./lead-perfil-1a1-client";
 import { LeadConversation1a1, LeadDocuments1a1, LeadPeople1a1, LeadQuotes1a1, LeadTasks1a1, type LeadTaskItem } from "./lead-abas-1a1";
 import styles from "./lead-perfil-1a1.module.css";
+import { LeadOriginSection } from "@/features/broker-workspace/components/light-lead-detail/lead-origin-section";
 
 const dayTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" });
 const fmt = (date: Date) => dayTime.format(date).replace(",", " às");
@@ -266,6 +267,8 @@ export function LeadPerfil1a1(props: LeadPerfil1a1Props) {
               {slots.commercial ? <Row label="Cotações">{props.quotesCount ? `${props.quotesCount} enviadas` : "Nenhuma ainda"}</Row> : null}
             </dl>
           </section>
+          {/* O anúncio com a foto, como o corretor vê (02/12/2026); fila e campanha já estão nos cartões acima. */}
+          <LeadOriginSection leadId={lead.id} hide={["queue", "campaign"]} />
         </aside>
       </div>
     </PerfilShell>

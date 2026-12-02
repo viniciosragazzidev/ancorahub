@@ -97,3 +97,22 @@ export async function getBrokerDutyNowForViewer(input: { brokerId: string; sched
   if (!active) return { access: "idle" };
   return { access: "ok", duty: await loadDutyNow({ tenantId: context.tenantId, brokerId: input.brokerId, now, running, active }) };
 }
+
+/**
+ * Plantão rodando agora para o perfil do corretor (02/12/2026): a mesma leitura da tela do plantão ao vivo (escala
+ * mensal publicada e semanal). O perfil lia só a escala semanal e mostrava "Sem plantão hoje" para quem estava de
+ * plantão pela escala mensal (caso do Luiz Claudio). Fora do escopo do viewer: lista vazia.
+ */
+export async function getBrokerRunningDutiesForViewer(brokerId: string, now = new Date()): Promise<BrokerActiveDuty[]> {
+  const context = await getRequiredTenantContext();
+  const allowed = await viewerCanSeeBroker({
+    tenantId: context.tenantId,
+    viewerId: context.userId,
+    role: context.role,
+    branchId: context.branchId ?? null,
+    supervisorTeamScope: context.supervisorTeamScope,
+    brokerId,
+  });
+  if (!allowed) return [];
+  return dutiesRunningNow(context.tenantId, brokerId, now);
+}
