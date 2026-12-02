@@ -137,6 +137,14 @@ const normalizeForGrounding = (text: string) => text.normalize("NFD").replace(/[
  * not turn those into answers (e.g. "individual" from a lead registered as PF
  * when the customer only said "oi").
  */
+/**
+ * "decline", "objection", "sem interesse" (02/12/2026, caso Roberto Cavalcante): a leitura do intérprete sobre uma
+ * recusa não é um dado do cliente. Guardada como "interesse", ela contava como resposta e o lead seguia para corretor.
+ */
+export function isRefusalIntent(value: string) {
+  return /^(declin|objec|refus|recus|opt ?out|no ?interest|not ?interest|nao (tem )?interess|sem interess|desist)/.test(normalizeForGrounding(value).replace(/[_-]+/g, " "));
+}
+
 export function isGroundedInMessage(field: string, value: string, customerMessage: string) {
   const message = normalizeForGrounding(customerMessage);
   const normalizedValue = normalizeForGrounding(value);
@@ -186,6 +194,7 @@ export function applyAiMemoryUpdates(
     // Do not let a low-confidence guess advance a qualification stage. The
     // model must explicitly mark a fact as reliable before it is persisted.
     if (typeof update.confidence === "number" && update.confidence < 0.7) continue;
+    if (field === "intent" && isRefusalIntent(value)) continue;
     if (customerMessage !== undefined && !isGroundedInMessage(field, value, customerMessage)) continue;
     const confidence = 1 as const;
     const current = next[field] as MemoryField | undefined;

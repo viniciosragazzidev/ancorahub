@@ -2402,7 +2402,9 @@ async function processInboundAiTurn({
       const applied = applyAiMemoryUpdates(updatedMemory, aiFallbackResult?.memoryUpdates, currentTurnSourceMessageId, currentTurnMessageText);
       if (applied.applied.length > 0) {
         updatedMemory = applied.memory;
-        fallbackAppliedCount = applied.applied.length;
+        // 02/12/2026 (caso Roberto Cavalcante): a "intenção" que o intérprete anota não é dado do cliente. Contada
+        // como resposta, ela pulava o tratamento da recusa e a IA seguia perguntando a idade.
+        fallbackAppliedCount = applied.applied.filter((item) => item.field !== "intent").length;
         fallbackAppliedFields = applied.applied.map((item) => String(item.field));
         console.info("[qualification] ai_fallback_memory_applied", {
           tenantId,

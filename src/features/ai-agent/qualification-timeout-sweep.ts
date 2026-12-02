@@ -1,6 +1,6 @@
 ﻿import "server-only";
 
-import { and, desc, eq, isNotNull, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDatabase, schema } from "@/shared/db";
 import { resolveSystemUserId } from "@/shared/tenant/system-user";
@@ -96,7 +96,9 @@ export async function runQualificationTimeoutSweep(tenantIdFilter?: string): Pro
             eq(schema.leads.qualificationStatus, "pending"),
             isNull(schema.leads.qualificationStatus)
           ),
-          notInArray(schema.leads.qualificationStatus, [...QUALIFICATION_TIMEOUT_SKIPPED_STATUSES])
+          notInArray(schema.leads.qualificationStatus, [...QUALIFICATION_TIMEOUT_SKIPPED_STATUSES]),
+          // 02/12/2026 (caso Roberto Cavalcante): o cliente recusou ou pediu para parar; nunca vai para corretor sozinho.
+          sql`not exists (select 1 from ${schema.aiConversations} where ${schema.aiConversations.leadId} = ${schema.leads.id} and ${schema.aiConversations.tenantId} = ${schema.leads.tenantId} and ${schema.aiConversations.optOutAt} is not null)`
         )
       );
 

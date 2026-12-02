@@ -1,4 +1,5 @@
 import { hasQuoteReadyData, type ConversationMemory, type MemoryField } from "./memory";
+import { isRefusalIntent } from "./qualification-fallback";
 
 export type QualificationTimeoutMessage = {
   id: string;
@@ -94,7 +95,8 @@ function hasValidFieldValue(key: (typeof qualificationFields)[number], field: Me
     case "companyHasCnpj":
       return ["true", "false", "sim", "nao", "possui", "nao possui"].includes(normalized);
     case "intent":
-      return value.length >= 5 && !/^(sim|nao|nenhuma|nenhum|ok)$/i.test(normalized);
+      // 02/12/2026: "decline" anotado pela IA é recusa, não resposta (o lead não pode virar morno e ir para corretor).
+      return value.length >= 5 && !/^(sim|nao|nenhuma|nenhum|ok)$/i.test(normalized) && !isRefusalIntent(value);
   }
 }
 
