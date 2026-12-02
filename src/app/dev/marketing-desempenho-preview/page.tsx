@@ -43,7 +43,7 @@ function synth(days: string[]) {
       const answered = status !== "distributed";
       const created = new Date(startOfDay(day).getTime() + (9 + Math.floor(rand() * 10)) * 3_600_000);
       leads.push({
-        id: `${campaignId}-${i}`, createdAt: created, campaignId, adId: `${campaignId}-ad${i % 3}`, queueId: queueId || null,
+        id: `${campaignId}-${i}`, createdAt: created, campaignId, adId: `${campaignId}-ad${i % 3}`, queueId: queueId ? (i % 10 < 3 ? "q-tati" : i % 10 === 3 ? "q-rec" : queueId) : null,
         corretorId: broker >= 0 ? `b${broker}` : null, status, qualificationStatus: rand() < 0.38 || status === "converted" ? "qualified" : null,
         qualificationState: null, firstContactAt: answered ? new Date(created.getTime() + 300_000) : null,
         firstContactLatencySeconds: answered ? Math.round(180 + rand() * 700) : null,

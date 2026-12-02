@@ -105,7 +105,9 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
       qualificationStatus: row.qualificationStatus,
       qualificationState: row.qualificationState,
       firstContactAt: row.firstContactAt,
-      firstContactLatencySeconds: row.firstContactLatencySeconds,
+      // Sem o campo pronto, a 1ª resposta sai do horário do primeiro contato.
+      firstContactLatencySeconds: row.firstContactLatencySeconds
+        ?? (row.firstContactAt ? Math.max(0, Math.round((row.firstContactAt.getTime() - row.createdAt.getTime()) / 1000)) : null),
       lossReason: lossReason ?? null,
       revenue: saleValue.get(row.id) ?? (Number(row.monthlyValue) || 0),
     });

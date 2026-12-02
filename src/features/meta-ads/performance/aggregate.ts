@@ -58,10 +58,14 @@ export type PerfCampaign = PerfTotals & {
   accountName: string | null;
   status: string | null;
   queueNames: string[];
+  /** Por campanha, separado por fila (02/12/2026): o gasto da campanha vai para cada fila pela parte de leads dela. */
+  queues: PerfCampaignQueue[];
   daily: number[];
   ads: PerfAd[];
   brokers: PerfBroker[];
 };
+
+export type PerfCampaignQueue = PerfTotals & { id: string | null; name: string };
 
 export type PerfQueue = PerfTotals & {
   id: string | null;
@@ -214,6 +218,11 @@ export function buildPerformance(input: {
       };
     }).sort((a, b) => b.leads - a.leads || (b.spend ?? 0) - (a.spend ?? 0));
     const queueNames = [...new Set(list.map((lead) => queueName(lead.queueId)))];
+    const campaignQueues: PerfCampaignQueue[] = [...group(list, (lead) => lead.queueId ?? "").entries()].map(([key, queueLeads]) => ({
+      ...totalsOf(queueLeads, spend === null ? null : spend * ratio(queueLeads.length, list.length)),
+      id: key || null,
+      name: queueName(key || null),
+    })).sort((a, b) => (a.id === null ? 1 : 0) - (b.id === null ? 1 : 0) || b.leads - a.leads);
     return {
       ...totalsOf(list, spend),
       id,
@@ -221,6 +230,7 @@ export function buildPerformance(input: {
       accountName: meta?.accountName ?? null,
       status: meta?.status ?? null,
       queueNames,
+      queues: campaignQueues,
       daily: campaignDaily,
       ads,
       brokers: brokersOf(list, lookup),

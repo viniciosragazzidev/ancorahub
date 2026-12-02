@@ -54,6 +54,12 @@ describe("desempenho por campanha e fila", () => {
     expect(pme.brokers[0]).toMatchObject({ name: "José", leads: 3, sales: 1 });
   });
 
+  it("separa cada campanha por fila", () => {
+    const pf = data.campaigns.find((row) => row.id === "222222")!;
+    expect(pf.queues.map((q) => [q.name, q.leads, q.spend])).toEqual(expect.arrayContaining([["Fila Tatiana", 1, 50], ["Fila PME", 1, 50]]));
+    expect(pf.queues).toHaveLength(2);
+  });
+
   it("divide o gasto da campanha entre as filas pela proporção de leads", () => {
     const pme = data.queues.find((row) => row.id === "q-pme")!;
     const tati = data.queues.find((row) => row.id === "q-tati")!;

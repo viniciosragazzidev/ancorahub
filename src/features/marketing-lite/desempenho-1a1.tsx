@@ -214,8 +214,11 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
     };
     const num = (value: number | null, digits = 2) => (value === null ? null : value.toFixed(digits).replace(".", ","));
     const lines = view === "c"
-      ? [["Campanha", "Filas", "Conta", "Investimento", "Leads", "Custo por lead", "1ª resposta (min)", "Qualificados", "Vendas", "Conversão (%)", "Custo por venda", "Receita"],
-        ...campaigns.map((row) => [row.name, row.queueNames.join(", "), row.accountName, num(row.spend), row.leads, num(row.cpl), row.firstResponseMin, row.qualified, row.sales, num(row.conversion * 100, 1), num(row.costPerSale), num(row.revenue)])]
+      ? [["Campanha", "Fila", "Conta", "Investimento", "Leads", "Custo por lead", "1ª resposta (min)", "Qualificados", "Vendas", "Conversão (%)", "Custo por venda", "Receita"],
+        ...campaigns.flatMap((row) => [
+          [row.name, row.queues.length > 1 ? "Todas" : row.queueNames[0] ?? "Sem fila", row.accountName, num(row.spend), row.leads, num(row.cpl), row.firstResponseMin, row.qualified, row.sales, num(row.conversion * 100, 1), num(row.costPerSale), num(row.revenue)],
+          ...(row.queues.length > 1 ? row.queues.map((q) => [row.name, q.name, row.accountName, num(q.spend), q.leads, num(q.cpl), q.firstResponseMin, q.qualified, q.sales, num(q.conversion * 100, 1), num(q.costPerSale), num(q.revenue)]) : []),
+        ])]
       : [["Fila", "Campanhas", "Corretores", "Investimento", "Leads", "1ª resposta (min)", "Sem resposta agora", "Qualificados", "Vendas", "Conversão (%)", "Perdidos", "Receita"],
         ...queues.map((row) => [row.name, row.campaigns.map((c) => c.name).join(", "), row.brokerCount, num(row.spend), row.leads, row.firstResponseMin, row.waitingNow, row.qualified, row.sales, num(row.conversion * 100, 1), row.lost, num(row.revenue)])];
     const blob = new Blob([`﻿${lines.map((line) => line.map(esc).join(";")).join("\n")}`], { type: "text/csv;charset=utf-8" });
@@ -304,8 +307,9 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
   ) : null;
 
   const campaignRow = (row: PerfCampaign) => (
-    <button key={row.id} type="button" className={cn(s.row, s.rowBtn)} style={{ gridTemplateColumns: CC }} onClick={() => setOpenCampaign(row)} aria-haspopup="dialog">
-      <span style={{ minWidth: 0 }}>{nameSub(row.name, `${row.queueNames.length ? row.queueNames.join(", ") : "Sem fila"}${row.accountName ? ` · ${row.accountName}` : ""}`)}</span>
+    <div key={row.id} role="rowgroup">
+    <button type="button" className={cn(s.row, s.rowBtn)} style={{ gridTemplateColumns: CC }} onClick={() => setOpenCampaign(row)} aria-haspopup="dialog">
+      <span style={{ minWidth: 0 }}>{nameSub(row.name, `${row.queues.length > 1 ? `${row.queues.length} filas` : row.queueNames[0] ?? "Sem fila"}${row.accountName ? ` · ${row.accountName}` : ""}`)}</span>
       <span className={s.r}>{cash(row.spend)}</span>
       <span className={s.r}>{count.format(row.leads)}</span>
       <span className={s.r}>{cash2(row.cpl)}</span>
@@ -316,6 +320,21 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
       <span className={s.r}>{cash(row.costPerSale)}</span>
       <span className={s.r}>{money(row.revenue)}</span>
     </button>
+    {row.queues.length > 1 ? row.queues.map((queue) => (
+      <button key={queue.id ?? "none"} type="button" className={cn(s.row, s.rowBtn, s.qrow)} style={{ gridTemplateColumns: CC }} onClick={() => setOpenCampaign(row)} aria-haspopup="dialog" aria-label={`${row.name}, ${queue.name}`}>
+        <span className={s.qn}>{queue.name}</span>
+        <span className={s.r}>{cash(queue.spend)}</span>
+        <span className={s.r}>{count.format(queue.leads)}</span>
+        <span className={s.r}>{cash2(queue.cpl)}</span>
+        <span className={s.r}>{reply(queue.firstResponseMin, queue.id ? "Sem dado" : "Sem fila")}</span>
+        <span className={s.r}>{pct(queue.qualifiedPct, 0)}</span>
+        <span className={s.r}>{count.format(queue.sales)}</span>
+        <span className={s.r}>{pct(queue.conversion)}</span>
+        <span className={s.r}>{cash(queue.costPerSale)}</span>
+        <span className={s.r}>{money(queue.revenue)}</span>
+      </button>
+    )) : null}
+    </div>
   );
   const queueRow = (row: PerfQueue) => (
     <button key={row.id ?? "none"} type="button" className={cn(s.row, s.rowBtn)} style={{ gridTemplateColumns: FC, columnGap: 8 }} onClick={() => setOpenQueue(row)} aria-haspopup="dialog">
@@ -433,8 +452,11 @@ export function Desempenho1a1({ data, period, accountId, queueId, now }: {
               {mobileRows.map((row) => view === "c" ? (
                 <button key={(row as PerfCampaign).id} type="button" className={s.mr} onClick={() => setOpenCampaign(row as PerfCampaign)} aria-haspopup="dialog">
                   <span className={s.t1}>{row.name}</span>
-                  <span className={s.sub}>{(row as PerfCampaign).queueNames.join(", ") || "Sem fila"}{row.spend !== null ? ` · ${money(row.spend)} investidos` : ""}</span>
+                  <span className={s.sub}>{(row as PerfCampaign).queues.length > 1 ? `${(row as PerfCampaign).queues.length} filas` : (row as PerfCampaign).queueNames[0] ?? "Sem fila"}{row.spend !== null ? ` · ${money(row.spend)} investidos` : ""}</span>
                   <span className={s.meta}><span><b>{count.format(row.leads)}</b> leads</span>{row.cpl !== null ? <span><b>{money2(row.cpl)}</b> por lead</span> : null}<span><b>{count.format(row.sales)}</b> vendas</span><span><b>{pct(row.conversion)}</b></span></span>
+                  {(row as PerfCampaign).queues.length > 1 ? (row as PerfCampaign).queues.map((queue) => (
+                    <span key={queue.id ?? "none"} className={s.mq}><span>{queue.name}</span><span>{count.format(queue.leads)} leads · {count.format(queue.sales)} vendas</span></span>
+                  )) : null}
                 </button>
               ) : (
                 <button key={(row as PerfQueue).id ?? "none"} type="button" className={s.mr} onClick={() => setOpenQueue(row as PerfQueue)} aria-haspopup="dialog">
@@ -488,6 +510,13 @@ function CampaignSheet({ campaign, onClose, periodName, days }: { campaign: Perf
             <p className={s.bt}>Leads por dia<span>média de {count.format(avg)}</span></p>
             <Bars className={s.sm} values={campaign.daily} height={40} label={`Leads por dia desta campanha, entre ${Math.min(...campaign.daily)} e ${Math.max(...campaign.daily)}`} />
           </section>
+          {campaign.queues.length > 1 ? (
+            <section className={s.blk} aria-label="Por fila">
+              <p className={s.bt}>Por fila<span>{count.format(campaign.queues.length)} filas</span></p>
+              <List cols="minmax(0,1fr) 84px 56px 56px" header={["Fila", "Investimento", "Leads", "Vendas"]} rows={campaign.queues}
+                cells={(q) => [nameSub(q.name, minutes(q.firstResponseMin) ? `1ª resposta em ${minutes(q.firstResponseMin)}` : null), q.spend === null ? <NoData /> : money(q.spend), count.format(q.leads), count.format(q.sales)]} />
+            </section>
+          ) : null}
           <section className={s.blk} aria-label="Anúncios">
             <p className={s.bt}>Anúncios<span>{count.format(campaign.ads.length)} {campaign.ads.length === 1 ? "anúncio" : "anúncios"}</span></p>
             {campaign.ads.length ? (
