@@ -253,7 +253,7 @@ export async function selectAutoRuleRecipients(input: {
   const eligibleIds = [...milestones.keys()];
   for (let index = 0; index < eligibleIds.length; index += AUDIENCE_CHUNK) {
     const chunk = eligibleIds.slice(index, index + AUDIENCE_CHUNK);
-    const preview = await resolvePostSaleAudience(input.context, { kind: "leadIds", leadIds: chunk }, now, { cooldownDays: AUTO_RULE_LIMITS.cooldownDays });
+    const preview = await resolvePostSaleAudience(input.context, { kind: "leadIds", leadIds: chunk }, now, { cooldownDays: AUTO_RULE_LIMITS.cooldownDays, failedOpeningGraceDays: AUTO_RULE_LIMITS.failedOpeningGraceDays });
     for (const [reason, count] of Object.entries(preview.excluded) as Array<[PostSaleExclusionReason, number]>) {
       if (count > 0) bump(selection.excluded, reason, count);
     }
@@ -447,6 +447,9 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
     wanted: Math.min(selection.recipients.length, Math.max(0, effectiveAutoRuleDailyLimit(settings) - (usage.byRule.get(settings.key) ?? 0))),
   })));
 
+  // Um lead, uma abertura por rodada (02/12/2026, caso Ruan Bruno): as regras são selecionadas antes de qualquer envio,
+  // então o mesmo lead podia sair na R1 (aceite novo) e na R2 (aceite antigo). Vale a 1ª regra da lista.
+  const startedLeads = new Set<string>();
   for (const { settings, selection, stats } of planned) {
     if (Date.now() > deadline) { result.budgetExhausted = true; return; }
     let usedByRule = usage.byRule.get(settings.key) ?? 0;
@@ -459,6 +462,7 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
 
     for (const recipient of selection.recipients) {
       if (Date.now() > deadline) { result.budgetExhausted = true; return; }
+      if (startedLeads.has(recipient.leadId)) { result.alreadyStarted += 1; continue; }
       if (!filter.ignoreLimits && (quotaLeft <= 0 || autoRuleRemainingCapacity({ settings, usedByRule, usedByTenant, tenantDailyLimit }) <= 0)) { stats.limitReached = true; break; }
       campaignId ??= await ensureAutoCampaign(tenantId, settings.key, sendDay, systemUserId, now);
       const surveyId = autoRuleSurveyId(tenantId, recipient.leadId, settings.key, recipient.milestoneAt);
@@ -482,6 +486,7 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
         createdAt: now,
       }).onConflictDoNothing().returning({ id: schema.postSaleSurveys.id });
       if (!inserted) { result.alreadyStarted += 1; continue; }
+      startedLeads.add(recipient.leadId);
       usedByRule += 1;
       usedByTenant += 1;
       quotaLeft -= 1;

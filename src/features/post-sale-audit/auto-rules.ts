@@ -40,6 +40,8 @@ export const AUTO_RULE_LIMITS = {
   pilotDailyLimit: 20,
   /** No máximo 1 conversa de pós-venda por lead nesse intervalo (manual, R0 e régua somados). */
   cooldownDays: 30,
+  /** Abertura aceita e depois recusada pela Meta segura o lead por esses dias na régua (02/12/2026). */
+  failedOpeningGraceDays: 7,
   /** Dias úteis de tolerância depois do dia certo (motor parado, fim de semana). Mais velho que isso não sai. */
   graceBusinessDays: 2,
   /** R2 não sai se a R1 foi respondida nesse intervalo. */

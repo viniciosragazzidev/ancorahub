@@ -157,7 +157,11 @@ async function selectCandidates(context: TenantContext, audience: PostSaleAudien
  * `cooldownDays`: intervalo mínimo entre conversas de pós-venda do mesmo lead. A campanha manual usa 60
  * dias; a régua automática usa 30 (plano 06/11), contando manual, R0 e régua juntas.
  */
-export async function resolvePostSaleAudience(context: TenantContext, audience: PostSaleAudience, now = new Date(), options: { cooldownDays?: number } = {}): Promise<PostSaleAudiencePreview> {
+/**
+ * `failedOpeningGraceDays` (02/12/2026, caso Ruan Bruno): na régua automática, a abertura que a Meta aceitou e depois
+ * marcou como falha também segura o lead por esses dias. Sem isso, outra regra mandava a mesma abertura horas depois.
+ */
+export async function resolvePostSaleAudience(context: TenantContext, audience: PostSaleAudience, now = new Date(), options: { cooldownDays?: number; failedOpeningGraceDays?: number } = {}): Promise<PostSaleAudiencePreview> {
   const db = getDatabase();
   const leads = await selectCandidates(context, audience);
   const emptyExcluded = Object.fromEntries(Object.keys(POST_SALE_EXCLUSION_LABELS).map((key) => [key, 0])) as Record<PostSaleExclusionReason, number>;
@@ -165,6 +169,7 @@ export async function resolvePostSaleAudience(context: TenantContext, audience: 
   const leadIds = leads.map((lead) => lead.leadId);
   const cooldownDate = new Date(now.getTime() - (options.cooldownDays ?? POST_SALE_SURVEY_COOLDOWN_DAYS) * 86_400_000);
   const humanCutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const failedOpeningSince = options.failedOpeningGraceDays ? new Date(now.getTime() - options.failedOpeningGraceDays * 86_400_000) : null;
 
   const [messages, conversations, recentSurveys, optOuts, humanMessages, metaChannels, allWahaNumbers, teamNumberId] = await Promise.all([
     db.select({
@@ -198,7 +203,9 @@ export async function resolvePostSaleAudience(context: TenantContext, audience: 
         or(gte(schema.postSaleSurveys.createdAt, cooldownDate), eq(schema.postSaleSurveys.status, "opted_out")),
         // The cooldown counts only surveys that really went out: an opening the provider rejected after
         // accepting it (e.g. Meta 131042) left the survey "sent" with a failed outbox row (09/11).
-        sql`not (${schema.postSaleSurveys.status} = 'sent' and ${schema.postSaleSurveys.lastReplyAt} is null and coalesce(${schema.whatsappOutboundMessages.status}, '') in ('failed', 'cancelled', 'expired'))`,
+        failedOpeningSince
+          ? sql`(not (${schema.postSaleSurveys.status} = 'sent' and ${schema.postSaleSurveys.lastReplyAt} is null and coalesce(${schema.whatsappOutboundMessages.status}, '') in ('failed', 'cancelled', 'expired')) or ${schema.postSaleSurveys.createdAt} >= ${failedOpeningSince})`
+          : sql`not (${schema.postSaleSurveys.status} = 'sent' and ${schema.postSaleSurveys.lastReplyAt} is null and coalesce(${schema.whatsappOutboundMessages.status}, '') in ('failed', 'cancelled', 'expired'))`,
       )),
     db.select({ leadId: schema.postSaleOptOuts.leadId }).from(schema.postSaleOptOuts).where(and(
       eq(schema.postSaleOptOuts.tenantId, context.tenantId),
