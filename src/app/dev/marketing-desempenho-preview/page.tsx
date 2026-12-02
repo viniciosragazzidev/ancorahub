@@ -57,7 +57,7 @@ function synth(days: string[]) {
 
 const lookup: PerfLookup = {
   campaigns: new Map(CAMPAIGNS.map(([id, name, account]) => [id, { name, accountId: account, accountName: account === "act_1" ? "Âncora Saúde Ads" : "Recreio Ads", status: "ACTIVE" }])),
-  ads: new Map(CAMPAIGNS.flatMap(([id]) => [[`${id}-ad0`, { name: "Vídeo depoimento 30s", status: "ACTIVE" }], [`${id}-ad1`, { name: "Carrossel planos", status: "ACTIVE" }], [`${id}-ad2`, { name: "Imagem preço por vida", status: "PAUSED" }]] as const)),
+  ads: new Map<string, { name: string; status: string | null }>(CAMPAIGNS.flatMap(([id]) => [[`${id}-ad0`, { name: "Vídeo depoimento 30s", status: "ACTIVE" }], [`${id}-ad1`, { name: "Carrossel planos", status: "ACTIVE" }], [`${id}-ad2`, { name: "Imagem preço por vida", status: "PAUSED" }]] as Array<[string, { name: string; status: string | null }]>)),
   queues: new Map([["q-pme", "Fila PME"], ["q-tati", "Leads Empresa"], ["q-rec", "Fila Recreio"], ["q-pad", "Fila padrão da distribuição"]]),
   brokers: new Map(BROKERS.map((name, i) => [`b${i}`, { name, branch: BRANCHES[i]! }])),
 };
