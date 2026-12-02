@@ -58,9 +58,15 @@ describe("lembrete da pesquisa (4 h úteis)", () => {
   const at = (hhmm: string) => new Date(`2026-11-10T${hhmm}:00-03:00`);
   const base = { sentAt: at("08:04"), lastReplyAt: null as Date | null, reminderSentAt: null as Date | null, channelType: "meta", isR0: false };
 
-  it("sem resposta à abertura: lembrete depois de 4 h úteis", () => {
-    expect(decidePostSaleNudge({ ...base, now: at("11:00") }).action).toBe("none");
-    expect(decidePostSaleNudge({ ...base, now: at("12:10") }).action).toBe("remind_opening");
+  it("sem resposta à abertura no WhatsApp do corretor: lembrete curto depois de 4 h úteis", () => {
+    const waha = { ...base, channelType: "waha" };
+    expect(decidePostSaleNudge({ ...waha, now: at("11:00") }).action).toBe("none");
+    expect(decidePostSaleNudge({ ...waha, now: at("12:10") }).action).toBe("remind_opening");
+  });
+
+  it("número oficial nunca repete o modelo da abertura (caso Ruan Bruno): só fecha sem resposta", () => {
+    expect(decidePostSaleNudge({ ...base, now: at("12:10") }).action).toBe("none");
+    expect(decidePostSaleNudge({ ...base, now: new Date("2026-11-13T12:00:00-03:00") }).action).toBe("close_no_reply");
   });
 
   it("no meio da conversa: repete a pergunta 4 h úteis depois da última resposta (caso Dayana)", () => {
@@ -92,6 +98,6 @@ describe("transição para a regra de 4 h", () => {
     const sentAt = new Date("2026-11-09T08:04:00-03:00");
     expect(decidePostSaleNudge({ sentAt, lastReplyAt: null, reminderSentAt: null, channelType: "meta", isR0: false, now: new Date("2026-11-09T17:00:00-03:00") }).action).toBe("none");
     const newer = new Date("2026-11-10T08:04:00-03:00");
-    expect(decidePostSaleNudge({ sentAt: newer, lastReplyAt: null, reminderSentAt: null, channelType: "meta", isR0: false, now: new Date("2026-11-10T12:10:00-03:00") }).action).toBe("remind_opening");
+    expect(decidePostSaleNudge({ sentAt: newer, lastReplyAt: null, reminderSentAt: null, channelType: "waha", isR0: false, now: new Date("2026-11-10T12:10:00-03:00") }).action).toBe("remind_opening");
   });
 });

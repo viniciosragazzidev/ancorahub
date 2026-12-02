@@ -257,6 +257,11 @@ export function decidePostSaleNudge(input: {
   if (input.isR0) return waited >= POST_SALE_NO_REPLY_AFTER_MS ? { action: "close_no_reply" } : { action: "none" };
   const legacyOpening = !input.lastReplyAt && input.sentAt !== null && input.sentAt < POST_SALE_FOUR_HOUR_RULE_FROM;
   if (waited < (legacyOpening ? POST_SALE_NO_REPLY_AFTER_MS : POST_SALE_REMINDER_AFTER_MS)) return { action: "none" };
+  // Número oficial (02/12/2026, caso Ruan Bruno): o lembrete da abertura seria o mesmo modelo aprovado, palavra por
+  // palavra, e o cliente recebe a mesma mensagem duas vezes. Sem resposta à abertura, só fecha como sem resposta.
+  if (!input.lastReplyAt && input.channelType === "meta") {
+    return waited >= POST_SALE_NO_REPLY_AFTER_MS ? { action: "close_no_reply" } : { action: "none" };
+  }
   if (!input.lastReplyAt) return { action: "remind_opening" };
   if (input.channelType === "meta" && input.now.getTime() - input.lastReplyAt.getTime() > META_WINDOW_MS) {
     return waited >= POST_SALE_NO_REPLY_AFTER_MS ? { action: "close_no_reply" } : { action: "none" };
