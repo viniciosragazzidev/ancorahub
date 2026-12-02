@@ -23,6 +23,7 @@ const loadWhatsAppConnection = () => import("@/app/(dashboard)/settings/whatsapp
 import styles from "./chat.module.css";
 import type { PresenceAskView } from "./types";
 import { presenceModality } from "@/features/broker-workspace/presence-modality";
+import { refreshIfSameVersion } from "@/shared/app-version/client";
 
 const TIME_ZONE = "America/Sao_Paulo";
 const hhmm = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -110,7 +111,7 @@ export function PresenceCallout({ ask, variant = "home", doneAction, pendingActi
   // Waiting for the director: check every 30 s; once released, the card turns into "confirmada".
   useEffect(() => {
     if (state.kind !== "waiting") return;
-    const timer = window.setInterval(() => router.refresh(), 30_000);
+    const timer = window.setInterval(() => { void refreshIfSameVersion(() => router.refresh()); }, 30_000);
     return () => window.clearInterval(timer);
   }, [router, state.kind]);
   const released = ask.status === "confirmed";

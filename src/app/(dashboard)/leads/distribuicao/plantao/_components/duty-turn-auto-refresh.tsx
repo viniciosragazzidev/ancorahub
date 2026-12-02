@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { refreshIfSameVersion } from "@/shared/app-version/client";
 import { REALTIME_SYNC_BROWSER_EVENT, type RealtimeSyncBrowserDetail } from "@/components/providers/realtime-events";
 
 // 60 s (egress 16/11): plantão and presence edits send no signal, so this stays the fallback.
@@ -21,7 +22,8 @@ export function isRotationSignal(detail: RealtimeSyncBrowserDetail | undefined) 
 export function DutyTurnAutoRefresh() {
   const router = useRouter();
   useEffect(() => {
-    const refresh = () => router.refresh();
+    // Deploy no meio (02/12): com outro build no ar, router.refresh recarregaria a página e a escala em edição se perderia.
+    const refresh = () => { void refreshIfSameVersion(() => router.refresh()); };
     const interval = window.setInterval(() => { if (document.visibilityState === "visible") refresh(); }, POLL_MS);
     let timer: number | null = null;
     const onRealtime = (event: Event) => {

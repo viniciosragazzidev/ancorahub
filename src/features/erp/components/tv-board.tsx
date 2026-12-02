@@ -8,6 +8,7 @@ import { formatCompetence } from "../ui/format";
 import { useErpSkin } from "../ui/skin-context";
 import type { TvTile } from "../tv";
 import styles from "./tv-board.module.css";
+import { refreshIfSameVersion } from "@/shared/app-version/client";
 
 const REFRESH_MS = 5 * 60 * 1000;
 const STALE_MS = 2 * REFRESH_MS + 60 * 1000;
@@ -62,7 +63,7 @@ export function TvBoard({ tiles, intervalSeconds, generatedAt, month }: { tiles:
   }, [paused, rotating, views, intervalSeconds]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => router.refresh(), REFRESH_MS);
+    const timer = window.setInterval(() => { void refreshIfSameVersion(() => router.refresh()); }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [router]);
 

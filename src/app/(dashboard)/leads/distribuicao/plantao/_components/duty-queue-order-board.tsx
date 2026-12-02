@@ -25,6 +25,7 @@ import styles from "./duty-queue-order-board.module.css";
 import { useDirectorLitePage } from "@/components/arc/use-director-lite-page";
 import { PlInfo, initials, pl } from "./plantoes-1a1-kit";
 import { isRotationSignal } from "./duty-turn-auto-refresh";
+import { refreshIfSameVersion } from "@/shared/app-version/client";
 
 const timeZone = "America/Sao_Paulo";
 const POLL_MS = 60_000;
@@ -248,7 +249,7 @@ export function DutyQueueOrderBoard({ previews, canReorder }: { previews: DutyQu
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const refresh = useCallback(() => router.refresh(), [router]);
+  const refresh = useCallback(() => { void refreshIfSameVersion(() => router.refresh()); }, [router]);
   useEffect(() => {
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") refresh();

@@ -18,6 +18,8 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { isDirectorF2DevPreview } from "@/components/light/director-f2-dev-preview";
 import { isDirectorShellRealDevPreview } from "@/components/light/director-shell-real-dev-preview";
 import { isNegotiationsDevPreview } from "@/components/light/negotiations-dev-preview";
+import { getAppVersion } from "@/shared/app-version/server";
+import { APP_VERSION_META } from "@/shared/app-version/client";
 import "./globals.css";
 
 // Inter em toda a interface (21/11/2026, pedido do Vinicios ao trazer o estilo Accordee). Satoshi só em 36px+.
@@ -143,6 +145,7 @@ export default async function RootLayout({
   return (
     <html lang="pt-BR" data-interface-motion="off" suppressHydrationWarning className={`${inter.variable} ${geistMono.variable} ${jetbrainsMono.variable} ${theme === "dark" ? "dark" : ""} h-full antialiased`}>
       <head>
+        <meta name={APP_VERSION_META} content={getAppVersion()} />
         <Script id="ancora-splash-boot" strategy="beforeInteractive">{SPLASH_BOOT_SCRIPT}</Script>
       </head>
       <body className="min-h-full flex flex-col">

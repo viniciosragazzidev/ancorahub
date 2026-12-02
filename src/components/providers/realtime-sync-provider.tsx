@@ -2,6 +2,7 @@
 
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { refreshIfSameVersion } from "@/shared/app-version/client";
 import { IncomingLeadCard } from "@/components/notifications/incoming-lead-card";
 import { DynamicNotice, type DynamicNoticeItem } from "@/components/chat/dynamic-notice";
 import { leadNoticeTitle } from "@/components/chat/notice-titles";
@@ -217,7 +218,8 @@ export function RealtimeSyncProvider({ children, tenantId, userId, role, syncTop
       }
       refreshTimerRef.current = null;
       pendingEventsRef.current = 0;
-      startTransition(() => router.refresh());
+      // Deploy no meio (02/12): com outro build no ar o refresh recarregaria a página inteira; só atualiza na mesma versão.
+      void refreshIfSameVersion(() => startTransition(() => router.refresh()));
     };
     refreshTimerRef.current = window.setTimeout(fire, refreshDelay(firstEventAtRef.current, now));
   }, [router]);

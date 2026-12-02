@@ -6,6 +6,7 @@ import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { KeyboardShortcutsProvider } from "@/components/keyboard-shortcuts-provider";
 import { useRegisterDefaultShortcuts } from "@/components/keyboard-shortcuts";
 import { PerformanceMonitor } from "@/components/providers/performance-monitor";
+import { NewVersionNotice } from "@/components/new-version-notice";
 
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
@@ -35,6 +36,7 @@ export function AppProviders({ children, forceLightTheme = false, directorLiteEn
           {children}
         </KeyboardShortcutsProvider>
         <PerformanceMonitor />
+        <NewVersionNotice />
         <PwaInstallPrompt directorLiteEnabled={directorLiteEnabled} />
       </ThemeProvider>
     </NuqsAdapter>
