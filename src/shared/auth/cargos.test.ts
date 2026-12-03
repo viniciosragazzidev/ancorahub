@@ -78,6 +78,20 @@ describe("Financeiro", () => {
     expect(areas[0]!.tabs.map((tab) => tab.label)).toEqual(["Lançamentos", "Comissões", "Solicitações", "Pagamentos", "Adiantamentos"]);
   });
 
+  it("sem o ERP liberado para ele, o menu não fica vazio: Comercial com Solicitações e Pagamentos", () => {
+    const areas = visibleNavAreas(navUser("manager", "finance", []));
+    expect(groupNavItems(areas.map((entry) => entry.area)).map((entry) => entry.group.label)).toEqual(["Comercial"]);
+    expect(areas[0]!.tabs.map((tab) => tab.label)).toEqual(["Solicitações", "Pagamentos"]);
+  });
+
+  it("o gestor e o plantão não ganham as filas do Financeiro", () => {
+    const gestor = resolveEffectiveAccess({ role: "manager", jobTitle: "manager", cargo: null });
+    const tabs = visibleNavAreas({ roleKey: "manager", jobTitle: "manager", permissions: [...gestor.capabilities] }).flatMap((entry) => entry.tabs.map((tab) => `${entry.area.id}:${tab.id}`));
+    expect(tabs).not.toContain("financeiro:solicitacoes");
+    const plantao = visibleNavAreas(navUser("director", "plantao", [])).flatMap((entry) => entry.tabs.map((tab) => `${entry.area.id}:${tab.id}`));
+    expect(plantao).not.toContain("financeiro:solicitacoes");
+  });
+
   it("as filas acendem a aba do Financeiro, para ele e para o diretor", () => {
     expect(resolveNavLocation("/financeiro/solicitacoes", new URLSearchParams("tipo=comissao"), "finance")?.tab.id).toBe("solicitacoes");
     expect(resolveNavLocation("/financeiro/pagamentos", null, "finance")?.area.id).toBe("financeiro");

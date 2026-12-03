@@ -340,7 +340,7 @@ export default async function DirectorShellRealPage({
       directorLiteEnabled={!isBrokerConversationPreview}
       initialSidebarUser={previewUser}
       initialSidebarPathname={pathname}
-      erpLinks={financePapel ? ["/financeiro", "/financeiro/adiantamentos", "/financeiro/comissoes"].map((href) => ({ href, label: href })) : undefined}
+      erpLinks={financePapel && params.erp === "1" ? ["/financeiro", "/financeiro/adiantamentos", "/financeiro/comissoes"].map((href) => ({ href, label: href })) : undefined}
       initialSidebarOnDuty={isSuperAdminViewingDirector}
       user={{ name, email: "fixture@ancora.example", role: papel?.label ?? "Diretor", jobTitle: papel?.jobTitle ?? "director", isPlatformAdmin: isSuperAdminViewingDirector }}
       branding={{ brandColor: null, logoUrl: null, tenantName: "\u00c2ncora Sa\u00fade" }}
