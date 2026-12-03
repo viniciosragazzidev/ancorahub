@@ -19,6 +19,7 @@ import {
   type RealtimeSyncBrowserDetail,
 } from "@/components/providers/realtime-events";
 import { logSupabaseRealtimeDiagnostic } from "@/utils/supabase/client";
+import { notifySoundEnabled } from "./notification-alert-prefs";
 
 interface RealtimeSyncProviderProps {
   children: React.ReactNode;
@@ -180,6 +181,11 @@ export function RealtimeSyncProvider({ children, tenantId, userId, role, syncTop
     window.addEventListener(LEAD_TOAST_PREFERENCE_EVENT, onPreference);
     return () => window.removeEventListener(LEAD_TOAST_PREFERENCE_EVENT, onPreference);
   }, []);
+
+  // Os outros avisos na tela (feedback pendente, chat interno) leem esta marca (notification-alert-prefs.ts).
+  useEffect(() => {
+    document.documentElement.dataset.notifyToast = leadToastEnabled ? "on" : "off";
+  }, [leadToastEnabled]);
 
   const isEligibleForLeadNotifications = role === "director" || role === "manager" || role === "broker";
 
@@ -470,7 +476,7 @@ export function RealtimeSyncProvider({ children, tenantId, userId, role, syncTop
   useEffect(() => {
     if (leadNoticeStyle !== "dynamic" || !currentIncoming || soundedRef.current === currentIncoming.notificationId) return;
     soundedRef.current = currentIncoming.notificationId;
-    fireFeedback("notify"); // som e vibração de lead novo, conforme as preferências (FEEDBACK.md)
+    if (notifySoundEnabled()) fireFeedback("notify"); // som e vibração de lead novo, conforme as preferências (FEEDBACK.md)
   }, [currentIncoming, leadNoticeStyle]);
 
   // Journey celebrations wait while an offer is on screen (an offer always wins).

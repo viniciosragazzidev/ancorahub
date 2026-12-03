@@ -7,6 +7,8 @@ import { REALTIME_SYNC_BROWSER_EVENT, type RealtimeSyncBrowserDetail } from "@/c
 interface NotificationCountContextValue {
   unreadCount: number;
   userId: string | null;
+  /** Papel de quem está logado: supervisor, gestor e diretor veem os botões de som e aviso no sino (03/12). */
+  role?: string | null;
 }
 
 const NotificationCountContext = createContext<NotificationCountContextValue>({
@@ -21,9 +23,11 @@ export function useNotificationCount() {
 export function NotificationCountProvider({
   children,
   userId,
+  role = null,
 }: {
   children: React.ReactNode;
   userId: string;
+  role?: string | null;
 }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const fetchCount = useCallback(async () => {
@@ -64,7 +68,7 @@ export function NotificationCountProvider({
   }, [fetchCount]);
 
   return (
-    <NotificationCountContext.Provider value={{ unreadCount, userId }}>
+    <NotificationCountContext.Provider value={{ unreadCount, userId, role }}>
       {children}
     </NotificationCountContext.Provider>
   );

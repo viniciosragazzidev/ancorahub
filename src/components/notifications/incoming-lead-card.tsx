@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { fireFeedback } from "@/lib/feedback/use-feedback";
+import { notifySoundEnabled } from "@/components/providers/notification-alert-prefs";
 
 import { toast } from "@/components/ui/sonner";
 import type { IncomingLead } from "./incoming-lead-queue";
@@ -31,7 +32,7 @@ export function IncomingLeadCard({
     }
 
     const now = Date.now();
-    if (now - lastSoundPlayedAt >= SOUND_THROTTLE_MS) {
+    if (notifySoundEnabled() && now - lastSoundPlayedAt >= SOUND_THROTTLE_MS) {
       lastSoundPlayedAt = now;
       fireFeedback("notify");
     }
