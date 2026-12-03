@@ -47,8 +47,10 @@ describe("lista única de cargos", () => {
 });
 
 describe("Plantão (Tainá)", () => {
-  it("tem exatamente os acessos do modelo Plantões", () => {
-    expect(CARGOS.plantao.permissions).toEqual(CARGO_MODELOS.find((modelo) => modelo.id === "plantoes")!.permissions);
+  it("tem os acessos do \"Plantões\" do banco: o modelo mais Início, relatórios, agente de IA e convidar corretor", () => {
+    const modelo = CARGO_MODELOS.find((item) => item.id === "plantoes")!.permissions;
+    expect([...CARGOS.plantao.permissions!].sort()).toEqual([...modelo, "route:dashboard", "acessar_relatorios", "usar_agente_ia", "convidar_corretor"].sort());
+    expect(canOpen("director", "plantao", "/dashboard")).toBe(true);
   });
 
   it("abre leads, distribuição e plantões; não abre vendas nem financeiro, e não decide pagamentos", () => {

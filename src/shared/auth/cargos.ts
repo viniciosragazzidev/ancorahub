@@ -46,7 +46,8 @@ export const CARGOS: Record<CargoKey, CargoDefinition> = {
   director: { key: "director", label: "Diretor", role: "director" },
   manager: { key: "manager", label: "Gestor", role: "manager" },
   marketing: { key: "marketing", label: "Marketing", role: "manager" },
-  plantao: { key: "plantao", label: "Plantão", role: "director", permissions: plantoes.permissions },
+  // Igual ao "Plantões" do banco (03/12/2026): o modelo mais Início, relatórios, agente de IA e convidar corretor.
+  plantao: { key: "plantao", label: "Plantão", role: "director", permissions: [...plantoes.permissions, "route:dashboard", "acessar_relatorios", "usar_agente_ia", "convidar_corretor"] },
   finance: { key: "finance", label: "Financeiro", role: "manager", permissions: FINANCE_PERMISSIONS, menu: ["inicio", "adiantamentos", "comissoes-financeiro"] },
   admin_manager: { key: "admin_manager", label: "Adm", role: "manager", permissions: ADMIN_MANAGER_PERMISSIONS, menu: ["inicio", "autorizacoes-adm", "conferencia-erp"] },
 };
