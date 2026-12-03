@@ -131,3 +131,22 @@ describe("prova de quem marcou", () => {
       .toBe("Entrou em Convertido em 19/11/26, antes do histórico de etapas do CRM. A conversa não tem frase de pagamento, proposta ou documentos.");
   });
 });
+
+describe("linha do tempo das etapas", () => {
+  it("mostra de onde para onde e quem mudou", async () => {
+    const { stageChangeLabel } = await import("./closing-report-model");
+    expect(stageChangeLabel("Status alterado automaticamente pela IA: Em Atendimento → Em Análise (90% de confiança).")).toBe("Em Atendimento → Em Análise · IA");
+    expect(stageChangeLabel("Status alterado: Negociação → Perdido. Motivo: preço")).toBe("Negociação → Perdido");
+    expect(stageChangeLabel("Reavaliação da venda: a conversa não comprova. Convertido → Documentação pendente.")).toBe("Convertido → Documentação pendente · reavaliação");
+    expect(stageChangeLabel("Nota sem seta")).toBeNull();
+  });
+
+  it("no fechamento, documento vem antes de um 'paguei' solto", () => {
+    const at = new Date("2026-11-03T10:00:00-03:00");
+    const proof = pickClosingProof([
+      { sender: "customer", text: "Já paguei 20/10", at },
+      { sender: "customer", text: "Segue o RG e o CPF", at: new Date("2026-11-02T10:00:00-03:00") },
+    ], "closing");
+    expect(proof?.kind).toBe("documents");
+  });
+});

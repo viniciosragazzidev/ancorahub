@@ -17,7 +17,7 @@ export type SaleReview = z.infer<typeof SaleReviewSchema>;
 
 export const SALE_REVIEW_SYSTEM_PROMPT = `Você confere vendas de plano de saúde de uma corretora. O lead foi marcado como Convertido (venda fechada) e você decide, lendo a conversa INTEIRA do WhatsApp, se a venda do plano que o corretor está vendendo nesta conversa realmente aconteceu.
 
-Conta como venda feita ("sold") só com prova explícita desta venda: o cliente diz que pagou a adesão, o boleto ou a primeira mensalidade DESTE plano novo (ou envia o comprovante logo depois de o corretor pedir esse pagamento); o corretor diz que a proposta foi transmitida ou implantada na operadora; entrevista médica da operadora concluída ou aprovada; carteirinha ou número da proposta emitido.
+Conta como venda feita ("sold") só com prova explícita desta venda: o cliente diz que pagou a adesão, o boleto ou a primeira mensalidade DESTE plano novo (ou envia o comprovante logo depois de o corretor pedir esse pagamento); o corretor diz que a proposta foi transmitida ou implantada na operadora; entrevista médica APROVADA pela operadora (só ter feito a entrevista não basta); carteirinha ou número da proposta emitido.
 
 NÃO conta, e a resposta é "not_sold":
 - pagamento, boleto, mensalidade ou carteirinha de plano antigo ou atual do cliente, de outra operadora ou de outra corretora, carência, aproveitamento ou portabilidade (ex.: "não terei aproveitamento porque só paguei uma mensalidade" fala do plano antigo);
@@ -78,5 +78,51 @@ export function decideSaleReview(input: {
 /** Para onde volta o lead que a IA converteu sem prova: a etapa de antes da conversão; Negociação se não houver. */
 export function revertTarget(fromStatus: string | null | undefined) {
   if (!fromStatus || fromStatus === "converted" || fromStatus === "lost") return "negotiation";
+  return fromStatus;
+}
+
+// ─── Reavaliação do fechamento (03/12) ───────────────────────────────
+
+/**
+ * closing: está mesmo em fechamento. earlier: ainda cotando ou negociando. sold: a conversa já prova a venda.
+ * gave_up: desistiu, vai esperar ou fechou com outro. unclear: não dá para saber.
+ */
+export const ClosingReviewSchema = z.object({
+  verdict: z.enum(["closing", "earlier", "sold", "gave_up", "unclear"]).catch("unclear"),
+  reason: z.string().trim().max(600).catch(""),
+  evidence: z.array(z.string()).catch([]).transform((items) => items.map((item) => item.trim().slice(0, 300)).filter(Boolean).slice(0, 3)),
+});
+export type ClosingReview = z.infer<typeof ClosingReviewSchema>;
+
+export const CLOSING_REVIEW_SYSTEM_PROMPT = `Você confere o funil de uma corretora de plano de saúde. O lead está numa etapa de fechamento (Documentação pendente ou Em análise) e você decide, lendo a conversa INTEIRA do WhatsApp, se ele está mesmo em fechamento.
+
+Está em fechamento ("closing") quando o cliente já decidiu contratar o plano oferecido nesta conversa e o processo começou: está enviando ou já enviou os documentos pedidos, a proposta foi preenchida ou assinada, a proposta está em análise na operadora, ou a entrevista médica está marcada ou foi feita e aguarda resultado.
+
+Responda:
+- "earlier" quando ainda é cotação ou negociação: comparando planos, pedindo valores, tirando dúvidas, pedindo a lista de documentos sem decidir, ou palavras soltas ("documento", "fechar", "boleto") sem decisão real de contratar este plano. Falar do plano antigo ou atual do cliente não é fechamento.
+- "sold" quando já há prova desta venda: pagamento da adesão ou do primeiro boleto deste plano, proposta transmitida ou implantada, entrevista aprovada pela operadora, carteirinha ou número da proposta emitido.
+- "gave_up" quando o cliente desistiu, disse que vai esperar ou adiar, fechou com outra corretora ou operadora, ou parou de responder depois de dizer que não ia seguir.
+- "unclear" quando a conversa não permite saber (ex.: áudios sem texto no momento decisivo).
+
+Responda só JSON: {"verdict": "closing|earlier|sold|gave_up|unclear", "reason": "uma ou duas frases em português", "evidence": ["Cliente: trecho copiado palavra por palavra" ou "Corretor: ..."]}. Em evidence copie até 3 trechos LITERAIS que sustentam a decisão.`;
+
+export type ClosingReviewAction = "kept" | "reverted" | "would_revert" | "check_by_hand" | "skipped";
+
+/**
+ * Fechamento confirmado fica. "earlier" no que a IA moveu volta para a etapa de antes; no que uma pessoa moveu, vai para
+ * conferir. Venda ou desistência nunca mudam sozinhas: a pessoa registra a venda ou marca perdido.
+ */
+export function decideClosingReview(input: { review: ClosingReview | null; movedBy: "ai" | "person" | "system" | null; apply: boolean }): ClosingReviewAction {
+  if (!input.review) return "skipped";
+  if (input.review.verdict === "closing" || input.review.verdict === "unclear") return "kept";
+  if (input.review.verdict === "earlier" && input.movedBy === "ai") return input.apply ? "reverted" : "would_revert";
+  return "check_by_hand";
+}
+
+const CLOSING_STAGES = new Set(["documentation_pending", "under_analysis", "converted", "lost"]);
+
+/** Para onde volta quem a IA pôs no fechamento cedo demais: a etapa de antes, se não for de fechamento; senão Negociação. */
+export function closingRevertTarget(fromStatus: string | null | undefined) {
+  if (!fromStatus || CLOSING_STAGES.has(fromStatus) || fromStatus === "new" || fromStatus === "distributed") return "negotiation";
   return fromStatus;
 }

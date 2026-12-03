@@ -288,9 +288,11 @@ describe("conferência do trecho com a conversa real", () => {
     expect(evidenceProves("quando é a video chamada?", "customer")).toBeNull();
     expect(evidenceProves("não consegui fazer a entrevista", "customer")).toBeNull();
     expect(evidenceProves("vou tentar agora a chamada", "customer")).toBeNull();
+    // Entrevista só feita não converte (03/12): o lead fica Em análise até pagar ou a operadora aprovar.
     expect(decideAiSaleConversion(input({ saleCompleted: {
       status: "confirmed", signals: ["interview"], evidence: ["Cliente: Consegui fazer o videio chamanda"],
-    } })).convert).toBe(true);
+    } })).convert).toBe(false);
+    expect(saleEvidenceProven(validateSaleEvidence(["Cliente: Consegui fazer o videio chamanda"], [{ sender: "customer", text: "Consegui fazer o videio chamanda" }]))).toBe(false);
   });
 
   it("palavra-chave nunca vira venda sozinha quando a IA disse que não houve (Christiane Moté, 03/12)", () => {

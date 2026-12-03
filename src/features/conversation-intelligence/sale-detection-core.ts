@@ -77,9 +77,12 @@ export function mergeSaleCompletedWithExplicitEvidence(sale: SaleCompleted, mess
 
 /** Etapas de fechamento: Documentação e Em análise. */
 const CLOSING_STATUSES: ReadonlySet<string> = new Set(["documentation_pending", "under_analysis"]);
-/** No fechamento e em Negociação, pagamento, transmissão, entrevista concluída ou proposta emitida provam avanço. */
-const CLOSING_PROOF: readonly SaleSignal[] = ["payment", "proposal_transmitted", "interview", "medical_interview_approved", "card_or_proposal_number"];
-const NEGOTIATION_PROOF: readonly SaleSignal[] = ["payment", "proposal_transmitted", "interview", "medical_interview_approved"];
+/**
+ * No fechamento e em Negociação, pagamento, transmissão, entrevista APROVADA ou proposta emitida provam a venda.
+ * Desde 03/12 (Eduarda: "já fiz a entrevista") entrevista só feita deixa o lead Em análise, não converte.
+ */
+const CLOSING_PROOF: readonly SaleSignal[] = ["payment", "proposal_transmitted", "medical_interview_approved", "card_or_proposal_number"];
+const NEGOTIATION_PROOF: readonly SaleSignal[] = ["payment", "proposal_transmitted", "medical_interview_approved"];
 
 /** O que fica em qualificationDetails.aiSaleDetected depois da conversão automática (uma vez por lead). */
 export type AiSaleDetection = {
@@ -146,7 +149,7 @@ export function decideAiSaleConversion(input: AiSaleDecisionInput): AiSaleDecisi
   const proof = CLOSING_STATUSES.has(input.status) ? CLOSING_PROOF : input.status === "negotiation" ? NEGOTIATION_PROOF : null;
   if (!proof) return { convert: false, why: "Etapa ainda longe do fechamento." };
   if (!sale.signals.some((signal) => proof.includes(signal))) {
-    return { convert: false, why: "Falta prova de pagamento, proposta transmitida, entrevista concluída ou proposta emitida." };
+    return { convert: false, why: "Falta prova de pagamento, proposta transmitida, entrevista aprovada ou proposta emitida." };
   }
   // Ordem fixa no motivo: o mais forte primeiro.
   const signals = SALE_SIGNALS.filter((signal) => sale.signals.includes(signal));
@@ -425,9 +428,10 @@ export function validateSaleEvidence(evidence: readonly string[], messages: read
   return validated;
 }
 
-/** Para converter (ou sugerir), ao menos um trecho real de pagamento ou de proposta transmitida. */
+/** Para converter (ou sugerir), ao menos um trecho real de pagamento, proposta transmitida ou entrevista aprovada. */
 export function saleEvidenceProven(validated: readonly ValidatedEvidence[]) {
-  return validated.some((item) => item.proves !== null);
+  return validated.some((item) => item.proves === "payment" || item.proves === "transmission"
+    || (item.proves === "interview" && /\baprovad[ao]\b/.test(normalizeEvidenceText(item.quote))));
 }
 
 // ─── Relatório (leitura antiga) ───────────────────────────────────────

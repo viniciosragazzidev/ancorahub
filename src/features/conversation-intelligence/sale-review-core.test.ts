@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SaleReviewSchema, buildSaleReviewTranscript, decideSaleReview, revertTarget } from "./sale-review-core";
+import { SaleReviewSchema, buildSaleReviewTranscript, closingRevertTarget, decideClosingReview, decideSaleReview, revertTarget } from "./sale-review-core";
 
 // Trecho real da Christiane Moté (03/12): "paguei" era do plano antigo e ela decidiu esperar o ano virar.
 const christiane = [
@@ -49,5 +49,31 @@ describe("reavaliação dos convertidos", () => {
 
   it("resposta fora do formato vira 'unclear', nunca venda", () => {
     expect(SaleReviewSchema.parse({ verdict: "talvez", evidence: "x" })).toEqual({ verdict: "unclear", reason: "", evidence: [] });
+  });
+});
+
+describe("reavaliação do fechamento", () => {
+  const review = (verdict: "closing" | "earlier" | "sold" | "gave_up" | "unclear") => ({ verdict, reason: "", evidence: [] });
+
+  it("fechamento real fica; ainda negociando volta só se foi a IA que moveu", () => {
+    expect(decideClosingReview({ review: review("closing"), movedBy: "ai", apply: true })).toBe("kept");
+    expect(decideClosingReview({ review: review("earlier"), movedBy: "ai", apply: false })).toBe("would_revert");
+    expect(decideClosingReview({ review: review("earlier"), movedBy: "ai", apply: true })).toBe("reverted");
+    expect(decideClosingReview({ review: review("earlier"), movedBy: "person", apply: true })).toBe("check_by_hand");
+    expect(decideClosingReview({ review: review("earlier"), movedBy: null, apply: true })).toBe("check_by_hand");
+  });
+
+  it("venda e desistência nunca mudam sozinhas; dúvida e erro não mexem", () => {
+    expect(decideClosingReview({ review: review("sold"), movedBy: "ai", apply: true })).toBe("check_by_hand");
+    expect(decideClosingReview({ review: review("gave_up"), movedBy: "ai", apply: true })).toBe("check_by_hand");
+    expect(decideClosingReview({ review: review("unclear"), movedBy: "ai", apply: true })).toBe("kept");
+    expect(decideClosingReview({ review: null, movedBy: "ai", apply: true })).toBe("skipped");
+  });
+
+  it("volta para a etapa de antes; se ela também era de fechamento, Negociação", () => {
+    expect(closingRevertTarget("in_contact")).toBe("in_contact");
+    expect(closingRevertTarget("under_analysis")).toBe("negotiation");
+    expect(closingRevertTarget(null)).toBe("negotiation");
+    expect(closingRevertTarget("distributed")).toBe("negotiation");
   });
 });

@@ -13,6 +13,7 @@ import {
   CLOSING_STAGE_LABELS,
   PROOF_SENDER_LABELS,
   closingProofLine,
+  stageChangeLabel,
   exitRateLabel,
   formatBrl,
   type ClosingPeriod,
@@ -217,7 +218,7 @@ function ClosingDrawer({ row, now, conversationMode, ref }: { row: ClosingReport
       {row.summary ? <p className={s.ai}>{row.summary}</p> : null}
       {loading ? <p className={s.tlState}>Carregando etapas</p> : timeline?.error ? <p className={s.tlState} role="alert">{timeline.error}</p> : stageEvents.length ? (
         <ol className={s.tl} aria-label="Etapas">
-          {stageEvents.map((event) => <li key={event.id}><time dateTime={event.at}>{dayMonth(event.at)}</time><span>{event.label}</span></li>)}
+          {stageEvents.map((event) => <li key={event.id}><time dateTime={event.at}>{dayMonth(event.at)}</time><span>{stageChangeLabel(event.detail) ?? event.label}</span></li>)}
         </ol>
       ) : null}
       <div className={s.drow}>

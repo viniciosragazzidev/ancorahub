@@ -131,7 +131,8 @@ export function closingProofKind(text: string, sender: "customer" | "broker"): P
 }
 
 const CONVERTED_PRIORITY: ProofKind[] = ["payment", "transmission", "interview", "signature"];
-const CLOSING_PRIORITY: ProofKind[] = ["payment", "transmission", "signature", "interview", "documents"];
+/** Fechamento se prova com proposta, assinatura, entrevista e documentos; "paguei" de quem ainda está aqui fica por último (03/12). */
+const CLOSING_PRIORITY: ProofKind[] = ["transmission", "signature", "interview", "documents", "payment"];
 
 /**
  * A frase mais forte e mais recente da conversa. Convertido aceita só pagamento, proposta transmitida, entrevista
@@ -211,6 +212,20 @@ export function closingProofLine(row: Pick<ClosingReportRow, "proof" | "marking"
 function cleanQuote(text: string) {
   const single = text.replace(/\s+/g, " ").trim();
   return single.length > 220 ? `${single.slice(0, 217).trimEnd()}...` : single;
+}
+
+/** "Em análise → Documentação pendente · IA" a partir do texto da mudança de etapa; null se o texto não traz a seta. */
+export function stageChangeLabel(detail: string | null | undefined) {
+  if (!detail) return null;
+  const match = /([^:\n.(]+?)\s*→\s*([^.(\n]+)/.exec(detail);
+  if (!match) return null;
+  const by = /^Status alterado automaticamente pela IA/.test(detail) ? " · IA"
+    : /^Reavalia/.test(detail) ? " · reavaliação"
+    : /^Cliente sem resposta/.test(detail) ? " · chat parado"
+    : /^(Lead devolvido|Mudança da IA desfeita)/.test(detail) ? " · desfeito"
+    : "";
+  const from = match[1]!.trim().replace(/^.*\b(de|status alterado)\s+/i, "");
+  return `${from} → ${match[2]!.trim()}${by}`;
 }
 
 export const PROOF_SENDER_LABELS: Record<ClosingProof["sender"], string> = { customer: "Cliente", broker: "Corretor" };
