@@ -112,3 +112,9 @@ sem perder itens.
 ### G6 e cron de engajamento
 
 O mesmo `/api/internal/jobs/engagement` executa, sob locks transacionais independentes, o resumo semanal G6 segunda-feira as 08h de Sao Paulo e os snapshots diarios as 02h. Nao criar uma tarefa nova no Coolify. A migration `drizzle/0202_broker_metric_daily.sql` precisa ser aplicada separadamente antes da timeline e dos snapshots aparecerem; enquanto a tabela estiver ausente, o restante do cron continua.
+
+## Rotas internas rodadas à mão (não agendadas)
+
+| Caminho | Quando | Detalhe |
+|---|---|---|
+| `/api/internal/jobs/reavaliar-convertidos` | Uma vez, à mão (03/12/2026) | Relê os convertidos sem venda registrada e devolve à etapa anterior o que a IA converteu sem prova. Prévia por padrão; `?aplicar=1` aplica. Passo a passo: `docs/runbooks/reavaliar-convertidos.md`. Precisa de `CRON_SECRET` |

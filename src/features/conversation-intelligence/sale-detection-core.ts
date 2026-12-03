@@ -49,8 +49,13 @@ export function readSaleCompleted(value: unknown): SaleCompleted {
   return value === undefined || value === null ? NO_SALE : SaleCompletedSchema.parse(value);
 }
 
-/** Explicit, completed statements can recover a missed model classification; quoted evidence is still revalidated before any state change. */
+/**
+ * Frases explícitas só reforçam uma venda que a IA já confirmou lendo a conversa inteira. Desde 03/12 (Christiane
+ * Moté: "só paguei uma mensalidade" falava do plano antigo da Unimed) palavra-chave nunca vira venda sozinha: se a
+ * IA disse "no" ou "likely", fica como está.
+ */
 export function mergeSaleCompletedWithExplicitEvidence(sale: SaleCompleted, messages: readonly SaleEvidenceMessage[]): SaleCompleted {
+  if (sale.status !== "confirmed") return sale;
   const explicit = messages.flatMap((message) => {
     if (message.sender === "system") return [];
     const proof = evidenceProves(message.text, message.sender);
@@ -270,6 +275,12 @@ const TRANSMISSION_WORDS = /\b(transmiti|transmitiu|transmitida|transmitido|tran
 const NOT_DONE_YET = /\b(vai ser|vao ser|sera|serao|vamos|vou|iremos|ainda nao|nao foi|nao foram|amanha|depois|quando|assim que|aguardando|falta)\b/;
 /** Pedido ou promessa, nunca prova: "me manda o comprovante", "pode pagar", "vou te mandar o boleto". */
 const REQUEST_WORDS = /\b(me manda|me mande|manda o|mande o|me envia|me envie|envia o|envie o|pode pagar|pode fazer o pix|pode fazer a transferencia|vou te mandar|vou mandar|vou enviar|vou te enviar|vou pagar|vou fazer o pix|precisa pagar|falta pagar|aguardo o comprovante|assim que pagar|quando pagar|depois que pagar|consegue pagar)\b/;
+/**
+ * Pagamento que não é desta venda (03/12): plano antigo ou atual, outra operadora ou corretora, carência e
+ * aproveitamento, mensalidades passadas. "Só paguei uma mensalidade" e "não paguei" também não provam nada.
+ */
+const OTHER_PLAN_PAYMENT = /\b(plano (antigo|anterior|atual|velho|de antes|que (eu )?(tenho|tinha|tem|tinha antes))|meu plano|nosso plano|outro plano|outra operadora|outra corretora|outro corretor|aproveitamento|carencia|carencias|carta de permanencia|cancelei|cancelado|cancelar|portabilidade|mensalidades? (passada|passadas|anterior|anteriores|atrasada|atrasadas)|paguei (so|apenas|somente) (uma|1|duas|2) mensalidade|unimed|bradesco|sulamerica|hapvida|notredame|golden cross|porto seguro|assim saude|amil antig[ao])\b/;
+const PAYMENT_NEGATED = /\b(nao|nunca|so|apenas|somente|ainda nao|nem) (paguei|pagamos|pagou|fiz o pix|fiz o pagamento|transferi)\b|\bnao (terei|tenho|teria|vou ter)\b/;
 /** O que liga um pedido ao pagamento. */
 const PAYMENT_TOPIC = /\b(comprovante|pix|pagamento|pagar|adesao|boleto|transferencia)\b/;
 /** Nome de arquivo de pagamento: comprovante, recibo, pix. */
@@ -290,8 +301,9 @@ function tokenOverlap(quoteTokens: string[], messageTokens: Set<string>) {
 export function evidenceProves(quote: string, sender: "customer" | "broker"): SaleEvidenceKind | null {
   const text = normalizeEvidenceText(quote);
   if (REQUEST_WORDS.test(text)) return null;
-  if (sender === "customer" && CLIENT_PAYMENT.test(text)) return "payment";
-  if (sender === "broker" && BROKER_PAYMENT_DONE.test(text)) return "payment";
+  const otherPlan = OTHER_PLAN_PAYMENT.test(text) || PAYMENT_NEGATED.test(text);
+  if (sender === "customer" && !otherPlan && CLIENT_PAYMENT.test(text)) return "payment";
+  if (sender === "broker" && !otherPlan && BROKER_PAYMENT_DONE.test(text)) return "payment";
   // Transmission only as a done fact told by the broker: no questions, plans or negatives (Vigia, 09/11).
   if (sender === "broker" && !quote.includes("?") && !NOT_DONE_YET.test(text) && TRANSMISSION_WORDS.test(text)) return "transmission";
   // Interview/video call is a strong signal only as a completed fact from either participant.

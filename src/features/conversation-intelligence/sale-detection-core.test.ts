@@ -293,8 +293,27 @@ describe("conferência do trecho com a conversa real", () => {
     } })).convert).toBe(true);
   });
 
-  it("recupera a classificação quando há prova explícita do pagamento ou entrevista", () => {
-    const recovered = mergeSaleCompletedWithExplicitEvidence(readSaleCompleted({ status: "no", signals: [], evidence: [] }), [
+  it("palavra-chave nunca vira venda sozinha quando a IA disse que não houve (Christiane Moté, 03/12)", () => {
+    const messages = [{ sender: "customer" as const, text: "Já fiz o pagamento via pix" }];
+    expect(mergeSaleCompletedWithExplicitEvidence(readSaleCompleted({ status: "no", signals: [], evidence: [] }), messages).status).toBe("no");
+    expect(mergeSaleCompletedWithExplicitEvidence(readSaleCompleted({ status: "likely", signals: ["payment"], evidence: [] }), messages).status).toBe("likely");
+  });
+
+  it("pagamento de plano antigo, carência ou negado não prova venda", () => {
+    for (const phrase of [
+      "Não terei aproveitamento porque só paguei uma mensalidade.",
+      "Paguei o boleto da Unimed ontem",
+      "Já paguei a mensalidade do meu plano atual",
+      "Ainda não paguei",
+      "Paguei a carência toda no outro plano",
+      "Cancelei o plano antigo, paguei a multa",
+    ]) expect(evidenceProves(phrase, "customer"), phrase).toBeNull();
+    expect(evidenceProves("Paguei o boleto da adesão agora", "customer")).toBe("payment");
+    expect(evidenceProves("Pix feito, segue o comprovante", "customer")).toBe("payment");
+  });
+
+  it("frases explícitas reforçam a venda que a IA já confirmou", () => {
+    const recovered = mergeSaleCompletedWithExplicitEvidence(readSaleCompleted({ status: "confirmed", signals: [], evidence: [] }), [
       { sender: "customer", text: "Já fiz o pagamento via pix" },
       { sender: "customer", text: "Consegui fazer o videio chamanda" },
       { sender: "customer", text: "Vou tentar agora a chamada" },
