@@ -96,10 +96,17 @@ describe("OnboardingWizard", () => {
     expect(mocks.toastError).toHaveBeenCalledWith("As senhas não coincidem.");
   });
 
-  it("activates the account with the same fields, signs in and offers the biometrics step", async () => {
+  it.each([false, true])("activates and signs in with the appropriate invitation credential (team link: %s)", async (teamLink) => {
     mocks.complete.mockResolvedValue({ success: true, email: "ana@example.test" });
     mocks.signIn.mockResolvedValue({ error: null });
-    render(<OnboardingWizard invitation={invitation} profile={profile} />);
+    const teamToken = teamLink ? "a".repeat(43) : undefined;
+    render(<OnboardingWizard teamToken={teamToken} invitation={{ ...invitation, email: teamLink ? null : invitation.email }}
+      profile={teamLink ? { professionalName: "", phone: "", cpf: null, internalCode: "" } : profile} />);
+    if (teamLink) {
+      fireEvent.change(screen.getByLabelText("Nome profissional"), { target: { value: profile.professionalName } });
+      fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: invitation.email } });
+      fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: profile.phone } });
+    }
 
     next("Confirmar dados");
     fireEvent.change(screen.getByLabelText("Data de nascimento"), { target: { value: "1990-05-10" } });
@@ -117,7 +124,10 @@ describe("OnboardingWizard", () => {
 
     await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1));
     const formData = mocks.complete.mock.calls[0][1] as FormData;
-    expect(formData.get("invitationId")).toBe("inv-1");
+    expect(formData.get("invitationId")).toBe(teamLink ? null : invitation.id);
+    expect(formData.get("teamToken")).toBe(teamToken ?? null);
+    expect(formData.has("branchId")).toBe(false);
+    expect(formData.has("supervisorId")).toBe(false);
     expect(formData.get("birthDate")).toBe("1990-05-10");
     expect(formData.get("termsAccepted")).toBe("on");
     await waitFor(() => expect(screen.getByRole("heading", { name: "Acesso com biometria" })).toBeTruthy());

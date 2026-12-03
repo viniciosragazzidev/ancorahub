@@ -7,6 +7,7 @@ import { lockMonthlyDutyPlans, removeDatedRosterAssignmentFromMonthlyPlans } fro
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { getDatabase, schema } from "@/shared/db";
 import { selectAssignmentsToRelease } from "./roster-release";
+import { moveBrokerBookToUnit } from "@/features/team/broker-unit-move";
 
 /** A refusal whose message is safe to show to the broker. */
 export class BrokerUnitChangeError extends Error {}
@@ -24,7 +25,8 @@ type Actor = { tenantId: string; userId: string; role: string };
  * Identity and tenant come from the trusted server context. In one transaction:
  * membership and broker profile move together, the old supervisor link is cleared
  * and the broker's open plantão slots in the old unit are closed (also out of the
- * monthly escala). Leads, role, job title and availability stay as they are.
+ * monthly escala). Role, job title and availability stay as they are. Since 03/12 the broker's leads and clients
+ * move with him (moveBrokerBookToUnit): the lead belongs to the broker.
  */
 export async function changeOwnBranch(actor: Actor, branchId: string, now = new Date()): Promise<BrokerUnitChangeResult> {
   if (actor.role !== "broker") throw new BrokerUnitChangeError("Só o corretor pode trocar a própria unidade por aqui.");
@@ -83,6 +85,8 @@ export async function changeOwnBranch(actor: Actor, branchId: string, now = new 
       .where(and(eq(schema.brokerProfiles.tenantId, actor.tenantId), eq(schema.brokerProfiles.userId, actor.userId)))
       .returning({ id: schema.brokerProfiles.id });
     if (!profile) throw new BrokerUnitChangeError("Não encontramos seu perfil de corretor. Nada foi alterado.");
+
+    await moveBrokerBookToUnit(tx, { tenantId: actor.tenantId, brokerId: actor.userId, toBranchId: target.id, actorId: actor.userId });
 
     // Slots of plantões that belong to the old unit; company-wide plantões (no unit) stay.
     const slots = await tx.select({

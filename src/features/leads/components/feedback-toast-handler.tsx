@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, startTransition } from "react";
 import { toast } from "@/components/ui/sonner";
+import { notifyToastEnabled } from "@/components/providers/notification-alert-prefs";
 import { useRouter } from "next/navigation";
 
 import { REALTIME_SYNC_BROWSER_EVENT, type RealtimeSyncBrowserDetail } from "@/components/providers/realtime-events";
@@ -45,7 +46,7 @@ export function FeedbackToastHandler({ userId }: { userId: string }) {
   const router = useRouter();
 
   const showFeedbackToast = useCallback((notification: RecentNotification) => {
-    if (notification.type !== "lead_feedback_reminder" || isGloballySnoozed()) return;
+    if (notification.type !== "lead_feedback_reminder" || isGloballySnoozed() || !notifyToastEnabled()) return;
     const isUrgent = notification.title.includes("urgente");
 
     toast.warning(notification.title, {

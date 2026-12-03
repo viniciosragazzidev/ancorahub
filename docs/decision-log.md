@@ -2158,3 +2158,11 @@ Registro: `docs/implementations/active/2026-11-24-etapa-entrei-em-contato.md`.
 - **Chave:** `post_sale_r0_inbound_<tenantId>` em system_settings. Ausente = ligada; `false` desliga.
 - **Vigia:** a pergunta e a resposta da IA saem como `assistant` e não zeram o relógio do "Ninguém fica sem resposta". A resposta de fora do horário não sai no ciclo em que a pergunta já saiu.
 - **Na conversa:** os degraus do vigia, a resposta de fora do horário e a pergunta viram notas de sistema, lidas de `audit_logs`. A nota da pergunta não aparece para o corretor (pós-venda fora da visão dele, 09/11).
+
+## 2026-12-03 - Cadastro público pelo supervisor
+
+A pedido do Vinicios, o supervisor pode emitir o link antes de conhecer os dados do corretor. O primeiro acesso mantém o prazo de 72 horas e o uso individual dos convites. A emissão fixa empresa, unidade, supervisor e vínculo. O aceite exige que a equipe continue ativa e habilitada e cria apenas contas novas. Desligar o recurso no Super-admin bloqueia emissão e aceite.
+
+## 2026-12-03 - Identidade natalina sazonal
+
+A versão natalina conserva o rosto, uniforme e âncora do Capitão aprovados. Splash, banner e carregamentos usam as novas poses por referências versionadas.

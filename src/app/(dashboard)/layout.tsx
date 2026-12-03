@@ -421,7 +421,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
           leadToastEnabled={membership?.leadToastEnabled ?? true}
           leadNoticeStyle={isLightBroker ? "dynamic" : "toast"}
         >
-          <NotificationCountProvider userId={context.userId}>
+          <NotificationCountProvider userId={context.userId} role={context.role}>
             <FeedbackToastHandler userId={context.userId} />
             <InternalChatToastHandler enabled={internalTeamChatFlag === "true"} />
             <PasskeyToastHandler userId={context.userId} />

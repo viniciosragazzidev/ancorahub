@@ -1287,6 +1287,7 @@ const BROKER_NEWS_FLAGS = [
   { field: "brokerEngagementEnabled", flag: FEATURE_FLAGS.BROKER_ENGAGEMENT },
   { field: "brokerAiAssistantsEnabled", flag: FEATURE_FLAGS.BROKER_AI_ASSISTANTS },
   { field: "callAncoraVisualEnabled", flag: FEATURE_FLAGS.CALL_ANCORA_VISUAL },
+  { field: "supervisorTeamSignupEnabled", flag: FEATURE_FLAGS.SUPERVISOR_TEAM_SIGNUP },
   { field: "supervisorTeamScopeEnabled", flag: FEATURE_FLAGS.SUPERVISOR_TEAM_SCOPE },
   { field: "supervisorLiteEnabled", flag: FEATURE_FLAGS.SUPERVISOR_LITE },
   { field: "teamManagementEnabled", flag: FEATURE_FLAGS.TEAM_MANAGEMENT },

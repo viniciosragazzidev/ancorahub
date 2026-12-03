@@ -415,6 +415,10 @@ no kanban, com destaque de superfície e badge, preservando o disclosure e as
 ações existentes. Sem novo token ou primitiva; a regra de domínio é resolvida
 no servidor. Registro: `docs/implementations/completed/2026-09-29-management-investigation-statistics.md`.
 
+## 2026-12-03: ilustrações natalinas do Capitão e da Sasá
+
+Papel: corretor Lite. Splash, banner inicial e carregamentos apresentam o Capitão Âncora nas novas poses natalinas, conservando rosto e uniforme. A animação existente respeita a preferência por movimento reduzido. As artes PNG permanecem no design e as versões WebP são distribuídas por URL versionada. Nenhuma etapa UX-M1.10 muda.
+
 ## Estado atual
 
 Consolidação operacional da Meta (2026-10-07): Diretor/Gestor/Marketing autorizado

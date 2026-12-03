@@ -3,15 +3,22 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDatabase, schema } from "@/shared/db";
 import { normalizeInvitationToken } from "@/features/team/invitation-token";
+import { signupTeamPreview } from "@/features/team/supervisor-signup";
 import { OnboardingNotice } from "../primeiro-acesso/onboarding-notice";
 import { OnboardingWizard } from "../primeiro-acesso/onboarding-wizard";
 
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; equipe?: string }>;
 }) {
-  const { token: rawToken } = await searchParams;
+  const { token: rawToken, equipe } = await searchParams;
+  if (equipe !== undefined) {
+    const team = await signupTeamPreview(equipe).catch(() => null);
+    if (!team) return <OnboardingNotice title="Link indisponível" description="Peça ao supervisor um novo link de cadastro da equipe." />;
+    return <OnboardingWizard teamToken={equipe} invitation={{ ...team, id: "cadastro-equipe", email: null }}
+      profile={{ professionalName: "", phone: "", cpf: null, internalCode: "" }} />;
+  }
   const token = normalizeInvitationToken(rawToken);
   if (!token) {
     return <OnboardingNotice title="Acesso inválido" description="O token de convite não foi fornecido na URL de acesso." />;

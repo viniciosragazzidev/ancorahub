@@ -1,5 +1,14 @@
 # Histórico de Funcionalidades Adicionadas (Features Log)
 
+## 03/12/2026 - Artes natalinas do Capitão Âncora e da Sasá
+
+Splash, banner inicial, pose padrão e carregamentos Lite usam as novas artes sazonais com o uniforme oficial. PNGs fonte e WebP versionados.
+
+
+## 03/12/2026 - Cadastro por link da equipe
+
+Em `/equipe/minha`, o supervisor gera e copia um link de uso único ao lado de Novo corretor. Quem o recebe preenche o primeiro acesso e entra como corretor na equipe e unidade de origem. A emissão e o cadastro são auditados. O recurso pode ser desligado nos ajustes do Super-admin.
+
 ## 25/11/2026 - Controle do Supervisor Lite
 
 - O Supervisor acompanha disponibilidade, plantão/presença, leads em atendimento, aceites e primeiros contatos por corretor. A lista separa ofertas sem aceite por mais de cinco minutos, primeiro contato vencido (24 h para `supervisor_import`, conforme prazo confirmado) e retorno vencido. A tela atualiza a cada 60 s quando visível.

@@ -359,6 +359,13 @@ export const FEATURE_FLAGS = {
     description: "Permite ao corretor trocar a própria unidade em Configurações, entre unidades ativas da mesma empresa, com auditoria e aviso à gestão (DEC-171).",
   },
 
+  SUPERVISOR_TEAM_SIGNUP: {
+    key: "feature_supervisor_team_signup_enabled",
+    scope: "global",
+    defaultValue: "true",
+    allowedValues: ["true", "false"] as const,
+    description: "Permite gerar e usar links individuais para cadastro na unidade e equipe do supervisor.",
+  },
   SUPERVISOR_MANAGEMENT_SHELL: {
     key: "feature_supervisor_management_shell_enabled",
     scope: "global",

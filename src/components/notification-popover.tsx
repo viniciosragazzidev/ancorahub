@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { PushNotificationManager } from "@/features/notifications/components/push-notification-manager";
+import { NotificationAlertToggles } from "@/components/notifications/notification-alert-toggles";
 import { cn } from "@/lib/utils";
 import { useArcPortalTarget, useArcScopeEnabled } from "@/components/arc/arc-scope-context";
 
@@ -41,7 +42,8 @@ export function NotificationPopover() {
   const portalTarget = useArcPortalTarget();
   const reduceMotion = useReducedMotion();
   const router = useRouter();
-  const { unreadCount, userId } = useNotificationCount();
+  const { unreadCount, userId, role } = useNotificationCount();
+  const showAlertToggles = role === "director" || role === "manager" || role === "supervisor";
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<RecentNotificationsResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -171,6 +173,7 @@ export function NotificationPopover() {
             </header>
             <Separator className="mx-4 w-[calc(100%-2rem)]" />
             <PushNotificationManager variant="compact" />
+            {showAlertToggles ? <NotificationAlertToggles /> : null}
             <ScrollArea className="min-h-0 flex-1">
               {error && !data ? (
                 <div className="grid place-items-center gap-2 px-4 py-8 text-center">

@@ -35,10 +35,10 @@ describe("Mascot", () => {
       expect(box.style.height).toBe("200px");
       expect(box.style.width).toBe("128px");
       expect(box.getAttribute("data-mascot-renderer")).toBe("fallback");
-      expect(container.querySelectorAll("img")).toHaveLength(3);
+      expect(container.querySelectorAll("img")).toHaveLength(5);
       const visible = container.querySelector('img[data-visible="true"]')!;
       expect(visible.getAttribute("data-art")).toBe(MASCOT_STATE_ART[state]);
-      expect(visible.getAttribute("src")).toMatch(/^\/mascote\/(repouso|boas-vindas|positivo)\.webp$/);
+      expect(visible.getAttribute("src")).toMatch(/^\/mascote\/(repouso|boas-vindas|positivo)\.webp$|^\/mascote\/2026-12-03\/[^/]+\.webp$/);
       unmount();
     }
   });

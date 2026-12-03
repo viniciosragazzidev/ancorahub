@@ -28,13 +28,15 @@ export const MASCOT_ART = {
   repouso: { src: "/mascote/repouso.webp", width: 696, height: 1328 },
   boasVindas: { src: "/mascote/boas-vindas.webp", width: 793, height: 1288 },
   positivo: { src: "/mascote/positivo.webp", width: 895, height: 1298 },
+  natalBoasVindas: { src: "/mascote/2026-12-03/splash-capitao.webp", width: 1145, height: 1374 },
+  natalCarregamento: { src: "/mascote/2026-12-03/repouso.webp", width: 1145, height: 1718 },
 } as const;
 export type MascotArt = keyof typeof MASCOT_ART;
 
 export const MASCOT_STATE_ART: Record<MascotState, MascotArt> = {
-  idle: "repouso",
-  welcome: "boasVindas",
-  loading: "repouso",
+  idle: "natalCarregamento",
+  welcome: "natalBoasVindas",
+  loading: "natalCarregamento",
   lead_accepted: "positivo",
   lead_converted: "positivo",
   success: "positivo",
