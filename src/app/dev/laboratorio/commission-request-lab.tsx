@@ -70,6 +70,7 @@ function labDetail(kind: RequestKind, leadId: string | null, readable: boolean, 
     version: 1,
     canDecide: false,
     rules: null,
+    erpEntry: null,
     events: status === "draft" ? [] : [{ action: "submitted", stage: "broker", actorName: "Edinaldo Luiz Ferreira", at: new Date().toISOString(), category: null, reason: null, paymentDueDate: null }],
   };
 }

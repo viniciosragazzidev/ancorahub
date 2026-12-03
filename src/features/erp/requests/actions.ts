@@ -7,7 +7,7 @@ import { registerConversationSaleAction } from "@/features/post-sale/actions";
 
 import { AUTHORIZER_ROLES, REQUEST_KINDS, RETURN_CATEGORY_VALUES, requestDataSchema, type RequestData } from "./contracts";
 import { requestFailure, requestViewer as viewer } from "./errors";
-import { decideRequest, submitRequest, updatePayment } from "./service";
+import { decideRequest, retryRequestEntry, submitRequest, updatePayment } from "./service";
 
 export type RequestActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -65,15 +65,26 @@ async function registerApprovedSale(row: { leadId: string | null; reviewed: unkn
   return { saleId: null, error: "error" in result ? result.error : "Não consegui registrar a venda." };
 }
 
-export async function decideRequestAction(input: { id: string; decision: unknown }): Promise<RequestActionResult<{ status: string; saleError: string | null }>> {
+export async function decideRequestAction(input: { id: string; decision: unknown }): Promise<RequestActionResult<{ status: string; saleError: string | null; entryError: string | null }>> {
   try {
     const id = z.string().min(1).parse(input.id);
     const decision = decisionInput.parse(input.decision);
     const result = await decideRequest(await viewer(), { id, decision }, registerApprovedSale);
     refresh();
-    return { ok: true, status: result.status, saleError: result.saleError };
+    return { ok: true, status: result.status, saleError: result.saleError, entryError: result.entryError };
   } catch (error) {
     return failure(error, "Não consegui salvar a decisão agora. A solicitação continua pendente.");
+  }
+}
+
+/** Financeiro: cria o lançamento no ERP que a aprovação não conseguiu criar. */
+export async function retryRequestEntryAction(input: { id: string }): Promise<RequestActionResult<{ warning: string | null }>> {
+  try {
+    const result = await retryRequestEntry(await viewer(), z.string().min(1).parse(input.id));
+    refresh();
+    return { ok: true, warning: result.error };
+  } catch (error) {
+    return failure(error, "Não consegui lançar no ERP agora.");
   }
 }
 

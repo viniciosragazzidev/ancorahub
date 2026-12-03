@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { LiteActionButton } from "@/components/lite/controls";
 
-import { decideRequestAction } from "../actions";
+import { decideRequestAction, retryRequestEntryAction } from "../actions";
 import {
   AUTHORIZER_LABEL,
   BROKER_STATUS_LABEL,
@@ -324,6 +324,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
           <div className={styles.grp}><p className={styles.gt}>Quem já aprovou</p><dl className={styles.facts}><dt>Supervisor</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd></dl></div>
         ) : null}
         {scope === "finance" ? <ClientGroup detail={detail} /> : null}
+        {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <ErpEntryGroup detail={detail} onDone={() => router.refresh()} /> : null}
         {scope === "supervisor" ? <FilesGroup detail={detail} /> : null}
       </div>
       {decidable ? (
@@ -344,6 +345,42 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         </div>
       ) : null}
     </Panel>
+  );
+}
+
+const ENTRY_STATUS: Record<string, string> = { submitted: "Aguardando conferência no ERP", approved: "Aprovado no ERP", rejected: "Recusado no ERP" };
+
+/** O lançamento desta solicitação no livro do ERP; sem ele, o financeiro cria por aqui. */
+function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
+  const entry = detail.erpEntry;
+  return (
+    <div className={styles.grp}>
+      <p className={styles.gt}>Lançamento no ERP</p>
+      {entry ? (
+        <dl className={styles.facts}>
+          <dt>Situação</dt><dd>{entry.payoutId ? "Em repasse no ERP" : ENTRY_STATUS[entry.status] ?? entry.status}</dd>
+          <dt>Evidência</dt><dd>{entry.hasEvidence ? "Comprovante anexado" : "Falta anexar no ERP"}</dd>
+        </dl>
+      ) : (
+        <>
+          <div className={cx("inline", "warn")}><IconAlert /><span>A aprovação não criou o lançamento no ERP. A solicitação continua aprovada.</span></div>
+          <LiteActionButton
+            busyLabel="Lançando…"
+            doneLabel="Lançado no ERP"
+            onAction={async () => {
+              const result = await retryRequestEntryAction({ id: detail.id });
+              return result.ok ? { ok: true as const } : { ok: false as const, message: result.error };
+            }}
+            keeps="A solicitação continua aprovada."
+            errorFallback="Não consegui lançar no ERP agora."
+            buttonClassName={styles.btn}
+            onDone={onDone}
+          >
+            Lançar no ERP
+          </LiteActionButton>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -35,6 +35,7 @@ import {
 import { getAdvanceRules, getBrokerBond } from "@/features/erp/rules/advance-rules-server";
 
 import { readRequestDocuments, RequestReadError } from "./extract";
+import { findRequestEntry, followDueDate, prepareRequestEntry, type RequestEntryStatus } from "./finance-entry";
 import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck } from "./rules-check";
 import { matchLead, type LeadCandidate } from "./lead-match";
 import { loadPeople, notifyRequest } from "./notify";
@@ -263,7 +264,7 @@ export async function resubmitRequest(viewer: Viewer, input: { id: string; proof
 
 const ACTION_OF: Record<RequestDecision["type"], string> = { approve: "approved", return: "returned", request_authorization: "authorization_requested", refuse: "refused" };
 
-export type DecisionOutcome = { status: RequestStatus; saleRegistered: boolean; saleError: string | null; alreadyDecided?: { by: string; at: string } };
+export type DecisionOutcome = { status: RequestStatus; saleRegistered: boolean; saleError: string | null; entryError: string | null; alreadyDecided?: { by: string; at: string } };
 
 /** Telas 07 a 11: supervisor, financeiro e gerente decidem a etapa atual. Trava a linha: dois decidindo, vale o primeiro. */
 export async function decideRequest(
@@ -324,7 +325,11 @@ export async function decideRequest(
     saleRegistered = Boolean(sale.saleId);
     saleError = sale.error;
     await db.update(schema.commissionRequests).set({ saleId: sale.saleId, saleError: sale.error, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, finalRow.id));
+    finalRow.saleId = sale.saleId;
   }
+  // Aprovada: entra no livro do ERP como lançamento a conferir, com o comprovante como evidência.
+  let entryError: string | null = null;
+  if (next === "approved") entryError = (await prepareRequestEntry(entryRow(finalRow))).error;
   await notifyRequest({
     event: decision.type === "approve" && next === "finance_review" ? "supervisor_approved" : next === "approved" ? "approved" : next === "manager_review" ? "authorization_requested" : "returned",
     tenantId: viewer.tenantId,
@@ -341,7 +346,7 @@ export async function decideRequest(
     category: finalRow.returnedCategory,
     reason: finalRow.returnedReason,
   }).catch((error) => console.error("[erp-requests] aviso falhou", error));
-  return { status: next, saleRegistered, saleError };
+  return { status: next, saleRegistered, saleError, entryError };
 }
 
 export class AlreadyDecidedError extends RequestError {
@@ -357,6 +362,9 @@ export async function updatePayment(viewer: Viewer, input: { id: string; action:
   const row = await loadRow(viewer, input.id);
   if (row.status !== "approved") throw new RequestError(row.status === "paid" ? "Este pagamento já foi marcado como pago." : "Esta solicitação ainda não foi aprovada.");
   if (input.action === "reschedule" && !input.paymentDueDate) throw new RequestError("Informe a nova data.");
+  // Sem pagar duas vezes: se o ERP já pôs o lançamento num repasse, a baixa é feita por lá.
+  const entry = await findRequestEntry(viewer.tenantId, row.id).catch(() => null);
+  if (entry?.payoutId) throw new RequestError("Este pagamento está num repasse do ERP. A baixa é feita por lá.");
   await getDatabase().transaction(async (tx) => {
     const updated = await tx.update(schema.commissionRequests).set(
       input.action === "paid"
@@ -366,6 +374,7 @@ export async function updatePayment(viewer: Viewer, input: { id: string; action:
     if (!updated.length) throw new RequestError("Este pagamento mudou. Atualize a tela.");
     await addEvent(tx, { tenantId: viewer.tenantId, requestId: row.id, actorId: viewer.userId, stage: "finance", action: input.action === "paid" ? "paid" : "due_date_changed", paymentDueDate: input.paymentDueDate ?? null });
   });
+  if (input.action === "reschedule") await followDueDate(viewer.tenantId, row.id, input.paymentDueDate!).catch((error) => console.error("[erp-requests] data no ERP falhou", error));
   await notifyRequest({ event: input.action === "paid" ? "paid" : "rescheduled", tenantId: viewer.tenantId, requestId: row.id, status: input.action === "paid" ? "paid" : "approved", kind: row.kind, clientName: row.clientName, brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, leadId: row.leadId, paymentDueDate: input.paymentDueDate ?? row.paymentDueDate }).catch((error) => console.error("[erp-requests] aviso falhou", error));
 }
 
@@ -520,6 +529,8 @@ export type RequestDetail = {
   saleError: string | null;
   version: number;
   canDecide: boolean;
+  /** Lançamento no livro do ERP (só o financeiro vê); null quando não existe ou quem vê não é do financeiro. */
+  erpEntry: RequestEntryStatus;
   /** Conferência com as regras de adiantamento e comissão do Comercial; null sem dados lidos. */
   rules: RequestRulesCheck | null;
   events: Array<{ action: string; stage: string; actorName: string; at: string; category: string | null; reason: string | null; paymentDueDate: string | null }>;
@@ -547,6 +558,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     console.error("[erp-requests] conferência das regras falhou", error);
     return null;
   }) : null;
+  const erpEntry = isFinance(viewer) && (row.status === "approved" || row.status === "paid") ? await findRequestEntry(viewer.tenantId, row.id).catch(() => null) : null;
   const [lead] = row.leadId ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, row.leadId), eq(schema.leads.tenantId, viewer.tenantId))).limit(1) : [];
   return {
     id: row.id,
@@ -578,8 +590,23 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     version: row.version,
     canDecide: canDecide(viewer, scopeOf(row)),
     rules,
+    erpEntry,
     events: events.map((event) => ({ ...event, at: event.at.toISOString() })),
   };
+}
+
+function entryRow(row: Row) {
+  return { id: row.id, tenantId: row.tenantId, kind: row.kind, saleId: row.saleId, brokerId: row.brokerId, clientName: row.clientName, amountCents: Number(row.amountCents), paymentDueDate: row.paymentDueDate, proofKey: row.proofKey, proofName: row.proofName };
+}
+
+/** Financeiro refaz o lançamento no ERP de uma solicitação aprovada (quando a aprovação não conseguiu criar). */
+export async function retryRequestEntry(viewer: Viewer, id: string) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro lança no ERP.");
+  const row = await loadRow(viewer, id);
+  if (row.status !== "approved" && row.status !== "paid") throw new RequestError("A solicitação ainda não foi aprovada.");
+  const result = await prepareRequestEntry(entryRow(row));
+  if (!result.entryId) throw new RequestError(result.error ?? "Não consegui lançar no ERP agora.");
+  return result;
 }
 
 /** Regras de comissão ativas com os nomes da operadora e do plano (as propostas só trazem nomes). */
