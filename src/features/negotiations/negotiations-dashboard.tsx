@@ -154,7 +154,7 @@ export function NegotiationsDashboard({ data, activeTab, generatedAt, conversati
           </div>
         ) : (
           <>
-            <div className={s.bar}>
+            <div className={`${s.bar} ${s.barTop}`}>
               <div className={s.chips} role="group" aria-label="Nível">
                 {chips.map((chip) => (
                   <button key={chip.value} type="button" className={s.chip} aria-pressed={activeFilter === chip.value} onClick={() => setActiveFilter(chip.value)}>{chip.label} {chip.count}</button>

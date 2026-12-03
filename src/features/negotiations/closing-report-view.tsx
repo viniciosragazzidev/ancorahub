@@ -97,7 +97,7 @@ export function ClosingReportView({
 
   return (
     <section aria-label="Fechamento e convertidos">
-      <div className={s.bar}>
+      <div className={`${s.bar} ${s.barTop}`}>
         <div className={s.seg} role="group" aria-label="Período">
           {CLOSING_PERIODS.map((item) => item === "datas" ? (
             <button key={item} type="button" aria-pressed={period.period === "datas" || showDates} onClick={() => setShowDates(true)}>{CLOSING_PERIOD_LABELS[item]}</button>
@@ -186,7 +186,7 @@ function ClosingDrawer({ row, now, conversationMode, ref }: { row: ClosingReport
   }, [row.id]);
 
   const loading = timeline?.leadId !== row.id;
-  const stageEvents = loading ? [] : timeline!.events.filter((event) => event.kind === "status_change").slice(-4).reverse();
+  const stageEvents = loading ? [] : [...timeline!.events].filter((event) => event.kind === "status_change").sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
   const conversationHref = conversationMode === "team" ? `/mensagens/${row.id}` : `/conversas?leadId=${encodeURIComponent(row.id)}`;
   const details: Array<[string, string]> = [
     ["Telefone", row.phone ?? "Sem telefone"],
