@@ -19,6 +19,7 @@ import { completeOnboardingAction } from "./onboarding-actions";
 import { isOnboardingPasswordLongEnough, ONBOARDING_PASSWORD_MIN_LENGTH } from "@/features/team/onboarding-password-policy";
 
 type Props = {
+  teamToken?: string;
   invitation: {
     id: string;
     email: string | null;
@@ -61,7 +62,7 @@ function todayKey() {
  * logo, one column that fits any phone (fields at 16px, so phones do not zoom), a stepper and one
  * fixed action bar. Token, activation, auto-login and passkey are the same as before.
  */
-export function OnboardingWizard({ invitation, profile }: Props) {
+export function OnboardingWizard({ invitation, profile, teamToken }: Props) {
   const [step, setStep] = useState(1);
   const [name, setName] = useState(profile.professionalName);
   const [email, setEmail] = useState(invitation.email ?? "");
@@ -159,7 +160,8 @@ export function OnboardingWizard({ invitation, profile }: Props) {
 
     startTransition(async () => {
       const formData = new FormData();
-      formData.append("invitationId", invitation.id);
+      if (teamToken) formData.append("teamToken", teamToken);
+      else formData.append("invitationId", invitation.id);
       formData.append("email", email);
       formData.append("name", name);
       formData.append("phone", phone);
@@ -249,7 +251,7 @@ export function OnboardingWizard({ invitation, profile }: Props) {
                 description={invitation.email ? undefined : "Defina o e-mail que será usado para entrar na plataforma."}
               />
               <Input label="Telefone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(21) 99999-9999" required />
-              <Input label="Código de acesso interno" value={profile.internalCode} disabled readOnly />
+              {profile.internalCode ? <Input label="Código de acesso interno" value={profile.internalCode} disabled readOnly /> : null}
             </>
           )}
 

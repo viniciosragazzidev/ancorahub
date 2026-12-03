@@ -1,11 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import * as schema from "@/shared/db/schema";
 import { claimPendingInvitation } from "./invitation-accept-claim";
+
+// The activation notice is downstream of the transaction. Never contact an external channel in this fixture.
+vi.mock("@/features/team/broker-account-activation-delivery", () => ({ enqueueBrokerAccountActivationNotice: async () => "not_available" }));
 
 const testUrl = process.env.ERP_TEST_DATABASE_URL;
 let db: ReturnType<typeof import("@/shared/db").getDatabase> | null = null;
@@ -70,6 +73,50 @@ describe.skipIf(!testUrl)("invitation acceptance against isolated PostgreSQL", (
       await db.delete(schema.brokerInvitations).where(eq(schema.brokerInvitations.tenantId, tenantId));
       await db.delete(schema.brokerProfiles).where(eq(schema.brokerProfiles.tenantId, tenantId));
       await db.delete(schema.user).where(eq(schema.user.id, userId));
+      await db.delete(schema.branches).where(eq(schema.branches.tenantId, tenantId));
+      await db.delete(schema.tenants).where(eq(schema.tenants.id, tenantId));
+    }
+  }, 30_000);
+
+  it("creates exactly one broker in the issuing supervisor's team and unit", async () => {
+    if (!db) throw new Error("Isolated test database was not initialized.");
+    const { issueSignupLink, signupTeamPreview } = await import("@/features/team/supervisor-signup");
+    const { completeOnboardingAction } = await import("./onboarding-actions");
+    const tenantId = randomUUID(), branchId = randomUUID(), supervisorId = randomUUID();
+    const email = `signup-${tenantId}@example.invalid`;
+    const scope = { tenantId, branchId, supervisorId, bond: "interno" } as const;
+    try {
+      await db.insert(schema.tenants).values({ id: tenantId, name: "Empresa teste", slug: tenantId });
+      await db.insert(schema.branches).values({ id: branchId, tenantId, name: "Unidade teste" });
+      await db.insert(schema.user).values({ id: supervisorId, name: "Supervisor teste", email: `s-${tenantId}@example.invalid` });
+      await db.insert(schema.tenantMemberships).values({ id: randomUUID(), tenantId, branchId, userId: supervisorId, role: "supervisor", jobTitle: "supervisor" });
+      const token = await issueSignupLink(scope);
+      expect(await signupTeamPreview(token)).toMatchObject({ branchName: "Unidade teste" });
+      const form = new FormData();
+      for (const [field, value] of Object.entries({
+        teamToken: token, tenantId: "wrong", branchId: "wrong", supervisorId: "wrong", role: "director",
+        name: "Corretor teste", email, phone: "(21) 90000-1111", birthDate: "1990-01-01", termsAccepted: "on", password: "Teste-de-cadastro-123",
+      })) form.set(field, value);
+      const results = await Promise.all([completeOnboardingAction({}, form), completeOnboardingAction({}, form)]);
+      expect(results.filter(result => result.success), JSON.stringify(results)).toHaveLength(1);
+      const members = await db.select({ role: schema.tenantMemberships.role, supervisorId: schema.tenantMemberships.supervisorId,
+        branchId: schema.tenantMemberships.branchId }).from(schema.tenantMemberships)
+        .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.role, "broker")));
+      expect(members).toEqual([{ role: "broker", branchId, supervisorId }]);
+      await expect(signupTeamPreview(token)).rejects.toThrow();
+    } finally {
+      const created = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email));
+      const ids = [supervisorId, ...created.map(row => row.id)];
+      await db.delete(schema.auditLogs).where(inArray(schema.auditLogs.userId, ids));
+      await db.delete(schema.termsAcceptances).where(eq(schema.termsAcceptances.tenantId, tenantId));
+      await db.delete(schema.userOnboarding).where(eq(schema.userOnboarding.tenantId, tenantId));
+      await db.delete(schema.brokerInvitations).where(eq(schema.brokerInvitations.tenantId, tenantId));
+      await db.delete(schema.brokerProfiles).where(eq(schema.brokerProfiles.tenantId, tenantId));
+      await db.delete(schema.tenantMemberships).where(eq(schema.tenantMemberships.tenantId, tenantId));
+      await db.delete(schema.account).where(inArray(schema.account.userId, ids));
+      await db.delete(schema.user).where(inArray(schema.user.id, ids));
+      await db.delete(schema.verification).where(and(eq(schema.verification.identifier, "supervisor-team-signup"),
+        eq(schema.verification.value, JSON.stringify(scope))));
       await db.delete(schema.branches).where(eq(schema.branches.tenantId, tenantId));
       await db.delete(schema.tenants).where(eq(schema.tenants.id, tenantId));
     }

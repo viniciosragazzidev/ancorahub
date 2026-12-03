@@ -95,6 +95,10 @@ Comemore somente depois da confirmação do servidor. Não mostre informação d
 
 A abertura usa `2026-11-18/splash-capitao.webp` e `splash-ancora.webp` sobre o azul oficial #002B73. Os banners de Início e Plantões compartilham a arte versionada do mesmo Capitão, evitando a exibição da imagem pirata anterior pelo cache do navegador. A animação de entrada, os tempos, a saída quando o app está pronto e o comportamento de sessão permanecem. A imagem chega pelo HTML do servidor, não captura cliques e é decorativa para leitores de tela.
 
+## Temporada natalina 2026
+
+As ilustrações natalinas preservam rosto, boné oficial com âncora, bigode e uniforme do Capitão Âncora. O gorro de Natal é um acessório sobre o boné. Splash e banner inicial usam a pose de boas-vindas; o mascote padrão e os carregamentos usam a pose com presente. PNGs originais em `design/mascote/capitao-ancora/capitao-natal-*.png` e WebPs versionados em `public/mascote/2026-12-03/`.
+
 ## Uso nas áreas e controle
 
 As vagas do mascote continuam centralizadas em src/components/mascot/mascot-placements.ts. Não ligar vagas nem alterar layout nesta atualização de identidade. Cada área continua decidindo seu estado e conteúdo; o mascote é decorativo e não representa uma regra de negócio.

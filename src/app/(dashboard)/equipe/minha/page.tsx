@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 
 import { isSupervisorManagementShell, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { TeamEditDrawer } from "@/features/supervisor-scope/team-edit-drawer";
-import { NewMemberButton } from "@/features/supervisor-scope/team-member-drawers";
+import { signupEnabled } from "@/features/team/supervisor-signup";
+import { NewMemberButton, SignupLinkButton } from "@/features/supervisor-scope/team-member-drawers";
 import { MyTeamPage } from "@/features/supervisor-workspace/my-team-page";
 import { getSupervisorTeamPageData } from "@/features/supervisor-workspace/my-team-queries";
 import { isTeamMemberProfileEnabled } from "@/features/team/member-profile";
@@ -24,15 +25,16 @@ export default async function MySupervisorTeamRoute({ searchParams }: { searchPa
 
   // Versão completa (1/12/2026): a mesma tela da equipe que a gestão vê, com "Editar equipe" no lugar do voltar.
   if (await isSupervisorManagementShell(context)) {
-    const [detail, data, canViewProfile] = await Promise.all([
+    const [detail, data, canViewProfile, canGenerateLink] = await Promise.all([
       getTeamDetail(context, context.userId).catch(() => null),
       getSupervisorTeamPageData().catch(() => null),
       isTeamMemberProfileEnabled(),
+      signupEnabled().catch(() => false),
     ]);
     if (!detail || !data) return <Unavailable />;
     const tab = TABS.find((value) => value === aba) ?? "corretores";
     return <TeamDetailViva detail={detail} tab={tab} canViewProfile={canViewProfile} own={{
-      actions: <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><NewMemberButton branchId={data.branchId} /><TeamEditDrawer data={data} /></div>,
+      actions: <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><NewMemberButton branchId={data.branchId} />{canGenerateLink ? <SignupLinkButton /> : null}<TeamEditDrawer data={data} /></div>,
       members: data.members.map((member) => ({ id: member.id, name: member.name, email: member.email, phone: member.phone, cpf: member.cpf, brokerCode: member.brokerCode })),
     }} />;
   }

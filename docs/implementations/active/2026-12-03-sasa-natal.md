@@ -1,0 +1,3 @@
+# Artes natalinas do Capitão Âncora e da Sasá
+
+Em implementação. TypeScript e harness documental rápidos passaram; o teste direcionado confirmou a splash e apontou inicialmente uma expectativa de caminho WebP desatualizada no teste do mascote. A repetição excedeu a memória junto a outros processos de build em execução. Build de produção ainda pendente. Duas poses conservam a identidade oficial. Splash e banner inicial usam a recepção natalina. O mascote padrão e os carregamentos usam a pose com presente. PNGs fonte em `design/mascote/capitao-ancora/`, WebP otimizado em `public/mascote/2026-12-03/`.

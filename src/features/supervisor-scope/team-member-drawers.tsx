@@ -2,12 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus } from "lucide-react";
+import { Link2, UserPlus } from "lucide-react";
 
 import { createTeamUserAction, updateLiteBrokerContactAction, type TeamActionState } from "@/app/(dashboard)/equipe/actions";
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { toast } from "@/components/ui/sonner";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { generateSignupLinkAction } from "./signup-link-action";
 import s from "./team-edit-drawer.module.css";
 
 export type EditableMember = { id: string; name: string; email: string | null; phone: string | null; cpf: string | null; brokerCode: string | null };
@@ -53,6 +56,47 @@ function BondField({ value, onChange }: { value: Bond; onChange: (value: Bond) =
       <span className={s.rowHint}>Obrigatório. Interno é da casa; externo trabalha como parceiro.</span>
     </section>
   );
+}
+
+export function SignupLinkButton() {
+  const [open, setOpen] = useState(false);
+  const [bond, setBond] = useState<Bond>("");
+  const [url, setUrl] = useState("");
+  const [pending, startTransition] = useTransition();
+  function generate() {
+    startTransition(async () => {
+      try {
+        const result = await generateSignupLinkAction(bond);
+        if (!result.url) {
+          toast.error(result.error);
+          return;
+        }
+        setUrl(new URL(result.url, window.location.origin).href);
+      } catch {
+        toast.error("Não foi possível gerar o link. Confira sua permissão e tente novamente.");
+      }
+    });
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copiado.");
+    } catch {
+      toast.error("Selecione o link e copie manualmente.");
+    }
+  }
+  return <>
+    <Button type="button" variant="outline" onClick={() => setOpen(true)}><Link2 aria-hidden="true" />Link de cadastro</Button>
+    <PlSheet open={open} onOpenChange={setOpen} title="Link de cadastro"
+      description="Envie para um corretor. Ao concluir o cadastro, ele entra na sua unidade e equipe. O link vale por 72 horas e pode ser usado uma vez."
+      footer={<div className={s.foot}>{url
+        ? <><Button variant="outline" onClick={() => { setUrl(""); setBond(""); }}>Novo link</Button><Button onClick={copy}>Copiar link</Button></>
+        : <Button disabled={!bond || pending} onClick={generate}>{pending ? "Gerando…" : "Gerar link"}</Button>}</div>}>
+      <div className={s.body}>{url
+        ? <label className={s.label}>Link para o corretor<Input readOnly value={url} onFocus={(event) => event.target.select()} /></label>
+        : <fieldset disabled={pending}><BondField value={bond} onChange={setBond} /></fieldset>}</div>
+    </PlSheet>
+  </>;
 }
 
 /**
