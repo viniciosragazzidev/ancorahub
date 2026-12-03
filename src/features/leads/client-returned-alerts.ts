@@ -18,6 +18,7 @@ import {
   CLIENT_RETURNED_AFTER_HOURS,
   CLIENT_RETURNED_AUDIT_ACTION,
   CLIENT_RETURNED_LOOKBACK_MINUTES,
+  CLIENT_RETURNED_WHATSAPP_PAUSED,
   INBOUND_DIRECTIONS,
   isOfficialNumberInbound,
   shouldNotifyClientReturned,
@@ -132,7 +133,7 @@ export async function runClientReturnedAlerts(now = new Date(), options: { since
         const key = `client-returned:${row.leadId}`;
         const wantsWhatsApp = shouldDeliverNotification(await getUserNotificationPreferences(row.brokerId), "lead_client_returned", "whatsapp");
         await Promise.allSettled([
-          broker?.phone && wantsWhatsApp
+          broker?.phone && wantsWhatsApp && !CLIENT_RETURNED_WHATSAPP_PAUSED
             ? enqueueMetaTemplateMessage({
               tenantId: row.tenantId,
               recipientType: "user",

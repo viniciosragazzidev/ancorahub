@@ -58,6 +58,7 @@ import {
 } from "./broker-whatsapp-rules";
 import { loadCustomerWaitingLeads, type CustomerWaitingLead } from "./queries";
 import { responseGuardSettingKey, type ResponseGuardSettings } from "./response-guard-settings";
+import { CLIENT_RETURNED_WHATSAPP_PAUSED } from "@/features/leads/client-returned-core";
 
 const LOOKBACK_DAYS = GUARD_LOOKBACK_DAYS;
 const INBOUND = ["incoming", "inbound"] as const;
@@ -547,6 +548,7 @@ async function notifyBrokersOnWhatsapp(input: { tenantId: string; now: Date; wit
     const cycle = byLead.get(item.cycleKey)!;
     const noticeKey = item.kind === "returned" ? "LEAD_CLIENT_RETURNED" : "LEAD_WAITING_REPLY";
     if (!noticeOn.get(noticeKey)) continue;
+    if (item.kind === "returned" && CLIENT_RETURNED_WHATSAPP_PAUSED) continue;
     try {
       const lead = await loadLead(tenantId, item.leadId);
       if (!lead || lead.corretorId !== item.brokerId) continue;

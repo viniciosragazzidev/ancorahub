@@ -4,6 +4,9 @@
  */
 
 /** How long after the distribution a new message counts as the client coming back. */
+/** 03/12, pedido do Vinicios: aviso "Cliente voltou a chamar" travado no WhatsApp do corretor por enquanto. O aviso no app continua. */
+export const CLIENT_RETURNED_WHATSAPP_PAUSED = true;
+
 export const CLIENT_RETURNED_AFTER_HOURS = 24;
 /** Messages looked at on each run (the reminders job runs every 5 min; the margin covers a failed run). */
 export const CLIENT_RETURNED_LOOKBACK_MINUTES = 30;
