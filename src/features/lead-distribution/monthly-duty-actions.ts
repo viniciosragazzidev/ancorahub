@@ -1109,6 +1109,33 @@ export async function removeBrokerFromPublishedOccurrenceAction(input: unknown):
 }
 
 
+export type MonthlyPlanResult = { ok: true; view: MonthlyDutyPlanView } | { ok: false; reason: string };
+
+/** Motivo legível de uma falha ao publicar. Em produção o Next esconde a mensagem de erro lançado. */
+function publishFailureReason(error: unknown) {
+  const found = error as { code?: unknown; cause?: { code?: unknown } } | null;
+  const pgCode = found?.code ?? found?.cause?.code;
+  if (pgCode === "23505") return "Um corretor já está neste plantão nesse dia por fora da proposta. Gere a escala de novo e publique.";
+  if (pgCode === "40001" || pgCode === "40P01" || pgCode === "55P03") return "Outra alteração na escala estava sendo salva ao mesmo tempo. Tente de novo.";
+  const message = error instanceof Error ? error.message : "";
+  // Nossas mensagens são em português e curtas; texto técnico (SQL, inglês) não vai para a tela.
+  if (message && message.length <= 180 && !/failed query|\bsql\b|insert into|update "|select |violates|\berror\b/i.test(message)) return message;
+  return "O servidor recusou a publicação. Tente de novo e, se repetir, avise o suporte.";
+}
+
+/**
+ * Publicar pela tela (03/12): devolve o motivo em vez de lançar erro, para a causa aparecer
+ * em produção. O erro técnico vai para o log do servidor.
+ */
+export async function publishMonthlyDutyPlanForScreenAction(planIdInput: string): Promise<MonthlyPlanResult> {
+  try {
+    return { ok: true, view: await publishMonthlyDutyPlanAction(planIdInput) };
+  } catch (error) {
+    console.error("[escala] publicar falhou", error);
+    return { ok: false, reason: publishFailureReason(error) };
+  }
+}
+
 const dayInput = z.object({ monthKey: monthSchema, dutyDate: dateSchema, restore: z.boolean().optional() });
 
 export type MonthlyDayResult = { ok: true; view: MonthlyDutyPlanView; message: string } | { ok: false; reason: string };
