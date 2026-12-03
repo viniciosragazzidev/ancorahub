@@ -90,6 +90,8 @@ const REGRAS: readonly Regra[] = [
   // Unidades do gestor (03/12/2026): o diretor marca as outras unidades na Equipe; o gestor troca a unidade no menu.
   ["src/features/team/manager-units-actions", rota("equipe")],
   ["src/features/team/manager-active-unit-actions", livre],
+  // Link de cadastro do supervisor (03/12): a ação confere dentro que é o espaço do supervisor.
+  ["src/features/supervisor-scope/signup-link-action", livre],
   ["src/features/agent/", rota("distribuicao")],
   ["src/features/whatsapp-plantao-notice/", rota("distribuicao")],
   ["src/features/conversations/", rota("conversas")],
