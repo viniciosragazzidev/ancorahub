@@ -81,9 +81,9 @@ const INSTRUCTION =
   "Extraia: nome do titular (holderName); razão social quando for PME ou empresarial (companyName; no PME o cliente é a empresa e pode não haver pessoas listadas); tipo do plano (planType); " +
   "operadora (carrierName); plano (planName); mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
   "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod); " +
-  "tipo do documento (documentKind): tem número da proposta ou protocolo da proposta = proposta, mesmo que o título seja 'proposta comercial' e mesmo sem pessoas listadas; " +
-  "só é cotacao quando o documento se chama indicativo de preços, orçamento, estudo ou simulação e não tem número de proposta; senão outro; " +
-  "número da proposta (proposalNumber); " +
+  "número da proposta (proposalNumber): o número da proposta ou do protocolo; na Porto Seguro é o 'Número e validade do estudo' (só o número, sem a data, ex.: 3560530); " +
+  "tipo do documento (documentKind): com qualquer desses números = proposta, mesmo com título 'proposta comercial' ou 'indicativo de preços' e mesmo sem pessoas listadas; " +
+  "só é cotacao quando não há número nenhum; senão outro; " +
   "e as pessoas do contrato (people), titular primeiro com holder=true, cada uma com nascimento (yyyy-mm-dd) ou idade. " +
   "Telefones, e-mails e CPFs aparecem mascarados: ignore. Não invente: use null quando não existir.";
 
