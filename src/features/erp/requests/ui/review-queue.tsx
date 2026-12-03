@@ -503,7 +503,7 @@ function BrokerGroup({ detail }: { detail: RequestDetail }) {
       <dl className={styles.facts}>
         <dt>Nome</dt><dd>{detail.brokerName}</dd>
         <dt>Código</dt><dd>{detail.brokerCode ?? "Sem código"}</dd>
-        {detail.brokerBond ? <><dt>Vínculo</dt><dd>{detail.brokerBond}</dd></> : null}
+        {detail.brokerBond ? <><dt>Vínculo</dt><dd>{detail.brokerBond === "interno" ? "Interno" : detail.brokerBond === "externo" ? "Externo" : detail.brokerBond}</dd></> : null}
       </dl>
     </div>
   );

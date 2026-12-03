@@ -128,9 +128,11 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
             <button type="button" className={cx("sg", view === "dia" && "sgOn")} role="radio" aria-checked={view === "dia"} onClick={() => go({ visao: "dia" })}>Por dia</button>
             <button type="button" className={cx("sg", view === "mes" && "sgOn")} role="radio" aria-checked={view === "mes"} onClick={() => go({ visao: "mes" })}>Por mês</button>
           </div>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
           <button type="button" className={styles.ic} aria-label="Mês anterior" onClick={() => go({ mes: shiftMonth(month, -1) })}><IconBack /></button>
           <span className={cx("btn", "num")} style={{ cursor: "default" }}>{formatMonth(month)}</span>
           <button type="button" className={styles.ic} aria-label="Próximo mês" onClick={() => go({ mes: shiftMonth(month, 1) })}><IconNext /></button>
+          </div>
           <div style={{ position: "relative" }} data-keep-menu>
             <button type="button" className={cx("cta", "sm")} aria-expanded={reportMenu} onClick={() => setReportMenu(!reportMenu)}><IconDownload /> Relatório de hoje</button>
             {reportMenu ? (
