@@ -50,7 +50,6 @@ const OUTSIDE_AREAS: Record<string, string> = {
   "/equipe/plantao": "Light do supervisor",
   "/equipe/transferencia": "Light do supervisor",
   "/equipe/repassar": "Light do supervisor",
-  "/equipe/solicitacoes": "Light do supervisor (fila de solicitações da equipe)",
   "/solicitacoes": "Light do corretor (pedidos de comissão e adiantamento)",
   "/solicitacoes/nova": "Light do corretor (pedidos de comissão e adiantamento)",
   "/solicitacoes/[id]": "Light do corretor (pedidos de comissão e adiantamento)",

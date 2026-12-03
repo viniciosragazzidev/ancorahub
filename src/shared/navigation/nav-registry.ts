@@ -232,6 +232,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "plantao-equipe", label: "Plantão da equipe", description: "Quem da sua equipe está de plantão hoje", href: "/equipe/plantao", permission: "convidar_corretor", roles: ["supervisor"], paths: ["/plantoes/corretor"] },
       { id: "controle-equipe", label: "Controle", description: "Quem da equipe está atendendo, atrasado ou parado agora", href: "/equipe/controle", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "observacoes-equipe", label: "Observações", description: "O que você anotou sobre cada corretor da equipe", href: "/equipe/observacoes", permission: "convidar_corretor", roles: ["supervisor"] },
+      { id: "solicitacoes-equipe", label: "Solicitações", description: "Comissões e adiantamentos que os corretores da equipe pediram", href: "/equipe/solicitacoes", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "desempenho-equipe", label: "Desempenho", description: "Placar e resultados dos corretores da equipe", href: "/equipe/desempenho", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "transferencias", label: "Transferências", description: "Pedir um corretor de outra equipe da unidade", href: "/equipe/transferencia", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "plantoes-unidade", label: "Plantões da unidade", description: "Plantões dos corretores da sua unidade", href: "/equipe/plantoes", permission: "convidar_corretor", roles: ["manager"], paths: ["/plantoes/corretor"] },

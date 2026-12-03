@@ -19,7 +19,7 @@ describe("supervisor Lite routes", () => {
   });
 
   it("gives the supervisor their own Mais menu", () => {
-    expect(getLightMoreDestinations({ relationshipCenter: true, negotiations: true }, "supervisor").map((item) => item.href)).toEqual(["/equipe/controle", "/equipe/observacoes", "/equipe/minha", "/negociacoes", "/equipe/transferencia", "/relacionamento", "/clientes", "/mensagens", "/notificacoes", "/settings"]);
+    expect(getLightMoreDestinations({ relationshipCenter: true, negotiations: true }, "supervisor").map((item) => item.href)).toEqual(["/equipe/controle", "/equipe/observacoes", "/equipe/minha", "/equipe/solicitacoes", "/chat-interno", "/negociacoes", "/equipe/transferencia", "/relacionamento", "/clientes", "/mensagens", "/notificacoes", "/settings"]);
     expect(getLightMoreDestinations({ relationshipCenter: true, negotiations: false }, "supervisor").map((item) => item.href)).not.toContain("/negociacoes");
     expect(isLightRouteAllowed("/mensagens", "supervisor")).toBe(true);
     expect(isLightRouteAllowed("/mensagens/lead-1", "supervisor")).toBe(true);

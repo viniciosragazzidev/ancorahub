@@ -51,7 +51,7 @@ const TAB_ICONS: Record<string, IconType> = {
   "financeiro:caixa": Wallet, "financeiro:fechamentos": Lock,
   "erp:implantacao": ClipboardCheck, "erp:indicacoes": Gift, "erp:metas": Target, "erp:inteligencia": LineChart, "erp:incentivos": Trophy,
   "erp:tv": Tv, "erp:importacoes": Upload, "erp:governanca": ToggleRight,
-  "equipe:pessoas": Users, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:whatsapp": MessageSquare, "equipe:cargos": KeyRound, "equipe:recuperacoes": LifeBuoy,
+  "equipe:pessoas": Users, "equipe:solicitacoes-equipe": Inbox, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:whatsapp": MessageSquare, "equipe:cargos": KeyRound, "equipe:recuperacoes": LifeBuoy,
   "atendimento-ia:inicio": Sparkles, "atendimento-ia:alertas": BellRing,
   "atendimento-ia:execucoes": Activity, "atendimento-ia:perguntas-direcao": MessageCircleQuestion,
   "marketing:campanhas": Megaphone, "marketing:desempenho": ChartColumn, "marketing:links": Link2,

@@ -26,7 +26,7 @@ describe("Light routes", () => {
   });
   it("moves the journey into Desempenho and promotes Minha carteira with the reorganized Início", () => {
     const v2 = getLightMoreDestinations({ journey: true, dutyCalendar: true, quoteSimulator: true, homeV2: true });
-    expect(v2.map((item) => item.label)).toEqual(["Minha carteira", "Plantões", "Agenda", "Desempenho", "Cotação", "Notificações", "Configurações"]);
+    expect(v2.map((item) => item.label)).toEqual(["Minha carteira", "Minhas solicitações", "Plantões", "Agenda", "Desempenho", "Cotação", "Notificações", "Configurações"]);
     expect(v2.some((item) => item.href === "/jornada")).toBe(false);
     expect(getLightMoreDestinations({ homeV2: true }, "supervisor").some((item) => item.label === "Minha carteira")).toBe(false);
     expect(resolveLightRoute("/jornada", new URLSearchParams("de=desempenho"))).toMatchObject({ title: "Minha jornada", parentHref: "/desempenho" });
@@ -87,9 +87,9 @@ describe("Light routes", () => {
   });
 
   it("shows capability destinations in Mais only when enabled", () => {
-    expect(getLightMoreDestinations({}).map((item) => item.href)).toEqual(["/clientes", "/notificacoes", "/settings"]);
+    expect(getLightMoreDestinations({}).map((item) => item.href)).toEqual(["/clientes", "/solicitacoes", "/notificacoes", "/settings"]);
     expect(getLightMoreDestinations({ quoteSimulator: true, dutyCalendar: true }).map((item) => item.href))
-      .toEqual(["/cotacao", "/plantoes", "/clientes", "/notificacoes", "/settings"]);
+      .toEqual(["/cotacao", "/plantoes", "/clientes", "/solicitacoes", "/notificacoes", "/settings"]);
   });
 
   it("gives every Light destination a title, a parent and the right tab", () => {
