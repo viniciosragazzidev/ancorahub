@@ -12,7 +12,7 @@ só o importante e as rotas do que ela aprova.
   member-actions, team-invite-lite, invite-1a1).
 - **Cargos personalizados** (`/equipe/cargos`, tabela `custom_roles`): só tiram acesso do perfil. Há 4 modelos
   ("Operações ERP", "Financeiro: preparação", "Financeiro: aprovação", "Plantões") e 1 cargo criado sozinho ("Marketing").
-- **Plantão** não existe como cargo: a escala de plantão é só do diretor (`duty_schedules_manage`).
+- **Plantão** já existe como cargo personalizado "Plantões" (perfil diretor, escala de plantão), usado pela Tainá. Fica como está.
 - **Problemas encontrados:**
   - Solicitações e Pagamentos do financeiro estão no menu, mas nunca aparecem (faltam na lista de rotas do ERP).
   - `/autorizacoes` está no menu só para o diretor; gestor e Adm não veem.
@@ -26,9 +26,9 @@ só o importante e as rotas do que ela aprova.
 | Cargo | Perfil de acesso | O que faz |
 |---|---|---|
 | Diretor | diretor | Tudo |
-| Gestor | gestor | Equipe, leads, autoriza pagamentos (gerente comercial) |
+| Gestor | gestor | Tudo o que já tem hoje, mais a aprovação de pagamentos (Autorizações) |
 | Marketing | gestor | Campanhas e importações |
-| Plantão | supervisor | Escala de plantão e distribuição |
+| Plantão (Tainá) | diretor + cargo "Plantões" | Já existe e fica igual |
 | Financeiro | gestor | Adiantamentos e Comissões: aprova solicitações, lança e dá baixa no ERP |
 | Adm (Keila) | gestor | Autoriza pagamentos e confere lançamentos do ERP |
 
@@ -36,10 +36,9 @@ Corretor e Supervisor seguem como perfil de acesso de quem vende e lidera (não 
 - Uma constante só (`TEAM_JOB_TITLES` com rótulo) usada pelos 6 lugares que hoje repetem a lista.
 - Saem `operations` e `support`. Antes de tirar, listar quem tem esses cargos em produção e decidir o destino de cada um
   (sugestão: operations vira Adm, support vira Gestor).
-- Novo `duty` (Plantão), com `duty_schedules_manage` e as telas de plantão e distribuição.
 - Adm ganha permissões próprias (`JOB_TITLE_CAPABILITIES`): ver financeiro, aprovar no ERP, autorizar solicitações.
   Entra em `NON_UNIT_MANAGER_JOB_TITLES` (não é gestora de unidade).
-- `/equipe/cargos`: os 4 modelos viram os 6 cargos acima, já criados por empresa com as permissões certas.
+- `/equipe/cargos`: os modelos ficam Financeiro, Adm, Marketing e Plantões (o que a Tainá já usa); sai "Operações ERP".
 
 ### 2. Financeiro: início com cards e menu com 2 rotas
 - **Menu:** Início, Adiantamentos, Comissões.
@@ -60,7 +59,11 @@ Corretor e Supervisor seguem como perfil de acesso de quem vende e lidera (não 
 
 ### 3. Adm (Keila): início e o que aprovar
 - **Menu:** Início, Autorizações, Conferência do ERP.
-- **Autorizações** (`/autorizacoes`): pedidos que o financeiro mandou para ela. Passa a aparecer no menu dela e do Gestor.
+- **Autorizações** (`/autorizacoes`): pedidos que o financeiro mandou para ela. Passa a aparecer no menu dela.
+
+### 3b. Gestor: o que já tem, mais aprovar pagamentos
+- Menu e início do Gestor não mudam.
+- Entra a área "Aprovação de pagamentos" (`/autorizacoes`) no menu, com o número de pedidos esperando por ele.
 - **Conferência do ERP:** lançamentos e baixas aguardando a segunda aprovação (ela confere o que o financeiro preparou).
 - **Início (cards):**
   - Esperando sua autorização (quantas e valor)
@@ -70,12 +73,11 @@ Corretor e Supervisor seguem como perfil de acesso de quem vende e lidera (não 
 
 ### 4. Ordem de execução
 1. Desenhar no artifact o início do Financeiro e o da Adm, nas duas larguras (regra 1:1), para você aprovar.
-2. Lista única de cargos, Plantão e permissões da Adm; o cargo Adm fora do escopo de unidade.
-3. Menu do Financeiro e da Adm; Solicitações e Pagamentos como abas.
+2. Lista única de cargos e permissões da Adm; o cargo Adm fora do escopo de unidade.
+3. Menu do Financeiro e da Adm; Solicitações e Pagamentos como abas; Aprovação de pagamentos no menu do Gestor.
 4. Inícios aprovados, ligados aos dados reais.
 5. Cargos padrão por empresa em `/equipe/cargos` e saída de operations e support (depois de ver quem usa).
 6. Testes de acesso por cargo (cada um vê só o que deve) e conferência das telas com o artifact.
 
 ## Pontos para decidir
 - O destino de quem hoje tem operations ou support.
-- Se o Gestor (gerente comercial) também tem o menu reduzido ou segue com o completo.
