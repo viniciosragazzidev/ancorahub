@@ -40,6 +40,9 @@ import { EquipeShellScreen } from "./onda4-screens";
 import { VendasShellScreen } from "./onda3-screens";
 import { SettingsShellScreen } from "./onda6-settings-screens";
 import AccessDeniedPage from "@/app/(auth)/access-denied/page";
+import { FINANCE_AUTHORIZERS, FINANCE_ITEMS } from "@/app/dev/financeiro-filas-preview/fixture";
+import { ReviewQueue } from "@/features/erp/requests/ui/review-queue";
+import { CARGOS } from "@/shared/auth/cargos";
 
 const permissions = [
   "acessar_dashboard",
@@ -54,7 +57,7 @@ const permissions = [
 ];
 
 /**
- * ?papel=marketing|personalizado: o mesmo shell Lite para papéis do modo normal que não são diretor (decisão de 25/10).
+ * ?papel=marketing|personalizado|financeiro: o mesmo shell Lite para papéis do modo normal que não são diretor (decisão de 25/10).
  * Permissões de exemplo: marketing (manager com cargo marketing, sem unidade) e um cargo personalizado de gestor
  * com unidade e permissões parciais. Telas que o papel não abre mostram o acesso negado, como o app real.
  */
@@ -69,6 +72,18 @@ const PAPEIS = {
     tabs: ["overview"] as const,
     canOpenConversations: false,
     settings: "marketing" as const,
+  },
+  // Financeiro (03/12/2026): o mesmo menu do diretor, só com Comercial; começa nas Solicitações.
+  financeiro: {
+    label: "Financeiro",
+    roleKey: "manager" as const,
+    jobTitle: "finance",
+    branchId: null,
+    permissions: [...CARGOS.finance.permissions!],
+    denied: ["/conversas", "/vendas", "/equipe", "/leads"],
+    tabs: ["overview"] as const,
+    canOpenConversations: false,
+    settings: "manager" as const,
   },
   personalizado: {
     label: "Analista comercial",
@@ -240,7 +255,8 @@ export default async function DirectorShellRealPage({
   const params = await searchParams;
   const isSuperAdminViewingDirector = params.case === "super-admin";
   const isBrokerConversationPreview = params.view === "conversas" && params.papel === "corretor";
-  const papel = params.papel === "marketing" || params.papel === "personalizado" ? PAPEIS[params.papel] : null;
+  const papel = params.papel === "marketing" || params.papel === "personalizado" || params.papel === "financeiro" ? PAPEIS[params.papel] : null;
+  const financePapel = params.papel === "financeiro";
   const showConversations = params.view === "conversas";
   const showDistributedConversations = showConversations && params.tab === "distribuidos";
   const showBrokerConversations = showConversations && params.tab === "corretores";
@@ -253,7 +269,7 @@ export default async function DirectorShellRealPage({
   const leadsView = leadsViews[screen];
   const onda3 = ONDA3_SCREENS[screen] ?? ONDA6_SCREENS[screen] ?? ONDA10_SCREENS[screen];
   const onda5 = ONDA5_SCREENS[screen];
-  const pathname = showConversations ? "/conversas" : onda5 ? onda5.path : onda3 ? onda3.path : leadsView ? "/leads" : screen === "distribuicao" ? "/distribuicao" : screen === "entradas" ? "/distribuicao?view=roteamento" : screen === "filas" ? "/distribuicao?view=filas" : screen === "saude" ? "/distribuicao?view=saude_historico" : screen === "plantoes" ? "/distribuicao?view=plantao" : screen === "plantao" ? "/leads/distribuicao/plantao/00000000-0000-4000-8000-0000000000aa" : screen === "lead" || screen === "lead-perfil" ? "/leads/11111111-1111-4111-8111-111111111111" : screen === "financeiro" ? "/financeiro" : "/dashboard";
+  const pathname = financePapel && screen === "dashboard" ? "/financeiro/solicitacoes" : showConversations ? "/conversas" : onda5 ? onda5.path : onda3 ? onda3.path : leadsView ? "/leads" : screen === "distribuicao" ? "/distribuicao" : screen === "entradas" ? "/distribuicao?view=roteamento" : screen === "filas" ? "/distribuicao?view=filas" : screen === "saude" ? "/distribuicao?view=saude_historico" : screen === "plantoes" ? "/distribuicao?view=plantao" : screen === "plantao" ? "/leads/distribuicao/plantao/00000000-0000-4000-8000-0000000000aa" : screen === "lead" || screen === "lead-perfil" ? "/leads/11111111-1111-4111-8111-111111111111" : screen === "financeiro" ? "/financeiro" : "/dashboard";
   const name = isSuperAdminViewingDirector ? "Alex Exemplo" : papel ? "Rafaela Exemplo" : "Marina Exemplo";
   // Painel: ?aba=operacao|qualidade|funil e ?caso=uma-hora|zerado|cheio|uma-fila (casos de borda com dados de exemplo).
   const tab = params.aba === "qualidade" ? "qualidade" : params.aba === "funil" ? "funil" : "operacao";
@@ -310,6 +326,7 @@ export default async function DirectorShellRealPage({
   if (papel && papel.denied.some((route) => pathname === route || pathname.startsWith(`${route}/`))) return <AccessDeniedPage />;
   // Com ?papel=, as telas com regra por papel recebem o papel visto (as demais seguem a fixture de hoje).
   const papelScreen = !papel ? null
+    : financePapel && screen === "dashboard" ? <ReviewQueue scope="finance" items={FINANCE_ITEMS.filter((item) => item.status !== "approved" && item.status !== "paid")} detail={null} authorizers={FINANCE_AUTHORIZERS} error={null} />
     : screen === "vendas" ? <VendasShellScreen role={papel.roleKey} />
     : screen === "equipe" ? <EquipeShellScreen role="manager" branchId={papel.branchId} />
     : screen === "configuracoes" ? <SettingsShellScreen variant={papel.settings} />
@@ -323,6 +340,7 @@ export default async function DirectorShellRealPage({
       directorLiteEnabled={!isBrokerConversationPreview}
       initialSidebarUser={previewUser}
       initialSidebarPathname={pathname}
+      erpLinks={financePapel ? ["/financeiro", "/financeiro/adiantamentos", "/financeiro/comissoes"].map((href) => ({ href, label: href })) : undefined}
       initialSidebarOnDuty={isSuperAdminViewingDirector}
       user={{ name, email: "fixture@ancora.example", role: papel?.label ?? "Diretor", jobTitle: papel?.jobTitle ?? "director", isPlatformAdmin: isSuperAdminViewingDirector }}
       branding={{ brandColor: null, logoUrl: null, tenantName: "\u00c2ncora Sa\u00fade" }}

@@ -10,8 +10,8 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { AlertCircle, ChevronRight, RefreshCw, WifiOff } from "lucide-react";
 
 import { KIND_LABEL } from "../contracts";
-import { formatCents, formatDayMonth, formatWhenLower } from "../format";
-import type { AdmHome, FinanceHome, HomeItem, HomeTotal } from "../home";
+import { formatCents, formatWhenLower } from "../format";
+import type { AdmHome, HomeTotal } from "../home";
 import styles from "./home.module.css";
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
@@ -32,10 +32,6 @@ export function greeting(firstName: string) {
 
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-function code(item: HomeItem) {
-  return item.brokerCode ? `Cód. ${item.brokerCode}` : null;
 }
 
 /** Atualiza ao voltar para a aba e a cada minuto; mostra "Atualizando…" sem tirar os números. Sem rede: avisa desde quando. */
@@ -97,10 +93,6 @@ function SmallCard({ href, title, value, detail }: { href: string; title: string
   );
 }
 
-function money(total: HomeTotal, nothing = "Nenhum agora") {
-  return total.count ? formatCents(total.cents) : nothing;
-}
-
 /** Erro do início inteiro: a causa, o que continua valendo e "Tentar de novo". */
 export function RoleHomeError({ title, date, message }: { title: string; date: string; message: string }) {
   const { pending, offlineSince, retry } = useLiveHome();
@@ -110,89 +102,6 @@ export function RoleHomeError({ title, date, message }: { title: string; date: s
         <div className={cx(styles.inline, styles.bad)} role="alert"><AlertCircle aria-hidden="true" /><span>{message}</span></div>
         <div><button type="button" className={styles.btn} onClick={retry}><RefreshCw aria-hidden="true" /> Tentar de novo</button></div>
       </section>
-    </Shell>
-  );
-}
-
-export function FinanceHomeView({ firstName, date, home, erpFailed, firstTime }: { firstName: string; date: string; home: FinanceHome; erpFailed: boolean; firstTime: boolean }) {
-  const { pending, offlineSince, retry } = useLiveHome();
-  const { toApprove, late } = home;
-  const allClear = !toApprove.count && !late.count && !home.today.count;
-  return (
-    <Shell title={allClear ? "Tudo em dia" : greeting(firstName)} date={date} pending={pending} offlineSince={offlineSince}>
-      <div className={styles.g3}>
-        <section className={cx(styles.kc, styles.span2)} aria-labelledby="fin-aprovar">
-          <div className={styles.kh}><h2 className={styles.kt} id="fin-aprovar">Para aprovar</h2></div>
-          {firstTime ? (
-            <div className={styles.empty}>
-              <p className={styles.et}>Os pedidos dos corretores aparecem aqui</p>
-              <p className={styles.es}>Quando um corretor mandar uma solicitação de comissão ou adiantamento, ela chega aqui para você aprovar.</p>
-            </div>
-          ) : toApprove.count ? (
-            <>
-              <p className={cx(styles.kv, styles.big, styles.num)}>{plural(toApprove.count, "solicitação", "solicitações")}</p>
-              <p className={styles.ks}>
-                {formatCents(toApprove.cents)}{toApprove.count > 1 ? " no total" : ""}
-                <span className={styles.deskOnly}>{toApprove.count > 1 ? ` · ${plural(toApprove.advances, "adiantamento", "adiantamentos")} e ${plural(toApprove.commissions, "comissão", "comissões")}` : ""}</span>
-              </p>
-              <div className={cx(styles.rows, styles.cap3)}>
-                {toApprove.items.map((item) => (
-                  <Link key={item.id} className={styles.rw} href={`/financeiro/solicitacoes?id=${item.id}`}>
-                    <span className={styles.who}>
-                      <b>{item.brokerName}</b>
-                      <span className={styles.deskOnlyBlock}>{[code(item), item.submittedAt ? `chegou ${formatWhenLower(item.submittedAt)}` : null].filter(Boolean).join(" · ")}</span>
-                      <span className={styles.phoneOnly}>{item.clientName}</span>
-                    </span>
-                    <span className={cx(styles.who, styles.mid)}><b className={styles.plain}>{item.clientName}</b><span>{item.carrierPlan || "Sem operadora"}</span></span>
-                    <span className={styles.val}>{formatCents(item.amountCents)}<span>{KIND_LABEL[item.kind]}</span></span>
-                  </Link>
-                ))}
-              </div>
-              <div className={styles.kf}>
-                <span className={styles.kx}>{toApprove.oldestAt ? `${toApprove.count > 1 ? "Mais antiga chegou" : "Chegou"} ${formatWhenLower(toApprove.oldestAt)}` : ""}</span>
-                {toApprove.count > 1
-                  ? <Link className={cx(styles.cta, styles.sm)} href="/financeiro/solicitacoes">Ver todos ({toApprove.count})</Link>
-                  : <Link className={cx(styles.cta, styles.sm)} href={`/financeiro/solicitacoes?id=${toApprove.items[0]?.id ?? ""}`}>Abrir pedido</Link>}
-              </div>
-            </>
-          ) : (
-            <><p className={cx(styles.kv, styles.num)}>Nenhum agora</p><p className={styles.ks}>Quando um corretor mandar, aparece aqui</p></>
-          )}
-        </section>
-        <section className={cx(styles.kc, styles.lateCard)} aria-labelledby="fin-atrasados">
-          <div className={styles.kh}><h2 className={styles.kt} id="fin-atrasados">Atrasados</h2>{late.count ? <span className={cx(styles.bd, styles.tBad)}>{plural(late.count, "atrasado", "atrasados")}</span> : null}</div>
-          <p className={cx(styles.kv, styles.num)}>{money(late)}</p>
-          <p className={styles.ks}>{late.count ? "Passaram da data prevista sem baixa no ERP" : "Nada passou da data prevista"}</p>
-          {late.count ? (
-            <>
-              <div className={styles.rows}>
-                {late.items.map((item) => (
-                  <Link key={item.id} className={cx(styles.rw, styles.two)} href="/financeiro/pagamentos">
-                    <span className={styles.who}><b>{item.brokerName}</b><span>{item.clientName}</span></span>
-                    <span className={styles.val}>{formatCents(item.amountCents)}<span>{item.paymentDueDate ? `venceu ${formatDayMonth(item.paymentDueDate)}` : ""}</span></span>
-                  </Link>
-                ))}
-              </div>
-              <div className={styles.kf}><span className={styles.kx}>{late.count > late.items.length ? `E mais ${late.count - late.items.length}` : ""}</span><Link className={styles.btn} href="/financeiro/pagamentos">Ver atrasados</Link></div>
-              <Link className={cx(styles.cover, styles.phoneOnly)} href="/financeiro/pagamentos" aria-label="Ver atrasados" />
-            </>
-          ) : null}
-        </section>
-      </div>
-      <div className={styles.g4}>
-        <SmallCard href="/financeiro/pagamentos" title="Marcados para hoje" value={money(home.today)} detail={home.today.count ? plural(home.today.count, "pagamento", "pagamentos") : "Nada marcado para hoje"} />
-        <SmallCard href="/financeiro/pagamentos" title="Próximos 7 dias" value={money(home.nextWeek)} detail={home.nextWeek.count ? plural(home.nextWeek.count, "pagamento", "pagamentos") : "Nada marcado na semana"} />
-        {erpFailed ? (
-          <section className={styles.kc}>
-            <div className={styles.kh}><h2 className={styles.kt}>Conferência no ERP</h2></div>
-            <div className={cx(styles.inline, styles.bad)} role="alert" style={{ marginTop: 6 }}><AlertCircle aria-hidden="true" /><span>Não carregou</span></div>
-            <div className={styles.kf} style={{ paddingTop: 12 }}><button type="button" className={styles.btn} onClick={retry}><RefreshCw aria-hidden="true" /> Tentar de novo</button></div>
-          </section>
-        ) : (
-          <SmallCard href="/financeiro/pagamentos" title="Conferência no ERP" value={money(home.erpReview)} detail={home.erpReview.count ? `${plural(home.erpReview.count, "lançamento", "lançamentos")} com a Adm` : "A Adm confere no ERP"} />
-        )}
-        <SmallCard href="/financeiro/pagamentos?visao=mes" title="Pagos no mês" value={money(home.paidThisMonth, "R$ 0,00")} detail={home.paidThisMonth.count ? `${plural(home.paidThisMonth.count, "pagamento", "pagamentos")} aos corretores` : "Nenhum pagamento ainda"} />
-      </div>
     </Shell>
   );
 }

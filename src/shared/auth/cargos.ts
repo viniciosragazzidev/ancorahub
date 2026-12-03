@@ -27,7 +27,10 @@ export type CargoDefinition = {
 const plantoes = CARGO_MODELOS.find((modelo) => modelo.id === "plantoes");
 if (!plantoes) throw new Error("Modelo Plantões sumiu de CARGO_MODELOS.");
 
-/** Financeiro: Início, Adiantamentos e Comissões (solicitações, pagamentos e lançamentos de cada um). */
+/**
+ * Financeiro: o mesmo menu do diretor, só com Comercial e as abas do Financeiro que servem a ele (Lançamentos,
+ * Comissões, Solicitações, Pagamentos e Adiantamentos). Sem início próprio: /dashboard leva às Solicitações.
+ */
 const FINANCE_PERMISSIONS = [
   ...["dashboard", "erp-financeiro", "erp-adiantamentos", "erp-comissoes", "notificacoes"].map(routePermissionKey),
   "acessar_dashboard", "acessar_notificacoes", "acessar_configuracoes_pessoais",
@@ -48,7 +51,7 @@ export const CARGOS: Record<CargoKey, CargoDefinition> = {
   marketing: { key: "marketing", label: "Marketing", role: "manager" },
   // Igual ao "Plantões" do banco (03/12/2026): o modelo mais Início, relatórios, agente de IA e convidar corretor.
   plantao: { key: "plantao", label: "Plantão", role: "director", permissions: [...plantoes.permissions, "route:dashboard", "acessar_relatorios", "usar_agente_ia", "convidar_corretor"] },
-  finance: { key: "finance", label: "Financeiro", role: "manager", permissions: FINANCE_PERMISSIONS, menu: ["inicio", "adiantamentos", "comissoes-financeiro"] },
+  finance: { key: "finance", label: "Financeiro", role: "manager", permissions: FINANCE_PERMISSIONS, menu: ["comercial", "financeiro"] },
   admin_manager: { key: "admin_manager", label: "Adm", role: "manager", permissions: ADMIN_MANAGER_PERMISSIONS, menu: ["inicio", "autorizacoes-adm", "conferencia-erp"] },
 };
 

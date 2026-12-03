@@ -103,3 +103,9 @@ Corretor e Supervisor continuam existindo para quem vende e lidera.
 - Migração das pessoas: `npx tsx scripts/migrar-cargos.ts` (só mostra) e depois `--apply`. O Plantão só troca se o "Plantões" do banco der os mesmos acessos (ou com `--force`).
 - Para a Adm abrir a Conferência do ERP, o módulo Financeiro do ERP precisa liberar "Adm" em /administracao/erp.
 - Ficou de fora: contadores no menu (21, 27...).
+
+## Correção do diretor (03/12/2026)
+- O Financeiro não tem mais tela, estilo nem menu próprios. Usa o mesmo menu lateral do diretor (SalteSidebar, filtrado pelo nav-registry), só com o grupo Comercial: as abas da área Financeiro que o acesso dele libera (Lançamentos, Comissões, Solicitações, Pagamentos e Adiantamentos).
+- `/dashboard` leva o Financeiro direto às Solicitações. O início próprio do Financeiro, as áreas "Adiantamentos" e "Comissões" do menu e a prévia `/dev/financeiro-inicio-preview` saíram.
+- As abas Solicitações e Pagamentos da área Financeiro valem pelo ERP do `/financeiro` (`accessPath`), então o diretor também passa a vê-las quando o ERP está ligado.
+- A Adm continua com início e menu próprios até o diretor decidir o mesmo para ela.

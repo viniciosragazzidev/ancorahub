@@ -3,13 +3,13 @@ import "server-only";
  * Dados dos inícios do Financeiro e da Adm (03/12/2026). Lê as mesmas listas das filas (listRequests) e junta os
  * números do mês e a conferência do ERP. Cada parte que falha sozinha (o ERP) vira um aviso só no cartão dela.
  */
-import { and, count, desc, eq, gte, inArray, lt, sql, sum } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, sum } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 
 import { FINANCIAL_LABELS, type FinancialKind } from "../contracts";
 import { todayIso } from "./format";
-import { summarizeAdmHome, summarizeFinanceHome, type AdmHome, type FinanceHome } from "./home";
+import { summarizeAdmHome, type AdmHome } from "./home";
 import { listRequests, type RequestListItem } from "./service";
 import type { ErpReviewSummary } from "./ui/role-home";
 
@@ -21,33 +21,6 @@ function monthBounds(today: string) {
   const [y, m] = start.split("-").map(Number) as [number, number];
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
   return { from: new Date(`${start}T03:00:00Z`), to: new Date(`${next}T03:00:00Z`) };
-}
-
-export async function getFinanceHome(viewer: Viewer): Promise<{ home: FinanceHome; erpFailed: boolean; firstTime: boolean }> {
-  const today = todayIso();
-  const db = getDatabase();
-  const table = schema.commissionRequests;
-  const [review, approved] = await Promise.all([
-    listRequests(viewer, "finance", { statuses: ["finance_review"] }),
-    listRequests(viewer, "payments", { statuses: ["approved"] }),
-  ]);
-  const { from, to } = monthBounds(today);
-  const [paid] = await db.select({ count: count(), cents: sum(table.amountCents) }).from(table)
-    .where(and(eq(table.tenantId, viewer.tenantId), eq(table.status, "paid"), gte(table.paidAt, from), lt(table.paidAt, to)));
-  // A conferência vem do ERP: aprovada sem lançamento ligado conta como "não carregou" só se o ERP falhou de fato.
-  let erpFailed = false;
-  if (approved.length) {
-    const { entriesForRequests } = await import("./finance-entry");
-    await entriesForRequests(viewer.tenantId, approved.slice(0, 1).map((item) => item.id)).catch(() => { erpFailed = true; });
-  }
-  const home = summarizeFinanceHome(review, approved, today);
-  home.paidThisMonth = { count: Number(paid?.count ?? 0), cents: Number(paid?.cents ?? 0) };
-  let firstTime = false;
-  if (!review.length && !approved.length && !home.paidThisMonth.count) {
-    const [any] = await db.select({ id: table.id }).from(table).where(and(eq(table.tenantId, viewer.tenantId), sql`${table.status} <> 'draft'`)).limit(1);
-    firstTime = !any;
-  }
-  return { home, erpFailed, firstTime };
 }
 
 export async function getAdmHome(viewer: Viewer): Promise<{ home: AdmHome; review: ErpReviewSummary | null }> {

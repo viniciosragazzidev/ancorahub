@@ -5,7 +5,7 @@ import { canAccessRoute, resolveEffectiveAccess } from "@/features/custom-roles/
 import { getRouteDefinition } from "@/features/custom-roles/routes";
 import { authorizerRolesOf, isFinance } from "@/features/erp/requests/access";
 import { teamJobTitleValues } from "@/shared/db/schema";
-import { NAV_AREAS, resolveNavLocation, visibleNavAreas, type NavAccessUser } from "@/shared/navigation/nav-registry";
+import { groupNavItems, NAV_AREAS, resolveNavLocation, visibleNavAreas, type NavAccessUser } from "@/shared/navigation/nav-registry";
 
 import { builtInCargoId, builtInCargoOf, builtInCargoPermissions, CARGOS, roleForCargo, TEAM_JOB_TITLE_LABELS, TEAM_JOB_TITLES } from "./cargos";
 
@@ -65,24 +65,23 @@ describe("Plantão (Tainá)", () => {
 });
 
 describe("Financeiro", () => {
-  it("abre o início, as solicitações, os pagamentos e os lançamentos; não abre leads nem conversas", () => {
+  it("abre as solicitações, os pagamentos e os lançamentos (o /dashboard leva às solicitações); não abre leads nem conversas", () => {
     for (const path of ["/dashboard", "/financeiro/solicitacoes", "/financeiro/pagamentos", "/financeiro/adiantamentos", "/financeiro/comissoes"]) expect(canOpen("manager", "finance", path)).toBe(true);
     for (const path of ["/leads", "/conversas", "/equipe", "/autorizacoes", "/distribuicao"]) expect(canOpen("manager", "finance", path)).toBe(false);
   });
 
-  it("menu: Início, Adiantamentos e Comissões, nessa ordem", () => {
-    const user = navUser("manager", "finance", ["/financeiro/adiantamentos", "/financeiro/comissoes"]);
+  it("menu do diretor só com Comercial: as abas do Financeiro que servem a ele, sem início próprio", () => {
+    const user = navUser("manager", "finance", ["/financeiro", "/financeiro/adiantamentos", "/financeiro/comissoes"]);
     const areas = visibleNavAreas(user);
-    expect(areas.map((entry) => entry.area.label)).toEqual(["Início", "Adiantamentos", "Comissões"]);
-    expect(areas[1]!.tabs.map((tab) => tab.label)).toEqual(["Solicitações", "Pagamentos", "Lançamentos"]);
-    expect(areas[1]!.tabs[0]!.href).toBe("/financeiro/solicitacoes?tipo=adiantamento");
+    expect(areas.map((entry) => entry.area.id)).toEqual(["financeiro"]);
+    expect(groupNavItems(areas.map((entry) => entry.area)).map((entry) => entry.group.label)).toEqual(["Comercial"]);
+    expect(areas[0]!.tabs.map((tab) => tab.label)).toEqual(["Lançamentos", "Comissões", "Solicitações", "Pagamentos", "Adiantamentos"]);
   });
 
-  it("a aba de solicitações de comissão acende Comissões para o Financeiro e não muda nada para o diretor", () => {
-    const search = new URLSearchParams("tipo=comissao");
-    expect(resolveNavLocation("/financeiro/solicitacoes", search, "finance")?.area.id).toBe("comissoes-financeiro");
-    expect(resolveNavLocation("/financeiro/solicitacoes", search, "director")?.area.id).toBe("financeiro");
-    expect(resolveNavLocation("/financeiro/solicitacoes", search)?.area.id).toBe("financeiro");
+  it("as filas acendem a aba do Financeiro, para ele e para o diretor", () => {
+    expect(resolveNavLocation("/financeiro/solicitacoes", new URLSearchParams("tipo=comissao"), "finance")?.tab.id).toBe("solicitacoes");
+    expect(resolveNavLocation("/financeiro/pagamentos", null, "finance")?.area.id).toBe("financeiro");
+    expect(resolveNavLocation("/financeiro/solicitacoes", null, "director")?.area.id).toBe("financeiro");
   });
 });
 
@@ -107,13 +106,12 @@ describe("Gestor", () => {
     const user: NavAccessUser = { roleKey: "manager", jobTitle: "manager", permissions: [...access.capabilities] };
     const tabs = visibleNavAreas(user).flatMap((entry) => entry.tabs.map((tab) => `${entry.area.id}:${tab.id}`));
     expect(tabs).toContain("financeiro:aprovacao-pagamentos");
-    expect(tabs).not.toContain("adiantamentos:solicitacoes");
     expect(tabs).not.toContain("autorizacoes-adm:autorizacoes");
   });
 
   it("as áreas dos cargos não aparecem para o diretor", () => {
     const everything: NavAccessUser = { roleKey: "director", jobTitle: "director", permissions: [...resolveEffectiveAccess({ role: "director", jobTitle: "director", cargo: null }).capabilities], erpPaths: NAV_AREAS.flatMap((area) => area.tabs.map((tab) => tab.href.split("?")[0]!)) };
     const ids = visibleNavAreas(everything).map((entry) => entry.area.id);
-    for (const id of ["adiantamentos", "comissoes-financeiro", "autorizacoes-adm", "conferencia-erp"]) expect(ids).not.toContain(id);
+    for (const id of ["autorizacoes-adm", "conferencia-erp"]) expect(ids).not.toContain(id);
   });
 });

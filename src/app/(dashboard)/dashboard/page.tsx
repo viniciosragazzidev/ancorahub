@@ -2,6 +2,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { withRequestTiming } from "@/shared/observability/request-timing";
 import { getExperienceMode } from "@/features/broker-workspace/experience-mode";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { LightPageSkeleton } from "@/components/light/light-page-skeleton";
 import { ChatHomeContent } from "@/features/broker-workspace/components/chat-home-content";
 import { SupervisorHomeContent } from "@/features/supervisor-workspace/supervisor-home-content";
@@ -36,7 +37,7 @@ import { FunnelInsightsPanel } from "@/features/funnel-insights/components/funne
 import { getFunnelInsights } from "@/features/funnel-insights/queries";
 import { builtInCargoOf } from "@/shared/auth/cargos";
 import { RoleHomeSkeleton } from "@/features/erp/requests/ui/role-home";
-import { AdmHomeContent, FinanceHomeContent } from "@/features/erp/requests/ui/role-home-content";
+import { AdmHomeContent } from "@/features/erp/requests/ui/role-home-content";
 
 type DashboardSearchParams = Record<string, string | string[] | undefined>;
 
@@ -71,12 +72,14 @@ export default async function DashboardPage({
         </Suspense>
       );
     }
-    // Cargos Financeiro e Adm (03/12/2026): início próprio, só com o que eles aprovam e conferem.
+    // Financeiro (03/12/2026): sem início próprio; usa o menu do diretor só com Comercial e começa nas Solicitações.
     const cargo = builtInCargoOf(context.role, context.jobTitle)?.key;
-    if (cargo === "finance" || cargo === "admin_manager") {
+    if (cargo === "finance") redirect("/financeiro/solicitacoes");
+    // Adm: início próprio, só com o que ela autoriza e confere.
+    if (cargo === "admin_manager") {
       return (
         <Suspense fallback={<RoleHomeSkeleton />}>
-          {cargo === "finance" ? <FinanceHomeContent /> : <AdmHomeContent />}
+          <AdmHomeContent />
         </Suspense>
       );
     }

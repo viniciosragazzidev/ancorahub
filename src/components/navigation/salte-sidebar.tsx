@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { NotificationAlertToggles } from "@/components/notifications/notification-alert-toggles";
 
-import { AreaIconAdiantamentos, AreaIconAutorizacoes, AreaIconComissoes, AreaIconConferencia, AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
+import { AreaIconAutorizacoes, AreaIconConferencia, AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NavPending } from "@/components/nav-pending";
@@ -38,8 +38,6 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 /** Ícone de linha de cada aba (área:aba). Sem entrada, um círculo pequeno. */
 const TAB_ICONS: Record<string, IconType> = {
   "inicio:painel": LayoutGrid,
-  "adiantamentos:solicitacoes": Inbox, "adiantamentos:pagamentos": CalendarClock, "adiantamentos:lancamentos": ReceiptText,
-  "comissoes-financeiro:solicitacoes": Inbox, "comissoes-financeiro:pagamentos": CalendarClock, "comissoes-financeiro:lancamentos": ReceiptText,
   "autorizacoes-adm:autorizacoes": ShieldCheck, "conferencia-erp:conferencia": ClipboardCheck, "financeiro:aprovacao-pagamentos": ShieldCheck, "inicio:ao-vivo": Radio,
   "conversas:conversas": MessageCircle,
   "leads:leads": Users, "leads:leads-empresa": Users, "leads:leads-listagens": ListChecks, "leads:sem-resposta": Hourglass, "leads:leads-qualificacao": UserCheck, "leads:recuperacao": Repeat, "leads:pos-venda": ShieldCheck, "leads:importacoes": Upload, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
@@ -48,7 +46,7 @@ const TAB_ICONS: Record<string, IconType> = {
   "comercial:clientes": UserRound, "comercial:documentos": Files, "comercial:comissoes": Percent, "comercial:ferramentas": Wrench,
   "financeiro:lancamentos": ArrowLeftRight, "financeiro:conciliacao": CheckCheck, "financeiro:recebiveis": Inbox, "financeiro:despesas": Receipt,
   "financeiro:comissoes": Percent, "financeiro:repasses": Repeat, "financeiro:recibos": ReceiptText, "financeiro:adiantamentos": HandCoins,
-  "financeiro:caixa": Wallet, "financeiro:fechamentos": Lock,
+  "financeiro:caixa": Wallet, "financeiro:fechamentos": Lock, "financeiro:solicitacoes": ListChecks, "financeiro:pagamentos": CalendarClock,
   "erp:implantacao": ClipboardCheck, "erp:indicacoes": Gift, "erp:metas": Target, "erp:inteligencia": LineChart, "erp:incentivos": Trophy,
   "erp:tv": Tv, "erp:importacoes": Upload, "erp:governanca": ToggleRight,
   "equipe:pessoas": Users, "equipe:solicitacoes-equipe": Inbox, "equipe:plantoes-unidade": CalendarClock, "equipe:relacionamento": HeartHandshake, "equipe:whatsapp": MessageSquare, "equipe:cargos": KeyRound, "equipe:recuperacoes": LifeBuoy,
@@ -61,8 +59,6 @@ const TAB_ICONS: Record<string, IconType> = {
 /** Rótulo curto e ícone de cada grupo no rail. */
 const GROUP_RAIL: Record<string, { label: string; icon: ComponentType<{ className?: string; weight?: "fill" | "regular" }> }> = {
   inicio: { label: "Início", icon: AreaIconInicio },
-  adiantamentos: { label: "Adiantamentos", icon: AreaIconAdiantamentos },
-  "comissoes-financeiro": { label: "Comissões", icon: AreaIconComissoes },
   "autorizacoes-adm": { label: "Autorizações", icon: AreaIconAutorizacoes },
   "conferencia-erp": { label: "Conferência do ERP", icon: AreaIconConferencia },
   conversas: { label: "Conversas", icon: AreaIconConversas },
