@@ -15,8 +15,9 @@ import {
   Gift, HandCoins, Handshake, HeartHandshake, HeartPulse, Hourglass, Inbox, KeyRound, LayoutGrid, LifeBuoy, LineChart, Link2, ListChecks,
   ChartColumn, ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
   Receipt, ReceiptText, Repeat, Route, Settings, ShieldCheck, Sparkles, Target, ToggleRight, Trophy, Tv, Upload, UserCheck,
-  UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
+  UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal, Bell,
 } from "lucide-react";
+import { NotificationAlertToggles } from "@/components/notifications/notification-alert-toggles";
 
 import { AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
@@ -98,6 +99,8 @@ export type SalteSidebarProps = {
   superAdmin?: ReactNode;
   /** Supervisor na versão completa (1/12/2026): voltar para a versão simples (o app), no rail e no rodapé do painel. */
   supervisorSwitch?: boolean;
+  /** Supervisor, gestor e diretor (03/12): sino no rail com o som e o aviso na tela das notificações, cada um com seu botão. */
+  alertToggles?: boolean;
   /** Gestor com mais de uma unidade: seletor de unidade logo abaixo do nome da empresa. */
   unitSwitch?: ReactNode;
 };
@@ -204,6 +207,19 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
             >
               <Sparkles aria-hidden="true" />
             </button>
+          ) : null}
+          {props.alertToggles ? (
+            <Popover>
+              <PopoverTrigger render={<button type="button" className={s.ib} aria-label="Som e aviso das notificações" title="Som e aviso das notificações" />}>
+                <Bell aria-hidden="true" />
+              </PopoverTrigger>
+              <PopoverContent side={props.isMobile ? "top" : "right"} align="end" sideOffset={10} className={`arc-venancor ${s.superPop}`}>
+                <NotificationAlertToggles />
+                <Link href="/notificacoes" onClick={props.onNavigate} className="flex min-h-11 items-center px-4 text-sm text-(--text-secondary) hover:text-foreground">
+                  Ver notificações
+                </Link>
+              </PopoverContent>
+            </Popover>
           ) : null}
           {railExtras && props.callAncoraEnabled ? (
             <Link href="/call-ancora" className={s.ib} aria-label="Call Âncora" title="Call Âncora" aria-current={props.callAncoraActive ? "page" : undefined} onClick={props.onNavigate}>
