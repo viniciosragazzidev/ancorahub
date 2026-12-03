@@ -141,10 +141,24 @@ export async function createTeamUserAction(
     void publishTeamInvalidation({ tenantId: createContext.tenantId, actorId: createContext.userId, affectedUserIds: [] }).catch(() => undefined);
     return { success: true, token: res.token, invitationId: res.invitationId, whatsappStatus: res.whatsappStatus };
   } catch (e) {
-    const message =
-      e instanceof Error ? e.message : "Erro desconhecido ao criar acesso.";
-    return { success: false, error: message };
+    return { success: false, error: describeCreateTeamUserError(e) };
   }
+}
+
+/** 03/12: erro do banco nunca chega cru na tela (vinha "Failed query: insert into broker_profiles..."). */
+function describeCreateTeamUserError(e: unknown) {
+  if (!(e instanceof Error)) return "Não deu para criar o acesso. Nada foi alterado. Tente de novo.";
+  if (!e.message.startsWith("Failed query")) return e.message;
+  const cause = (e as { cause?: { code?: string; constraint?: string; constraint_name?: string; message?: string } }).cause;
+  const constraint = cause?.constraint ?? cause?.constraint_name ?? cause?.message ?? "";
+  console.error("[equipe] createTeamUser falhou no banco", cause?.code, constraint);
+  if (cause?.code === "23505") {
+    if (constraint.includes("internal_code")) return "Este código de corretor já está em uso. Nada foi alterado. Tente de novo.";
+    if (constraint.includes("email")) return "Já existe um acesso com este e-mail nesta corretora. Nada foi alterado.";
+    if (constraint.includes("cpf")) return "Já existe um corretor com este CPF. Nada foi alterado.";
+    return "Já existe um cadastro com estes dados. Nada foi alterado.";
+  }
+  return "Não deu para criar o acesso. Nada foi alterado. Tente de novo.";
 }
 
 export async function updateTeamMemberAction(
