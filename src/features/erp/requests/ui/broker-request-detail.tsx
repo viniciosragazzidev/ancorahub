@@ -39,6 +39,7 @@ const ACTION_TEXT: Record<string, string> = {
   authorization_requested: "Autorização pedida",
   refused: "Recusada",
   paid: "Paga",
+  payment_reversed: "Baixa estornada",
   rescheduled: "Data mudada",
 };
 

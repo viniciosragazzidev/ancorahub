@@ -35,7 +35,7 @@ import {
 import { getAdvanceRules, getBrokerBond } from "@/features/erp/rules/advance-rules-server";
 
 import { readRequestDocuments, RequestReadError } from "./extract";
-import { findRequestEntry, followDueDate, prepareRequestEntry, type RequestEntryStatus } from "./finance-entry";
+import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntry, syncPaymentsFromErp, type RequestEntryStatus } from "./finance-entry";
 import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck } from "./rules-check";
 import { matchLead, type LeadCandidate } from "./lead-match";
 import { loadPeople, notifyRequest } from "./notify";
@@ -362,20 +362,19 @@ export async function updatePayment(viewer: Viewer, input: { id: string; action:
   const row = await loadRow(viewer, input.id);
   if (row.status !== "approved") throw new RequestError(row.status === "paid" ? "Este pagamento já foi marcado como pago." : "Esta solicitação ainda não foi aprovada.");
   if (input.action === "reschedule" && !input.paymentDueDate) throw new RequestError("Informe a nova data.");
-  // Sem pagar duas vezes: se o ERP já pôs o lançamento num repasse, a baixa é feita por lá.
+  // CRM e ERP num livro só: a baixa é sempre no ERP (repasse ou baixa do lançamento) e volta para cá sozinha.
+  if (input.action === "paid") throw new RequestError("A baixa é feita no ERP: abra o lançamento. Quando ela for confirmada, a solicitação fica paga sozinha.");
   const entry = await findRequestEntry(viewer.tenantId, row.id).catch(() => null);
-  if (entry?.payoutId) throw new RequestError("Este pagamento está num repasse do ERP. A baixa é feita por lá.");
+  if (entry && (entry.status !== "submitted" || entry.payoutId)) throw new RequestError("O lançamento já foi aprovado no ERP. A data é mudada no lançamento.");
   await getDatabase().transaction(async (tx) => {
     const updated = await tx.update(schema.commissionRequests).set(
-      input.action === "paid"
-        ? { status: "paid", paidAt: new Date(), updatedAt: new Date(), version: sql`${schema.commissionRequests.version} + 1` }
-        : { paymentDueDate: input.paymentDueDate!, updatedAt: new Date(), version: sql`${schema.commissionRequests.version} + 1` },
+      { paymentDueDate: input.paymentDueDate!, updatedAt: new Date(), version: sql`${schema.commissionRequests.version} + 1` },
     ).where(and(eq(schema.commissionRequests.id, row.id), eq(schema.commissionRequests.status, "approved"))).returning({ id: schema.commissionRequests.id });
     if (!updated.length) throw new RequestError("Este pagamento mudou. Atualize a tela.");
-    await addEvent(tx, { tenantId: viewer.tenantId, requestId: row.id, actorId: viewer.userId, stage: "finance", action: input.action === "paid" ? "paid" : "due_date_changed", paymentDueDate: input.paymentDueDate ?? null });
+    await addEvent(tx, { tenantId: viewer.tenantId, requestId: row.id, actorId: viewer.userId, stage: "finance", action: "due_date_changed", paymentDueDate: input.paymentDueDate ?? null });
   });
-  if (input.action === "reschedule") await followDueDate(viewer.tenantId, row.id, input.paymentDueDate!).catch((error) => console.error("[erp-requests] data no ERP falhou", error));
-  await notifyRequest({ event: input.action === "paid" ? "paid" : "rescheduled", tenantId: viewer.tenantId, requestId: row.id, status: input.action === "paid" ? "paid" : "approved", kind: row.kind, clientName: row.clientName, brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, leadId: row.leadId, paymentDueDate: input.paymentDueDate ?? row.paymentDueDate }).catch((error) => console.error("[erp-requests] aviso falhou", error));
+  await followDueDate(viewer.tenantId, row.id, input.paymentDueDate!).catch((error) => console.error("[erp-requests] data no ERP falhou", error));
+  await notifyRequest({ event: "rescheduled", tenantId: viewer.tenantId, requestId: row.id, status: "approved", kind: row.kind, clientName: row.clientName, brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, leadId: row.leadId, paymentDueDate: input.paymentDueDate ?? row.paymentDueDate }).catch((error) => console.error("[erp-requests] aviso falhou", error));
 }
 
 // ─── Leitura ────────────────────────────────────────────────────────────────
@@ -400,6 +399,8 @@ export type RequestListItem = {
   returnedReason: string | null;
   returnedStage: string | null;
   approvedBy: string | null;
+  /** Onde a solicitação está no livro do ERP (só financeiro e pagamentos). */
+  erp: { entryId: string; stage: "conferencia" | "aprovado" | "repasse" | "quitado" | "recusado" } | null;
   lastDecisionBy: string | null;
   lastDecisionAt: string | null;
   lastReason: string | null;
@@ -419,7 +420,20 @@ function dataOf(row: Pick<Row, "reviewed" | "extracted">): RequestData | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** Antes de mostrar, traz a baixa do ERP para cá (pago e estorno). Falha não impede a tela. */
+async function syncFromErp(tenantId: string) {
+  await syncPaymentsFromErp(tenantId).catch((error) => console.error("[erp-requests] sincronia com o ERP falhou", error));
+}
+
+function erpStage(link: { status: string; inPayout: boolean; settledCents: number; amountCents: number }): NonNullable<RequestListItem["erp"]>["stage"] {
+  if (link.settledCents >= link.amountCents) return "quitado";
+  if (link.status === "rejected") return "recusado";
+  if (link.inPayout) return "repasse";
+  return link.status === "approved" ? "aprovado" : "conferencia";
+}
+
 export async function listRequests(viewer: Viewer, scope: ListScope, filter: { statuses?: RequestStatus[]; month?: string } = {}): Promise<RequestListItem[]> {
+  await syncFromErp(viewer.tenantId);
   const db = getDatabase();
   const table = schema.commissionRequests;
   const where: SQL[] = [eq(table.tenantId, viewer.tenantId), ne(table.status, "draft")];
@@ -467,7 +481,11 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
     .innerJoin(schema.user, eq(schema.user.id, schema.commissionRequestEvents.actorId))
     .where(inArray(schema.commissionRequestEvents.requestId, rows.map((item) => item.row.id)))
     .orderBy(desc(schema.commissionRequestEvents.createdAt));
+  const entries = scope === "finance" || scope === "payments"
+    ? await entriesForRequests(viewer.tenantId, rows.map((item) => item.row.id)).catch(() => new Map<string, never>())
+    : new Map();
   return rows.map(({ row, brokerName, brokerCode, supervisorName }) => {
+    const link = entries.get(row.id);
     const data = dataOf(row);
     const decisions = lastEvents.filter((event) => event.requestId === row.id && event.action !== "submitted" && event.action !== "resubmitted");
     const last = decisions[0];
@@ -493,6 +511,7 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
       returnedReason: row.returnedReason,
       returnedStage: row.returnedStage,
       approvedBy: row.status === "approved" || row.status === "paid" ? approval?.name ?? null : null,
+      erp: link ? { entryId: link.entryId, stage: erpStage(link) } : null,
       lastDecisionBy: last?.name ?? null,
       lastDecisionAt: last?.at.toISOString() ?? null,
       lastReason: scope === "manager" ? authorization?.reason ?? null : last?.reason ?? null,
@@ -537,6 +556,7 @@ export type RequestDetail = {
 };
 
 export async function getRequestDetail(viewer: Viewer, id: string): Promise<RequestDetail> {
+  await syncFromErp(viewer.tenantId);
   const row = await loadRow(viewer, id);
   const db = getDatabase();
   // No rascunho o supervisor ainda não foi gravado: a tela 04 diz para quem vai.
@@ -607,6 +627,14 @@ export async function retryRequestEntry(viewer: Viewer, id: string) {
   const result = await prepareRequestEntry(entryRow(row));
   if (!result.entryId) throw new RequestError(result.error ?? "Não consegui lançar no ERP agora.");
   return result;
+}
+
+/** Lançamento do ERP que nasceu de uma solicitação: o caminho de volta para ela (null quando não veio de solicitação). */
+export async function requestHrefForEntry(viewer: Viewer, requestId: string) {
+  const [row] = await getDatabase().select({ id: schema.commissionRequests.id }).from(schema.commissionRequests)
+    .where(and(eq(schema.commissionRequests.id, requestId), eq(schema.commissionRequests.tenantId, viewer.tenantId))).limit(1);
+  if (!row) return null;
+  return isFinance(viewer) ? `/financeiro/solicitacoes?aba=aprovadas&id=${row.id}` : `/solicitacoes/${row.id}`;
 }
 
 /** Regras de comissão ativas com os nomes da operadora e do plano (as propostas só trazem nomes). */

@@ -357,10 +357,13 @@ function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () =
     <div className={styles.grp}>
       <p className={styles.gt}>Lançamento no ERP</p>
       {entry ? (
+        <>
         <dl className={styles.facts}>
           <dt>Situação</dt><dd>{entry.payoutId ? "Em repasse no ERP" : ENTRY_STATUS[entry.status] ?? entry.status}</dd>
           <dt>Evidência</dt><dd>{entry.hasEvidence ? "Comprovante anexado" : "Falta anexar no ERP"}</dd>
         </dl>
+        <Link className={styles.btn} href={`/financeiro/lancamentos/${entry.entryId}`} style={{ textDecoration: "none" }}>Abrir no ERP</Link>
+        </>
       ) : (
         <>
           <div className={cx("inline", "warn")}><IconAlert /><span>A aprovação não criou o lançamento no ERP. A solicitação continua aprovada.</span></div>

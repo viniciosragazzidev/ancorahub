@@ -5,14 +5,17 @@ import "server-only";
  * A conferência do ERP (outra pessoa aprova, repasse, baixa) continua igual: nada é pulado e nada é pago duas vezes.
  * Idempotente: o id da solicitação é o `request_id` do lançamento (único por empresa), então repetir devolve o mesmo.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 import { downloadR2Object } from "@/shared/storage/r2-storage";
 
+import { confirmedSettledSql, notInOpenPayoutSql } from "../balances";
 import { uploadErpEvidence } from "../documents";
 import { activePayoutFor, financialTransaction, prepareFinancialEntryInTransaction } from "../finance";
 import { KIND_LABEL, type RequestKind } from "./contracts";
+import { notifyRequest } from "./notify";
 
 const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -100,4 +103,69 @@ export async function followDueDate(tenantId: string, requestId: string, dueOn: 
   await getDatabase().update(schema.erpFinancialEntries)
     .set({ dueOn, competence: dueOn.slice(0, 7), version: sql`${schema.erpFinancialEntries.version} + 1` })
     .where(and(eq(schema.erpFinancialEntries.tenantId, tenantId), eq(schema.erpFinancialEntries.requestId, requestId), eq(schema.erpFinancialEntries.status, "submitted")));
+}
+
+export type RequestEntryLink = { entryId: string; status: string; inPayout: boolean; settledCents: number; amountCents: number };
+
+/** Lançamentos do ERP de várias solicitações, para a tela de Pagamentos mostrar onde cada uma está no ERP. */
+export async function entriesForRequests(tenantId: string, requestIds: readonly string[]): Promise<Map<string, RequestEntryLink>> {
+  const map = new Map<string, RequestEntryLink>();
+  if (!requestIds.length) return map;
+  const rows = await getDatabase()
+    .select({
+      requestId: schema.erpFinancialEntries.requestId,
+      entryId: schema.erpFinancialEntries.id,
+      status: schema.erpFinancialEntries.status,
+      amountCents: schema.erpFinancialEntries.amountCents,
+      settledCents: confirmedSettledSql(tenantId),
+      inPayout: sql<boolean>`NOT ${notInOpenPayoutSql(tenantId)}`,
+    })
+    .from(schema.erpFinancialEntries)
+    .where(and(eq(schema.erpFinancialEntries.tenantId, tenantId), inArray(schema.erpFinancialEntries.requestId, [...requestIds])));
+  for (const row of rows) map.set(row.requestId, { entryId: row.entryId, status: row.status, inPayout: Boolean(row.inPayout), amountCents: Number(row.amountCents), settledCents: Number(row.settledCents) });
+  return map;
+}
+
+/**
+ * O ERP manda no pagamento (03/12/2026): lançamento quitado no ERP (baixa confirmada, inclusive pelo repasse) deixa a
+ * solicitação "Paga" e avisa o corretor; estorno no ERP volta para "Aprovada". Roda ao abrir as telas; idempotente.
+ */
+export async function syncPaymentsFromErp(tenantId: string) {
+  const db = getDatabase();
+  const table = schema.commissionRequests;
+  const rows = await db
+    .select({
+      id: table.id, status: table.status, kind: table.kind, clientName: table.clientName, brokerId: table.brokerId, supervisorId: table.supervisorId,
+      branchId: table.branchId, leadId: table.leadId, paymentDueDate: table.paymentDueDate,
+      entryId: schema.erpFinancialEntries.id, entryAmount: schema.erpFinancialEntries.amountCents, settled: confirmedSettledSql(tenantId),
+    })
+    .from(table)
+    .innerJoin(schema.erpFinancialEntries, and(eq(schema.erpFinancialEntries.tenantId, table.tenantId), eq(schema.erpFinancialEntries.requestId, table.id)))
+    .where(and(eq(table.tenantId, tenantId), inArray(table.status, ["approved", "paid"])));
+  for (const row of rows) {
+    const quitado = Number(row.settled) >= Number(row.entryAmount);
+    if ((row.status === "approved") === !quitado) continue;
+    const next = quitado ? "paid" : "approved";
+    const [last] = await db.select({ reviewedBy: schema.erpSettlements.reviewedBy, createdBy: schema.erpSettlements.createdBy, occurredOn: schema.erpSettlements.occurredOn })
+      .from(schema.erpSettlements)
+      .where(and(eq(schema.erpSettlements.tenantId, tenantId), eq(schema.erpSettlements.entryId, row.entryId), eq(schema.erpSettlements.status, "confirmed")))
+      .orderBy(desc(schema.erpSettlements.reviewedAt)).limit(1);
+    const actorId = last?.reviewedBy ?? last?.createdBy;
+    if (!actorId) continue;
+    const changed = await db.transaction(async (tx) => {
+      const updated = await tx.update(table)
+        .set({ status: next, paidAt: quitado ? new Date(`${last!.occurredOn}T12:00:00Z`) : null, updatedAt: new Date(), version: sql`${table.version} + 1` })
+        .where(and(eq(table.id, row.id), eq(table.status, row.status))).returning({ id: table.id });
+      if (!updated.length) return false;
+      await tx.insert(schema.commissionRequestEvents).values({
+        id: randomUUID(), tenantId, requestId: row.id, actorId, stage: "finance", action: quitado ? "paid" : "payment_reversed",
+        category: null, reason: quitado ? "Baixa confirmada no ERP" : "Baixa estornada no ERP", paymentDueDate: null,
+      });
+      return true;
+    });
+    if (changed && quitado) {
+      await notifyRequest({ event: "paid", tenantId, requestId: row.id, status: "paid", kind: row.kind, clientName: row.clientName, brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, leadId: row.leadId, paymentDueDate: row.paymentDueDate })
+        .catch((error) => console.error("[erp-requests] aviso falhou", error));
+    }
+  }
 }

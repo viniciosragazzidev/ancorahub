@@ -299,7 +299,7 @@ export async function getFinancialEntry(id: string) {
   const canApproveFinance = operator && access.capabilities.has("erp_approve_finance");
   return {
     entry: {
-      id: entry.id, kind: z.enum(FINANCIAL_KINDS).parse(entry.kind), reference: entry.reference, description: entry.description,
+      id: entry.id, requestId: entry.requestId, kind: z.enum(FINANCIAL_KINDS).parse(entry.kind), reference: entry.reference, description: entry.description,
       amountCents: entry.amountCents, dueOn: entry.dueOn, competence: entry.competence, status: entry.status, version: entry.version,
       evidenceDocumentId: agency ? entry.evidenceDocumentId : null,
     },

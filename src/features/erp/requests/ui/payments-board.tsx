@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { updatePaymentAction } from "../actions";
+import { retryRequestEntryAction, updatePaymentAction } from "../actions";
 import { KIND_LABEL } from "../contracts";
 import { formatCents, formatDayGroup, formatMonth, shiftMonth, todayIso } from "../format";
 import type { RequestListItem } from "../service";
@@ -29,11 +29,22 @@ function sum(items: RequestListItem[]) {
   return items.reduce((total, item) => total + item.amountCents, 0);
 }
 
+const ERP_STAGE: Record<NonNullable<RequestListItem["erp"]>["stage"], string> = {
+  conferencia: "Conferência no ERP",
+  aprovado: "Aprovado no ERP",
+  repasse: "Em repasse",
+  quitado: "Pago",
+  recusado: "Recusado no ERP",
+};
+
+/** A baixa é sempre no ERP: a situação mostra onde o pagamento está lá. */
 function situation(item: RequestListItem, today: string) {
   if (item.status === "paid") return { label: "Pago", tone: "ok" };
-  if (item.paymentDueDate === today) return { label: "Marcado para hoje", tone: "warn" };
+  if (!item.erp) return { label: "Falta lançar no ERP", tone: "bad" };
+  if (item.erp.stage === "recusado") return { label: ERP_STAGE.recusado, tone: "bad" };
   if (item.paymentDueDate && item.paymentDueDate < today) return { label: "Atrasado", tone: "bad" };
-  return { label: "Previsto", tone: "neu" };
+  if (item.paymentDueDate === today) return { label: "Marcado para hoje", tone: "warn" };
+  return { label: ERP_STAGE[item.erp.stage], tone: "neu" };
 }
 
 /** Tela 12: pagamentos aprovados pela data prevista, por dia ou por mês, com o relatório do dia. */
@@ -86,14 +97,14 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     return [...map.entries()];
   }, [items, inMonth, view]);
 
-  async function run(item: RequestListItem, action: "paid" | "reschedule", paymentDueDate?: string) {
+  async function run(item: RequestListItem, action: "reschedule" | "erp", paymentDueDate?: string) {
     setMenuFor(null);
     setBusy(item.id);
     setNotice(null);
-    const result = await updatePaymentAction({ id: item.id, action, paymentDueDate });
+    const result = action === "erp" ? await retryRequestEntryAction({ id: item.id }) : await updatePaymentAction({ id: item.id, action, paymentDueDate });
     setBusy(null);
     if (!result.ok) return setNotice({ text: `${result.error} O pagamento continua como estava.`, bad: true });
-    setNotice({ text: action === "paid" ? `${item.brokerName}: marcado como pago. Aviso enviado.` : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
+    setNotice({ text: action === "erp" ? `${item.brokerName}: lançado no ERP para conferência.` : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
     router.refresh();
   }
 
@@ -160,8 +171,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                             <button type="button" className={styles.ellip} aria-label={`Ações de ${item.brokerName}`} aria-expanded={menuFor === item.id} onClick={() => setMenuFor(menuFor === item.id ? null : item.id)}><IconDots /></button>
                             {menuFor === item.id ? (
                               <div className={styles.menu} style={{ top: 44, right: 8, width: 240, textAlign: "left" }} role="menu" aria-label="Ações do pagamento">
-                                {item.status === "approved" ? <button type="button" className={styles.mi} role="menuitem" onClick={() => void run(item, "paid")}>Marcar como pago</button> : null}
-                                {item.status === "approved" ? <button type="button" className={styles.mi} role="menuitem" onClick={() => { setRescheduling(item); setMenuFor(null); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</button> : null}
+                                {item.erp ? <Link className={styles.mi} role="menuitem" href={`/financeiro/lancamentos/${item.erp.entryId}`} style={{ textDecoration: "none" }}>Abrir no ERP<span>Baixa e repasse são feitos lá</span></Link> : null}
+                                {!item.erp && item.status === "approved" ? <button type="button" className={styles.mi} role="menuitem" onClick={() => void run(item, "erp")}>Lançar no ERP</button> : null}
+                                {item.status === "approved" && (!item.erp || item.erp.stage === "conferencia") ? <button type="button" className={styles.mi} role="menuitem" onClick={() => { setRescheduling(item); setMenuFor(null); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</button> : null}
                                 <Link className={styles.mi} role="menuitem" href={`/financeiro/solicitacoes?aba=aprovadas&id=${item.id}`} style={{ textDecoration: "none" }}>Abrir solicitação</Link>
                               </div>
                             ) : null}
