@@ -91,9 +91,13 @@ export async function requestPasswordResetByWhatsApp(email: string) {
   const status = await sendPasswordResetWhatsApp({ tenantId: membership.tenantId, userId: user.id, requestedBy: user.id, resetUrl, requestId: id, selfService: true });
   if (status === "sent") return { success: true };
 
-  // No phone or WhatsApp down: the unused link is closed and the director approves instead.
-  await db.update(schema.passwordResetRequests).set({ status: "rejected", token: null, directorNotes: status === "no_phone" ? "Sem telefone cadastrado." : "Falha no envio pelo WhatsApp.", updatedAt: new Date() })
-    .where(eq(schema.passwordResetRequests.id, id));
+  // No phone: no link went out, so it is closed. WhatsApp "failed" (03/12): the message stays in
+  // the queue and the worker may still deliver it, so the link keeps valid (it used to be cancelled
+  // here and the person got a dead link). Either way the director also gets the request.
+  if (status === "no_phone") {
+    await db.update(schema.passwordResetRequests).set({ status: "rejected", token: null, directorNotes: "Sem telefone cadastrado.", updatedAt: new Date() })
+      .where(eq(schema.passwordResetRequests.id, id));
+  }
   return requestPasswordReset(user.email);
 }
 
@@ -298,14 +302,16 @@ export async function completePasswordReset(token: string, newPassword: string) 
           // A stored digest can never be replayed as a raw token.
           and(eq(schema.passwordResetRequests.token, token), not(like(schema.passwordResetRequests.token, "sha256:%"))),
         ),
-        eq(schema.passwordResetRequests.status, "approved"),
       ),
     )
     .limit(1);
 
-  if (!request) throw new Error("Token inválido ou expirado.");
+  // 03/12: a causa certa em vez de "Token inválido ou expirado" para tudo.
+  if (!request) throw new Error("Este link não é válido. Peça um novo link de senha.");
+  if (request.status === "completed") throw new Error("Este link já foi usado para criar uma senha. Entre com ela ou peça um novo link.");
+  if (request.status !== "approved") throw new Error("Este link foi cancelado. Peça um novo link de senha.");
   if (!request.tokenExpiresAt || request.tokenExpiresAt < new Date()) {
-    throw new Error("O token de recuperação expirou. Solicite novamente.");
+    throw new Error("Este link expirou. Peça um novo link de senha.");
   }
 
   const hashedPassword = await hashPassword(newPassword);
@@ -340,7 +346,8 @@ export async function completePasswordReset(token: string, newPassword: string) 
     // Marcar solicitação como concluída
     await tx
       .update(schema.passwordResetRequests)
-      .set({ status: "completed", token: null })
+      // Keeps the digest (useless once completed) so a second click says "já foi usado".
+      .set({ status: "completed" })
       .where(eq(schema.passwordResetRequests.id, request.id));
 
     // Registrar auditoria
