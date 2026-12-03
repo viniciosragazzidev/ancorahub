@@ -76,6 +76,8 @@
   transition: width var(--duration-fast, 160ms) var(--ease-smooth-out, cubic-bezier(0.16, 1, 0.3, 1)), opacity var(--duration-fast, 160ms) ease, border-right-width var(--duration-fast, 160ms) ease, visibility 0s;
 }
 .ph { display: flex; align-items: center; gap: 8px; height: 56px; flex: none; padding: 0 8px 0 12px; }
+/* Unidade do gestor (03/12/2026): o seletor fica logo abaixo do nome da empresa, alinhado aos itens. */
+.unit { flex: none; padding: 0 8px 8px; }
 .tenant { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
 .tenant > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tav { width: 24px; height: 24px; flex: none; border-radius: 9999px; background: var(--surface-muted); display: grid; place-items: center; font-size: 12px; color: var(--text-secondary); }

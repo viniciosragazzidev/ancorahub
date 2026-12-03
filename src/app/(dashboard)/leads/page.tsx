@@ -69,7 +69,7 @@ import { withPerfSpan, withRequestTiming } from "@/shared/observability/request-
 import { getLocalDutyParts } from "@/features/leads/assignment";
 import { isManagementInvestigation } from "@/features/lead-distribution/duty-leads-shift-groups";
 import { TEAM_LIST_SOURCE } from "@/features/supervisor-workspace/lead-import/team-list-sql";
-import { getManagerUnitIds } from "@/features/team/manager-units-queries";
+import { getManagerUnitSwitch } from "@/features/team/manager-active-unit";
 import {
   getCachedLeadsBranches,
   getCachedPausedBranchCount,
@@ -896,10 +896,10 @@ async function LeadsPageContent({
   const forecast = directorLitePage && leadCommercialValuesEnabled ? await loadLiteForecast(context, filters.branch ?? null) : null;
   const hasWorkspace = Boolean(leads.length || qualifyingLeads.length || unassignedRows.length || initialView === "esfriando" || initialView === "esperando");
   // Gestor com mais de uma unidade (03/12/2026): seletor "Unidade" na barra; a escolha vai no ?branch= e o escopo confere no banco.
-  const managerUnitIds = context.role === "manager" ? await getManagerUnitIds(context.tenantId, context.userId, context.branchId) : [];
-  const unitTabs = managerUnitIds.length > 1 ? {
-    options: managerUnitIds.map((id) => ({ value: id, label: branches.find((branch) => branch.id === id)?.name ?? "Unidade" })),
-    current: filters.branch && managerUnitIds.includes(filters.branch) ? filters.branch : "",
+  const managerUnits = await getManagerUnitSwitch(context).catch(() => null);
+  const unitTabs = managerUnits ? {
+    options: managerUnits.options,
+    current: filters.branch && managerUnits.options.some((option) => option.value === filters.branch) ? filters.branch : "",
   } : undefined;
   // Props simples (serializáveis): no Lite o LeadsWorkspace (client) monta o LeadsFilters com as abas no fim da barra.
   const leadsFiltersProps = {
