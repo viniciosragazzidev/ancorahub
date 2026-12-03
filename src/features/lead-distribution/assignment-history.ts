@@ -62,11 +62,25 @@ export function buildOfferOutcomeHistory(
     ? activeCurrentOffer.id
     : null;
 
+  // 03/12/2026 (caso Vanessa Araujo): a oferta venceu no mesmo instante em que o corretor aceitou e iniciou o
+  // atendimento. Se é a última oferta do lead e ele segue com o mesmo corretor, em atendimento, foi aceite.
+  const latestOffer = [...offers].sort((a, b) => b.offeredAt.getTime() - a.offeredAt.getTime())[0];
+  const lateAcceptance = latestOffer
+    && latestOffer.status === "EXPIRED"
+    && latestOffer.brokerId === lead.corretorId
+    && ENGAGED_LEAD_STATUSES.has(lead.status)
+    && engagementAt
+    && engagementAt.getTime() >= latestOffer.offeredAt.getTime()
+    ? latestOffer.id
+    : null;
+
   return offers.flatMap((offer) => {
     const outcome = offer.status === "ACCEPTED" && offer.acceptedAt
       ? { action: "accepted" as const, at: offer.acceptedAt, reason: "O corretor aceitou o atendimento." }
       : offer.status === "DECLINED" && offer.declinedAt
         ? { action: "declined" as const, at: offer.declinedAt, reason: "O corretor recusou o atendimento." }
+        : offer.id === lateAcceptance && engagementAt
+          ? { action: "accepted" as const, at: engagementAt, reason: "O corretor aceitou no fim do prazo e iniciou o atendimento." }
         : offer.status === "EXPIRED"
           ? { action: "not_accepted" as const, at: offer.expiresAt, reason: "O prazo terminou sem aceite do corretor." }
           : offer.id === implicitAcceptance && engagementAt

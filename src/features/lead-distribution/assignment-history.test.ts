@@ -26,6 +26,20 @@ describe("buildOfferOutcomeHistory", () => {
     });
   });
 
+  it("oferta vencida no instante do aceite: se o corretor segue com o lead em atendimento, mostra aceite (03/12/2026)", () => {
+    const engaged = { corretorId: "broker-1", status: "in_contact", firstContactAt: expiresAt, serviceStartedAt: expiresAt };
+    const items = buildOfferOutcomeHistory([
+      { id: "offer-1", brokerId: "broker-1", brokerName: "Edmundo Pimentel", status: "EXPIRED", offeredAt, expiresAt, acceptedAt: null, declinedAt: null },
+    ], engaged);
+    expect(items).toEqual([expect.objectContaining({ action: "accepted", newOwnerName: "Edmundo Pimentel", reason: "O corretor aceitou no fim do prazo e iniciou o atendimento." })]);
+
+    // Outro corretor com o lead agora: a oferta vencida continua "não aceitou".
+    const other = buildOfferOutcomeHistory([
+      { id: "offer-1", brokerId: "broker-1", brokerName: "Edmundo Pimentel", status: "EXPIRED", offeredAt, expiresAt, acceptedAt: null, declinedAt: null },
+    ], { ...engaged, corretorId: "broker-2" });
+    expect(other[0]?.action).toBe("not_accepted");
+  });
+
   it("shows an explicit refusal separately from timeout", () => {
     const items = buildOfferOutcomeHistory([
       { id: "offer-1", brokerId: "broker-1", brokerName: "Nile Silva", status: "DECLINED", offeredAt, expiresAt, acceptedAt: null, declinedAt: acceptedAt },
