@@ -1,5 +1,5 @@
 import { randomBytes, createHash, randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { schema } from "@/shared/db";
 import { encryptChannelSecret } from "@/features/communication-channels/secret-crypto";
 
@@ -29,6 +29,24 @@ export async function generateNextInternalCode(tx: any, tenantId: string): Promi
     if (match) {
       nextNum = parseInt(match[0], 10) + 1;
     }
+  }
+  // 03/12: o último criado nem sempre tem o maior código (códigos digitados à mão, perfis antigos). Parte do maior
+  // COR-n da empresa e pula os que já existem, para o cadastro nunca bater no índice único.
+  const [maxRow] = await tx
+    .select({ max: sql<string | null>`max((substring(${schema.brokerProfiles.internalCode} from '^COR-([0-9]+)$'))::bigint)` })
+    .from(schema.brokerProfiles)
+    .where(eq(schema.brokerProfiles.tenantId, tenantId));
+  const maxCode = maxRow?.max ? Number(maxRow.max) : 0;
+  if (Number.isFinite(maxCode) && maxCode + 1 > nextNum) nextNum = maxCode + 1;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const code = `COR-${String(nextNum).padStart(6, "0")}`;
+    const [taken] = await tx
+      .select({ id: schema.brokerProfiles.id })
+      .from(schema.brokerProfiles)
+      .where(and(eq(schema.brokerProfiles.tenantId, tenantId), eq(schema.brokerProfiles.internalCode, code)))
+      .limit(1);
+    if (!taken) return code;
+    nextNum += 1;
   }
   return `COR-${String(nextNum).padStart(6, "0")}`;
 }
