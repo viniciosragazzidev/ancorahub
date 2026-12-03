@@ -709,7 +709,7 @@ export async function paymentsForDay(viewer: Viewer, day: string) {
 export async function authorizerOptions(viewer: Viewer, branchId: string | null) {
   if (!isFinance(viewer)) return [];
   const people = await loadPeople(viewer.tenantId, branchId);
-  const ids = [...new Set([...people.commercialManagers, ...people.adminManagers])];
+  const ids = [...new Set([...people.financeManagers, ...people.commercialManagers, ...people.adminManagers])];
   const names = ids.length ? await getDatabase().select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, ids)) : [];
   const label = (list: string[]) => {
     const found = list.map((id) => names.find((row) => row.id === id)?.name).filter((name): name is string => Boolean(name));
@@ -717,6 +717,7 @@ export async function authorizerOptions(viewer: Viewer, branchId: string | null)
     return found.length === 1 ? found[0]! : `${found[0]} e mais ${found.length - 1}`;
   };
   return [
+    { role: "finance_manager" as const, name: label(people.financeManagers), label: AUTHORIZER_LABEL.finance_manager },
     { role: "commercial_manager" as const, name: label(people.commercialManagers), label: AUTHORIZER_LABEL.commercial_manager },
     { role: "admin_manager" as const, name: label(people.adminManagers), label: AUTHORIZER_LABEL.admin_manager },
   ];

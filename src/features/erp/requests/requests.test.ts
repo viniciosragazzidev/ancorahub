@@ -101,12 +101,13 @@ describe("lead do contrato", () => {
 });
 
 describe("avisos", () => {
-  const people = { finance: ["fin"], commercialManagers: ["gc"], adminManagers: ["keila"] };
+  const people = { finance: ["fin"], financeManagers: ["gf"], commercialManagers: ["gc"], adminManagers: ["keila"] };
   const input = { tenantId: "t", requestId: "r1", kind: "advance" as const, clientName: "Maria", brokerId: "bro", supervisorId: "sup", branchId: null, leadId: null };
 
   it("envio vai ao supervisor; sem supervisor, ao financeiro", () => {
     expect(buildMessages({ ...input, event: "submitted", status: "supervisor_review" }, people)).toEqual([{ to: ["sup"], title: "Nova solicitação", message: "Pedido de adiantamento de Maria.", url: "/equipe/solicitacoes?id=r1" }]);
     expect(buildMessages({ ...input, supervisorId: null, event: "submitted", status: "finance_review" }, people)[0]!.to).toEqual(["fin"]);
+    expect(buildMessages({ ...input, event: "authorization_requested", status: "manager_review", authorizerRole: "finance_manager" } as never, people)[0]!.to).toEqual(["gf"]);
   });
 
   it("aprovação avisa corretor e supervisor com a data; autorização vai à função escolhida", () => {
@@ -146,7 +147,12 @@ describe("quem vê e quem decide", () => {
     expect(isFinance({ userId: "f", role: "manager", jobTitle: "finance" })).toBe(true);
     expect(isCommercialManager({ userId: "f", role: "manager", jobTitle: "finance" })).toBe(false);
     expect(authorizerRolesOf({ userId: "k", role: "manager", jobTitle: "admin_manager" })).toEqual(["admin_manager"]);
-    expect(authorizerRolesOf({ userId: "d", role: "director" })).toEqual(["commercial_manager", "admin_manager"]);
+    expect(authorizerRolesOf({ userId: "d", role: "director" })).toEqual(["finance_manager", "commercial_manager", "admin_manager"]);
+    expect(authorizerRolesOf({ userId: "gf", role: "director", jobTitle: "finance_manager" })).toContain("finance_manager");
+    const row = { brokerId: "b", supervisorId: null, branchId: null, status: "manager_review", authorizerRole: "finance_manager" };
+    expect(canDecide({ userId: "gf", role: "director", jobTitle: "finance_manager" }, row)).toBe(true);
+    expect(canDecide({ userId: "k", role: "manager", jobTitle: "admin_manager" }, row)).toBe(false);
+    expect(canDecide({ userId: "f", role: "manager", jobTitle: "finance" }, row)).toBe(false);
   });
 
   it("supervisor decide só a dele; corretor vê a própria e não decide", () => {

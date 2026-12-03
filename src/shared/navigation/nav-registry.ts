@@ -247,7 +247,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "execucoes", label: "Execuções", description: "Cada resposta da IA e por que ela agiu assim", href: "/ia/execucoes", permission: "acessar_qualificacao_ia" },
       // 26/11/2026: o que a IA não soube responder ao lead espera a resposta da direção aqui (contador no menu).
       // 26/11: o gestor de unidade também responde (só os leads da unidade); ensinar a IA segue só do diretor.
-      { id: "perguntas-direcao", label: "Perguntas para a direção", description: "O que a IA não soube responder ao lead, para você responder e ensinar", href: "/ia/perguntas", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance"] },
+      { id: "perguntas-direcao", label: "Perguntas para a direção", description: "O que a IA não soube responder ao lead, para você responder e ensinar", href: "/ia/perguntas", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance", "finance_manager"] },
       { id: "comportamento", label: "Prompt e comportamento", description: "O prompt e o jeito de a IA conversar", href: "/qualificacao", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },
       { id: "permissoes", label: "Permissões", description: "O que a IA pode fazer sem perguntar", href: "/qualificacao?tab=agent_triggers", permission: "acessar_qualificacao_ia", inPlace: true, aliases: { tab: ["mcp_governance"] }, hub: true },
       { id: "follow-up", label: "Follow-up", description: "Quando a IA volta a chamar quem parou de responder", href: "/qualificacao?tab=followup_rules", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },
@@ -258,7 +258,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "mensagens", label: "Mensagens", description: "Mensagens prontas que a IA e a equipe usam", href: "/atendimento/mensagens", permission: "acessar_qualificacao_ia", hub: true },
       { id: "perguntas", label: "Fluxo de atendimento", description: "As perguntas da qualificação e a ordem delas", href: "/atendimento/fluxo", permission: "acessar_qualificacao_ia", hub: true },
       { id: "fluxos", label: "Fluxos de WhatsApp", description: "Fluxos automáticos de mensagens no WhatsApp", href: "/fluxos-whatsapp", permission: "acessar_qualificacao_ia", roles: ["director"], hub: true },
-      { id: "base", label: "Materiais das operadoras", description: "Material de cada operadora que a IA consulta", href: "/ferramentas/materiais-operadoras", permission: "acessar_ferramentas", roles: ["director"], hub: true },
+      { id: "base", label: "Materiais das operadoras", description: "Material de cada operadora que a IA consulta", href: "/ferramentas/materiais-operadoras", permission: "acessar_ferramentas", roles: ["director"], excludeJobTitles: ["finance_manager"], hub: true },
     ],
   },
   {

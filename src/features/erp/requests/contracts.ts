@@ -12,17 +12,19 @@ export const REQUEST_STATUSES = ["draft", "supervisor_review", "finance_review",
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export type ReviewStage = "supervisor" | "finance" | "manager";
-export const AUTHORIZER_ROLES = ["commercial_manager", "admin_manager"] as const;
+/** Gerente financeiro (03/12/2026): o cargo acima do Financeiro, perfil diretor. */
+export const AUTHORIZER_ROLES = ["finance_manager", "commercial_manager", "admin_manager"] as const;
 export type AuthorizerRole = (typeof AUTHORIZER_ROLES)[number];
 
 export const KIND_LABEL: Record<RequestKind, string> = { advance: "Adiantamento", commission: "Comissão" };
 
-/** `?tipo=` das telas do Financeiro (menus Adiantamentos e Comissões, 03/12/2026). */
+/** `?tipo=` das filas do Financeiro (filtro por adiantamento ou comissão). */
 export function kindFromParam(value: string | null | undefined): RequestKind | null {
   return value === "adiantamento" ? "advance" : value === "comissao" ? "commission" : null;
 }
 
 export const AUTHORIZER_LABEL: Record<AuthorizerRole, string> = {
+  finance_manager: "Gerente financeiro",
   commercial_manager: "Gerente comercial",
   admin_manager: "Gerente administrativa",
 };

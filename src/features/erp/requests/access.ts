@@ -10,6 +10,8 @@ export type RequestViewer = {
 
 /** Função "Gerente administrativa" (03/12/2026): novo valor de `tenant_memberships.job_title`. */
 export const ADMIN_MANAGER_JOB_TITLE = "admin_manager";
+/** Cargo "Gerente Financeiro" (03/12/2026): perfil diretor, autoriza na etapa de gerente financeiro. */
+export const FINANCE_MANAGER_JOB_TITLE = "finance_manager";
 
 /** Diretor de verdade: o cargo Plantão usa o papel de diretor por dentro, mas não decide pagamentos (03/12/2026). */
 function isDirector(viewer: RequestViewer) {
@@ -30,8 +32,13 @@ export function isAdminManager(viewer: RequestViewer) {
   return isDirector(viewer) || viewer.jobTitle === ADMIN_MANAGER_JOB_TITLE;
 }
 
+export function isFinanceManager(viewer: RequestViewer) {
+  return isDirector(viewer) || viewer.jobTitle === FINANCE_MANAGER_JOB_TITLE;
+}
+
 export function authorizerRolesOf(viewer: RequestViewer): AuthorizerRole[] {
   const roles: AuthorizerRole[] = [];
+  if (isFinanceManager(viewer)) roles.push("finance_manager");
   if (isCommercialManager(viewer)) roles.push("commercial_manager");
   if (isAdminManager(viewer)) roles.push("admin_manager");
   return roles;
@@ -61,6 +68,7 @@ export function canViewRequest(viewer: RequestViewer, row: RequestScopeRow) {
   if (isSupervisor(viewer) && row.supervisorId === viewer.userId) return true;
   if (row.authorizerRole === "commercial_manager" && isCommercialManager(viewer) && (viewer.role === "director" || inUnit(viewer, row.branchId))) return true;
   if (row.authorizerRole === "admin_manager" && isAdminManager(viewer)) return true;
+  if (row.authorizerRole === "finance_manager" && isFinanceManager(viewer)) return true;
   return false;
 }
 
@@ -71,6 +79,7 @@ export function canDecide(viewer: RequestViewer, row: RequestScopeRow) {
   if (row.status === "finance_review") return isFinance(viewer);
   if (row.status === "manager_review") {
     if (row.authorizerRole === "admin_manager") return isAdminManager(viewer);
+    if (row.authorizerRole === "finance_manager") return isFinanceManager(viewer);
     return isCommercialManager(viewer) && (viewer.role === "director" || inUnit(viewer, row.branchId));
   }
   return false;

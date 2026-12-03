@@ -109,3 +109,10 @@ Corretor e Supervisor continuam existindo para quem vende e lidera.
 - `/dashboard` leva o Financeiro direto às Solicitações. O início próprio do Financeiro, as áreas "Adiantamentos" e "Comissões" do menu e a prévia `/dev/financeiro-inicio-preview` saíram.
 - As abas Solicitações e Pagamentos da área Financeiro valem pelo ERP do `/financeiro` (`accessPath`), então o diretor também passa a vê-las quando o ERP está ligado.
 - A Adm continua com início e menu próprios até o diretor decidir o mesmo para ela.
+
+## Gerente Financeiro (03/12/2026)
+- Cargo novo e embutido (`finance_manager`), com perfil diretor e acima do Financeiro. Fica com tudo de gestão da empresa e sem a parte técnica.
+- Entra: Início e relatórios, Conversas e Chat interno, Leads, Plantões (só a escala), Comercial com o Financeiro inteiro, Equipe (todas as unidades e pessoas, com edição) e Autorizações.
+- Sai: filas e regras de distribuição, Marketing e campanhas, IA e agente (inclusive Perguntas para a direção e Materiais das operadoras), integrações, WhatsApp, extensão, bots, importações, Cargos e Governança do ERP.
+- Na fila, o Financeiro pode pedir autorização ao "Gerente financeiro" (nova etapa, `authorizer_role = 'finance_manager'`). Sem ninguém no cargo, a direção recebe.
+- Regra para tela nova: gestão da empresa entra, técnica sai (`FINANCE_MANAGER_TECHNICAL_*` em `src/shared/auth/cargos.ts`).

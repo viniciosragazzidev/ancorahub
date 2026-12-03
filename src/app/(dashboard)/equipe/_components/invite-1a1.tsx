@@ -46,6 +46,7 @@ const JOB_TITLES = [
   { value: "broker", label: "Corretor" },
   { value: "marketing", label: "Marketing" },
   { value: "plantao", label: "Plantão" },
+  { value: "finance_manager", label: "Gerente Financeiro" },
   { value: "finance", label: "Financeiro" },
   { value: "admin_manager", label: "Adm" },
   { value: "operations", label: "Operações" },

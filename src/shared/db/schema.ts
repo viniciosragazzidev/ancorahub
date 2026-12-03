@@ -48,7 +48,7 @@ export const availabilityStatusValues = ["available", "paused", "offline"] as co
 export const tenantRoleValues = ["director", "manager", "supervisor", "broker"] as const;
 export const customRoleStatusValues = ["draft", "active", "archived"] as const;
 export const customRoleScopeValues = ["none", "own", "branch", "tenant"] as const;
-export const teamJobTitleValues = ["director", "manager", "supervisor", "broker", "marketing", "plantao", "finance", "admin_manager", "operations", "support"] as const;
+export const teamJobTitleValues = ["director", "manager", "supervisor", "broker", "marketing", "plantao", "finance_manager", "finance", "admin_manager", "operations", "support"] as const;
 export const userStatusValues = ["pending", "active", "disabled"] as const;
 /** `awaiting_reply` ("Aguardando retorno", 05/11): o cliente parou de responder; sai da lista ativa e volta se ele responder. */
 export const leadStatusValues = ["new", "distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply", "converted", "lost"] as const;

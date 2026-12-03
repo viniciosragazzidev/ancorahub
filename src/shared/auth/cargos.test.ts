@@ -85,6 +85,31 @@ describe("Financeiro", () => {
   });
 });
 
+describe("Gerente Financeiro", () => {
+  it("é perfil diretor e escolher o cargo define o perfil", () => {
+    expect(roleForCargo("finance_manager")).toBe("director");
+    expect(TEAM_JOB_TITLE_LABELS.finance_manager).toBe("Gerente Financeiro");
+  });
+
+  it("abre tudo de gestão: início, relatórios, conversas, chat, leads, plantões, comercial com o financeiro e equipe", () => {
+    for (const path of ["/dashboard", "/relatorios", "/conversas", "/chat-interno", "/leads", "/distribuicao", "/plantoes", "/vendas", "/clientes", "/financeiro", "/financeiro/solicitacoes", "/financeiro/adiantamentos", "/financeiro/comissoes", "/financeiro/fechamentos", "/equipe", "/autorizacoes", "/configuracoes/comissoes"]) expect(canOpen("director", "finance_manager", path), path).toBe(true);
+  });
+
+  it("não abre a parte técnica: marketing, IA, integrações, WhatsApp, bots e importações", () => {
+    for (const path of ["/marketing", "/marketing/campanhas", "/qualificacao", "/atendimento", "/integrations", "/integrations/whatsapp", "/fluxos-whatsapp", "/mensagens", "/extensao", "/assistente", "/administracao/importacoes", "/administracao/erp"]) expect(canOpen("director", "finance_manager", path), path).toBe(false);
+  });
+
+  it("no menu: sem Marketing, IA nem filas; na Distribuição só Plantões", () => {
+    const user = navUser("director", "finance_manager", ["/financeiro", "/financeiro/adiantamentos", "/financeiro/comissoes"]);
+    const areas = visibleNavAreas(user);
+    const ids = areas.map((entry) => entry.area.id);
+    for (const id of ["inicio", "conversas", "leads", "comercial", "financeiro", "equipe"]) expect(ids).toContain(id);
+    for (const id of ["marketing", "atendimento-ia"]) expect(ids).not.toContain(id);
+    expect(areas.find((entry) => entry.area.id === "distribuicao")?.tabs.map((tab) => tab.id)).toEqual(["plantoes"]);
+    expect(areas.find((entry) => entry.area.id === "configuracoes")?.tabs.map((tab) => tab.id) ?? []).not.toContain("integracoes");
+  });
+});
+
 describe("Adm (Keila)", () => {
   it("abre o início, as autorizações e a conferência do ERP; não abre leads nem pagamentos do financeiro", () => {
     for (const path of ["/dashboard", "/autorizacoes", "/financeiro"]) expect(canOpen("manager", "admin_manager", path)).toBe(true);
