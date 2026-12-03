@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
-import { uploadR2Object } from "@/shared/storage/r2-storage";
+import { downloadR2Object, uploadR2Object } from "@/shared/storage/r2-storage";
 
 import {
   authorizerRolesOf,
@@ -32,14 +32,15 @@ import {
   type RequestKind,
   type RequestStatus,
 } from "./contracts";
-import { getBrokerBond } from "@/features/erp/rules/advance-rules-server";
+import { getAdvanceRules, getBrokerBond } from "@/features/erp/rules/advance-rules-server";
 
 import { readRequestDocuments, RequestReadError } from "./extract";
+import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck } from "./rules-check";
 import { matchLead, type LeadCandidate } from "./lead-match";
 import { loadPeople, notifyRequest } from "./notify";
 
-// O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): dois PDFs de 4 MB cabem com folga.
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+// O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): cada PDF sobe num pedido próprio, até 9 MB.
+const MAX_FILE_BYTES = 9 * 1024 * 1024;
 
 export class RequestError extends Error {
   constructor(message: string) {
@@ -74,16 +75,37 @@ async function loadRow(viewer: Viewer, id: string) {
 
 function checkPdf(file: File, label: string) {
   if (!file || file.size === 0) throw new RequestError(`Falta ${label}.`);
-  if (file.size > MAX_FILE_BYTES) throw new RequestError(`${label[0]!.toUpperCase()}${label.slice(1)} passa de 4 MB.`);
+  if (file.size > MAX_FILE_BYTES) throw new RequestError(`${label[0]!.toUpperCase()}${label.slice(1)} passa de 9 MB.`);
   if (file.type !== "application/pdf") throw new RequestError(`Envie ${label} em PDF.`);
 }
 
-async function storePdf(tenantId: string, file: File) {
+/** PDF já guardado pela rota de arquivo: a chave e o nome original. */
+export type StoredPdf = { key: string; name: string };
+
+function uploadPrefix(viewer: Viewer) {
+  return `solicitacoes/${viewer.tenantId}/${viewer.userId}/`;
+}
+
+/** Sobe um PDF por pedido (rota /api/solicitacoes/arquivo), na pasta de quem pede. */
+export async function uploadRequestPdf(viewer: Viewer, file: File, label: string): Promise<StoredPdf> {
+  if (!canCreateRequests(viewer)) throw new RequestError("Só corretores pedem comissão ou adiantamento.");
+  checkPdf(file, label);
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (buffer.subarray(0, 5).toString("latin1") !== "%PDF-") throw new RequestError(`Envie ${label} em PDF.`);
   const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-120);
-  const key = `solicitacoes/${tenantId}/${randomUUID()}-${safe}`;
+  const key = `${uploadPrefix(viewer)}${randomUUID()}-${safe}`;
   await uploadR2Object(key, buffer, "application/pdf");
-  return { key, name: file.name.slice(0, 180), bytes: new Uint8Array(buffer) };
+  return { key, name: file.name.slice(0, 180) };
+}
+
+/** Só aceita chave que o próprio corretor subiu. */
+function ownPdf(viewer: Viewer, pdf: StoredPdf | null, label: string): StoredPdf {
+  if (!pdf?.key || !pdf.key.startsWith(uploadPrefix(viewer)) || pdf.key.includes("..")) throw new RequestError(`Suba ${label} de novo.`);
+  return { key: pdf.key, name: (pdf.name || "documento.pdf").slice(0, 180) };
+}
+
+async function pdfBytes(key: string) {
+  return new Uint8Array(await (await downloadR2Object(key)).arrayBuffer());
 }
 
 async function brokerLeads(tenantId: string, brokerId: string): Promise<LeadCandidate[]> {
@@ -114,18 +136,18 @@ async function addEvent(tx: Pick<ReturnType<typeof getDatabase>, "insert">, inpu
 }
 
 /** Etapa 2 (telas 02 e 03): guarda os PDFs, a Sasá lê e procura o lead. Devolve o rascunho para revisão. */
-export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: File; proof: File }) {
+export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: StoredPdf; proof: StoredPdf }) {
   if (!canCreateRequests(viewer)) throw new RequestError("Só corretores pedem comissão ou adiantamento.");
-  checkPdf(input.proposal, "a proposta");
-  checkPdf(input.proof, "o comprovante de pagamento");
+  const proposal = ownPdf(viewer, input.proposal, "a proposta");
+  const proof = ownPdf(viewer, input.proof, "o comprovante de pagamento");
   const db = getDatabase();
   const leads = await brokerLeads(viewer.tenantId, viewer.userId);
   if (input.leadId && !leads.some((lead) => lead.id === input.leadId)) throw new RequestError("Esse lead não está com você.");
-  const [proposal, proof] = await Promise.all([storePdf(viewer.tenantId, input.proposal), storePdf(viewer.tenantId, input.proof)]);
   let data: RequestData | null = null;
   let readError: string | null = null;
   try {
-    data = await readRequestDocuments({ proposal: proposal.bytes, proof: proof.bytes }, { tenantId: viewer.tenantId, userId: viewer.userId });
+    const [proposalBytes, proofBytes] = await Promise.all([pdfBytes(proposal.key), pdfBytes(proof.key)]);
+    data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: viewer.tenantId, userId: viewer.userId });
   } catch (error) {
     readError = error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.";
   }
@@ -216,13 +238,13 @@ export async function submitRequest(viewer: Viewer, input: { id: string; kind: R
 }
 
 /** Tela 06: troca o comprovante (ou a proposta) e reenvia para quem devolveu. */
-export async function resubmitRequest(viewer: Viewer, input: { id: string; proof: File | null; proposal: File | null }) {
+export async function resubmitRequest(viewer: Viewer, input: { id: string; proof: StoredPdf | null; proposal: StoredPdf | null }) {
   const row = await loadRow(viewer, input.id);
   if (row.brokerId !== viewer.userId) throw new RequestError("Só quem pediu pode reenviar.");
   if (row.status !== "returned") throw new RequestError("Esta solicitação não está devolvida.");
-  if (input.proof) checkPdf(input.proof, "o comprovante de pagamento");
-  if (input.proposal) checkPdf(input.proposal, "a proposta");
-  const [proof, proposal] = await Promise.all([input.proof ? storePdf(viewer.tenantId, input.proof) : null, input.proposal ? storePdf(viewer.tenantId, input.proposal) : null]);
+  const proof = input.proof ? ownPdf(viewer, input.proof, "o comprovante de pagamento") : null;
+  const proposal = input.proposal ? ownPdf(viewer, input.proposal, "a proposta") : null;
+  if (!proof && !proposal) throw new RequestError("Suba o comprovante novo.");
   const status = statusAfterResubmit(row.returnedStage, Boolean(row.supervisorId));
   await getDatabase().transaction(async (tx) => {
     const updated = await tx.update(schema.commissionRequests).set({
@@ -498,6 +520,8 @@ export type RequestDetail = {
   saleError: string | null;
   version: number;
   canDecide: boolean;
+  /** Conferência com as regras de adiantamento e comissão do Comercial; null sem dados lidos. */
+  rules: RequestRulesCheck | null;
   events: Array<{ action: string; stage: string; actorName: string; at: string; category: string | null; reason: string | null; paymentDueDate: string | null }>;
 };
 
@@ -518,12 +542,17 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
       .where(eq(schema.commissionRequestEvents.requestId, row.id)).orderBy(desc(schema.commissionRequestEvents.createdAt)),
   ]);
   const bond = await getBrokerBond(db, viewer.tenantId, row.brokerId).catch(() => null);
+  const data = dataOf(row);
+  const rules = data ? await rulesCheckFor(viewer.tenantId, row.kind, data, bond).catch((error) => {
+    console.error("[erp-requests] conferência das regras falhou", error);
+    return null;
+  }) : null;
   const [lead] = row.leadId ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, row.leadId), eq(schema.leads.tenantId, viewer.tenantId))).limit(1) : [];
   return {
     id: row.id,
     kind: row.kind,
     status: row.status,
-    data: dataOf(row),
+    data,
     extractedOnly: !row.reviewed,
     clientName: row.clientName,
     leadId: row.leadId,
@@ -548,8 +577,37 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     saleError: row.saleError,
     version: row.version,
     canDecide: canDecide(viewer, scopeOf(row)),
+    rules,
     events: events.map((event) => ({ ...event, at: event.at.toISOString() })),
   };
+}
+
+/** Regras de comissão ativas com os nomes da operadora e do plano (as propostas só trazem nomes). */
+async function commissionRuleFacts(tenantId: string): Promise<CommissionRuleFact[]> {
+  const rows = await getDatabase()
+    .select({
+      id: schema.commissionRules.id,
+      name: schema.commissionRules.name,
+      type: schema.commissionRules.type,
+      percentages: schema.commissionRules.percentages,
+      appliesToAll: schema.commissionRules.appliesToAll,
+      carrierName: schema.carriers.name,
+      planName: schema.carrierPlans.name,
+    })
+    .from(schema.commissionRules)
+    .leftJoin(schema.carrierPlans, eq(schema.carrierPlans.id, schema.commissionRules.planId))
+    .leftJoin(schema.carriers, eq(schema.carriers.id, sql`coalesce(${schema.commissionRules.carrierId}, ${schema.carrierPlans.carrierId})`))
+    .where(and(eq(schema.commissionRules.tenantId, tenantId), eq(schema.commissionRules.active, true)))
+    .orderBy(asc(schema.commissionRules.createdAt));
+  return rows.map((row) => ({
+    ...row,
+    percentages: Array.isArray(row.percentages) ? (row.percentages as unknown[]).map(Number).filter(Number.isFinite) : [100],
+  }));
+}
+
+async function rulesCheckFor(tenantId: string, kind: RequestKind, data: RequestData, bond: "interno" | "externo" | null) {
+  const [advanceRules, commissionRules] = await Promise.all([getAdvanceRules(tenantId), commissionRuleFacts(tenantId)]);
+  return checkRequestRules({ kind, data, bond, advanceRules, commissionRules });
 }
 
 /** Rascunho para a tela 04 (só o dono). */

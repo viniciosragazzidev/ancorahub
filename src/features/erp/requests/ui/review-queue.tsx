@@ -19,7 +19,7 @@ import {
 } from "../contracts";
 import { formatCents, formatDate, formatDayMonth, formatDueDate, formatWhen, formatWhenLower, initials, todayIso } from "../format";
 import type { RequestDetail, RequestListItem } from "../service";
-import { IconCalendar, IconClose, IconDots, IconDown, IconFile, IconInfo, IconNext, IconSearch } from "./icons";
+import { IconAlert, IconCalendar, IconCheck, IconClose, IconDots, IconDown, IconFile, IconInfo, IconNext, IconSearch } from "./icons";
 import styles from "./requests.module.css";
 
 const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).map((name) => styles[name as string] ?? name).join(" ");
@@ -313,6 +313,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
           <div className={styles.inline}><IconInfo /><span><b style={{ fontWeight: 500 }}>{authorization.actorName}, do financeiro:</b> {lowerFirst(authorization.reason ?? "")}</span></div>
         ) : null}
         {scope !== "supervisor" && decidable ? <DueDateField value={dueDate} onChange={setDueDate} hint={scope === "finance" ? "O corretor e o supervisor recebem essa data." : null} /> : null}
+        <RulesGroup rules={detail.rules} />
         <ProposalGroup detail={detail} />
         {scope === "supervisor" ? <ClientGroup detail={detail} /> : null}
         <BrokerGroup detail={detail} />
@@ -343,6 +344,24 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         </div>
       ) : null}
     </Panel>
+  );
+}
+
+/** Conferência com as regras de adiantamento e comissão do Comercial: pode, confira ou não pode, com o porquê. */
+function RulesGroup({ rules }: { rules: RequestDetail["rules"] }) {
+  if (!rules) return null;
+  const tone = rules.verdict === "nao_pode" ? "bad" : rules.verdict === "atencao" ? "warn" : null;
+  return (
+    <div className={styles.grp}>
+      <p className={styles.gt}>Regras do comercial</p>
+      <div className={cx("inline", tone)} role={tone ? "alert" : "status"}>
+        {tone ? <IconAlert /> : <IconCheck />}
+        <span>
+          <b style={{ fontWeight: 500 }}>{rules.title}</b>
+          {rules.lines.map((line) => <span key={line.text} style={{ display: "block" }}>{line.text}</span>)}
+        </span>
+      </div>
+    </div>
   );
 }
 

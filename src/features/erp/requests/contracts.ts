@@ -137,11 +137,14 @@ export const requestDataSchema = z.object({
   emails: z.array(z.string().max(160)).max(5),
   cpfs: z.array(z.string().regex(/^\d{11}$/)).max(60),
   cnpj: z.string().regex(/^\d{14}$/).nullable(),
+  /** Proposta assinada, cotação ou outro papel (das 4 propostas de exemplo de 03/12, 2 eram cotação). */
+  documentKind: z.enum(["proposta", "cotacao", "outro"]).nullable().default(null),
+  proposalNumber: z.string().trim().max(60).nullable().default(null),
 });
 export type RequestData = z.infer<typeof requestDataSchema>;
 
 export function emptyRequestData(): RequestData {
-  return { holderName: "", companyName: null, planType: null, carrierName: null, planName: null, monthlyValue: null, coverageStartDate: null, paidValue: null, paidAt: null, paymentMethod: null, people: [], phones: [], emails: [], cpfs: [], cnpj: null };
+  return { holderName: "", companyName: null, planType: null, carrierName: null, planName: null, monthlyValue: null, coverageStartDate: null, paidValue: null, paidAt: null, paymentMethod: null, people: [], phones: [], emails: [], cpfs: [], cnpj: null, documentKind: null, proposalNumber: null };
 }
 
 /** Nome que aparece nas tabelas: empresa no PME, titular no resto. */

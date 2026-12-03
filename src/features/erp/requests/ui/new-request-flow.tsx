@@ -8,7 +8,7 @@ import { useDevLab } from "@/lib/dev-lab";
 import type { RequestKind } from "../contracts";
 import { initials } from "../format";
 import { IconAlert, IconAnchor, IconBack, IconCheck, IconSearch, IconUpload } from "./icons";
-import { MAX_PDF_BYTES, postRequestForm } from "./post-form";
+import { MAX_PDF_BYTES, postRequestJson, uploadRequestPdf } from "./post-form";
 import styles from "./requests.module.css";
 
 export type NewRequestLead = { id: string; name: string; detail: string };
@@ -51,7 +51,7 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
   function pick(which: "proposal" | "proof", file: File | undefined) {
     if (!file) return;
     if (file.type !== "application/pdf") return setFileError("Envie só PDF.");
-    if (file.size > MAX_PDF_BYTES) return setFileError("O PDF passa de 4 MB.");
+    if (file.size > MAX_PDF_BYTES) return setFileError("O PDF passa de 9 MB.");
     setFileError(null);
     if (which === "proposal") setProposal(file);
     else setProof(file);
@@ -66,7 +66,7 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
     if (fromLead && leadId) form.set("leadId", leadId);
     form.set("proposal", proposal);
     form.set("proof", proof);
-    const result = lab ? await lab.read(form) : await postRequestForm<{ id: string; readError: string | null }>("/api/solicitacoes", form);
+    const result = lab ? await lab.read(form) : await createOnServer();
     if (!result.ok) {
       setSendError(result.error);
       setStep("docs");
@@ -74,6 +74,19 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
     }
     if (lab) return lab.opened(result.id, result.readError);
     router.replace(`/solicitacoes/${result.id}${result.readError ? "?leitura=falhou" : ""}`);
+  }
+
+  /** Cada PDF sobe num pedido próprio (o proxy guarda só 10 MB por pedido); depois a Sasá lê. */
+  async function createOnServer() {
+    const [storedProposal, storedProof] = await Promise.all([uploadRequestPdf("proposal", proposal!), uploadRequestPdf("proof", proof!)]);
+    if (!storedProposal.ok) return storedProposal;
+    if (!storedProof.ok) return storedProof;
+    return postRequestJson<{ id: string; readError: string | null }>("/api/solicitacoes", {
+      kind,
+      leadId: fromLead && leadId ? leadId : null,
+      proposal: { key: storedProposal.key, name: storedProposal.name },
+      proof: { key: storedProof.key, name: storedProof.name },
+    });
   }
 
   const back = () => {
@@ -140,7 +153,7 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
           <section className={styles.mb}>
             <div>
               <h1 className={styles.q}>Suba a proposta e o comprovante</h1>
-              <p className={styles.qs}>Só PDF, até 4 MB cada.</p>
+              <p className={styles.qs}>Só PDF, até 9 MB cada.</p>
             </div>
             <div className={styles.field}>
               <span className={styles.lab} id="kind-label">O que você está pedindo?</span>

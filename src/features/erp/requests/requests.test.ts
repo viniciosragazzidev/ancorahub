@@ -11,6 +11,7 @@ import { clientDisplayName, emptyRequestData, missingForSubmit, requestAmountCen
 import { ageFrom, mergeReading, readContacts } from "./extract";
 import { formatCents, formatDayGroup, formatDueDate, formatMonth, formatWhen, shiftMonth, todayIso } from "./format";
 import { matchLead, sameName } from "./lead-match";
+import { pickProposalPages } from "./pages";
 import { buildMessages } from "./notify";
 
 describe("transições da solicitação", () => {
@@ -62,13 +63,14 @@ describe("leitura dos PDFs", () => {
     const today = new Date(2026, 11, 3);
     expect(ageFrom("1982-12-04", today)).toBe(43);
     const data = mergeReading({
-      holderName: null, companyName: null, planType: "familiar", carrierName: "Amil", planName: "S450", monthlyValue: 2384.704,
+      holderName: null, companyName: null, planType: "familiar", documentKind: "proposta", proposalNumber: " 16167945 ", carrierName: "Amil", planName: "S450", monthlyValue: 2384.704,
       coverageStartDate: "2026-12-10", paidValue: 2384.7, paidAt: "01/12/2026", paymentMethod: "Pix",
       people: [{ name: "Maria Fernanda", birthDate: "1982-01-10", age: null, holder: true }, { name: "Laura", birthDate: null, age: 12, holder: false }, { name: " ", birthDate: null, age: 3, holder: false }],
     }, { phones: ["21998761234"], emails: [], cpfs: [], cnpj: null }, today);
     expect(data.holderName).toBe("Maria Fernanda");
     expect(data.people.map((person) => [person.name, person.age, person.holder])).toEqual([["Maria Fernanda", 44, true], ["Laura", 12, false]]);
     expect(data.monthlyValue).toBe(2384.7);
+    expect([data.documentKind, data.proposalNumber]).toEqual(["proposta", "16167945"]);
     expect(data.paidAt).toBeNull();
     expect(data.phones).toEqual(["21998761234"]);
   });
@@ -152,5 +154,29 @@ describe("quem vê e quem decide", () => {
     expect(canViewRequest({ userId: "bro", role: "broker" }, row)).toBe(true);
     expect(canDecide({ userId: "bro", role: "broker" }, row)).toBe(false);
     expect(canViewRequest({ userId: "x", role: "broker" }, row)).toBe(false);
+  });
+});
+
+describe("páginas da proposta para a IA", () => {
+  it("manda a primeira página e as que têm dado, na ordem, e deixa de fora contrato e LGPD", () => {
+    const legal = "Cláusula 12. Condições gerais. Declaro que li o manual. LGPD, Lei 13.709, consentimento e dados pessoais. Carência de 180 dias.";
+    const pages = [
+      "Proposta de adesão Leve Saúde",
+      legal,
+      "Titular: Ana Souza CPF 000 Data de nascimento 01/02/1990 Dependente: João parentesco filho Valor total R$ 1.200,00 Vigência 10/12/2026",
+      legal,
+      "Plano Leve Ouro, acomodação apartamento, faixa etária 29 a 33, mensal R$ 600,00, forma de pagamento boleto",
+    ];
+    const picked = pickProposalPages(pages, 10_000);
+    expect(picked.used).toEqual([1, 3, 5]);
+    expect(picked.text.startsWith("[página 1]")).toBe(true);
+    expect(picked.text).not.toContain("Cláusula 12");
+  });
+
+  it("respeita o limite de caracteres", () => {
+    const pages = Array.from({ length: 40 }, (_, index) => `Titular CPF vigência valor total R$ ${index},00 ${"x".repeat(900)}`);
+    const picked = pickProposalPages(pages, 5_000);
+    expect(picked.text.length).toBeLessThanOrEqual(5_000);
+    expect(picked.used[0]).toBe(1);
   });
 });

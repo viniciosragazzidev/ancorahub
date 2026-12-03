@@ -4,11 +4,12 @@ import { runGateway } from "@/features/ai-gateway/gateway";
 import { aiExtractPdfText } from "@/features/ai/vision";
 import { isValidCnpj } from "@/features/companies/cnpj";
 import { isValidCpf } from "@/features/leads/sale-details-core";
-import { extractPdfText } from "@/features/waha-group-capture/pdf-text";
+import { extractText, getDocumentProxy } from "unpdf";
 
 import { emptyRequestData, type RequestData } from "./contracts";
+import { pickProposalPages } from "./pages";
 
-const MAX_TEXT_CHARS = 40_000;
+const MAX_TEXT_CHARS = 16_000;
 const MIN_PDF_TEXT_CHARS = 40;
 
 export class RequestReadError extends Error {
@@ -18,17 +19,23 @@ export class RequestReadError extends Error {
   }
 }
 
-/** Texto do PDF: camada de texto quando existe; PDF escaneado passa pela leitura de imagem. */
-export async function readPdfText(bytes: Uint8Array): Promise<string> {
-  const text = await extractPdfText(bytes).catch(() => "");
-  if (text.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return text;
+async function readPdfPages(bytes: Uint8Array): Promise<string[]> {
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  const { text } = await extractText(pdf, { mergePages: false });
+  return Array.isArray(text) ? text : [text];
+}
+
+/** Texto do PDF por página; PDF escaneado vira uma página só, transcrita pela leitura de imagem. */
+export async function readPdfText(bytes: Uint8Array): Promise<string[]> {
+  const pages = await readPdfPages(bytes).catch(() => [] as string[]);
+  if (pages.join("").replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return pages;
   try {
     const { text: scanned } = await aiExtractPdfText({
       pdf: bytes,
       instruction: "Transcreva literalmente todo o texto deste documento, sem resumir e sem corrigir. Mantenha números e datas como aparecem.",
       maxTokens: 6000,
     });
-    if (scanned.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return scanned;
+    if (scanned.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return [scanned];
   } catch {
     // Sem leitura de imagem configurada: cai no aviso abaixo.
   }
@@ -63,6 +70,8 @@ const aiSchema = z.object({
   paidValue: z.number().nullable(),
   paidAt: z.string().nullable(),
   paymentMethod: z.string().nullable(),
+  documentKind: z.enum(["proposta", "cotacao", "outro"]).nullable(),
+  proposalNumber: z.string().nullable(),
   people: z.array(z.object({ name: z.string(), birthDate: z.string().nullable(), age: z.number().nullable(), holder: z.boolean() })).max(60),
 });
 type AiReading = z.infer<typeof aiSchema>;
@@ -72,6 +81,8 @@ const INSTRUCTION =
   "Extraia: nome do titular (holderName); razão social quando for PME ou empresarial (companyName); tipo do plano (planType); " +
   "operadora (carrierName); plano (planName); mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
   "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod); " +
+  "tipo do documento (documentKind): proposta assinada ou de adesão = proposta; cotação, orçamento, indicativo de preços ou proposta comercial sem pessoas = cotacao; senão outro; " +
+  "número da proposta (proposalNumber); " +
   "e as pessoas do contrato (people), titular primeiro com holder=true, cada uma com nascimento (yyyy-mm-dd) ou idade. " +
   "Telefones, e-mails e CPFs aparecem mascarados: ignore. Não invente: use null quando não existir.";
 
@@ -110,6 +121,8 @@ export function mergeReading(ai: AiReading, contacts: Pick<RequestData, "phones"
     paidValue: money(ai.paidValue),
     paidAt: isoOrNull(ai.paidAt),
     paymentMethod: ai.paymentMethod?.trim().slice(0, 60) || null,
+    documentKind: ai.documentKind ?? null,
+    proposalNumber: ai.proposalNumber?.trim().slice(0, 60) || null,
     people,
     ...contacts,
   };
@@ -119,15 +132,18 @@ export type ReadActor = { tenantId: string; userId: string };
 
 /** Lê os dois PDFs e devolve os dados da solicitação. */
 export async function readRequestDocuments(input: { proposal: Uint8Array; proof: Uint8Array }, actor: ReadActor): Promise<RequestData> {
-  let proposalText: string;
+  let proposalPages: string[];
   try {
-    proposalText = await readPdfText(input.proposal);
+    proposalPages = await readPdfText(input.proposal);
   } catch (error) {
     if (error instanceof RequestReadError) throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto.");
     throw error;
   }
-  const proofText = await readPdfText(input.proof).catch(() => "");
-  const fullText = `${proposalText}\n${proofText}`;
+  const proofText = (await readPdfText(input.proof).catch(() => [] as string[])).join("\n");
+  // Só as páginas com dado vão para a IA (proposta de 166 páginas: 15 páginas, 95% menos texto e custo).
+  const proposalText = pickProposalPages(proposalPages, MAX_TEXT_CHARS).text;
+  // Contatos saem por regra do documento inteiro, sem custo de IA.
+  const fullText = `${proposalPages.join("\n")}\n${proofText}`;
   const contacts = readContacts(fullText);
   const result = await runGateway({
     profile: "json-structured",

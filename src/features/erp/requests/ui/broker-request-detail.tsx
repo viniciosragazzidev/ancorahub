@@ -25,7 +25,7 @@ import {
 import { formatCents, formatDate, formatDayMonth, formatWhen } from "../format";
 import type { RequestDetail } from "../service";
 import { IconAlert, IconBack, IconClose, IconFile, IconInfo, IconNext, IconPlus } from "./icons";
-import { MAX_PDF_BYTES, postRequestForm } from "./post-form";
+import { MAX_PDF_BYTES, postRequestJson, uploadRequestPdf } from "./post-form";
 import styles from "./requests.module.css";
 
 const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).map((name) => styles[name as string] ?? name).join(" ");
@@ -159,6 +159,12 @@ function DraftReview({ detail, readFailed }: { detail: RequestDetail; readFailed
           )}
         </div>
 
+        {detail.rules?.verdict === "nao_pode" ? (
+          <div className={cx("inline", "bad")} role="alert"><IconAlert /><span>{detail.rules.lines.filter((line) => line.tone === "bad").map((line) => line.text).join(" ")} Pode enviar, mas o financeiro tende a devolver.</span></div>
+        ) : null}
+        {data.documentKind === "cotacao" ? (
+          <div className={cx("inline", "warn")}><IconAlert /><span>Esse PDF parece uma cotação, não a proposta assinada. Se tiver a proposta, troque o PDF.</span></div>
+        ) : null}
         {missing.length ? (
           <div className={cx("inline", "warn")}><IconAlert /><span>Falta {missing.join(", ")}. Toque em Editar.</span></div>
         ) : !data.emails.length && holder ? (
@@ -258,9 +264,8 @@ function RequestStatusView({ detail }: { detail: RequestDetail }) {
   async function resubmit(file: File) {
     setSendState("busy");
     setPickError(null);
-    const form = new FormData();
-    form.set("proof", file);
-    const result = await postRequestForm<{ status: string }>(`/api/solicitacoes/${encodeURIComponent(detail.id)}/reenviar`, form);
+    const stored = await uploadRequestPdf("proof", file);
+    const result = stored.ok ? await postRequestJson<{ status: string }>(`/api/solicitacoes/${encodeURIComponent(detail.id)}/reenviar`, { proof: { key: stored.key, name: stored.name } }) : stored;
     if (!result.ok) {
       setSendState("error");
       setPickError(`${result.error} A solicitação continua devolvida.`);
@@ -310,7 +315,7 @@ function RequestStatusView({ detail }: { detail: RequestDetail }) {
               event.target.value = "";
               if (!file) return;
               if (file.type !== "application/pdf") return setPickError("Envie só PDF.");
-              if (file.size > MAX_PDF_BYTES) return setPickError("O PDF passa de 4 MB.");
+              if (file.size > MAX_PDF_BYTES) return setPickError("O PDF passa de 9 MB.");
               setPickError(null);
               void resubmit(file);
             }}

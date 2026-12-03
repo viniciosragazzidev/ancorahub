@@ -1,13 +1,28 @@
-/** Envia PDFs para as rotas de solicitação (as ações de servidor aceitam só 1 MB). */
-export async function postRequestForm<T>(url: string, form: FormData): Promise<({ ok: true } & T) | { ok: false; error: string }> {
+type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+async function post<T>(url: string, body: BodyInit, headers?: HeadersInit, offline = "Sem conexão agora. Os PDFs continuam escolhidos."): Promise<Result<T>> {
   try {
-    const response = await fetch(url, { method: "POST", body: form });
-    const body = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-    if (!response.ok || !body) return { ok: false, error: body?.error ?? "Não consegui enviar agora. Confira a internet e tente de novo." };
-    return { ok: true, ...body };
+    const response = await fetch(url, { method: "POST", body, headers });
+    const json = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
+    if (!response.ok || !json) return { ok: false, error: json?.error ?? "Não consegui enviar agora. Confira a internet e tente de novo." };
+    return { ok: true, ...json };
   } catch {
-    return { ok: false, error: "Sem conexão agora. Os PDFs continuam escolhidos." };
+    return { ok: false, error: offline };
   }
 }
 
-export const MAX_PDF_BYTES = 4 * 1024 * 1024;
+export type StoredPdf = { key: string; name: string };
+
+/** Sobe um PDF por pedido (o proxy guarda só 10 MB por pedido; as ações de servidor, só 1 MB). */
+export function uploadRequestPdf(which: "proposal" | "proof", file: File) {
+  const form = new FormData();
+  form.set("which", which);
+  form.set("file", file);
+  return post<StoredPdf>("/api/solicitacoes/arquivo", form);
+}
+
+export function postRequestJson<T>(url: string, body: unknown) {
+  return post<T>(url, JSON.stringify(body), { "content-type": "application/json" });
+}
+
+export const MAX_PDF_BYTES = 9 * 1024 * 1024;
