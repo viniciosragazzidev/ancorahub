@@ -730,8 +730,9 @@ export async function publishMonthlyDutyPlanAction(planIdInput: string): Promise
         eq(schema.dutyRosterAssignments.tenantId, context.tenantId),
         eq(schema.dutyRosterAssignments.status, "active"),
         isNotNull(schema.dutyRosterAssignments.dutyDate),
-        isNotNull(schema.dutyRosterAssignments.monthlyPlanId),
-        ne(schema.dutyRosterAssignments.monthlyPlanId, planId),
+        // 03/12: inclui a linha escalada à mão sem escala do mês (monthly_plan_id nulo). A geração já a
+        // conta como "já escalado"; fora daqui a publicação criava uma linha igual e o índice único recusava.
+        or(isNull(schema.dutyRosterAssignments.monthlyPlanId), ne(schema.dutyRosterAssignments.monthlyPlanId, planId)),
         previous
           ? or(eq(schema.dutyRosterAssignments.monthlyPlanId, previous.id), inArray(schema.dutyRosterAssignments.dutyDate, dates))
           : inArray(schema.dutyRosterAssignments.dutyDate, dates),
