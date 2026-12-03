@@ -21,6 +21,7 @@ import page from "@/components/lite/page/lite-page.module.css";
 import type { TenantRole } from "@/shared/db/schema";
 
 import { setMemberAgentAccessAction } from "@/features/agent/access-actions";
+import { setManagerUnitsAction } from "@/features/team/manager-units-actions";
 import { formatLastAccess, formatLastAccessDetail } from "@/features/team/last-access";
 import { formatLeadPhone } from "@/features/leads/format-lead-phone";
 
@@ -51,6 +52,8 @@ export type TeamMemberLite = {
   lastAccessAt?: string | null;
   /** Código do corretor na empresa (o numérico do perfil ou o número do nome); null sem código. */
   brokerCode?: string | null;
+  /** Outras unidades do gestor, além da do vínculo (só vem para diretor, em gestor). */
+  extraBranchIds?: string[];
 };
 
 export type BranchOption = { id: string; name: string };
@@ -107,6 +110,9 @@ export function EditMemberLite({ member, open, onOpenChange, branches, currentRo
   const [teamSearch, setTeamSearch] = useState("");
   const agentEditable = currentRole === "director" && member.agentEnabled !== undefined && Boolean(member.userId);
   const [agentOn, setAgentOn] = useState(member.agentEnabled ?? true);
+  // Outras unidades do gestor (03/12): só o diretor escolhe; a principal continua sendo a "Unidade" acima.
+  const extraUnitsEditable = currentRole === "director" && member.extraBranchIds !== undefined && Boolean(member.userId);
+  const [extraUnits, setExtraUnits] = useState<string[]>(member.extraBranchIds ?? []);
   const teamCandidates = allMembers.filter((item) => item.role === "broker" && item.status === "active" && item.userId && item.userId !== member.userId && (branchId === "__tenant__" || item.branchId === branchId));
   const selectedCustomRole = customRoles.find((item) => item.id === customRoleId);
   const requiresBranch = jobTitle === "manager" || jobTitle === "broker" || selectedCustomRole?.scope === "branch";
@@ -121,8 +127,9 @@ export function EditMemberLite({ member, open, onOpenChange, branches, currentRo
       setBranchId(member.branchId ?? "__tenant__");
       setTeamSearch("");
       setAgentOn(member.agentEnabled ?? true);
+      setExtraUnits(member.extraBranchIds ?? []);
     }
-  }, [open, member.customRoleId, member.jobTitle, member.role, member.branchId, member.agentEnabled]);
+  }, [open, member.customRoleId, member.jobTitle, member.role, member.branchId, member.agentEnabled, member.extraBranchIds]);
 
   const chooseJobTitle = (value: string) => {
     setJobTitle(value);
@@ -146,6 +153,11 @@ export function EditMemberLite({ member, open, onOpenChange, branches, currentRo
       if (agentEditable && agentOn !== member.agentEnabled) {
         const agent = await setMemberAgentAccessAction({ userId: member.userId!, enabled: agentOn });
         if (!agent.ok) return { ok: false as const, error: `Os dados foram salvos, mas o Agente IA não mudou: ${agent.error}` };
+      }
+      const nextExtra = extraUnits.filter((id) => id !== branchId);
+      if (extraUnitsEditable && role === "manager" && nextExtra.join() !== (member.extraBranchIds ?? []).join()) {
+        const units = await setManagerUnitsAction({ userId: member.userId!, branchIds: nextExtra });
+        if (!units.ok) return { ok: false as const, error: `Os dados foram salvos, mas as outras unidades não mudaram: ${units.error}` };
       }
       onOpenChange(false);
       onDone?.(`${member.name ?? member.email}: dados atualizados`);
@@ -227,6 +239,25 @@ export function EditMemberLite({ member, open, onOpenChange, branches, currentRo
           <input type="hidden" name="branchId" value={branchId} />
           <span className={form.hint}>{requiresBranch ? "Este acesso precisa ficar em uma única unidade." : "Sem unidade, este cargo atua em toda a empresa dentro das permissões liberadas."}</span>
         </div>
+        {extraUnitsEditable && role === "manager" ? (
+          <div className={form.field}>
+            <span className={form.label}>Outras unidades ({extraUnits.filter((id) => id !== branchId).length})</span>
+            <ul className={form.checks}>
+              {branches.filter((branch) => branch.id !== branchId).map((branch) => {
+                const checked = extraUnits.includes(branch.id);
+                return (
+                  <li key={branch.id}>
+                    <label className={form.check}>
+                      <input type="checkbox" checked={checked} disabled={pending} onChange={() => setExtraUnits((current) => (checked ? current.filter((id) => id !== branch.id) : [...current, branch.id]))} />
+                      <span className={styles.checkName}>{branch.name}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <span className={form.hint}>O gestor vê os leads das filas dessas unidades e os que foram para corretores delas.</span>
+          </div>
+        ) : null}
         {role === "supervisor" && member.userId ? (
           <div className={form.field}>
             <span className={form.label}>Corretores que ele supervisiona ({team.length})</span>

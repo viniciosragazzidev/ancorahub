@@ -24,6 +24,8 @@ import { ManagerLiteTeam } from "@/features/manager-workspace/manager-lite-team"
 import { getManagerLiteTeam } from "@/features/manager-workspace/manager-lite-team-queries";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { listAgentOffUsers } from "@/features/agent/access";
+import { getSystemSettings } from "@/features/system-settings/queries";
+import { managerUnitsSettingKey, parseManagerUnits } from "@/features/team/manager-units";
 import { Team1a1 } from "./_components/team-1a1";
 import { companyBrokerCode } from "@/features/erp/production-import";
 
@@ -241,6 +243,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const agentOff = context.role === "director" ? await listAgentOffUsers(context.tenantId).catch(() => []) : [];
   // Último acesso (25/11): sessão mais recente de cada pessoa listada, numa consulta agregada. Só os userIds já
   // filtrados pelo escopo (gestor: unidade; supervisor: equipe), então ninguém de fora entra na conta.
+  // Outras unidades do gestor (03/12): só o diretor vê e muda, na ficha do gestor.
+  const managerIds = context.role === "director" ? [...brokers, ...nonBrokers].filter((member) => member.role === "manager" && member.userId).map((member) => member.userId!) : [];
+  const managerUnitsSettings = managerIds.length ? await getSystemSettings(managerIds.map((userId) => managerUnitsSettingKey(context.tenantId, userId))).catch(() => []) : [];
+  const managerUnitsOf = (userId: string | null) => parseManagerUnits(userId ? managerUnitsSettings.find((setting) => setting.key === managerUnitsSettingKey(context.tenantId, userId))?.value : null);
   const lastAccessByUser = (await getLastAccessByUser([...brokers, ...nonBrokers].map((member) => member.userId))) ?? new Map<string, string | null>();
   const members = [
     ...new Map<string, TeamMemberRow>(
@@ -263,6 +269,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         canManage: podeGerirEquipe && canManageMember(context, target),
         agentEnabled: context.role === "director" && member.role === "director" ? !agentOff.includes(target.userId) : undefined,
         lastAccessAt: member.userId ? lastAccessByUser.get(member.userId) ?? null : null,
+        extraBranchIds: context.role === "director" && member.role === "manager" ? managerUnitsOf(member.userId) : undefined,
       };
     });
   const activeMembers = members.filter((member) => member.status === "active").length;

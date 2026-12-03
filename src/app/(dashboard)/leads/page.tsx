@@ -712,7 +712,8 @@ async function LeadsPageContent({
           notInArray(schema.leads.qualificationStatus, ["qualified", "hot", "warm", "cold", "disqualified", "not_qualified", "waiting_human", "no_whatsapp_contact", "meta_blocked"]),
           ...(eligibleCampaignFilter ? [eligibleCampaignFilter] : []),
           ...(queueFilter ? [queueFilter] : []),
-          context.role === "manager" && context.branchId ? eq(schema.leads.branchId, context.branchId) : undefined
+          // Gestor (03/12): em qualificação só aparece o que está nas filas da unidade dele.
+          context.role === "manager" ? buildLeadScopeWhere(context) : undefined
         )
       )
       .orderBy(desc(schema.leads.createdAt))

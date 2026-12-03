@@ -449,6 +449,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
               <dt>Cargo</dt><dd>{JOB_TITLE_LABELS[opened.jobTitle] ?? ROLE_LABELS[opened.role]}{opened.customRoleName ? ` · ${opened.customRoleName}` : ""}</dd>
               {opened.role === "broker" ? <><dt>Código</dt><dd>{opened.brokerCode ?? "Sem código"}</dd></> : null}
               <dt>Unidade</dt><dd>{opened.branchId ? opened.branchName ?? "Unidade vinculada" : "Geral da empresa"}</dd>
+              {opened.extraBranchIds?.length ? <><dt>Outras unidades</dt><dd>{opened.extraBranchIds.map((id) => branches.find((branch) => branch.id === id)?.name ?? "Unidade inativa").join(", ")}</dd></> : null}
               {opened.role === "broker" ? (() => {
                 // Supervisor do corretor (28/11/2026): o vínculo supervisor_id; o nome sai da própria lista.
                 const supervisor = opened.supervisorId ? members.find((member) => member.userId === opened.supervisorId) ?? null : null;

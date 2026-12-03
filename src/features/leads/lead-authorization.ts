@@ -7,6 +7,7 @@ import type { ResourceScopeDescriptor, TenantContext } from "@/shared/auth/types
 import { schema } from "@/shared/db";
 import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { managerLeadVisibility, managerUnitsSql } from "./manager-lead-visibility";
 
 export type LeadResourceInput = {
   tenantId: string;
@@ -111,6 +112,16 @@ export function buildLeadScopeWhere(
   // 2. Corretor / Titularidade própria (SELF)
   if (constraints.ownerMode === "SELF" || context.scopeType === "SELF") {
     conditions.push(eq(table.corretorId, context.userId));
+    return and(...conditions)!;
+  }
+
+  // 3a. Gestor (03/12): filas da unidade com tudo; fila geral só o que já foi para corretor da unidade e não é frio.
+  if (context.role === "manager") {
+    const units = managerUnitsSql(constraints.tenantId, context.userId);
+    const requested = options?.requestedBranchId;
+    const effectiveUnits = requested ? sql`(select ${requested}::text where ${requested}::text in ${units})` : units;
+    conditions.push(visibleToManagement(table));
+    conditions.push(managerLeadVisibility(effectiveUnits, table));
     return and(...conditions)!;
   }
 
