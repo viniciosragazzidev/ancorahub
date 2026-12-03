@@ -86,6 +86,12 @@ export async function getClosingReport(
     order by s.sale_date desc limit 1
   )`;
 
+  // Venda cancelada e nenhuma ativa: a direção desfez a venda, então o lead não conta como convertido.
+  const saleRemoved = sql`(
+    exists (select 1 from ${schema.sales} s where s.tenant_id = ${schema.leads.tenantId} and s.lead_id = ${schema.leads.id} and s.status = 'cancelled')
+    and ${activeSale} is null
+  )`;
+
   const leadRows = await db.select({
     id: schema.leads.id,
     name: schema.leads.nome,
@@ -119,7 +125,7 @@ export async function getClosingReport(
       ...scopeConditions,
       sql`(
         (${schema.leads.status} in ('documentation_pending', 'under_analysis') and ${schema.leads.archivedAt} is null)
-        or (${schema.leads.status} = 'converted' and ${convertedAt} is not null)
+        or (${schema.leads.status} = 'converted' and ${convertedAt} is not null and not ${saleRemoved})
       )`,
     ))
     .orderBy(asc(schema.leads.nome));
