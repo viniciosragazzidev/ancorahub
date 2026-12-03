@@ -107,6 +107,7 @@ const state = vi.hoisted(() => {
 
 // ── Mocks ─────────────────────────────────────────────────────────────
 vi.mock("server-only", () => ({}));
+vi.mock("@/features/team/broker-unit-move", () => ({ moveBrokerBookToUnit: vi.fn(async () => ({ leads: 0, clients: 0 })) }));
 vi.mock("@/shared/db", () => ({
   getDatabase: () => state.db,
   schema: state.schema,

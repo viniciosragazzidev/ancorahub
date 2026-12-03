@@ -3,10 +3,13 @@ import { PgDialect } from "drizzle-orm/pg-core";
 
 const mocks = vi.hoisted(() => ({
   removeFromPlans: vi.fn(),
+  moveBook: vi.fn(async () => ({ leads: 0, clients: 0 })),
   lock: vi.fn(),
   notify: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/features/lead-distribution/service", () => ({ ensureDefaultQueue: vi.fn(async () => "queue-target") }));
+vi.mock("@/features/team/broker-unit-move", () => ({ moveBrokerBookToUnit: mocks.moveBook }));
 vi.mock("@/features/lead-distribution/monthly-duty-plan-assignments", () => ({ lockMonthlyDutyPlans: mocks.lock, removeDatedRosterAssignmentFromMonthlyPlans: mocks.removeFromPlans }));
 vi.mock("@/features/notifications/send-push-helper", () => ({ publishNotification: mocks.notify }));
 
@@ -90,6 +93,8 @@ describe("changeOwnBranch", () => {
     // Only the caller's own active broker membership, still in the unit read before.
     expect(membershipUpdate.where.params).toEqual(["membership-1", "tenant-1", "broker-1", "unit-a", "broker", "active"]);
     expect(state.updates.find((item) => item.table === schema.brokerProfiles)?.set).toMatchObject({ branchId: "unit-b" });
+    // 03/12: a carteira (leads e clientes) vai junto para a unidade nova.
+    expect(mocks.moveBook).toHaveBeenCalledWith(expect.anything(), { tenantId: "tenant-1", brokerId: "broker-1", toBranchId: "unit-b", toQueueId: "queue-target", actorId: "broker-1" });
 
     const slotUpdate = state.updates.find((item) => item.table === schema.dutyRosterAssignments)!;
     expect(slotUpdate.set).toMatchObject({ status: "inactive", updatedBy: "broker-1" });

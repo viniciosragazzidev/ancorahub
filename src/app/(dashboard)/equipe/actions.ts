@@ -24,6 +24,7 @@ import { scheduleAfterResponse } from "@/shared/async/after-response";
 import { enqueueBrokerInvitation } from "@/features/team/broker-invitation-delivery";
 import { parseCsv } from "@/shared/utils/csv";
 import { ensureDefaultQueue } from "@/features/lead-distribution/service";
+import { moveBrokerBookToUnit } from "@/features/team/broker-unit-move";
 import { findPostSaleExemptionQueueName, postSaleTransferAuditAction } from "@/features/lead-distribution/post-sale-transfer";
 import { publishLeadInvalidation } from "@/features/leads/publish-lead-invalidation";
 import { publishTeamInvalidation } from "@/features/notifications/realtime-sync";
@@ -421,6 +422,11 @@ export async function updateTeamMemberAction(
       }
     }
 
+    // 03/12: o lead é do corretor. Corretor que muda de unidade leva a carteira (leads e clientes) junto.
+    const bookTarget = input.role === "broker" && normalizedBranchId && normalizedBranchId !== member.branchId
+      ? { branchId: normalizedBranchId, queueId: await ensureDefaultQueue(context.tenantId, normalizedBranchId, context.userId) }
+      : null;
+
     await db.transaction(async (tx) => {
       await tx.update(schema.user).set({
         name: input.name,
@@ -454,6 +460,7 @@ export async function updateTeamMemberAction(
         updatedAt: new Date(),
       }).where(eq(schema.tenantMemberships.id, member.membershipId));
       await tx.insert(schema.auditLogs).values({ id: randomUUID(), userId: context.userId, entidade: "tenant_membership", entidadeId: member.membershipId, acao: "atualizou_membro" });
+      if (bookTarget) await moveBrokerBookToUnit(tx, { tenantId: context.tenantId, brokerId: member.userId, toBranchId: bookTarget.branchId, toQueueId: bookTarget.queueId, actorId: context.userId });
 
       // The supervisor's team (brokers pointing to them through supervisor_id).
       if (input.role === "supervisor" && supervisedBrokerIds) {
