@@ -60,6 +60,9 @@ import { loadCustomerWaitingLeads, type CustomerWaitingLead } from "./queries";
 import { responseGuardSettingKey, type ResponseGuardSettings } from "./response-guard-settings";
 import { CLIENT_RETURNED_WHATSAPP_PAUSED } from "@/features/leads/client-returned-core";
 
+/** 03/12: "Cliente esperando resposta" e "Cliente voltou a chamar" não saem no WhatsApp do corretor; o vigia e o app seguem. */
+const CUSTOMER_WAITING_WHATSAPP_PAUSED = true;
+
 const LOOKBACK_DAYS = GUARD_LOOKBACK_DAYS;
 const INBOUND = ["incoming", "inbound"] as const;
 /** Mesmo corte do alerta da tela (ai-qualification/live-alerts-rules.ts). */
@@ -495,6 +498,8 @@ async function notifyBrokersOnWhatsapp(input: { tenantId: string; now: Date; wit
     candidates.push({ leadId: cycle.lead.leadId, brokerId: cycle.lead.brokerId, cycleKey: cycle.cycleKey, cycleStartedAt: cycle.lead.assessment.cycleStartedAt, kind, cycle });
   }
   if (!candidates.length) return 0;
+  // 03/12, pedido do Vinicios: todo aviso de cliente esperando no WhatsApp do corretor travado por enquanto.
+  if (CUSTOMER_WAITING_WHATSAPP_PAUSED) return 0;
 
   const { getCompanyNumberState, getTeamNoticeSetting } = await import("@/features/team-notices/service");
   const { companyNumberUsable } = await import("@/features/team-notices/decision");
