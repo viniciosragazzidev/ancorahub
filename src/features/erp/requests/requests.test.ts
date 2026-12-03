@@ -46,6 +46,7 @@ describe("dados da proposta", () => {
     expect(requestAmountCents(data)).toBe(238470);
     expect(requestAmountCents({ monthlyValue: 100, paidValue: 99.9 })).toBe(9990);
     expect(missingForSubmit(data)).toEqual(["a operadora", "a vigência", "as pessoas do contrato"]);
+    expect(missingForSubmit({ ...data, companyName: "SILGO IMPACT COMERCIO E SERVICOS LTDA" })).toEqual(["a operadora", "a vigência"]);
   });
 });
 

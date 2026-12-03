@@ -165,6 +165,7 @@ export function missingForSubmit(data: RequestData): string[] {
   if (!data.carrierName?.trim()) missing.push("a operadora");
   if (!data.monthlyValue) missing.push("a mensalidade");
   if (!data.coverageStartDate) missing.push("a vigência");
-  if (!data.people.length) missing.push("as pessoas do contrato");
+  // No PME o cliente é a empresa: a proposta pode vir sem as vidas listadas (ex.: SulAmérica, 03/12/2026).
+  if (!data.people.length && !data.companyName?.trim()) missing.push("as pessoas do contrato");
   return missing;
 }

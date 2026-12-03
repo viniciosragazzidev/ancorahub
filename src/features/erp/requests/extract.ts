@@ -78,10 +78,11 @@ type AiReading = z.infer<typeof aiSchema>;
 
 const INSTRUCTION =
   "Você recebe o texto de uma proposta de plano de saúde e o texto do comprovante de pagamento, separados por marcadores. " +
-  "Extraia: nome do titular (holderName); razão social quando for PME ou empresarial (companyName); tipo do plano (planType); " +
+  "Extraia: nome do titular (holderName); razão social quando for PME ou empresarial (companyName; no PME o cliente é a empresa e pode não haver pessoas listadas); tipo do plano (planType); " +
   "operadora (carrierName); plano (planName); mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
   "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod); " +
-  "tipo do documento (documentKind): proposta assinada ou de adesão = proposta; cotação, orçamento, indicativo de preços ou proposta comercial sem pessoas = cotacao; senão outro; " +
+  "tipo do documento (documentKind): tem número da proposta ou protocolo da proposta = proposta, mesmo que o título seja 'proposta comercial' e mesmo sem pessoas listadas; " +
+  "só é cotacao quando o documento se chama indicativo de preços, orçamento, estudo ou simulação e não tem número de proposta; senão outro; " +
   "número da proposta (proposalNumber); " +
   "e as pessoas do contrato (people), titular primeiro com holder=true, cada uma com nascimento (yyyy-mm-dd) ou idade. " +
   "Telefones, e-mails e CPFs aparecem mascarados: ignore. Não invente: use null quando não existir.";
