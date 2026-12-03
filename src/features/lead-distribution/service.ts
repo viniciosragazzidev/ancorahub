@@ -37,6 +37,7 @@ import { selectBrokerDutyScheduleIds } from "./shared-duty-roster";
 import { createDutyConfigCache } from "./duty-config-cache";
 import { findBranchDefaultQueueName, findPostSaleExemptionQueueName, getQueueName, isPostSaleQueueName, postSaleTransferAuditAction } from "./post-sale-transfer";
 import { createDistributionStepMemo, type AsyncStepMemo } from "./distribution-step-memo";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const activeCommercialStatuses = ["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
 
@@ -45,7 +46,7 @@ function canManage(context: TenantContext) {
 }
 
 function assertBranchScope(context: TenantContext, branchId: string) {
-  if (context.role === "manager" && context.branchId !== branchId) throw new AuthorizationError("Você só pode operar leads da sua unidade.");
+  if (context.role === "manager" && !isContextUnit(context, branchId)) throw new AuthorizationError("Você só pode operar leads da sua unidade.");
 }
 
 import { getLocalDutyParts } from "@/features/leads/assignment";
@@ -1013,7 +1014,7 @@ export async function processQueuedLead(
     leadBranchId: queue?.branchId || policyBranchIds.length ? lead.branchId : null,
   });
   let requestedBranchIds = context.role === "manager" && context.branchId
-    ? configuredBranchIds.filter((branchId) => branchId === context.branchId)
+    ? configuredBranchIds.filter((branchId) => isContextUnit(context, branchId))
     : configuredBranchIds;
   if (!requestedBranchIds.length) {
     if (context.role === "manager" && context.branchId) {

@@ -3,6 +3,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /** Customer renewals follow the stored customer ownership, with tenant isolation for every role. */
 export function buildCustomerRenewalStatusScope(context: TenantContext): SQL {
@@ -10,7 +11,7 @@ export function buildCustomerRenewalStatusScope(context: TenantContext): SQL {
 
   if (context.role === "manager") {
     conditions.push(context.branchId
-      ? eq(schema.activeCustomers.branchId, context.branchId)
+      ? inContextUnit(schema.activeCustomers.branchId, context)
       : sql`false`);
   } else if (context.role === "supervisor") {
     conditions.push(inSupervisorTeam(schema.activeCustomers.brokerId, context.tenantId, context.userId));

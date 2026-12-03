@@ -5,6 +5,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-
 import { getDatabase, schema } from "@/shared/db";
 
 import { buildTeamDutyWeek, teamDutyWeekDays, type PendingInviteRow, type PresenceRow, type SwapRow, type TeamDutyWeek } from "./week-domain";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Equipe do supervisor, com a mesma regra do painel dele (supervisor-workspace/queries.ts): corretores ativos ligados a
@@ -20,7 +21,7 @@ export async function getSupervisorTeamBrokerIds(context: { tenantId: string; us
       eq(memberships.supervisorId, context.userId),
       eq(memberships.status, "active"),
       eq(memberships.role, "broker"),
-      context.branchId ? eq(memberships.branchId, context.branchId) : undefined,
+      context.branchId ? inContextUnit(memberships.branchId, context) : undefined,
     ));
   return rows.map((row) => row.userId);
 }

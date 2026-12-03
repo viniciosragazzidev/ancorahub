@@ -6,6 +6,7 @@ import { AuthorizationService } from "@/shared/auth/authorization-service";
 import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import type { ResourceScopeDescriptor, TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export type ClientResourceInput = {
   tenantId: string;
@@ -24,9 +25,7 @@ export function toEffectiveCustomerAccessContext(context: AccessContext | Tenant
   const isBroker = context.role === "broker";
   const allowedUnits = isDirector
     ? []
-    : context.branchId
-      ? [context.branchId]
-      : [];
+    : contextUnitIds(context);
 
   return {
     ...context,

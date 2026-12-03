@@ -85,6 +85,9 @@ const REGRAS: readonly Regra[] = [
   // Agente IA do diretor (21/11): o Desfazer refaz ações de plantão e distribuição; a própria ação ainda exige diretor.
   // Ligar/desligar o Agente IA de alguém é da ficha em Equipe.
   ["src/features/agent/access-actions", rota("equipe")],
+  // Unidades do gestor (03/12/2026): o diretor marca as outras unidades na Equipe; o gestor troca a unidade no menu.
+  ["src/features/team/manager-units-actions", rota("equipe")],
+  ["src/features/team/manager-active-unit-actions", livre],
   ["src/features/agent/", rota("distribuicao")],
   ["src/features/whatsapp-plantao-notice/", rota("distribuicao")],
   ["src/features/conversations/", rota("conversas")],

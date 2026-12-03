@@ -7,6 +7,7 @@ import { getDatabase, schema } from "@/shared/db";
 
 import { getSystemSettings } from "./queries";
 import { buildResourceEntries, groupResources, resourceSettingKeys, type ResourceGroup } from "./resource-catalog";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Recursos da corretora para /settings (25/11), só leitura. Diretor: empresa inteira e "Ajustar" no que ele decide.
@@ -28,7 +29,7 @@ export async function getTenantResourceGroups(context: TenantContext): Promise<R
         .where(and(
           eq(schema.branches.tenantId, context.tenantId),
           eq(schema.branches.status, "active"),
-          director ? undefined : eq(schema.branches.id, context.branchId!),
+          director ? undefined : inContextUnit(schema.branches.id, context),
         ))
         .orderBy(asc(schema.branches.name))
       : Promise.resolve([]),

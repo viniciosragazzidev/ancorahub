@@ -7,11 +7,12 @@ import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
 import { greetingFactsFromLead } from "@/features/leads/broker-greeting";
 import { extensionLeadPayloadSchema, extensionTemperature } from "./payload";
 import { maskPhone, normalizePhone } from "./schemas";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export function isExtensionLeadVisibleForUser(context: Pick<TenantContext, "userId" | "branchId">, lead: { corretorId: string | null; branchId: string | null }) {
   return Boolean(
     context.branchId
-    && lead.branchId === context.branchId
+    && isContextUnit(context, lead.branchId)
     && lead.corretorId === context.userId,
   );
 }
@@ -39,7 +40,7 @@ export async function resolveLeadForExtension(context: TenantContext, phone: str
     .leftJoin(schema.leadQueues, and(eq(schema.leads.queueId, schema.leadQueues.id), eq(schema.leadQueues.tenantId, context.tenantId)))
     .leftJoin(schema.unitDutySchedules, and(eq(schema.leads.dutyScheduleId, schema.unitDutySchedules.id), eq(schema.unitDutySchedules.tenantId, context.tenantId)))
     .leftJoin(schema.carrierPlans, and(eq(schema.leads.planId, schema.carrierPlans.id), eq(schema.carrierPlans.tenantId, context.tenantId)))
-    .where(and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.corretorId, context.userId), context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`, isNull(schema.leads.deletedAt), isNull(schema.leads.archivedAt), sql`regexp_replace(${schema.leads.telefone}, '[^0-9]', '', 'g') = ${normalized}`));
+    .where(and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.corretorId, context.userId), context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`, isNull(schema.leads.deletedAt), isNull(schema.leads.archivedAt), sql`regexp_replace(${schema.leads.telefone}, '[^0-9]', '', 'g') = ${normalized}`));
   if (!candidates.length) return { status: "NOT_FOUND" as const };
   const lead = selectVisibleExtensionLead(context, candidates);
   if (!lead) return { status: "NOT_FOUND" as const };
@@ -56,7 +57,7 @@ export async function resolveLeadForExtension(context: TenantContext, phone: str
     db.select({ tipo: schema.leadInteractions.tipo, createdAt: schema.leadInteractions.createdAt }).from(schema.leadInteractions)
       .innerJoin(schema.leads, eq(schema.leads.id, schema.leadInteractions.leadId))
       .where(and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.id, lead.id), eq(schema.leads.corretorId, context.userId),
-        context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`))
+        context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`))
       .orderBy(desc(schema.leadInteractions.createdAt), desc(schema.leadInteractions.id)).limit(5),
   ]);
   const statusLabel = LEAD_STATUS_LABELS[lead.status] ?? lead.status;

@@ -37,6 +37,12 @@ describe("gestor vê leads da unidade sem os frios", () => {
     const query = compile(buildLeadScopeWhere(manager));
     expect(query.sql).toContain("uq.branch_id in");
     expect(query.sql).not.toContain('"leads"."branch_id" in');
+    expect(query.params).toContain("unit-a");
+  });
+
+  it("em Todas as unidades usa as unidades do gestor, resolvidas no banco", () => {
+    const query = compile(buildLeadScopeWhere({ ...manager, branchIds: ["unit-a", "unit-b"] }));
+    expect(query.sql).toContain("system_settings");
     expect(query.params).toContain("manager-1");
   });
 

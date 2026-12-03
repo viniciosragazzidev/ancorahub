@@ -4,6 +4,7 @@ import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import type { ReportDataScope } from "@/features/reports/metrics/metric-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export type DomainDashboardScopes = {
   leads: SQL;
@@ -28,7 +29,7 @@ export function buildDomainDashboardScopes(
     if (reportScope.leadScope) leadConditions.push(reportScope.leadScope);
   } else if (context.role === "manager") {
     leadConditions.push(context.branchId
-      ? eq(schema.leads.branchId, context.branchId)
+      ? inContextUnit(schema.leads.branchId, context)
       : sql`false`);
     if (reportScope.leadScope) leadConditions.push(reportScope.leadScope);
   } else if (context.role === "supervisor") {
@@ -46,7 +47,7 @@ export function buildDomainDashboardScopes(
   if (context.customRoleScope === "none") membershipConditions.push(sql`false`);
   if (context.role === "manager") {
     membershipConditions.push(context.branchId
-      ? eq(schema.tenantMemberships.branchId, context.branchId)
+      ? inContextUnit(schema.tenantMemberships.branchId, context)
       : sql`false`);
   } else if (context.role === "supervisor") {
     membershipConditions.push(eq(schema.tenantMemberships.supervisorId, context.userId));

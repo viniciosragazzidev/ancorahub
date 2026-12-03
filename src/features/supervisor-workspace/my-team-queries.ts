@@ -10,6 +10,7 @@ import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/querie
 import { teamLeaderboard } from "@/features/engagement/leaderboard-queries";
 import { getLastAccessByUser } from "@/features/team/last-access-query";
 import { lastAccessOf } from "@/features/team/last-access";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export type SupervisorTeamPageData = {
   branchId: string;
@@ -38,10 +39,10 @@ export async function getSupervisorTeamPageData(): Promise<SupervisorTeamPageDat
   const db = getDatabase();
   const [branchRows, teamRows, memberRows, inviteRows, pendingAccessRows, brokerRows, workspace] = await Promise.all([
     db.select({ name: schema.branches.name }).from(schema.branches)
-      .where(and(eq(schema.branches.id, context.branchId), eq(schema.branches.tenantId, context.tenantId))).limit(1),
+      .where(and(inContextUnit(schema.branches.id, context), eq(schema.branches.tenantId, context.tenantId))).limit(1),
     db.select({ name: schema.supervisorTeams.name, description: schema.supervisorTeams.description, imageUrl: schema.supervisorTeams.imageUrl })
       .from(schema.supervisorTeams)
-      .where(and(eq(schema.supervisorTeams.tenantId, context.tenantId), eq(schema.supervisorTeams.supervisorId, context.userId), eq(schema.supervisorTeams.branchId, context.branchId)))
+      .where(and(eq(schema.supervisorTeams.tenantId, context.tenantId), eq(schema.supervisorTeams.supervisorId, context.userId), inContextUnit(schema.supervisorTeams.branchId, context)))
       .limit(1),
     db.select({ id: schema.tenantMemberships.userId, name: schema.user.name, imageUrl: schema.user.image, email: schema.user.email, phone: schema.brokerProfiles.phone, cpf: schema.brokerProfiles.cpf, brokerCode: schema.brokerProfiles.internalCode })
       .from(schema.tenantMemberships)
@@ -52,7 +53,7 @@ export async function getSupervisorTeamPageData(): Promise<SupervisorTeamPageDat
       ))
       .where(and(
         eq(schema.tenantMemberships.tenantId, context.tenantId),
-        eq(schema.tenantMemberships.branchId, context.branchId),
+        inContextUnit(schema.tenantMemberships.branchId, context),
         eq(schema.tenantMemberships.supervisorId, context.userId),
         eq(schema.tenantMemberships.role, "broker"),
         eq(schema.tenantMemberships.status, "active"),
@@ -80,18 +81,18 @@ export async function getSupervisorTeamPageData(): Promise<SupervisorTeamPageDat
       ))
       .where(and(
         eq(schema.brokerInvitations.tenantId, context.tenantId),
-        eq(schema.brokerInvitations.branchId, context.branchId),
+        inContextUnit(schema.brokerInvitations.branchId, context),
         eq(schema.brokerInvitations.role, "broker"),
         eq(schema.brokerInvitations.supervisorId, context.userId),
         eq(schema.brokerInvitations.status, "PENDING"),
-        eq(schema.brokerProfiles.branchId, context.branchId),
+        inContextUnit(schema.brokerProfiles.branchId, context),
       )).orderBy(desc(schema.brokerInvitations.createdAt)),
     db.select({ id: schema.tenantMemberships.userId, name: schema.user.name, imageUrl: schema.user.image, supervisorId: schema.tenantMemberships.supervisorId })
       .from(schema.tenantMemberships)
       .innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
       .where(and(
         eq(schema.tenantMemberships.tenantId, context.tenantId),
-        eq(schema.tenantMemberships.branchId, context.branchId),
+        inContextUnit(schema.tenantMemberships.branchId, context),
         eq(schema.tenantMemberships.role, "broker"),
         eq(schema.tenantMemberships.status, "active"),
         eq(schema.user.status, "active"),

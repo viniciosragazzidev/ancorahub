@@ -13,6 +13,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { analyzeLeadConversation } from "./analyzer";
 import { canUndoAiMove, type AiAutoMove } from "./ai-move";
 import { AI_STAGE_MODES, setAiStageMode } from "./stage-mode";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const leadIdSchema = z.string().uuid();
 const acceptTransitionSchema = z.object({
@@ -45,7 +46,7 @@ async function loadLeadInScope(context: TenantContext, leadId: string): Promise<
     .limit(1);
   if (!lead) return { error: "Lead não encontrado." };
   if (context.role === "broker" && lead.corretorId !== context.userId) return { error: "Você só pode alterar seus próprios leads." };
-  if (context.role === "manager" && lead.branchId !== context.branchId) return { error: "Este lead não pertence à sua unidade." };
+  if (context.role === "manager" && !isContextUnit(context, lead.branchId)) return { error: "Este lead não pertence à sua unidade." };
   if (context.role === "supervisor") return { error: "Peça ao corretor ou ao gestor para alterar a etapa." };
   return lead;
 }

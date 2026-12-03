@@ -4,6 +4,7 @@ import { AuthorizationError } from "./errors";
 import type { TenantContext } from "./types";
 import type { TenantRole } from "@/shared/db/schema";
 import type { AccessContext } from "./access-context";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export const creatableTeamRoles = ["director", "manager", "supervisor", "broker"] as const;
 export type CreatableTeamRole = (typeof creatableTeamRoles)[number];
@@ -55,9 +56,7 @@ export function canManageMember(
       ? context.scope.unitIds
       : "allowedUnitIds" in context && Array.isArray(context.allowedUnitIds) && context.allowedUnitIds.length > 0
         ? context.allowedUnitIds
-        : context.branchId
-          ? [context.branchId]
-          : [];
+        : contextUnitIds(context);
 
   const isTargetInScope = target.branchId ? authorizedUnitIds.includes(target.branchId) : false;
 

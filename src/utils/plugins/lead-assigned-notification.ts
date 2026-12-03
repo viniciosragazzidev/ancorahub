@@ -14,6 +14,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { hasCapability } from "@/shared/auth/permissions";
 import type { PluginContext } from "@/platform/plugins/types";
 import type { PluginChannel, PluginExecutionResult, ServerPluginDefinition } from "./contracts";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const LEAD_ASSIGNED_NOTIFICATION_PLUGIN_ID = "lead.assigned.notify" as const;
 export const LEAD_ASSIGNED_NOTIFICATION_FEATURE_FLAG = "plugin.lead-assigned-notify.enabled" as const;
@@ -32,7 +33,7 @@ function channelList(value: readonly PluginChannel[]) {
 
 async function assertLeadScope(context: Pick<PluginContext, "role" | "userId" | "branchId" | "jobTitle">, lead: { corretorId: string | null; branchId: string | null }) {
   if (context.role === "broker" && lead.corretorId !== context.userId) throw new Error("Você só pode notificar leads da sua carteira.");
-  if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) throw new Error("Você só pode notificar leads da sua unidade.");
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) throw new Error("Você só pode notificar leads da sua unidade.");
   if (!hasCapability(context.role, "acessar_notificacoes", context.jobTitle)) throw new Error("Seu perfil não pode executar notificações.");
 }
 

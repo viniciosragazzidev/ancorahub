@@ -1,5 +1,6 @@
 import type { TenantContext } from "@/shared/auth/types";
 import { canManageMember } from "@/shared/auth/team-permissions";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export function canRevokeTeamInvitation(
   context: TenantContext,
@@ -14,7 +15,7 @@ export function canRevokeTeamInvitation(
     return Boolean(
       target.role === "broker"
       && context.branchId
-      && target.branchId === context.branchId
+      && isContextUnit(context, target.branchId)
       && target.supervisorId === context.userId
     );
   }

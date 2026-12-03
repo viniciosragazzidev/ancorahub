@@ -1,6 +1,7 @@
 import type { TenantRole } from "@/shared/db/schema";
 import type { TenantContext } from "@/shared/auth/types";
 import { canManageMember } from "@/shared/auth/team-permissions";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Who may generate (and see) a reset link for someone else. The link opens
@@ -20,5 +21,5 @@ export function canGenerateMemberPasswordReset(
   if (context.role === "director") return true;
   if (context.role !== "manager") return false;
   if (target.role === "manager") return false;
-  return canManageMember(context, target) && Boolean(context.branchId && target.branchId === context.branchId);
+  return canManageMember(context, target) && Boolean(context.branchId && isContextUnit(context, target.branchId));
 }

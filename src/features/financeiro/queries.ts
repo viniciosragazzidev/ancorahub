@@ -5,6 +5,7 @@ import { and, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { periodStart, type PeriodValue } from "@/shared/period";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -79,7 +80,7 @@ export async function getFinancialDashboardData(
   if (context.role === "broker") {
     salesConditions.push(eq(schema.sales.brokerId, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    salesConditions.push(eq(schema.leads.branchId, context.branchId));
+    salesConditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   // Período atual — janela granular (N dias) ou all-time
@@ -102,7 +103,7 @@ export async function getFinancialDashboardData(
   if (context.role === "broker") {
     commissionConditions.push(eq(schema.sales.brokerId, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    commissionConditions.push(eq(schema.leads.branchId, context.branchId));
+    commissionConditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   const [totalComm] = await db
@@ -205,7 +206,7 @@ export async function getFinancialDashboardData(
         eq(schema.sales.tenantId, context.tenantId),
         eq(schema.commissionSchedule.status, "pending"),
         ...(context.role === "broker" ? [eq(schema.sales.brokerId, context.userId)] : []),
-        ...(context.role === "manager" && context.branchId ? [eq(schema.leads.branchId, context.branchId)] : []),
+        ...(context.role === "manager" && context.branchId ? [inContextUnit(schema.leads.branchId, context)] : []),
       ),
     )
     .orderBy(schema.commissionSchedule.dueDate)
@@ -245,7 +246,7 @@ export async function getFinancialDashboardData(
       eq(schema.activeCustomers.tenantId, context.tenantId),
       eq(schema.commissionSchedule.status, "chargeback_pending"),
       ...(context.role === "broker" ? [eq(schema.activeCustomers.brokerId, context.userId)] : []),
-      ...(context.role === "manager" && context.branchId ? [eq(schema.activeCustomers.branchId, context.branchId)] : []),
+      ...(context.role === "manager" && context.branchId ? [inContextUnit(schema.activeCustomers.branchId, context)] : []),
     ))
     .groupBy(schema.activeCustomers.id, schema.activeCustomers.leadId, schema.leads.nome, schema.activeCustomers.cancellationDate, schema.activeCustomers.cancellationReason)
     .orderBy(desc(schema.activeCustomers.cancellationDate))

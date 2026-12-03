@@ -25,6 +25,7 @@ import { ReportCenter } from "./report-center";
 import { SpreadsheetSection } from "./spreadsheet-section";
 import { InternalReportDocuments } from "./internal-report-documents";
 import { ReportTrendCharts } from "./report-trend-charts";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export default async function LegacyReportsView({
           ? inArray(schema.leads.corretorId, supervisedBrokerIds)
           : eq(schema.leads.id, "__no_supervised_leads__")
       : context.role === "manager" && context.branchId
-        ? eq(schema.leads.branchId, context.branchId)
+        ? inContextUnit(schema.leads.branchId, context)
         : undefined;
 
   const clientScope =
@@ -88,7 +89,7 @@ export default async function LegacyReportsView({
           ? inArray(schema.clients.corretorId, supervisedBrokerIds)
           : eq(schema.clients.id, "__no_supervised_clients__")
       : context.role === "manager" && context.branchId
-        ? eq(schema.clients.branchId, context.branchId)
+        ? inContextUnit(schema.clients.branchId, context)
         : undefined;
 
   const [

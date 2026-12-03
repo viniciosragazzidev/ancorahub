@@ -61,6 +61,7 @@ export function AppShell({
   journeyEnabled = false,
   homeV2Enabled = false,
   callAncoraEnabled = false,
+  unitSwitch,
   brokerMyWalletEnabled = false,
   welcomeVideoEnabled = false,
   brokerHomeRedesign = false,
@@ -96,6 +97,8 @@ export function AppShell({
   /** Início do corretor reorganizado (BROKER_NAV_REORG): menu Mais novo. */
   homeV2Enabled?: boolean;
   callAncoraEnabled?: boolean;
+  /** Gestor com mais de uma unidade (03/12/2026): seletor de unidade no topo do menu. */
+  unitSwitch?: ReactNode;
   /** Minha carteira do corretor (etapa 4a): título de `/clientes` no Lite. */
   brokerMyWalletEnabled?: boolean;
   /** Welcome video on the broker's first access (Super-admin flag). */
@@ -309,10 +312,10 @@ export function AppShell({
         {directorLiteEnabled ? <div className="arc-venancor director-view-as-banner" data-skin="diretor" style={{ ...directorSkinStyle, display: "contents" }}><ViewAsBanner viewingAs={viewAs.viewingAs} /></div> : <ViewAsBanner viewingAs={viewAs.viewingAs} />}
         {directorLiteEnabled ? (
           <div className="arc-venancor" data-skin="diretor" style={{ ...directorSkinStyle, display: "contents" }}>
-            <CorreTopSidebar erpPaths={erpLinks.map((link) => link.href)} logoUrl={branding?.logoUrl ?? null} tenantName={branding?.tenantName ?? null} initialUser={initialSidebarUser} initialPathname={initialSidebarPathname} initialOnDuty={initialSidebarOnDuty} negotiationsEnabled={negotiationsEnabled} postSaleAuditEnabled={postSaleAuditEnabled} internalChatEnabled={internalChatEnabled} callAncoraEnabled={callAncoraEnabled} />
+            <CorreTopSidebar erpPaths={erpLinks.map((link) => link.href)} logoUrl={branding?.logoUrl ?? null} tenantName={branding?.tenantName ?? null} initialUser={initialSidebarUser} initialPathname={initialSidebarPathname} initialOnDuty={initialSidebarOnDuty} negotiationsEnabled={negotiationsEnabled} postSaleAuditEnabled={postSaleAuditEnabled} internalChatEnabled={internalChatEnabled} callAncoraEnabled={callAncoraEnabled} unitSwitch={unitSwitch} />
           </div>
         ) : (
-          <CorreTopSidebar erpPaths={erpLinks.map((link) => link.href)} logoUrl={branding?.logoUrl ?? null} tenantName={branding?.tenantName ?? null} initialUser={initialSidebarUser} initialPathname={initialSidebarPathname} initialOnDuty={initialSidebarOnDuty} negotiationsEnabled={negotiationsEnabled} postSaleAuditEnabled={postSaleAuditEnabled} internalChatEnabled={internalChatEnabled} callAncoraEnabled={callAncoraEnabled} />
+          <CorreTopSidebar erpPaths={erpLinks.map((link) => link.href)} logoUrl={branding?.logoUrl ?? null} tenantName={branding?.tenantName ?? null} initialUser={initialSidebarUser} initialPathname={initialSidebarPathname} initialOnDuty={initialSidebarOnDuty} negotiationsEnabled={negotiationsEnabled} postSaleAuditEnabled={postSaleAuditEnabled} internalChatEnabled={internalChatEnabled} callAncoraEnabled={callAncoraEnabled} unitSwitch={unitSwitch} />
         )}
         {directorLiteEnabled ? <div id={DIRECTOR_LITE_PORTAL_ROOT_ID} className="arc-venancor" data-skin="diretor" style={{ ...directorSkinStyle, display: "contents" }} /> : null}
         <SidebarInset

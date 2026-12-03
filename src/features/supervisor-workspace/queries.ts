@@ -10,6 +10,7 @@ import { rankBroker, type BrokerOfferStats, type RankPosition } from "@/features
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 import { isTeamListLead } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const WAITING = ["new", "distributed"] as const;
 const IN_SERVICE = ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
@@ -90,7 +91,7 @@ export async function getSupervisorWorkspaceData(context: TenantContext, now = n
         eq(memberships.status, "active"),
         eq(memberships.role, "broker"),
         // A supervisor of a unit only follows brokers of that unit (stale links never widen the team).
-        context.branchId ? eq(memberships.branchId, context.branchId) : undefined,
+        context.branchId ? inContextUnit(memberships.branchId, context) : undefined,
       ))
       .orderBy(asc(schema.user.name)),
     db.select({ sla: schema.tenants.slaFirstContactMinutes }).from(schema.tenants).where(eq(schema.tenants.id, context.tenantId)).limit(1),
@@ -102,7 +103,7 @@ export async function getSupervisorWorkspaceData(context: TenantContext, now = n
     context.branchId
       ? db.select({ userId: memberships.userId, name: schema.user.name }).from(memberships)
         .innerJoin(schema.user, eq(schema.user.id, memberships.userId))
-        .where(and(eq(memberships.tenantId, context.tenantId), eq(memberships.branchId, context.branchId), eq(memberships.role, "broker"), eq(memberships.status, "active"), isNull(memberships.supervisorId), eq(schema.user.active, true)))
+        .where(and(eq(memberships.tenantId, context.tenantId), inContextUnit(memberships.branchId, context), eq(memberships.role, "broker"), eq(memberships.status, "active"), isNull(memberships.supervisorId), eq(schema.user.active, true)))
         .orderBy(asc(schema.user.name)).limit(20)
       : Promise.resolve([] as { userId: string; name: string }[]),
     db.select({ name: schema.goals.name, targetValue: schema.goals.targetValue, currentValue: schema.goalProgress.currentValue, percentage: schema.goalProgress.percentage })

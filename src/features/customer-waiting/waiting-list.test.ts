@@ -74,7 +74,8 @@ describe("lista Esperando resposta", () => {
   it("gestor: só a unidade dele", async () => {
     await listWaitingLeads({ ...director, role: "manager", jobTitle: "manager", branchId: "br-7" });
     const where = render(database.where.mock.calls[0]![0]);
-    expect(where.sql).toContain('"leads"."branch_id" in');
+    // 03/12: fila da unidade ou corretor da unidade (sem frios), pela unidade escolhida no menu.
+    expect(where.sql).toContain("uq.branch_id in");
     expect(where.params).toContain("br-7");
   });
 

@@ -5,6 +5,7 @@ import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { TEAM_LIST_SOURCE, teamListClientReplied } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Equipes (16/11/2026): cada supervisora ativa é uma equipe (corretores com `supervisorId` = ela). A direção vê
@@ -20,7 +21,7 @@ export function canSeeTeams(context: TenantContext) {
 }
 
 /** Gestor só vê as equipes da unidade dele. */
-const branchScope = (context: TenantContext) => (context.role === "manager" && context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : undefined);
+const branchScope = (context: TenantContext) => (context.role === "manager" && context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined);
 
 const notTeamList = sql`${schema.leads.sourceChannel} is distinct from ${TEAM_LIST_SOURCE}`;
 const alive = and(isNull(schema.leads.deletedAt), isNull(schema.leads.archivedAt));

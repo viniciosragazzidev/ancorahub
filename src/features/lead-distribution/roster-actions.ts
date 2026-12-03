@@ -15,6 +15,7 @@ import { publishNotification } from "@/features/notifications/send-push-helper";
 import { lockMonthlyDutyPlans, removeDatedRosterAssignmentFromMonthlyPlans } from "./monthly-duty-plan-assignments";
 import { shiftEnd } from "./monthly-duty-plan";
 import { moveWeeklyRosterAssignment } from "./roster-assignment-move";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export type RosterActionState = { success?: boolean; error?: string; message?: string };
 
@@ -55,7 +56,7 @@ async function assertRosterScope(scheduleId: string, brokerId: string) {
       eq(schema.tenantMemberships.tenantId, context.tenantId),
       eq(schema.tenantMemberships.userId, brokerId),
       schedule.branchId ? eq(schema.tenantMemberships.branchId, schedule.branchId) : undefined,
-      context.role === "manager" && context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : undefined,
+      context.role === "manager" && context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined,
       eq(schema.tenantMemberships.role, "broker"),
       eq(schema.tenantMemberships.jobTitle, "broker"),
       await getRosterBrokerAccountFilter(),
@@ -278,7 +279,7 @@ export async function removeRosterAssignmentAction(_previous: RosterActionState,
         eq(schema.dutyRosterAssignments.tenantId, context.tenantId),
         eq(schema.dutyRosterAssignments.status, "active"),
       )).limit(1);
-      if (!assignment || (context.role === "manager" && context.branchId !== assignment.branchId)) throw new Error("Escala fora do seu escopo.");
+      if (!assignment || (context.role === "manager" && !isContextUnit(context, assignment.branchId))) throw new Error("Escala fora do seu escopo.");
       await assertScheduleInManagerUnit(db, context, assignment.scheduleId);
       const now = new Date();
       // Dated monthly rows and their JSON plan entries are one write under the same tenant lock.

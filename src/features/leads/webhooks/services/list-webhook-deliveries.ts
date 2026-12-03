@@ -6,6 +6,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
 import { describeWebhookDelivery, type WebhookDeliveryView } from "../utils/webhook-delivery-view";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export const WEBHOOK_DELIVERIES_LIMIT = 50;
 
@@ -21,7 +22,7 @@ export function buildWebhookDeliveryScope(context: DeliveryScopeContext, credent
     eq(schema.webhookDeliveries.credentialId, credentialId),
     eq(schema.leadWebhookCredentials.tenantId, context.tenantId),
   ];
-  if (context.role !== "director" && context.branchId) conditions.push(eq(schema.leadWebhookCredentials.branchId, context.branchId));
+  if (context.role !== "director" && context.branchId) conditions.push(inContextUnit(schema.leadWebhookCredentials.branchId, context));
   if (onlyProblems) conditions.push(ne(schema.webhookDeliveries.status, "processed"));
   return and(...conditions)!;
 }

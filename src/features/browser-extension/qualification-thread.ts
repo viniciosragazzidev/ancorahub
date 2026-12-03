@@ -5,13 +5,14 @@ import { getDatabase, schema } from "@/shared/db";
 import type { TenantContext } from "@/shared/auth/types";
 import { isIncomingDirection } from "@/features/conversations/message-window";
 import { extensionQualificationThreadSchema, QUALIFICATION_THREAD_LIMIT, type ExtensionQualificationThread } from "./qualification-thread-schema";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export { extensionQualificationThreadSchema, QUALIFICATION_THREAD_LIMIT, type ExtensionQualificationThread };
 
 /** Mesma regra de lead visível da extensão: dono e unidade. Sem unidade, nada. */
 function escopoDoCorretor(context: TenantContext) {
   return context.branchId
-    ? and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.corretorId, context.userId), eq(schema.leads.branchId, context.branchId))
+    ? and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.corretorId, context.userId), inContextUnit(schema.leads.branchId, context))
     : undefined;
 }
 

@@ -28,6 +28,7 @@ import { getSystemSettings } from "@/features/system-settings/queries";
 import { managerUnitsSettingKey, parseManagerUnits } from "@/features/team/manager-units";
 import { Team1a1 } from "./_components/team-1a1";
 import { companyBrokerCode } from "@/features/erp/production-import";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ visao?: string }> }) {
   const context = await getRequiredTenantContext();
@@ -59,17 +60,17 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const branchScope = team
     ? or(inSupervisorTeam(schema.tenantMemberships.userId, team.tenantId, team.userId), eq(schema.tenantMemberships.userId, context.userId))
     : context.role === "manager"
-      ? context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : sql`false`
+      ? context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : sql`false`
       : undefined;
   const branchEntityScope = team
-    ? context.branchId ? eq(schema.branches.id, context.branchId) : sql`false`
+    ? context.branchId ? inContextUnit(schema.branches.id, context) : sql`false`
     : context.role === "manager"
-      ? context.branchId ? eq(schema.branches.id, context.branchId) : sql`false`
+      ? context.branchId ? inContextUnit(schema.branches.id, context) : sql`false`
       : undefined;
   const leadBranchScope = team
     ? inSupervisorTeam(schema.leads.corretorId, team.tenantId, team.userId)
     : context.role === "manager"
-      ? context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`
+      ? context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`
       : undefined;
 
   const customRolesPromise = context.role === "director"
@@ -137,7 +138,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       .where(and(
         eq(schema.brokerProfiles.tenantId, context.tenantId),
         // Gestor só vê a própria unidade; sem unidade, ninguém (fail closed, como o resto da página).
-        context.role === "manager" ? (context.branchId ? eq(schema.brokerProfiles.branchId, context.branchId) : sql`false`) : undefined,
+        context.role === "manager" ? (context.branchId ? inContextUnit(schema.brokerProfiles.branchId, context) : sql`false`) : undefined,
         team ? inSupervisorTeam(schema.brokerProfiles.userId, team.tenantId, team.userId) : undefined,
       )),
     getDatabase()

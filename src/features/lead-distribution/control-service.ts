@@ -19,6 +19,7 @@ import { getSystemSetting, setSystemSetting } from "@/features/system-settings/q
 import { loadReceivedInDayByBroker } from "./received-in-day";
 import { loadBrokerPacingOffers } from "./offers";
 import { evaluateBrokerOfferPacing, isOfferPacingEnabled, normalizeOfferPacing, type PacingOffer } from "./offer-pacing";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 const queueInput = z.object({
   id: z.string().uuid().optional(),
@@ -99,9 +100,7 @@ function assertManager(context: TenantContext, branchId?: string | null) {
     const authorizedUnitIds: readonly string[] =
       "allowedUnitIds" in context && Array.isArray((context as { allowedUnitIds?: string[] }).allowedUnitIds)
         ? (context as { allowedUnitIds: string[] }).allowedUnitIds
-        : context.branchId
-          ? [context.branchId]
-          : [];
+        : contextUnitIds(context);
 
     if (!branchId) {
       throw new AuthorizationError("Gestores não podem administrar filas globais do tenant.");

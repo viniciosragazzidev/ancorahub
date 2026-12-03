@@ -14,6 +14,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 
 import { addBrokerToSupervisorTeam } from "./team-membership-service";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const userIdSchema = z.string().trim().min(1).max(80);
 const teamInput = z.object({
@@ -99,11 +100,11 @@ export async function inviteBrokerToMyTeamAction(rawInput: unknown): Promise<Act
   const db = getDatabase();
   try {
     const [team] = await db.select({ id: schema.supervisorTeams.id, name: schema.supervisorTeams.name }).from(schema.supervisorTeams)
-      .where(and(eq(schema.supervisorTeams.tenantId, context.tenantId), eq(schema.supervisorTeams.supervisorId, context.userId), eq(schema.supervisorTeams.branchId, context.branchId!))).limit(1);
+      .where(and(eq(schema.supervisorTeams.tenantId, context.tenantId), eq(schema.supervisorTeams.supervisorId, context.userId), inContextUnit(schema.supervisorTeams.branchId, context))).limit(1);
     if (!team) return { ok: false, message: "Crie o perfil da equipe antes de convidar." };
     const result = await db.transaction(async (tx) => {
       const [supervisor] = await tx.select({ id: schema.tenantMemberships.id }).from(schema.tenantMemberships)
-        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, context.userId), eq(schema.tenantMemberships.role, "supervisor"), eq(schema.tenantMemberships.status, "active"), eq(schema.tenantMemberships.branchId, context.branchId!)))
+        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, context.userId), eq(schema.tenantMemberships.role, "supervisor"), eq(schema.tenantMemberships.status, "active"), inContextUnit(schema.tenantMemberships.branchId, context)))
         .for("update");
       if (!supervisor) return { ok: false as const, message: "Seu acesso de supervisor não está ativo." };
       const [broker] = await tx.select({ userId: schema.tenantMemberships.userId, name: schema.user.name }).from(schema.tenantMemberships)
@@ -111,7 +112,7 @@ export async function inviteBrokerToMyTeamAction(rawInput: unknown): Promise<Act
         .where(and(
           eq(schema.tenantMemberships.tenantId, context.tenantId),
           eq(schema.tenantMemberships.userId, parsed.data.brokerId),
-          eq(schema.tenantMemberships.branchId, context.branchId!),
+          inContextUnit(schema.tenantMemberships.branchId, context),
           eq(schema.tenantMemberships.role, "broker"),
           eq(schema.tenantMemberships.status, "active"),
           eq(schema.user.status, "active"),
@@ -123,7 +124,7 @@ export async function inviteBrokerToMyTeamAction(rawInput: unknown): Promise<Act
         .where(and(eq(schema.supervisorTeamInvites.tenantId, context.tenantId), eq(schema.supervisorTeamInvites.supervisorId, context.userId), eq(schema.supervisorTeamInvites.brokerId, parsed.data.brokerId), eq(schema.supervisorTeamInvites.status, "pending"))).limit(1);
       if (alreadyPending) return { ok: false as const, message: "Já existe um convite pendente para esse corretor." };
       const [activeCount] = await tx.select({ total: count() }).from(schema.tenantMemberships)
-        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.supervisorId, context.userId), eq(schema.tenantMemberships.branchId, context.branchId!), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active")));
+        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.supervisorId, context.userId), inContextUnit(schema.tenantMemberships.branchId, context), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active")));
       if (Number(activeCount?.total ?? 0) >= SUPERVISOR_MAX_BROKERS) return { ok: false as const, message: `Sua equipe já tem ${SUPERVISOR_MAX_BROKERS} corretores.` };
       const inviteId = randomUUID();
       await tx.insert(schema.supervisorTeamInvites).values({
@@ -184,7 +185,7 @@ export async function removeBrokerFromMyTeamAction(rawBrokerId: unknown): Promis
   try {
     const removed = await getDatabase().transaction(async (tx) => {
       const [row] = await tx.update(schema.tenantMemberships).set({ supervisorId: null, updatedAt: new Date() })
-        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, parsed.data), eq(schema.tenantMemberships.branchId, context.branchId!), eq(schema.tenantMemberships.supervisorId, context.userId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active")))
+        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, parsed.data), inContextUnit(schema.tenantMemberships.branchId, context), eq(schema.tenantMemberships.supervisorId, context.userId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active")))
         .returning({ userId: schema.tenantMemberships.userId });
       if (!row) return null;
       await writeAudit(tx, context.userId, "supervisor_team", context.userId, `supervisor_team.member_removed:${row.userId}`);

@@ -16,7 +16,7 @@ import { loadDutyStartIntervalAnchors } from "./duty-start-interval-server";
 import { evaluateBrokerOfferPacing, isOfferPacingEnabled, type OfferPacingConfig, type PacingOffer } from "./offer-pacing";
 
 import { normalizePhone } from "@/shared/utils/phone";
-import { buildManualOfferLeadReleaseUpdate, buildPendingLeadOfferLeadUpdate, isBlockingActiveOffer, resolveLeadOfferAcceptance } from "./domain";
+import { buildManualOfferLeadReleaseUpdate, buildPendingLeadOfferLeadUpdate, isBlockingActiveOffer, LEAD_OFFER_ACCEPT_GRACE_MS, resolveLeadOfferAcceptance } from "./domain";
 import { isBrokerRunningInDuty } from "./active-queue-duty-roster";
 import { formatLeadTypeLabel, readSourcePlanType } from "./lead-type-label";
 import { buildLeadClientInfo, buildLeadOfferSummary } from "@/features/leads/client-info";
@@ -1045,7 +1045,10 @@ export async function handleLeadOfferWebhookResponse(input: {
       return { won: false, reason: "already_accepted", lead };
     }
     const winningStatuses = ["PENDING", "SENT", "DELIVERED", "READ"] as const;
-    if (decision.isExpired || decision.isAlreadyAssigned || !(winningStatuses as readonly string[]).includes(currentOffer.status)) {
+    // 03/12/2026 (caso Vanessa Araujo): a rotina pode ter vencido a oferta segundos antes, dentro da tolerância, com o
+    // corretor ainda responsável provisório. Esse aceite vale: a oferta vira aceita, não "expirada".
+    const lateWithinGrace = currentOffer.status === "EXPIRED" && decision.withinGrace;
+    if (decision.isExpired || decision.isAlreadyAssigned || (!(winningStatuses as readonly string[]).includes(currentOffer.status) && !lateWithinGrace)) {
       await tx
         .update(schema.leadOffers)
         .set({ status: decision.isExpired ? "EXPIRED" : "LOST", updatedAt: now })
@@ -1275,6 +1278,7 @@ export async function expireOutdatedLeadOffers(tenantId?: string) {
       leadName: schema.leads.nome,
       assignmentSource: schema.leads.assignmentSource,
       offeredAt: schema.leadOffers.offeredAt,
+      expiresAt: schema.leadOffers.expiresAt,
       leadCorretorId: schema.leads.corretorId,
       leadStatus: schema.leads.status,
       leadFirstContactAt: schema.leads.firstContactAt,
@@ -1293,6 +1297,10 @@ export async function expireOutdatedLeadOffers(tenantId?: string) {
   let expiredCount = 0;
 
   for (const offer of expiredOffers) {
+    // 03/12/2026: enquanto o corretor ainda é o responsável provisório, a oferta espera a mesma tolerância do aceite
+    // (LEAD_OFFER_ACCEPT_GRACE_MS) antes de vencer. Sem isso, quem aceitava no último segundo via "não aceitou até o
+    // prazo" no histórico, mesmo ficando com o lead.
+    if (offer.leadCorretorId === offer.brokerId && now.getTime() - offer.expiresAt.getTime() < LEAD_OFFER_ACCEPT_GRACE_MS) continue;
     // Deleted leads are terminal: expire silently without notifying the broker
     // or re-entering any distribution flow.
     const [activeLead] = await db

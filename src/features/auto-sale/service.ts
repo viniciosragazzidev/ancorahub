@@ -20,6 +20,7 @@ import { managerSummary } from "./manager-summary";
 import { HOLD_MESSAGE, openingMessages } from "./quote-messages";
 import { getDeal, getOpenDealForLead, listOffers, listTurns, type DealRow } from "./repository";
 import { leadStatusForStage, shouldMoveLead } from "./state-machine";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 type Db = ReturnType<typeof getDatabase>;
 
@@ -76,7 +77,7 @@ export async function searchLeadsForAutoSale(context: TenantContext, input: { qu
     isNull(schema.leads.deletedAt), isNull(schema.leads.archivedAt),
     inArray(schema.leads.status, [...ELIGIBLE_LEAD_STATUSES]),
     input.onlyHot ? inArray(schema.leads.qualificationStatus, ["hot", ...IN_QUALIFICATION_STATUSES]) : undefined,
-    context.branchId && context.role !== "director" ? eq(schema.leads.branchId, context.branchId) : undefined,
+    context.branchId && context.role !== "director" ? inContextUnit(schema.leads.branchId, context) : undefined,
     query ? or(ilike(schema.leads.nome, `%${query.replace(/[%_]/g, "")}%`), digits.length >= 4 ? ilike(schema.leads.telefone, `%${digits}%`) : undefined) : undefined,
   )).orderBy(desc(schema.leads.createdAt)).limit(30);
   if (!leads.length) return [];
@@ -151,7 +152,7 @@ export async function startDeal(context: TenantContext, input: { leadId: string;
     await db.transaction(async (tx) => {
       const [lead] = await tx.select().from(schema.leads).where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, context.tenantId))).for("update").limit(1);
       if (!lead) throw new AutoSaleError("Lead não encontrado.");
-      if (context.role === "manager" && context.branchId && lead.branchId !== context.branchId) throw new AutoSaleError("Lead de outra unidade.");
+      if (context.role === "manager" && context.branchId && !isContextUnit(context, lead.branchId)) throw new AutoSaleError("Lead de outra unidade.");
       const reasons = autoSaleIneligibleReasons(await eligibilityFacts(tx, context.tenantId, lead));
       if (reasons.length) throw new AutoSaleError(`Este lead não pode entrar na Venda Automatizada agora: ${reasons.map((reason) => INELIGIBLE_LABEL[reason].toLocaleLowerCase("pt-BR")).join(", ")}.`);
       const [conversation] = await tx.select({ id: schema.aiConversations.id, automationState: schema.aiConversations.automationState, status: schema.aiConversations.status })
@@ -447,7 +448,7 @@ export async function handOffToBroker(context: TenantContext, dealId: string, br
   const [broker] = await db.select({ branchId: schema.tenantMemberships.branchId }).from(schema.tenantMemberships)
     .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, brokerId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active"))).limit(1);
   if (!lead || !broker?.branchId) throw new AutoSaleError("Corretor indisponível nesta empresa.");
-  if (context.role === "manager" && context.branchId && broker.branchId !== context.branchId) throw new AutoSaleError("Corretor de outra unidade.");
+  if (context.role === "manager" && context.branchId && !isContextUnit(context, broker.branchId)) throw new AutoSaleError("Corretor de outra unidade.");
   const result = await assignLeadToBroker(context, deal.leadId, brokerId, context.role === "director" ? "manual_director" : "manual_manager", "Entrega da Venda Automatizada", null, broker.branchId, { requireUnassigned: true, manualTransferOverride: true });
   if (result.status !== "assigned") throw new AutoSaleError(result.status === "conflict" ? result.reason : "Não foi possível entregar o lead.");
   // A atribuição volta a etapa para "Distribuído"; a negociação já estava adiante: devolve a etapa.
@@ -472,7 +473,7 @@ export async function listBrokersForHandOff(context: TenantContext, query: strin
     .from(schema.tenantMemberships).innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
     .where(and(
       eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active"), eq(schema.user.active, true),
-      context.role === "manager" && context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : undefined,
+      context.role === "manager" && context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined,
       text ? ilike(schema.user.name, `%${text}%`) : undefined,
     )).orderBy(schema.user.name).limit(20);
 }

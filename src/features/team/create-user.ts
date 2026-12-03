@@ -13,6 +13,7 @@ import { supervisedBrokersField } from "./supervised-brokers";
 import { generateNextInternalCode, createBrokerInvitation } from "./onboarding-helpers";
 import { enqueueBrokerInvitation } from "./broker-invitation-delivery";
 import { classifyExistingTeamIdentity } from "./identity-reuse-policy";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const createUserInput = z.object({
   name: z.string().trim().min(2).max(120),
@@ -51,11 +52,11 @@ export async function createTeamUser(rawInput: unknown) {
     ? await getLiteAudience(context)
     : null;
   // Gestor (qualquer modo, 10/11): só cria acesso na própria unidade, e precisa ter unidade.
-  if (context.role === "manager" && (!context.branchId || input.branchId !== context.branchId)) {
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, input.branchId))) {
     throw new Error("Gestores só podem criar acessos na própria unidade.");
   }
   if (context.role === "supervisor" && (
-    input.role !== "broker" || !context.supervisorTeamScope || !context.branchId || input.branchId !== context.branchId || !(await isSupervisorWorkspace(context))
+    input.role !== "broker" || !context.supervisorTeamScope || !context.branchId || !isContextUnit(context, input.branchId) || !(await isSupervisorWorkspace(context))
   )) {
     throw new Error("Supervisores só podem convidar corretores para a própria equipe.");
   }

@@ -14,6 +14,7 @@ import { evaluateShadowAuthorization } from "@/shared/auth/shadow-mode";
 import { getDatabase, schema } from "@/shared/db";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { clientMessageIdSchema, noteIdempotencyLockKey } from "@/features/leads/note-idempotency";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type Database = ReturnType<typeof getDatabase>;
 type InteractionWriter = Pick<Database, "insert">;
@@ -73,7 +74,7 @@ export async function addLeadNoteAction(
     const legacyAllowed =
       context.role === "director" ||
       (context.role === "broker" && lead.corretorId === context.userId) ||
-      (context.role === "manager" && Boolean(context.branchId) && lead.branchId === context.branchId);
+      (context.role === "manager" && Boolean(context.branchId) && isContextUnit(context, lead.branchId));
 
     const accessContext = toEffectiveLeadAccessContext(context);
 
@@ -184,7 +185,7 @@ export async function updateLeadLivesCountAction(
     const legacyAllowed =
       context.role === "director" ||
       (context.role === "broker" && lead.corretorId === context.userId) ||
-      (context.role === "manager" && Boolean(context.branchId) && lead.branchId === context.branchId);
+      (context.role === "manager" && Boolean(context.branchId) && isContextUnit(context, lead.branchId));
 
     const accessContext = toEffectiveLeadAccessContext(context);
 

@@ -30,6 +30,7 @@ import { getSystemSetting } from "@/features/system-settings/queries";
 import { AuthorizationService } from "@/shared/auth/authorization-service";
 import { buildOfferOutcomeHistory } from "./assignment-history";
 import { runInBackgroundPool } from "@/shared/db/background-pool";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export type DistributionActionState = {
   success?: boolean;
@@ -325,7 +326,7 @@ export async function retryLeadEffectAction(formData: FormData) {
       ),
     )
     .limit(1);
-  if (!effect || (context.role === "manager" && effect.branchId !== context.branchId))
+  if (!effect || (context.role === "manager" && !isContextUnit(context, effect.branchId)))
     throw new Error("Efeito não encontrado no seu escopo.");
   const retried = await retryLeadEffectForTenant({
     tenantId: context.tenantId,
@@ -630,7 +631,7 @@ export async function distributeAllUnassignedLeadsAction(): Promise<Distribution
         isNull(schema.leads.deletedAt),
         isNull(schema.leads.archivedAt),
         context.role === "manager" && context.branchId
-          ? eq(schema.leads.branchId, context.branchId)
+          ? inContextUnit(schema.leads.branchId, context)
           : undefined,
       ));
 
@@ -1048,7 +1049,7 @@ export async function getLeadAssignmentHistoryAction(inputLeadId: string): Promi
     const resource = buildLeadResourceScope(lead);
     const legacyAllowed = context.role === "director"
       || (context.role === "broker" && lead.corretorId === context.userId)
-      || (context.role === "manager" && Boolean(context.branchId) && lead.branchId === context.branchId);
+      || (context.role === "manager" && Boolean(context.branchId) && isContextUnit(context, lead.branchId));
     await evaluateShadowAuthorization({
       operationKey: "lead.assignment_history.read",
       legacyAllowed,

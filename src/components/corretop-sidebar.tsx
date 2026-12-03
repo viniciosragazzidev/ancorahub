@@ -1,7 +1,7 @@
 "use client";
 
 import { isOutsideManagerScope } from "@/features/manager-scope/manager-routes";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { NavPending } from "@/components/nav-pending";
@@ -92,7 +92,7 @@ const areaPresentation: Record<NavAreaId, Pick<NavItemConfig, "icon" | "iconTone
   erp: { icon: AreaIconErp, iconTone: "text-primary" },
 };
 
-export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, internalChatEnabled = false, callAncoraEnabled = false, erpPaths = [] }: { logoUrl?: string | null; tenantName?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; internalChatEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
+export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, internalChatEnabled = false, callAncoraEnabled = false, erpPaths = [], unitSwitch }: { unitSwitch?: ReactNode; logoUrl?: string | null; tenantName?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; internalChatEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
   const currentPathname = usePathname();
   const pathname = initialPathname ?? currentPathname;
   const { isMobile, setOpenMobile, state: sidebarState, toggleSidebar } = useSidebar();
@@ -283,6 +283,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
           dutyActive={isPlantaoActive}
           showAgent={!isOutsideManagerScope(roleKey ?? "", user?.jobTitle) && Boolean(user?.permissions?.includes("usar_agente_ia"))}
           callAncoraEnabled={callAncoraEnabled}
+          unitSwitch={unitSwitch}
           callAncoraActive={pathname === "/call-ancora"}
           quickActions={quickActions}
           supervisorSwitch={roleKey === "supervisor"}

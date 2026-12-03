@@ -12,6 +12,7 @@ import { buildWhatsAppUrl, normalizeWhatsAppDestination } from "@/lib/whatsapp-u
 import { extensionAuditMetadata, type ExtensionAuditIdentity } from "./audit";
 import { extensionTemperature, extensionTemperatureSchema } from "./payload";
 import { maskPhone } from "./schemas";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export const extensionOfferIdSchema = z.string().uuid();
 export const extensionOfferPayloadSchema = z.object({
@@ -22,7 +23,7 @@ const ACTIVE = ["PENDING", "SENT", "DELIVERED", "READ"];
 
 /** V1: oferta só aparece e responde para o lead da unidade do corretor (sem unidade, nada). */
 function leadDaUnidade(context: TenantContext) {
-  return context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`;
+  return context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`;
 }
 
 export async function listExtensionOffers(context: TenantContext) {

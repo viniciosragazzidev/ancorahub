@@ -8,6 +8,7 @@ import { schema } from "@/shared/db";
 import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 import { managerLeadVisibility, managerUnitsSql } from "./manager-lead-visibility";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export type LeadResourceInput = {
   tenantId: string;
@@ -26,9 +27,7 @@ export function toEffectiveLeadAccessContext(context: AccessContext | TenantCont
   const isBroker = context.role === "broker";
   const allowedUnits = isDirector
     ? []
-    : context.branchId
-      ? [context.branchId]
-      : [];
+    : contextUnitIds(context);
 
   return {
     ...context,
@@ -117,7 +116,12 @@ export function buildLeadScopeWhere(
 
   // 3a. Gestor (03/12): filas da unidade com tudo; fila geral só o que já foi para corretor da unidade e não é frio.
   if (context.role === "manager") {
-    const units = managerUnitsSql(constraints.tenantId, context.userId);
+    // Unidade escolhida no menu (03/12): uma só, ou todas as dele em "Todas as unidades".
+    if (!context.branchId && !context.branchIds?.length) {
+      conditions.push(sql`false`);
+      return and(...conditions)!;
+    }
+    const units = context.branchIds?.length ? managerUnitsSql(constraints.tenantId, context.userId) : sql`(select ${context.branchId}::text)`;
     const requested = options?.requestedBranchId;
     const effectiveUnits = requested ? sql`(select ${requested}::text where ${requested}::text in ${units})` : units;
     conditions.push(visibleToManagement(table));

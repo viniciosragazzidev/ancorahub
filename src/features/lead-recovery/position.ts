@@ -13,6 +13,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { RECOVERY_STEPS } from "./cadence-rules";
 import { describeRecoveryPosition, recoveryActionScopeFor, segmentForJourney, type RecoveryPosition, type RecoveryPositionTouch } from "./position-core";
 import { getRecoverySettings } from "./settings";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 function rowsOf<T>(result: unknown): T[] {
   return (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows ?? []) as T[];
@@ -25,7 +26,7 @@ export function recoveryLeadScope(context: Pick<TenantContext, "tenantId" | "rol
     case "tenant":
       return tenant;
     case "branch":
-      return context.branchId ? and(tenant, eq(schema.leads.branchId, context.branchId))! : sql`false`;
+      return context.branchId ? and(tenant, inContextUnit(schema.leads.branchId, context))! : sql`false`;
     case "team":
       return and(tenant, or(isNull(schema.leads.corretorId), inSupervisorTeam(schema.leads.corretorId, context.tenantId, context.userId)))!;
     default:

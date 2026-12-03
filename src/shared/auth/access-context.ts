@@ -13,6 +13,7 @@ import type {
 import { listEffectiveCapabilities } from "@/features/custom-roles/service";
 import { getDatabase, schema, type DatabaseExecutor } from "@/shared/db";
 import { withPerfSpan } from "@/shared/observability/request-timing";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export type { AccessScopeType };
 
@@ -124,8 +125,8 @@ export async function resolveAccessContext(
         ownership = "SCOPED";
         unitsProvenance = "TENANT_MANAGER_BRANCHES";
       } else if (context.branchId) {
-        // Fallback legado temporário: filial única registrada no membership
-        allowedUnitIds = [context.branchId];
+        // Fallback legado temporário: filial do membership (ou as do gestor em "Todas as unidades", 03/12/2026)
+        allowedUnitIds = contextUnitIds(context);
         scopeType = "UNITS";
         ownership = "SCOPED";
         unitsProvenance = "LEGACY_MEMBERSHIP_BRANCH";

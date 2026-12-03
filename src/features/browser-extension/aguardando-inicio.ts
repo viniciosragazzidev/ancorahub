@@ -9,6 +9,7 @@ import { loadBrokerGreetingSafe } from "@/features/leads/broker-greeting-server"
 import { buildWhatsAppUrl, normalizeWhatsAppDestination } from "@/lib/whatsapp-url";
 import { extensionTemperature, extensionTemperatureSchema } from "./payload";
 import { maskPhone } from "./schemas";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /** Lead atribuído ao corretor que ainda não teve o atendimento iniciado (transferência, distribuição sem início). */
 export const extensionLeadAguardandoInicioSchema = z.object({
@@ -22,7 +23,7 @@ export const extensionLeadAguardandoInicioSchema = z.object({
 /** Unidade e dono, como nas ofertas: sem unidade, nada. */
 function escopoDoCorretor(context: TenantContext) {
   return context.branchId
-    ? and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.corretorId, context.userId), eq(schema.leads.branchId, context.branchId))
+    ? and(eq(schema.leads.tenantId, context.tenantId), eq(schema.leads.corretorId, context.userId), inContextUnit(schema.leads.branchId, context))
     : undefined;
 }
 

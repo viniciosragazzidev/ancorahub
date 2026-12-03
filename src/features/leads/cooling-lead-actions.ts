@@ -33,6 +33,7 @@ import {
 import { reassignLeadAction } from "./management-actions";
 import { publishLeadInvalidation } from "./publish-lead-invalidation";
 import { criarTarefaDoLead } from "./tarefa-servico";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export type CoolingActionResult =
   | { ok: true; message: string; corretorId?: string | null; corretorNome?: string | null }
@@ -206,7 +207,7 @@ export async function listCoolingRedistributeOptionsAction(leadId: string): Prom
     if (roster.hasActiveDuty) {
       brokers = roster.brokers.map((broker) => ({ id: broker.id, name: broker.name, scheduleId: broker.scheduleId }));
       if (context.role === "manager") {
-        const unit = new Set(await getUnitBrokerIds(context.tenantId, context.branchId ?? null));
+        const unit = new Set(await getUnitBrokerIds(context.tenantId, contextUnitIds(context)));
         brokers = brokers.filter((broker) => unit.has(broker.id));
       }
     } else {

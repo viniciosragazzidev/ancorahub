@@ -12,6 +12,8 @@ export type LiveScope = {
   tenantId: string;
   role: LiveRole;
   branchId: string | null;
+  /** Gestor em "Todas as unidades" (03/12/2026). */
+  branchIds?: readonly string[];
   userId: string;
   key: string;
   /** Pode abrir a Qualificação (permissão acessar_qualificacao_ia). */

@@ -11,6 +11,7 @@ import { buildMemberDutyDays, getMemberDutyDateWindow, type DutyLeadCount, type 
 import { addDays, zonedMidnight } from "@/features/lead-distribution/monthly-duty-plan";
 
 import type { TenantRole } from "@/shared/db/schema";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const memberUserIdSchema = z.string().uuid();
 /** Leads listed on the member profile (the counters above cover the whole portfolio). */
@@ -78,10 +79,10 @@ export async function getTeamMemberProfile(memberUserId: string) {
 
   const db = getDatabase();
   const managerScope = context.role === "manager"
-    ? context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : sql`false`
+    ? context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : sql`false`
     : undefined;
   const brokerLeadUnitScope = context.role === "manager"
-    ? context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`
+    ? context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`
     : undefined;
   const [member] = await db.select({
     userId: schema.user.id,
@@ -239,7 +240,7 @@ export async function getTeamMemberProfile(memberUserId: string) {
     }).from(schema.dutyRosterAssignments)
       .innerJoin(schema.unitDutySchedules, and(eq(schema.unitDutySchedules.id, schema.dutyRosterAssignments.scheduleId), eq(schema.unitDutySchedules.tenantId, context.tenantId)))
       .leftJoin(schema.dutyScheduleTypes, and(eq(schema.dutyScheduleTypes.id, schema.unitDutySchedules.typeId), eq(schema.dutyScheduleTypes.tenantId, context.tenantId)))
-      .where(and(eq(schema.dutyRosterAssignments.tenantId, context.tenantId), eq(schema.dutyRosterAssignments.brokerId, member.userId), eq(schema.dutyRosterAssignments.status, "active"), ne(schema.unitDutySchedules.status, "archived"), context.role === "manager" ? context.branchId ? eq(schema.unitDutySchedules.branchId, context.branchId) : sql`false` : undefined, or(isNull(schema.dutyRosterAssignments.dutyDate), and(gte(schema.dutyRosterAssignments.dutyDate, dutyDateWindow.fromDateKey), lte(schema.dutyRosterAssignments.dutyDate, dutyDateWindow.throughDateKey))))) : Promise.resolve([]),
+      .where(and(eq(schema.dutyRosterAssignments.tenantId, context.tenantId), eq(schema.dutyRosterAssignments.brokerId, member.userId), eq(schema.dutyRosterAssignments.status, "active"), ne(schema.unitDutySchedules.status, "archived"), context.role === "manager" ? context.branchId ? inContextUnit(schema.unitDutySchedules.branchId, context) : sql`false` : undefined, or(isNull(schema.dutyRosterAssignments.dutyDate), and(gte(schema.dutyRosterAssignments.dutyDate, dutyDateWindow.fromDateKey), lte(schema.dutyRosterAssignments.dutyDate, dutyDateWindow.throughDateKey))))) : Promise.resolve([]),
   ]);
 
   let dutyDays: ReturnType<typeof buildMemberDutyDays> = [];

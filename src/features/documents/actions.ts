@@ -12,6 +12,7 @@ import { publishNotification } from "@/features/notifications/send-push-helper";
 import { resolveReportDataScope } from "@/features/reports/metrics/metric-scope";
 import { buildDocumentLeadScope } from "./document-scope";
 import { claimPendingDocumentsForReview } from "./document-review-claim";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 // ─── Requirements Actions ──────────────────────────────────────────────────
 
@@ -208,7 +209,7 @@ export async function confirmDocumentUploadAction({
     if (context.role === "broker" && lead.corretorId !== context.userId) {
       return { error: "Você não pode anexar documentos a este lead." };
     }
-    if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) {
+    if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) {
       return { error: "Este lead não pertence à sua filial." };
     }
     if (requirementId) {
@@ -423,7 +424,7 @@ export async function deleteDocumentAction(documentId: string): Promise<Document
       .where(and(eq(schema.leadDocuments.id, documentId), eq(schema.leadDocuments.tenantId, context.tenantId), buildDocumentLeadScope(context, await resolveReportDataScope(context)), isNull(schema.leadDocuments.deletedAt)))
       .limit(1);
     if (!document) return { error: "Documento não encontrado." };
-    const allowed = context.role === "director" || (context.role === "manager" && context.branchId === document.branchId) || (context.role === "broker" && context.userId === document.corretorId);
+    const allowed = context.role === "director" || (context.role === "manager" && isContextUnit(context, document.branchId)) || (context.role === "broker" && context.userId === document.corretorId);
     if (!allowed) return { error: "Você não pode excluir este documento." };
 
     await db.transaction(async (tx) => {

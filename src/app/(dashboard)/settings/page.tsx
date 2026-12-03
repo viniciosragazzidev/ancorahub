@@ -77,6 +77,7 @@ import { getSystemSetting } from "@/features/system-settings/queries";
 import { parseResponseGuardSettings, responseGuardSettingKey } from "@/features/customer-waiting/response-guard-settings";
 import { getInternalDirectory, getInternalNumbers } from "@/features/internal-contacts/queries";
 import { formatInternalNumberLines } from "@/features/internal-contacts/decision";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /** Vigia "Ninguém fica sem resposta" da empresa: ausente ou ilegível = padrões (ligado). */
 async function readResponseGuard(tenantId: string) {
@@ -95,7 +96,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const context = await getRequiredTenantContext();
   if (context.role === "supervisor" && (await getLiteAudience(context)) === "supervisor") {
     const [user] = await getDatabase().select({ name: schema.user.name, image: schema.user.image }).from(schema.user).where(eq(schema.user.id, context.userId)).limit(1);
-    const [branch] = context.branchId ? await getDatabase().select({ name: schema.branches.name }).from(schema.branches).where(and(eq(schema.branches.id, context.branchId), eq(schema.branches.tenantId, context.tenantId))).limit(1) : [];
+    const [branch] = context.branchId ? await getDatabase().select({ name: schema.branches.name }).from(schema.branches).where(and(inContextUnit(schema.branches.id, context), eq(schema.branches.tenantId, context.tenantId))).limit(1) : [];
     const [team] = await getDatabase().select({ name: schema.supervisorTeams.name, imageUrl: schema.supervisorTeams.imageUrl }).from(schema.supervisorTeams).where(and(eq(schema.supervisorTeams.tenantId, context.tenantId), eq(schema.supervisorTeams.supervisorId, context.userId))).limit(1).catch(() => []);
     return <SupervisorLiteSettings user={{ name: user?.name ?? "Supervisor", image: user?.image ?? null }} branchName={branch?.name ?? null} team={team ?? null} />;
   }
@@ -108,7 +109,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     db.select({ name: schema.user.name, email: schema.user.email, twoFactorEnabled: schema.user.twoFactorEnabled }).from(schema.user).where(eq(schema.user.id, context.userId)).limit(1),
   ]);
   const membership = context.branchId
-    ? await db.select({ id: schema.branches.id, name: schema.branches.name, status: schema.branches.status, acceptingLeads: schema.branches.acceptingLeads, autoDistribute: schema.branches.autoDistribute, createdAt: schema.branches.createdAt }).from(schema.branches).where(and(eq(schema.branches.id, context.branchId), eq(schema.branches.tenantId, context.tenantId))).limit(1)
+    ? await db.select({ id: schema.branches.id, name: schema.branches.name, status: schema.branches.status, acceptingLeads: schema.branches.acceptingLeads, autoDistribute: schema.branches.autoDistribute, createdAt: schema.branches.createdAt }).from(schema.branches).where(and(inContextUnit(schema.branches.id, context), eq(schema.branches.tenantId, context.tenantId))).limit(1)
     : [];
   const [tenantData] = await db.select({
     feedbackReminderIntervalMinutes: schema.tenants.feedbackReminderIntervalMinutes,

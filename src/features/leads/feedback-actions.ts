@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const feedbackInput = z.object({
   leadId: z.string().uuid(),
@@ -47,7 +48,7 @@ export async function submitLeadFeedbackAction(_previous: LeadFeedbackState, for
       .limit(1);
     if (!lead) return { error: "Lead não encontrado." };
     if (context.role === "broker" && lead.corretorId !== context.userId) return { error: "Você só pode atualizar seus próprios leads." };
-    if (context.role === "manager" && lead.branchId !== context.branchId) return { error: "Este lead não pertence à sua unidade." };
+    if (context.role === "manager" && !isContextUnit(context, lead.branchId)) return { error: "Este lead não pertence à sua unidade." };
     if (!lead.corretorId) return { error: "Este lead ainda não possui corretor responsável." };
 
     const [attempt] = await db.select({ id: schema.leadAssignmentAttempts.id })

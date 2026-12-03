@@ -10,6 +10,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { BROKER_WORKSPACE_ACTIVE_LEAD_STATUSES } from "@/features/broker-workspace/priority";
 
 import { classifyFirstContact, groupSupervisorPendencies, isOfferActionable, isReturnTaskOverdue, isShiftActiveNow, type SupervisorPendingItem, type SupervisorPendingReason } from "./control-core";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const ACTIVE_SERVICE = ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
 const WAITING_STATUS = ["new", "distributed"] as const;
@@ -102,7 +103,7 @@ export async function getSupervisorControlData(context: TenantContext, now = new
     .innerJoin(schema.user, eq(schema.user.id, memberships.userId))
     .where(and(
       eq(memberships.tenantId, context.tenantId),
-      eq(memberships.branchId, context.branchId),
+      inContextUnit(memberships.branchId, context),
       eq(memberships.supervisorId, context.userId),
       eq(memberships.role, "broker"),
       eq(memberships.status, "active"),
@@ -146,7 +147,7 @@ export async function getSupervisorControlData(context: TenantContext, now = new
   )`;
   const baseLeadScope = and(
     eq(leads.tenantId, context.tenantId),
-    eq(leads.branchId, context.branchId),
+    inContextUnit(leads.branchId, context),
     inArray(leads.corretorId, teamIds),
     isNull(leads.deletedAt),
     isNull(leads.archivedAt),
@@ -163,7 +164,7 @@ export async function getSupervisorControlData(context: TenantContext, now = new
         eq(schema.leadOffers.status, "ACCEPTED"),
         gte(schema.leadOffers.acceptedAt, todayStart),
         lt(schema.leadOffers.acceptedAt, tomorrowStart),
-        eq(leads.branchId, context.branchId),
+        inContextUnit(leads.branchId, context),
         eq(leads.corretorId, schema.leadOffers.brokerId),
         isNull(leads.deletedAt),
         isNull(leads.archivedAt),
@@ -173,7 +174,7 @@ export async function getSupervisorControlData(context: TenantContext, now = new
       .innerJoin(schema.unitDutySchedules, and(eq(schema.unitDutySchedules.id, schema.dutyRosterAssignments.scheduleId), eq(schema.unitDutySchedules.tenantId, schema.dutyRosterAssignments.tenantId)))
       .where(and(
         eq(schema.dutyRosterAssignments.tenantId, context.tenantId),
-        eq(schema.dutyRosterAssignments.branchId, context.branchId),
+        inContextUnit(schema.dutyRosterAssignments.branchId, context),
         inArray(schema.dutyRosterAssignments.brokerId, teamIds),
         eq(schema.dutyRosterAssignments.status, "active"),
         eq(schema.unitDutySchedules.status, "active"),
@@ -193,7 +194,7 @@ export async function getSupervisorControlData(context: TenantContext, now = new
         gt(schema.leadOffers.expiresAt, now),
         lt(schema.leadOffers.offeredAt, actionableOfferBefore),
         eq(leads.corretorId, schema.leadOffers.brokerId),
-        eq(leads.branchId, context.branchId),
+        inContextUnit(leads.branchId, context),
         inArray(leads.status, [...WAITING_STATUS]),
         isNull(leads.deletedAt),
         isNull(leads.archivedAt),
@@ -209,7 +210,7 @@ export async function getSupervisorControlData(context: TenantContext, now = new
         isNotNull(schema.leadTasks.dueAt),
         lt(schema.leadTasks.dueAt, now),
         sql`(${schema.leadTasks.title} ilike '%retorn%' or ${schema.leadTasks.title} ilike '%follow%')`,
-        eq(leads.branchId, context.branchId),
+        inContextUnit(leads.branchId, context),
         eq(leads.corretorId, schema.leadTasks.assignedTo),
         isNull(leads.deletedAt),
         isNull(leads.archivedAt),

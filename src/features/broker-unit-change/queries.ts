@@ -4,6 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 import { selectAssignmentsToRelease } from "./roster-release";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export type OwnUnitChangeOptions = {
   current: { id: string; name: string } | null;
@@ -34,14 +35,14 @@ export async function getOwnUnitChangeOptions(context: { tenantId: string; userI
           eq(schema.dutyRosterAssignments.tenantId, context.tenantId),
           eq(schema.dutyRosterAssignments.brokerId, context.userId),
           eq(schema.dutyRosterAssignments.status, "active"),
-          eq(schema.unitDutySchedules.branchId, context.branchId),
+          inContextUnit(schema.unitDutySchedules.branchId, context),
         ))
       : Promise.resolve([]),
   ]);
-  const current = branches.find((branch) => branch.id === context.branchId);
+  const current = branches.find((branch) => isContextUnit(context, branch.id));
   return {
     current: current ? { id: current.id, name: current.name } : null,
-    options: branches.filter((branch) => branch.status === "active" && branch.id !== context.branchId).map(({ id, name }) => ({ id, name })),
+    options: branches.filter((branch) => branch.status === "active" && !isContextUnit(context, branch.id)).map(({ id, name }) => ({ id, name })),
     openDutySlots: selectAssignmentsToRelease(slots, now).length,
   };
 }

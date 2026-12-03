@@ -7,6 +7,7 @@ import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import { hasEffectiveCapability } from "@/features/custom-roles/service";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export async function canViewIntegrityPanel(context: TenantContext) {
   return hasEffectiveCapability({
@@ -44,7 +45,7 @@ export async function buildIntegrityLeadScope(context: TenantContext): Promise<S
     if (reportScope.leadScope) conditions.push(reportScope.leadScope);
   } else if (context.role === "manager") {
     conditions.push(context.branchId
-      ? eq(schema.leads.branchId, context.branchId)
+      ? inContextUnit(schema.leads.branchId, context)
       : sql`false`);
     if (reportScope.leadScope) conditions.push(reportScope.leadScope);
   } else if (context.role === "supervisor") {

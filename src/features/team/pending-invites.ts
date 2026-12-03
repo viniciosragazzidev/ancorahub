@@ -6,6 +6,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
 import { canRevokeTeamInvitation } from "./invitation-scope";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Convites esperando o primeiro acesso (tela Convidar, 28/11/2026). Gestor só vê os da própria unidade; supervisor só
@@ -34,7 +35,7 @@ export async function getPendingInvites(context: TenantContext, limit = 50) {
     .where(and(
       eq(schema.brokerInvitations.tenantId, context.tenantId),
       eq(schema.brokerInvitations.status, "PENDING"),
-      context.role === "manager" && context.branchId ? eq(schema.brokerInvitations.branchId, context.branchId) : undefined,
+      context.role === "manager" && context.branchId ? inContextUnit(schema.brokerInvitations.branchId, context) : undefined,
     ))
     .orderBy(desc(schema.brokerInvitations.createdAt))
     .limit(limit);

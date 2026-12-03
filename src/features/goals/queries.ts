@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export type GoalRecord = {
   id: string;
@@ -77,16 +78,17 @@ export async function getGoals(): Promise<GoalRecord[]> {
     );
     if (brokerCondition) conditions.push(brokerCondition);
   } else if (context.role === "manager" && context.branchId) {
-    const branchId: string = context.branchId;
+    // Gestor em "Todas as unidades" (03/12/2026): metas de todas as unidades dele.
+    const unitIds = contextUnitIds(context);
     const managerCondition = or(
-      and(eq(schema.goals.scope, "branch"), eq(schema.goals.scopeId, branchId)),
+      and(eq(schema.goals.scope, "branch"), inArray(schema.goals.scopeId, unitIds)),
       eq(schema.goals.scope, "tenant"),
       sql`(
         ${schema.goals.scope} = 'broker' AND ${schema.goals.scopeId} IN (
           SELECT ${schema.tenantMemberships.userId}
           FROM ${schema.tenantMemberships}
           WHERE ${schema.tenantMemberships.tenantId} = ${context.tenantId}
-            AND ${schema.tenantMemberships.branchId} = ${branchId}
+            AND ${schema.tenantMemberships.branchId} IN (${sql.join(unitIds.map((id) => sql`${id}`), sql`, `)})
         )
       )`,
       eq(schema.goals.scope, "team"),

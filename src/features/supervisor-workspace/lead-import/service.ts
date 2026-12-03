@@ -17,6 +17,7 @@ import { cleanListName, defaultListName, uniqueListName } from "./list-names";
 import { isLeadListsReady, leadListLinks } from "./list-schema";
 
 import { EMAIL, SUPERVISOR_IMPORT_CHUNK, SUPERVISOR_IMPORT_WEEKLY_MAX, buildContact, cleanName, planShares, titleCase } from "./parse-contacts";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Lista interna da equipe (16/11/2026, ideia de uma supervisora): o supervisor importa a lista (até 5.000 por semana), eles ficam só
@@ -50,7 +51,7 @@ export async function listSupervisorTeamBrokers(context: TenantContext) {
       eq(schema.tenantMemberships.supervisorId, context.userId),
       eq(schema.tenantMemberships.status, "active"),
       eq(schema.tenantMemberships.role, "broker"),
-      context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : undefined,
+      context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined,
       eq(schema.user.active, true),
     ))
     .orderBy(asc(schema.user.name));

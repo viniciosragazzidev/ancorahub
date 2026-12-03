@@ -6,6 +6,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 import type { DutyWindow } from "./duty-presence-domain";
 import { matchesDutyHistoryAttribution } from "./duty-history-attribution";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const HISTORY_LIMIT = 200;
 
@@ -32,7 +33,7 @@ export async function getDutyOccurrenceHistory(
       or(isNull(schema.dutyRosterAssignments.dutyDate), eq(schema.dutyRosterAssignments.dutyDate, window.dutyDate)),
       lte(schema.dutyRosterAssignments.validFrom, window.startsAt),
       or(gt(schema.dutyRosterAssignments.validUntil, window.startsAt), isNull(schema.dutyRosterAssignments.validUntil)),
-      context.role === "manager" && context.branchId ? eq(schema.dutyRosterAssignments.branchId, context.branchId) : undefined,
+      context.role === "manager" && context.branchId ? inContextUnit(schema.dutyRosterAssignments.branchId, context) : undefined,
     )).orderBy(asc(schema.user.name));
 
   const [offers, manualEvents, offerEvents, presenceRows] = await Promise.all([
@@ -102,7 +103,7 @@ export async function getDutyOccurrenceHistory(
         isNotNull(schema.leadDistributionEvents.newOwnerId),
         gte(schema.leadDistributionEvents.createdAt, window.startsAt),
         lt(schema.leadDistributionEvents.createdAt, window.endsAt),
-        context.role === "manager" && context.branchId ? eq(schema.leadDistributionEvents.toBranchId, context.branchId) : undefined,
+        context.role === "manager" && context.branchId ? inContextUnit(schema.leadDistributionEvents.toBranchId, context) : undefined,
       )).orderBy(asc(schema.leadDistributionEvents.createdAt)).limit(HISTORY_LIMIT + 1),
     db.select({ metadata: schema.leadDistributionEvents.metadata, queueId: schema.leadDistributionEvents.toQueueId })
       .from(schema.leadDistributionEvents)
@@ -115,7 +116,7 @@ export async function getDutyOccurrenceHistory(
         ),
         gte(schema.leadDistributionEvents.createdAt, window.startsAt),
         lt(schema.leadDistributionEvents.createdAt, window.endsAt),
-        context.role === "manager" && context.branchId ? eq(schema.leadDistributionEvents.toBranchId, context.branchId) : undefined,
+        context.role === "manager" && context.branchId ? inContextUnit(schema.leadDistributionEvents.toBranchId, context) : undefined,
       )).limit(HISTORY_LIMIT + 1),
     db.select({ status: schema.dutyPresenceConfirmations.status })
       .from(schema.dutyPresenceConfirmations)

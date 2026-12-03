@@ -7,6 +7,7 @@ import { getDatabase, schema } from "@/shared/db";
 
 import { buildUnitDutyOccurrences, unitDutyDays, type UnitDutyOccurrence } from "./unit-duty-domain";
 import { getUnitBrokerIds } from "./unit-brokers";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export const UNIT_DUTY_DAYS = 8;
 
@@ -17,7 +18,7 @@ export const UNIT_DUTY_DAYS = 8;
 export async function getManagerUnitDuties(context: TenantContext, now = new Date()): Promise<{ days: string[]; occurrences: UnitDutyOccurrence[] }> {
   const days = unitDutyDays(now, UNIT_DUTY_DAYS);
   if (context.role !== "manager" || !context.branchId) return { days, occurrences: [] };
-  const brokerIds = await getUnitBrokerIds(context.tenantId, context.branchId);
+  const brokerIds = await getUnitBrokerIds(context.tenantId, contextUnitIds(context));
   if (!brokerIds.length) return { days, occurrences: [] };
   const first = days[0]!;
   const last = days[days.length - 1]!;

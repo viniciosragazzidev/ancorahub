@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm"
 
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { matchUnits, UnitFilterValue } from "@/shared/auth/unit-scope";
 
 export function isRecentWhatsAppReplyFilter(value: unknown): value is "7d" {
   return value === "7d";
@@ -10,12 +11,12 @@ export function isRecentWhatsAppReplyFilter(value: unknown): value is "7d" {
 /** Membership filter for the WhatsApp dashboard metric, using the signed-in role's report scope. */
 export function brokerWhatsAppMembershipScope(input: {
   role: TenantContext["role"];
-  branchId?: string | null;
+  branchId?: UnitFilterValue | null;
   supervisedBrokerIds?: readonly string[] | null;
 }) {
   if (input.role === "director") return undefined;
   if (input.role === "manager") {
-    return input.branchId ? eq(schema.tenantMemberships.branchId, input.branchId) : null;
+    return matchUnits(schema.tenantMemberships.branchId, input.branchId) ?? null;
   }
   if (input.role === "supervisor") {
     const ids = input.supervisedBrokerIds;

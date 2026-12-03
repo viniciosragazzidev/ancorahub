@@ -10,6 +10,7 @@ import { META_CLOUD_PROVIDER } from "@/features/communication-channels/types";
 import { evaluatePostSaleEligibility, isPostSaleOptedOut, pickPostSaleSourceMessage, POST_SALE_EXCLUSION_LABELS, POST_SALE_SURVEY_COOLDOWN_DAYS, type PostSaleExclusionReason, type PostSaleAudience, pickPostSaleCompanyWaha, isPostSaleWahaNumberAllowed, choosePostSaleSource, type PostSaleDefaultSourceState } from "./rules";
 import { isApprovedPostSaleMetaTemplate } from "./template-contract";
 import { getTeamCompanyNumberId } from "@/features/team-notices/service";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 // "meta" is how the AI stores the messages it sent on the official number (09/11: 21 leads whose only
 // history was the AI on the 6404-1142 were wrongly "sem número de origem").
@@ -91,7 +92,7 @@ async function candidateLeadIds(context: TenantContext, audience: PostSaleAudien
           eq(schema.tenantMemberships.userId, audience.brokerId),
           eq(schema.tenantMemberships.role, "broker"),
           eq(schema.tenantMemberships.status, "active"),
-          eq(schema.tenantMemberships.branchId, context.branchId!),
+          inContextUnit(schema.tenantMemberships.branchId, context),
         )).limit(1);
       if (!broker) return [];
     }
@@ -138,7 +139,7 @@ async function selectCandidates(context: TenantContext, audience: PostSaleAudien
     arrivalFrom ? gte(selectedLead.createdAt, dayStart(arrivalFrom)) : undefined,
     arrivalTo ? lte(selectedLead.createdAt, dayEnd(arrivalTo)) : undefined,
   ];
-  if (audience.kind === "filters" && audience.branchId && context.role === "manager" && audience.branchId !== context.branchId) return [];
+  if (audience.kind === "filters" && audience.branchId && context.role === "manager" && !isContextUnit(context, audience.branchId)) return [];
   return db.select({
     leadId: selectedLead.id,
     name: selectedLead.nome,

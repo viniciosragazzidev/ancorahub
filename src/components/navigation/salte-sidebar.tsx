@@ -98,6 +98,8 @@ export type SalteSidebarProps = {
   superAdmin?: ReactNode;
   /** Supervisor na versão completa (1/12/2026): voltar para a versão simples (o app), no rail e no rodapé do painel. */
   supervisorSwitch?: boolean;
+  /** Gestor com mais de uma unidade: seletor de unidade logo abaixo do nome da empresa. */
+  unitSwitch?: ReactNode;
 };
 
 function PanelIcon() {
@@ -265,6 +267,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
             </button>
           ) : null}
         </div>
+        {props.unitSwitch ? <div className={s.unit}>{props.unitSwitch}</div> : null}
         <ScrollArea className={s.scroll} type="hover">
           <div className={s.scrollInner}>
           {shownGroup?.areas.map(({ area }) => {

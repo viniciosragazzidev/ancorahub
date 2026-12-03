@@ -17,6 +17,7 @@ import { parsePeriod } from "@/shared/period";
 import litePage from "@/components/lite/page/lite-page.module.css";
 import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag";
 import { UnitProfileLite } from "@/features/branches/components/unit-profile-lite";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type Props = {
   params: Promise<{ branchId: string }>;
@@ -49,7 +50,7 @@ export default async function UnitProfilePage({
 
   // Authorization: director sees all; manager and broker only their branch.
   if (context.role !== "director") {
-    if (!context.branchId || context.branchId !== branchId) {
+    if (!context.branchId || !isContextUnit(context, branchId)) {
       redirect("/access-denied");
     }
   }

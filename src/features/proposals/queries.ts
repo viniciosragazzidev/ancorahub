@@ -8,6 +8,7 @@ import type { ProposalStatus } from "@/shared/db/schema";
 import { resolveReportDataScope } from "@/features/reports/metrics/metric-scope";
 import { buildStrictRoleLeadScope, leadIdInStrictRoleScope } from "@/features/leads/strict-role-scope";
 import type { TenantContext } from "@/shared/auth/types";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 async function getProposalLeadScope(context: TenantContext) {
   return buildStrictRoleLeadScope(context, await resolveReportDataScope(context));
@@ -75,7 +76,7 @@ export async function getProposals(): Promise<ProposalRecord[]> {
   if (context.role === "broker") {
     conditions.push(eq(schema.proposals.createdBy, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    conditions.push(eq(schema.leads.branchId, context.branchId));
+    conditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   const rows = await db
@@ -108,7 +109,7 @@ export async function getProposalById(id: string): Promise<ProposalRecord | null
   if (context.role === "broker") {
     conditions.push(eq(schema.proposals.createdBy, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    conditions.push(eq(schema.leads.branchId, context.branchId));
+    conditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   const [row] = await db
@@ -143,7 +144,7 @@ export async function getProposalsByLead(leadId: string): Promise<ProposalRecord
   if (context.role === "broker") {
     conditions.push(eq(schema.proposals.createdBy, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    conditions.push(eq(schema.leads.branchId, context.branchId));
+    conditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   const rows = await db
@@ -187,7 +188,7 @@ export async function getExpiringProposals(): Promise<ProposalRecord[]> {
   if (context.role === "broker") {
     conditions.push(eq(schema.proposals.createdBy, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    conditions.push(eq(schema.leads.branchId, context.branchId));
+    conditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   const rows = await db

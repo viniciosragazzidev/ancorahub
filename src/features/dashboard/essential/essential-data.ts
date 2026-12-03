@@ -27,6 +27,7 @@ import {
 } from "./essential-summary";
 import { channelSql } from "../entries/entries-by-turn";
 import { PULSE_BUCKETS, PULSE_FIRST_HOUR, PULSE_LAST_HOUR, toBuckets, toHours, type DashboardPulse } from "./pulse-core";
+import { contextUnitValue } from "@/shared/auth/unit-scope";
 
 /** Distribution states of a lead that is waiting for a broker (same as the command center). */
 const WAITING_STATES = ["queued", "unassigned", "returned_to_queue"] as const;
@@ -189,7 +190,7 @@ export async function getEssentialDashboard(
   return queues;
   })(), (async () => {
   // Bloco 3: WhatsApp dos corretores na janela do dia (fixa, não segue o período) e atendimentos das últimas 24h.
-  const brokerScope = brokerWhatsAppMembershipScope({ role: context.role, branchId: context.branchId, supervisedBrokerIds: scope.supervisedBrokerIds });
+  const brokerScope = brokerWhatsAppMembershipScope({ role: context.role, branchId: contextUnitValue(context), supervisedBrokerIds: scope.supervisedBrokerIds });
   const brokers = brokerScope === null
     ? []
     : await db.select({ id: schema.tenantMemberships.userId, name: schema.user.name })

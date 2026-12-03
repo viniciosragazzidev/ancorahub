@@ -6,6 +6,8 @@ import { AuthorizationError, AuthenticationError } from "@/shared/auth/errors";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getUserDisplayInfo } from "@/shared/auth/actions";
 import { AppShell } from "@/components/app-shell";
+import { getManagerUnitSwitch } from "@/features/team/manager-active-unit";
+import { ManagerUnitSwitch } from "@/features/team/components/manager-unit-switch";
 import { brokerAiAccess } from "@/features/ai-gateway/broker-ai-pilot";
 import { canEnterErpRoute } from "@/features/erp/route-access";
 import { getErpNavigation } from "@/features/erp/navigation";
@@ -349,6 +351,8 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   // "Ver como" bloqueia toda chamada POST, inclusive a que o menu usa para buscar o usuário: o menu
   // ficava sem áreas (gestor visto, 29/11). O servidor já entrega o usuário visto.
   const viewAsSidebarUser = context.viewAs ? await getUserDisplayInfo().catch(() => null) : null;
+  // Gestor com mais de uma unidade (03/12/2026): seletor de unidade no menu; as telas seguem a unidade escolhida.
+  const managerUnits = await getManagerUnitSwitch(context).catch(() => null);
   const membership = shell && shell.availabilityStatus !== null ? { availabilityStatus: shell.availabilityStatus, leadToastEnabled: shell.leadToastEnabled } : undefined;
   // With realtime switched off the server sends no signals; a null topic makes
   // the client fall back to periodic reconciliation instead of trusting a silent channel.
@@ -382,6 +386,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
         journeyEnabled={isLightBroker && brokerJourneyFlag === "true"}
         homeV2Enabled={isLightBroker && brokerNavReorgFlag === "true"}
         callAncoraEnabled={callAncoraVisible}
+        unitSwitch={managerUnits ? <ManagerUnitSwitch key={managerUnits.current} options={managerUnits.options} current={managerUnits.current} /> : undefined}
         brokerMyWalletEnabled={isLightBroker && brokerMyWalletFlag}
         welcomeVideoEnabled={isLightBroker && welcomeVideoFlag === "true" && (process.env.WELCOME_VIDEO_TENANT_ID ?? "").split(",").map((id) => id.trim()).filter(Boolean).includes(context.tenantId)}
         teamRankingEnabled={isLightSupervisor && teamRankingFlag === "true"}

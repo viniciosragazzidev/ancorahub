@@ -20,6 +20,7 @@ import {
 } from "./my-calls-rules";
 import { periodStart, type CallAncoraReportOutcome } from "./report-rules";
 import { maskPhone, normalizeBrPhone } from "./test-list";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const OUTCOMES = new Set<CallAncoraReportOutcome>(["interested", "not_interested", "no_answer", "voicemail", "wrong_number"]);
 const MAX_ROWS = 2000;
@@ -59,7 +60,7 @@ async function callerScopeFor(context: TenantContext): Promise<CallerScope> {
     return resolveCallerScope({ role: context.role, userId: context.userId, teamIds });
   }
   if (context.role === "manager") {
-    const teamIds = context.branchId ? await activeMemberIds(context, eq(schema.tenantMemberships.branchId, context.branchId)) : [];
+    const teamIds = context.branchId ? await activeMemberIds(context, inContextUnit(schema.tenantMemberships.branchId, context)) : [];
     return resolveCallerScope({ role: context.role, userId: context.userId, teamIds });
   }
   return resolveCallerScope({ role: context.role, userId: context.userId });

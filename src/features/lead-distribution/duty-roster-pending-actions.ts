@@ -11,6 +11,7 @@ import { z } from "zod";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { listInvitedBrokers, listPendingRosterEntries } from "./duty-roster-pending";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -51,7 +52,7 @@ export async function addPendingRosterEntryAction(input: { scheduleId: string; b
       ))
       .limit(1);
     if (!profile) return { success: false, error: "Corretor não encontrado entre os convidados (ou já criou a conta: escale pela lista normal)." };
-    if (context.role === "manager" && profile.branchId !== context.branchId) return { success: false, error: "Corretor de outra unidade." };
+    if (context.role === "manager" && !isContextUnit(context, profile.branchId)) return { success: false, error: "Corretor de outra unidade." };
     // A plantão of a unit only takes that unit's brokers (for everyone, director included).
     if (schedule.branchId && profile.branchId !== schedule.branchId) return { success: false, error: "O corretor é de outra unidade que a do plantão." };
     await db.insert(schema.dutyRosterPending).values({ id: randomUUID(), tenantId: context.tenantId, scheduleId: schedule.id, brokerProfileId: profile.id, createdBy: context.userId }).onConflictDoNothing();

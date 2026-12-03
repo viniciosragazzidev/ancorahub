@@ -11,6 +11,7 @@ import type { TenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { getReportDefinition, type ReportFormat, type ReportId } from "./report-registry";
 import { encodeCsvDocument } from "./csv-export";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 const MAX_EXPORT_ROWS = 10_000;
 const MAX_RANGE_DAYS = 366;
@@ -88,7 +89,7 @@ async function supervisedIds(context: TenantContext) {
 function scopeFor(context: TenantContext, brokerIds: string[] | null, targetBranchId?: string) {
   if (context.role === "supervisor") return brokerIds?.length ? inArray(schema.leads.corretorId, brokerIds) : eq(schema.leads.id, "__no_supervised_leads__");
   // Gestor sem unidade não exporta a empresa toda (10/11): sem unidade, nada.
-  if (context.role === "manager") return context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`;
+  if (context.role === "manager") return context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`;
   if (context.role === "director" && targetBranchId && targetBranchId !== "all") return eq(schema.leads.branchId, targetBranchId);
   return undefined;
 }
@@ -101,7 +102,7 @@ export async function generateReport(context: TenantContext, reportId: string, r
   }
 
   const input = inputSchema.parse(rawInput);
-  if (context.role === "manager" && input.branchId && context.branchId && input.branchId !== context.branchId) {
+  if (context.role === "manager" && input.branchId && context.branchId && !isContextUnit(context, input.branchId)) {
     throw new Error("Você só pode gerar relatórios da sua própria unidade.");
   }
   const effectiveBranchId = context.role === "director" ? input.branchId : (context.branchId ?? undefined);
