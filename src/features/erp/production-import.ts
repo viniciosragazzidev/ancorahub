@@ -256,6 +256,8 @@ export function decodeProductionFile(bytes: Uint8Array) {
 export type DutyProductionRow = {
   brokerId: string;
   brokerName: string;
+  /** Unidade do cadastro do corretor. */
+  branchName?: string | null;
   worked: number;
   scheduled: number;
   absent: number;
@@ -275,7 +277,7 @@ export type DutyProductionRow = {
  */
 export function mergeProductionWithDuty(
   entries: ReadonlyArray<{ brokerId: string | null; monthlyCents: number; contracts: number; lives: number }>,
-  duty: ReadonlyArray<{ brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number; leadsReceived?: number }>,
+  duty: ReadonlyArray<{ brokerId: string; brokerName: string; branchName?: string | null; worked: number; scheduled: number; absent: number; leadsReceived?: number }>,
 ): DutyProductionRow[] {
   const production = new Map<string, { monthlyCents: number; contracts: number; lives: number }>();
   for (const entry of entries) {

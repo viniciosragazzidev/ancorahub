@@ -6,6 +6,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { getDatabase, schema } from "@/shared/db";
+import { brokerBranchNames } from "@/features/branches/broker-branch-names";
 
 import { auditErp, erpScopeSql, requireErpAccess } from "./access";
 import { ErpError } from "./contracts";
@@ -120,7 +121,7 @@ export type ProductionEntryView = {
   lives: number;
 };
 
-export type ProductionDutyRow = { brokerId: string; brokerName: string; worked: number; scheduled: number; absent: number; leadsReceived: number };
+export type ProductionDutyRow = { brokerId: string; brokerName: string; /** Unidade do cadastro do corretor. */ branchName?: string | null; worked: number; scheduled: number; absent: number; leadsReceived: number };
 
 /** Primeiro dia do mês e do mês seguinte ("2026-11" → "2026-11-01", "2026-12-01"). */
 function monthBounds(competence: string) {
@@ -172,8 +173,9 @@ async function dutyByBroker(auth: Awaited<ReturnType<typeof requireErpAccess>>, 
       erpScopeSql(auth.scope, schema.leads.branchId, offers.brokerId),
     ))
     .groupBy(offers.brokerId);
+  const branchNames = await brokerBranchNames(tenantId, ids);
   const names = new Map((await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, ids))).map((row) => [row.id, row.name?.trim() || "Corretor"]));
-  const rows = new Map<string, ProductionDutyRow>(ids.map((id) => [id, { brokerId: id, brokerName: names.get(id) ?? "Corretor", worked: 0, scheduled: 0, absent: 0, leadsReceived: 0 }]));
+  const rows = new Map<string, ProductionDutyRow>(ids.map((id) => [id, { brokerId: id, brokerName: names.get(id) ?? "Corretor", branchName: branchNames.get(id) ?? null, worked: 0, scheduled: 0, absent: 0, leadsReceived: 0 }]));
   for (const row of scheduled) rows.get(row.brokerId)!.scheduled = Number(row.total);
   for (const row of worked) { const item = rows.get(row.brokerId)!; item.worked = Number(row.worked); item.absent = Number(row.absent); }
   for (const row of received) { const item = rows.get(row.brokerId); if (item) item.leadsReceived = Number(row.total); }

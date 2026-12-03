@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle
 import { conversationMessageBody } from "@/features/conversations/message-media-text";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
+import { brokerBranchNames } from "@/features/branches/broker-branch-names";
 import {
   CLOSING_REPORT_STAGES,
   pickClosingProof,
@@ -138,7 +139,11 @@ export async function getClosingReport(
   `);
   const exitRow = ((exitRows as unknown as { rows?: unknown[] }).rows ?? (exitRows as unknown as unknown[]))[0] as { left_count?: number; closed_count?: number } | undefined;
 
-  const proofs = await loadProofMessages(context.tenantId, leadRows.map((lead) => lead.id), now);
+  const [proofs, brokerBranches] = await Promise.all([
+    loadProofMessages(context.tenantId, leadRows.map((lead) => lead.id), now),
+    // Unidade do cadastro do corretor; sem ela, a unidade do lead.
+    brokerBranchNames(context.tenantId, leadRows.map((lead) => lead.brokerId ?? "")),
+  ]);
   const rows: ClosingReportRow[] = leadRows.map((lead) => {
     const situation = lead.status === "converted" ? "converted" : "closing";
     const since = situation === "converted"
@@ -154,7 +159,7 @@ export async function getClosingReport(
       stage: (situation === "converted" ? "converted" : (CLOSING_REPORT_STAGES as readonly string[]).includes(lead.status) ? lead.status : "under_analysis") as ClosingReportStage,
       brokerId: lead.brokerId,
       brokerName: lead.brokerName ?? null,
-      branchName: lead.branchName ?? null,
+      branchName: (lead.brokerId ? brokerBranches.get(lead.brokerId) : null) ?? lead.branchName ?? null,
       planName: readText(lead.planName) ?? aiPlanLabel,
       lives: lead.lives ?? null,
       monthlyValue: (situation === "converted" ? toNumber(lead.saleValue) : null) ?? toNumber(lead.monthlyValue),

@@ -68,14 +68,15 @@ export async function encodeClosingReportPdf(input: {
   const generatedAt = input.generatedAt ?? new Date();
 
   const columnsFor = (closing: boolean): Column[] => [
-    { label: "Cliente", width: 150, align: "left" },
-    { label: "Telefone", width: 92, align: "left" },
-    { label: closing ? "Etapa" : "Nº da proposta", width: 104, align: "left" },
-    { label: "Corretor", width: 110, align: "left" },
-    { label: "Plano", width: tableWidth - 150 - 92 - 104 - 110 - 44 - 82 - 84, align: "left" },
-    { label: "Vidas", width: 44, align: "right" },
-    { label: "Valor mensal", width: 82, align: "right" },
-    { label: closing ? "Na etapa desde" : "Convertido em", width: 84, align: "right" },
+    { label: "Cliente", width: 122, align: "left" },
+    { label: "Telefone", width: 80, align: "left" },
+    { label: closing ? "Etapa" : "Nº da proposta", width: 112, align: "left" },
+    { label: "Corretor", width: 100, align: "left" },
+    { label: "Unidade", width: 80, align: "left" },
+    { label: "Plano", width: tableWidth - 122 - 80 - 112 - 100 - 80 - 36 - 74 - 72, align: "left" },
+    { label: "Vidas", width: 36, align: "right" },
+    { label: "Valor mensal", width: 74, align: "right" },
+    { label: closing ? "Desde" : "Convertido", width: 72, align: "right" },
   ];
 
   let page!: PDFPage;
@@ -170,6 +171,7 @@ export async function encodeClosingReportPdf(input: {
         row.phone ?? "-",
         stageCell,
         row.brokerName ?? "-",
+        row.branchName ?? "-",
         row.planName ?? "-",
         row.lives ? row.lives.toLocaleString("pt-BR") : "-",
         row.monthlyValue ? formatBrl(row.monthlyValue) : "-",
@@ -178,7 +180,7 @@ export async function encodeClosingReportPdf(input: {
       let x = margin;
       columns.forEach((column, position) => {
         const missing = values[position] === "-" || (!closing && position === 2 && row.registrationPending && !row.proposalNumber);
-        cell(pdfText(values[position]) || "-", x, rowY, column.width, position === 0 || position === 6 ? bold : regular, column.align, missing ? colors.muted : colors.ink);
+        cell(pdfText(values[position]) || "-", x, rowY, column.width, position === 0 || position === 7 ? bold : regular, column.align, missing ? colors.muted : colors.ink);
         x += column.width;
       });
       proofLines.forEach((line, index) => {

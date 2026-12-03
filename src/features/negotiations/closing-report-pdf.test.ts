@@ -17,7 +17,7 @@ const rows: ClosingReportRow[] = Array.from({ length: 36 }, (_, index) => ({
   stage: index < 14 ? (index % 2 ? "under_analysis" : "documentation_pending") : "converted",
   brokerId: `b${index % 3}`,
   brokerName: ["Ana Lima", "Bruno Reis", "Carla Souza"][index % 3]!,
-  branchName: null,
+  branchName: index % 2 ? "Barra da Tijuca" : "Matriz",
   planName: "Amil · S380 Enfermaria",
   lives: 1 + (index % 4),
   monthlyValue: 600 + index * 35,

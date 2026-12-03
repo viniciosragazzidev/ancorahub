@@ -30,14 +30,15 @@ export async function encodeProductionDutyPdf(input: {
 
   const columns: Array<{ label: string; width: number; align: "left" | "right" }> = [
     { label: "#", width: 30, align: "right" },
-    { label: "Corretor", width: 190, align: "left" },
+    { label: "Corretor", width: 130, align: "left" },
+    { label: "Unidade", width: 90, align: "left" },
     { label: "Plantões feitos", width: 80, align: "right" },
     { label: "Leads recebidos", width: 82, align: "right" },
     { label: "Faltas", width: 50, align: "right" },
     { label: "Mensalidades", width: 105, align: "right" },
     { label: "Contratos", width: 62, align: "right" },
     { label: "Vidas", width: 52, align: "right" },
-    { label: "Por plantão", width: pageWidth - margin * 2 - 651, align: "right" },
+    { label: "Por plantão", width: pageWidth - margin * 2 - 681, align: "right" },
   ];
   const tableWidth = columns.reduce((sum, column) => sum + column.width, 0);
   const rowHeight = 22;
@@ -117,6 +118,7 @@ export async function encodeProductionDutyPdf(input: {
     const values = [
       String(index + 1),
       row.brokerName,
+      row.branchName ?? "-",
       row.worked.toLocaleString("pt-BR"),
       row.leadsReceived.toLocaleString("pt-BR"),
       row.absent ? row.absent.toLocaleString("pt-BR") : "-",
@@ -127,8 +129,8 @@ export async function encodeProductionDutyPdf(input: {
     ];
     let x = margin;
     columns.forEach((column, position) => {
-      const muted = position === 0 || (position === 8 && row.perShiftCents === null) || (position === 5 && row.monthlyCents === 0);
-      cell(values[position]!, x, rowY, column.width, position === 1 || position === 5 ? bold : regular, column.align, muted ? colors.muted : colors.ink);
+      const muted = position === 0 || (position === 2 && !row.branchName) || (position === 9 && row.perShiftCents === null) || (position === 6 && row.monthlyCents === 0);
+      cell(values[position]!, x, rowY, column.width, position === 1 || position === 6 ? bold : regular, column.align, muted ? colors.muted : colors.ink);
       x += column.width;
     });
     y = rowY;
