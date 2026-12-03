@@ -7,6 +7,7 @@ import { resolveAccessContext } from "@/shared/auth/access-context";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
 import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Escopo de dados dos relatórios (DEC-090 §6).
@@ -125,7 +126,7 @@ async function resolveBaseReportDataScope(context: TenantContext): Promise<Repor
     return {
       tenantId: context.tenantId,
       supervisedBrokerIds: null,
-      leadScope: eq(schema.leads.branchId, context.branchId),
+      leadScope: inContextUnit(schema.leads.branchId, context),
       salesBrokerScope: undefined,
       canSeeUnits: true,
       canCompareUnits: false,

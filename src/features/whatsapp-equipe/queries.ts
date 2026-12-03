@@ -8,6 +8,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
 import { classificarSituacao, ordenarLinhas, resultadoTentativa, type LinhaWhatsAppEquipe, type TentativaVigia } from "./situacao";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Escopo dos corretores vistos: diretor, a empresa; gestor, a própria unidade; demais papéis, ninguém.
@@ -15,7 +16,7 @@ import { classificarSituacao, ordenarLinhas, resultadoTentativa, type LinhaWhats
  */
 export function escopoCorretores(context: Pick<TenantContext, "role" | "branchId">): SQL | undefined | null {
   if (context.role === "director") return undefined;
-  if (context.role === "manager" && context.branchId) return eq(schema.tenantMemberships.branchId, context.branchId);
+  if (context.role === "manager" && context.branchId) return inContextUnit(schema.tenantMemberships.branchId, context);
   return null;
 }
 

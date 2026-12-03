@@ -5,6 +5,7 @@ import type { PermissionKey } from "./permissions";
 import { hasEffectiveCapability } from "@/features/custom-roles/service";
 import type { TenantContext } from "./types";
 import type { TenantRole } from "@/shared/db/schema";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export function requireRole(
   context: TenantContext,
@@ -72,7 +73,7 @@ export function assertBranchAccess(
     return;
   }
 
-  if (!context.branchId || context.branchId !== resource.branchId) {
+  if (!context.branchId || !isContextUnit(context, resource.branchId)) {
     throw new AuthorizationError("Cross-branch access is not allowed.");
   }
 }

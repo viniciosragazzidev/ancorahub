@@ -12,6 +12,7 @@ import {
   processMetaOutboundBatch,
 } from "@/features/communication-channels/outbound-service";
 import { META_CLOUD_PROVIDER } from "@/features/communication-channels/types";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const sendBrokerTemplateSchema = z.object({
   brokerProfileIds: z.array(z.string().min(1)).min(1, "Selecione ao menos um corretor."),
@@ -63,7 +64,7 @@ export async function sendBrokerTemplateAction(input: SendBrokerTemplateInput) {
               eq(schema.user.status, "active"),
             ),
           ),
-          context.role === "manager" ? eq(schema.brokerProfiles.branchId, context.branchId ?? "__missing_branch__") : undefined,
+          context.role === "manager" ? inContextUnit(schema.brokerProfiles.branchId, context) : undefined,
         )
       );
 
@@ -189,7 +190,7 @@ export async function sendBrokerDirectMessageAction(input: { brokerProfileId: st
               eq(schema.user.status, "active"),
             ),
           ),
-          context.role === "manager" ? eq(schema.brokerProfiles.branchId, context.branchId ?? "__missing_branch__") : undefined,
+          context.role === "manager" ? inContextUnit(schema.brokerProfiles.branchId, context) : undefined,
         )
       )
       .limit(1);

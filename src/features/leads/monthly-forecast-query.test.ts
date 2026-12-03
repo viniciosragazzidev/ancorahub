@@ -49,7 +49,7 @@ describe("escopo da previsão do mês", () => {
     // 03/12: a unidade sai do vínculo e das outras unidades do gestor, resolvida no banco.
     const query = render(manager);
     expect(query.sql).toContain("uq.branch_id in");
-    expect(query.params).toContain("user-mgr");
+    expect(query.params).toContain("unit-a");
     const outside = render(manager, "unit-z");
     expect(outside.sql).toContain("::text where");
     expect(outside.params).toContain("unit-z");

@@ -3,6 +3,7 @@ import { CLOSING_STAGE_FILTER, CLOSING_STAGE_STATUSES } from "@/features/leads/c
 import { and, count, desc, eq, gte, ilike, inArray, notInArray, isNull, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +106,7 @@ async function loadImportListOptions(context: TenantContext): Promise<{ id: stri
     .where(and(
       eq(schema.supervisorLeadLists.tenantId, context.tenantId),
       context.role === "supervisor" ? eq(schema.supervisorLeadLists.supervisorId, context.userId) : undefined,
-      context.role === "manager" && context.branchId ? eq(schema.supervisorLeadLists.branchId, context.branchId) : undefined,
+      context.role === "manager" && context.branchId ? inContextUnit(schema.supervisorLeadLists.branchId, context) : undefined,
     ))
     .orderBy(desc(schema.supervisorLeadLists.createdAt))
     .limit(200)
@@ -344,7 +345,7 @@ async function LeadsPageContent({
     ? db
         .select({ name: schema.branches.name })
         .from(schema.branches)
-        .where(and(eq(schema.branches.id, context.branchId), eq(schema.branches.tenantId, context.tenantId)))
+        .where(and(inContextUnit(schema.branches.id, context), eq(schema.branches.tenantId, context.tenantId)))
         .limit(1)
     : Promise.resolve([]);
   const [systemSettingRows, userBranchRows] = await withPerfSpan("leads.bootstrap", () => Promise.all([
@@ -431,9 +432,9 @@ async function LeadsPageContent({
       ? filters.branch
         ? eq(schema.leads.branchId, filters.branch)
         : null
-      : eq(schema.leads.branchId, context.branchId!)
+      : inContextUnit(schema.leads.branchId, context)
     : context.role === "manager" && context.branchId
-    ? eq(schema.leads.branchId, context.branchId)
+    ? inContextUnit(schema.leads.branchId, context)
     : context.role === "broker"
     ? eq(schema.leads.corretorId, context.userId)
     : filters.branch
@@ -896,10 +897,11 @@ async function LeadsPageContent({
   const forecast = directorLitePage && leadCommercialValuesEnabled ? await loadLiteForecast(context, filters.branch ?? null) : null;
   const hasWorkspace = Boolean(leads.length || qualifyingLeads.length || unassignedRows.length || initialView === "esfriando" || initialView === "esperando");
   // Gestor com mais de uma unidade (03/12/2026): seletor "Unidade" na barra; a escolha vai no ?branch= e o escopo confere no banco.
-  const managerUnits = await getManagerUnitSwitch(context).catch(() => null);
+  // 03/12: a unidade agora vem do seletor do menu (uma ou "Todas as unidades"); em Todas, a barra ainda filtra por uma.
+  const managerUnits = context.branchIds?.length ? await getManagerUnitSwitch(context).catch(() => null) : null;
   const unitTabs = managerUnits ? {
-    options: managerUnits.options,
-    current: filters.branch && managerUnits.options.some((option) => option.value === filters.branch) ? filters.branch : "",
+    options: managerUnits.unitOptions,
+    current: filters.branch && managerUnits.unitOptions.some((option) => option.value === filters.branch) ? filters.branch : "",
   } : undefined;
   // Props simples (serializáveis): no Lite o LeadsWorkspace (client) monta o LeadsFilters com as abas no fim da barra.
   const leadsFiltersProps = {
@@ -1084,7 +1086,7 @@ async function LeadsPageContent({
               forecast={forecast}
               quotePlans={plans.map((plan) => ({ id: plan.id, name: plan.name }))}
               brokers={brokers}
-              branches={branches.filter((branch) => (context.role === "director" || branch.id === context.branchId) && branch.status === "active" && branch.acceptingLeads && !branch.isDistributionHub)}
+              branches={branches.filter((branch) => (context.role === "director" || isContextUnit(context, branch.id)) && branch.status === "active" && branch.acceptingLeads && !branch.isDistributionHub)}
               manualAssignmentChoiceEnabled={systemSettings.get("feature_manual_lead_assignment_offer_choice_enabled") !== "false"}
               pageSize={pageSize}
               unassignedLeads={unassignedRows.map((lead) => ({

@@ -8,6 +8,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { SUPERVISOR_NOTE_KINDS, type SupervisorNote, type SupervisorNoteKind } from "./notes-types";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 // user.id is text (not always a UUID): same rule as the rest of the team actions.
 const brokerIdSchema = z.string().trim().min(1).max(80);
@@ -44,7 +45,7 @@ async function canReadBrokerNotes(context: TenantAccessContext, brokerId: string
   ];
 
   if (context.role === "manager" || context.role === "supervisor") {
-    conditions.push(eq(schema.tenantMemberships.branchId, context.branchId!));
+    conditions.push(inContextUnit(schema.tenantMemberships.branchId, context));
   }
   if (context.role === "supervisor") {
     conditions.push(eq(schema.tenantMemberships.supervisorId, context.userId));

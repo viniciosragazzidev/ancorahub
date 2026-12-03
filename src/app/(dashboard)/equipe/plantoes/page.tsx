@@ -5,6 +5,7 @@ import { TeamDutyWeek1a1 } from "@/features/team-duty-week/team-duty-week-1a1";
 import { buildTeamDutyWeek, teamDutyWeekDays } from "@/features/team-duty-week/week-domain";
 import { getTeamDutyWeek } from "@/features/team-duty-week/week-queries";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function UnitDutiesPage({ searchParams }: { searchParams: P
 
   if (!context.branchId) return <TeamDutyWeek1a1 week={emptyWeek()} basePath="/equipe/plantoes" state="no-team" />;
   try {
-    const brokerIds = await getUnitBrokerIds(context.tenantId, context.branchId);
+    const brokerIds = await getUnitBrokerIds(context.tenantId, contextUnitIds(context));
     const week = await getTeamDutyWeek({ tenantId: context.tenantId, brokerIds, requestedWeek: semana, inviteBranchId: context.branchId });
     return <TeamDutyWeek1a1 week={week} basePath="/equipe/plantoes" />;
   } catch (error) {

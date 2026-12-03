@@ -183,9 +183,9 @@ async function resolveRequiredTenantContext(): Promise<TenantContext> {
       customRoleId: membership.customRoleId,
       customRoleScope: membership.customRoleScope,
       // Gestor com mais de uma unidade (03/12/2026): a unidade escolhida no menu, conferida no servidor.
-      branchId: membership.role === "manager"
-        ? await resolveManagerActiveUnit(membership.tenantId, effectiveUserId, membership.branchId).catch(() => membership.branchId)
-        : membership.branchId,
+      ...(membership.role === "manager"
+        ? await resolveManagerActiveUnit(membership.tenantId, effectiveUserId, membership.branchId).catch(() => ({ branchId: membership.branchId }))
+        : { branchId: membership.branchId }),
       ...(membership.role === "supervisor"
         // Supervisor no visual de gestão (1/12/2026): só a equipe dele, sempre. A chave antiga continua valendo sozinha.
         ? { supervisorTeamScope: (await getFeatureFlag(FEATURE_FLAGS.SUPERVISOR_TEAM_SCOPE).catch(() => "false")) === "true"

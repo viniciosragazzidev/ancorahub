@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { transitionConversationState } from "./conversation-state-machine";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const conversationIdSchema = z.string().trim().min(1).max(120);
 
@@ -29,7 +30,7 @@ async function authorizeConversation(conversationId: string) {
     .limit(1);
 
   if (!conversation) throw new Error("Conversa não encontrada.");
-  if (context.role === "manager" && (!context.branchId || conversation.leadBranchId !== context.branchId)) {
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, conversation.leadBranchId))) {
     throw new Error("Esta conversa não pertence à sua filial.");
   }
   if (context.role === "broker" && conversation.assignedUserId !== context.userId && conversation.leadOwnerId !== context.userId) {

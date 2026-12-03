@@ -8,13 +8,14 @@ import { exclusiveScheduleIdsForManager } from "./manager-unit-scope-server";
 import { isTypeUsableByUnit } from "./manager-unit-scope";
 import { isDutyPhotoSettingReady, loadSchedulePhotoRequirements, loadUnitPhotoDefaults } from "./duty-photo-setting";
 import { presencePhotoChoiceFromStored, resolvePresencePhotoRequired, type UnitPresencePhotoDefault } from "./duty-presence-domain";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export type DutyRosterSnapshot = Awaited<ReturnType<typeof getDutyRosterSnapshot>>;
 
 export async function getDutyRosterSnapshot(context: TenantContext) {
   const db = getDatabase();
   const branchCondition = context.role === "manager" && context.branchId
-    ? and(eq(schema.branches.tenantId, context.tenantId), eq(schema.branches.id, context.branchId))
+    ? and(eq(schema.branches.tenantId, context.tenantId), inContextUnit(schema.branches.id, context))
     : eq(schema.branches.tenantId, context.tenantId);
   const branches = await db
     .select({ id: schema.branches.id, name: schema.branches.name, isDistributionHub: schema.branches.isDistributionHub })

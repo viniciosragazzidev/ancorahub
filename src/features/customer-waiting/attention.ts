@@ -1,4 +1,5 @@
 import "server-only";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Leitura da área "Sem resposta" (30/11/2026). Tudo no escopo de /leads (`buildLeadScopeWhere`: diretor a empresa,
@@ -401,6 +402,6 @@ export async function listAttentionQueues(context: TenantContext) {
     .from(schema.leadQueues)
     .where(and(eq(schema.leadQueues.tenantId, context.tenantId), eq(schema.leadQueues.status, "active")))
     .orderBy(schema.leadQueues.name);
-  const branchId = context.role === "manager" ? context.branchId : null;
-  return rows.filter((row) => !branchId || !row.branchId || row.branchId === branchId).map(({ id, name }) => ({ id, name }));
+  const manager = context.role === "manager" && Boolean(context.branchId);
+  return rows.filter((row) => !manager || !row.branchId || isContextUnit(context, row.branchId)).map(({ id, name }) => ({ id, name }));
 }

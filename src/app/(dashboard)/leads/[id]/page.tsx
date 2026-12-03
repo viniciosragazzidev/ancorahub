@@ -4,6 +4,7 @@ import { LightPageSkeleton } from "@/components/light/light-page-skeleton";
 import { buildLeadClientInfo, formatLeadBeneficiaryDetails } from "@/features/leads/client-info";
 import { readPublicFormAnswers } from "@/features/public-form/lead-answers";
 import { notFound } from "next/navigation";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -250,7 +251,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
 
   const canManageClosingNotices = (context.role === "director" || context.role === "manager")
     && CLOSING_STAGE_STATUSES.has(lead.status)
-    && (context.role === "director" || Boolean(context.branchId && lead.branchId === context.branchId))
+    && (context.role === "director" || Boolean(context.branchId && isContextUnit(context, lead.branchId)))
     && await hasEffectiveCapability({
       tenantId: context.tenantId,
       role: context.role,
@@ -400,7 +401,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
 
   // Aguardando retorno (05/11): faixa e "Manter na etapa" para o corretor do lead e a gestão.
   const awaitingPreviousLabel = lead.stageBeforeAwaiting ? (LEAD_STATUS_LABELS[lead.stageBeforeAwaiting] ?? null) : null;
-  const canKeepStage = lead.corretorId === context.userId || context.role === "director" || (context.role === "manager" && lead.branchId === context.branchId);
+  const canKeepStage = lead.corretorId === context.userId || context.role === "director" || (context.role === "manager" && isContextUnit(context, lead.branchId));
   const awaitingBanner = lead.status === "awaiting_reply" ? <AwaitingReplyBanner leadId={lead.id} previousLabel={awaitingPreviousLabel} canKeep={canKeepStage} /> : null;
 
   if (isLightBroker) {
@@ -685,7 +686,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
   const postSaleEnabled = isManagement && await getFeatureFlag(FEATURE_FLAGS.POST_SALE_AUDIT).catch(() => "false") === "true";
   // Brokers never see when the lead arrived or which campaign/source it came from.
   const isBrokerRole = context.role === "broker";
-  const shouldMask = isMarketing && lead.branchId !== context.branchId;
+  const shouldMask = isMarketing && !isContextUnit(context, lead.branchId);
 
   // A broker sees contact data only as the current owner, after starting the attendance ("distributed"
   // means not started yet). A former owner or a pending offer opens the lead without phone or e-mail.
@@ -828,7 +829,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
                         currentStatus={lead.status}
                         role={context.role}
                         isOwner={context.userId === lead.corretorId}
-                        isSameBranch={context.branchId === lead.branchId}
+                        isSameBranch={isContextUnit(context, lead.branchId)}
                         qualificationDetails={lead.qualificationDetails}
                         documents={leadDocs.map((document) => ({ id: document.id, filename: document.filename, status: document.status }))}
                         carriers={carriers}
@@ -934,7 +935,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
                       currentStatus={lead.status}
                       role={context.role}
                       isOwner={context.userId === lead.corretorId}
-                      isSameBranch={context.branchId === lead.branchId}
+                      isSameBranch={isContextUnit(context, lead.branchId)}
                       qualificationDetails={lead.qualificationDetails}
                       documents={leadDocs.map((document) => ({ id: document.id, filename: document.filename, status: document.status }))}
                       carriers={carriers}
@@ -1089,7 +1090,7 @@ async function LeadDetailContent({ id, ficha = false, quickSaleRequested = false
                   currentStatus={lead.status}
                   role={context.role}
                   isOwner={context.userId === lead.corretorId}
-                  isSameBranch={context.branchId === lead.branchId}
+                  isSameBranch={isContextUnit(context, lead.branchId)}
                   qualificationDetails={lead.qualificationDetails}
                   documents={leadDocs.map((document) => ({
                     id: document.id,

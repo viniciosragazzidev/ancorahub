@@ -6,6 +6,7 @@ import { getPublishedDutyScheduleIds, getSaoPauloDateKey, selectEffectiveDutyAss
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 import { pickBusiestRunning, pickNextDuty, upcomingShift, type RunningDutyActivity } from "./welcome-rules";
+import { contextUnitValue, matchUnits, UnitFilterValue } from "@/shared/auth/unit-scope";
 
 export type DashboardDuty = {
   scheduleId: string;
@@ -34,10 +35,10 @@ export type DashboardWelcome = {
  * unit already resolved for the viewer (the overview's `resolveOverviewFilter`).
  * Without it nothing changes.
  */
-export async function getDashboardWelcome(context: TenantContext, now = new Date(), options: { branchId?: string | null } = {}): Promise<DashboardWelcome> {
+export async function getDashboardWelcome(context: TenantContext, now = new Date(), options: { branchId?: UnitFilterValue | null } = {}): Promise<DashboardWelcome> {
   const db = getDatabase();
   // Gestor só vê plantões e filas da unidade dele, mesmo sem filtro pedido (Vigia, 10/11).
-  if (context.role === "manager") options = { ...options, branchId: context.branchId ?? "__sem_unidade__" };
+  if (context.role === "manager") options = { ...options, branchId: contextUnitValue(context) ?? "__sem_unidade__" };
   const [userRows, tenantSchedules, queues] = await Promise.all([
     db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, context.userId)).limit(1),
     db
@@ -59,7 +60,7 @@ export async function getDashboardWelcome(context: TenantContext, now = new Date
         eq(schema.unitDutySchedules.tenantId, context.tenantId),
         eq(schema.unitDutySchedules.status, "active"),
         or(isNull(schema.unitDutySchedules.validUntil), gt(schema.unitDutySchedules.validUntil, now)),
-        options.branchId ? eq(schema.unitDutySchedules.branchId, options.branchId) : undefined,
+        matchUnits(schema.unitDutySchedules.branchId, options.branchId),
       )),
     db
       .select({
@@ -74,7 +75,7 @@ export async function getDashboardWelcome(context: TenantContext, now = new Date
       .where(and(
         eq(schema.leadQueues.tenantId, context.tenantId),
         isNull(schema.leadQueues.deletedAt),
-        options.branchId ? eq(schema.leadQueues.branchId, options.branchId) : undefined,
+        matchUnits(schema.leadQueues.branchId, options.branchId),
       )),
   ]);
 

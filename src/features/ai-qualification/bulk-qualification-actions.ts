@@ -22,6 +22,7 @@ import {
   type AiSendFailedDecision,
   type AiSendFailedLeadFacts,
 } from "./ai-send-failed-candidates";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const bulkFilterSchema = z.object({
   filterType: z.enum(["all_unqualified", "new_leads", "unresponsive_24h", "first_message_failed", "ai_send_failed", "custom_selection"]).default("all_unqualified"),
@@ -61,7 +62,7 @@ export async function getCandidateLeadsForBulkQualification(filterType: string =
     );
     if (context.role !== "director") {
       if (!context.branchId) throw new AuthorizationError("Disparo disponível só para a unidade do gestor.");
-      whereConditions.push(eq(schema.leads.branchId, context.branchId));
+      whereConditions.push(inContextUnit(schema.leads.branchId, context));
     }
   } else if (filterType === "new_leads") {
     whereConditions.push(eq(schema.leads.status, "new"));
@@ -221,7 +222,7 @@ async function loadAiSendFailedDecisions(context: BulkContext, now: Date) {
       isNull(schema.leads.deletedAt),
       isNull(schema.leads.archivedAt),
       inArray(schema.leads.id, leadIds),
-      context.role === "director" ? undefined : eq(schema.leads.branchId, context.branchId ?? ""),
+      context.role === "director" ? undefined : inContextUnit(schema.leads.branchId, context),
     ))
     .limit(AI_SEND_FAILED_MAX_LEADS);
   const scopedIds = leadRows.map((lead) => lead.id);

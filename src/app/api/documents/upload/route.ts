@@ -7,6 +7,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { isR2StorageEnabled } from "@/features/storage/r2-storage-feature";
 import { R2StorageConfigurationError, uploadR2Object } from "@/shared/storage/r2-storage";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const allowedMimeTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
         { status: 403 },
       );
     }
-    if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) {
+    if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) {
       return NextResponse.json({ error: "Este lead não pertence à sua filial." }, { status: 403 });
     }
 

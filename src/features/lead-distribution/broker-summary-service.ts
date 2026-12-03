@@ -5,6 +5,7 @@ import { and, eq, gte, lte, inArray, isNull, isNotNull, count, avg, sql } from "
 import { getDatabase, schema } from "@/shared/db";
 import { percentage } from "@/features/reports/metrics/metrics-math";
 import { isTeamListLead } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { matchUnits, UnitFilterValue } from "@/shared/auth/unit-scope";
 
 export type BrokerDailySummaryItem = {
   brokerId: string;
@@ -57,15 +58,13 @@ export async function fetchBrokerDailySummary(
   options: {
     startDate: Date;
     endDate: Date;
-    branchId?: string | null;
+    branchId?: UnitFilterValue | null;
   },
 ): Promise<BrokerDailySummaryAggregate> {
   const db = getDatabase();
 
   // 1. Fetch active brokers in tenant/branch scope
-  const branchCondition = options.branchId
-    ? eq(schema.tenantMemberships.branchId, options.branchId)
-    : undefined;
+  const branchCondition = matchUnits(schema.tenantMemberships.branchId, options.branchId);
 
   const brokers = await db
     .select({
@@ -353,7 +352,7 @@ function buildFonteLabel(sourceChannel: string | null, sourceCampaign: string | 
  */
 export async function fetchDistributionLog(
   tenantId: string,
-  options: { startDate: Date; endDate: Date; branchId?: string | null },
+  options: { startDate: Date; endDate: Date; branchId?: UnitFilterValue | null },
 ): Promise<DistributionLogRow[]> {
   const db = getDatabase();
   const rows = await db
@@ -384,7 +383,7 @@ export async function fetchDistributionLog(
         isNotNull(schema.leads.assignedAt),
         gte(schema.leads.assignedAt, options.startDate),
         lte(schema.leads.assignedAt, options.endDate),
-        options.branchId ? eq(schema.leads.branchId, options.branchId) : undefined,
+        matchUnits(schema.leads.branchId, options.branchId),
       ),
     );
 

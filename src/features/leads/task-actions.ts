@@ -10,6 +10,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { isNoReplyReminderId, NO_REPLY_TASK_TITLE, noReplyReminderDue } from "./no-reply-reminder";
 import { autorizarTarefaDoLead, criarTarefaDoLead } from "./tarefa-servico";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export type LeadTaskState = { success?: boolean; error?: string };
 
@@ -54,7 +55,7 @@ async function loadScopedTask(context: Awaited<ReturnType<typeof getRequiredTena
     .where(and(eq(schema.leadTasks.id, taskId), eq(schema.leadTasks.tenantId, context.tenantId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
   if (!task) return { db, error: "Tarefa não encontrada." } as const;
   if (context.role === "broker" && task.assignedTo !== context.userId) return { db, error: "Você só pode alterar suas próprias tarefas." } as const;
-  if (context.role === "manager" && (!context.branchId || task.branchId !== context.branchId)) return { db, error: "Esta tarefa não pertence à sua filial." } as const;
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, task.branchId))) return { db, error: "Esta tarefa não pertence à sua filial." } as const;
   return { db, task } as const;
 }
 
@@ -102,7 +103,7 @@ async function setLeadTaskDone(taskId: string, mode: "toggle" | "done" | "cancel
       .where(and(eq(schema.leadTasks.id, taskId), eq(schema.leadTasks.tenantId, context.tenantId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
     if (!task) return { error: "Tarefa não encontrada." };
     if (context.role === "broker" && task.assignedTo !== context.userId) return { error: "Você só pode concluir suas próprias tarefas." };
-    if (context.role === "manager" && (!context.branchId || task.branchId !== context.branchId)) return { error: "Esta tarefa não pertence à sua filial." };
+    if (context.role === "manager" && (!context.branchId || !isContextUnit(context, task.branchId))) return { error: "Esta tarefa não pertence à sua filial." };
     const close = mode === "toggle" ? !task.completedAt : mode !== "reopen";
     if (close === Boolean(task.completedAt)) return { success: true };
     await db.transaction(async (tx) => {

@@ -40,6 +40,7 @@ import {
   type PlanBrokerSetting,
   type PlanSettings,
 } from "./monthly-duty-plan";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type Database = ReturnType<typeof getDatabase>;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -109,7 +110,7 @@ async function assertManagerSeat(db: Executor, context: TenantContext, scheduleI
   if (context.role !== "manager") return;
   if (!(await exclusiveScheduleIdsForManager(db, context, [scheduleId])).has(scheduleId)) throw new Error(MANAGER_SCOPE_ERROR);
   const broker = (await loadPlanningBrokers(db, context.tenantId)).find((item) => item.id === brokerId);
-  if (!broker || broker.branchId !== context.branchId) throw new Error("Escolha um corretor da sua unidade.");
+  if (!broker || !isContextUnit(context, broker.branchId)) throw new Error("Escolha um corretor da sua unidade.");
   if (force) throw new Error("Só o Diretor escala um corretor fora da unidade do tipo.");
 }
 
@@ -288,7 +289,7 @@ async function buildPlanView(db: Executor, context: TenantContext, monthKey: str
     : [];
   const person = new Map([...people, ...pendingPeople].map((row) => [row.id, row]));
   const pendingBrokerIds = new Set(pendingPeople.map((row) => row.id));
-  const visible = (brokerId: string) => context.role !== "manager" || person.get(brokerId)?.branchId === context.branchId;
+  const visible = (brokerId: string) => context.role !== "manager" || isContextUnit(context, person.get(brokerId)?.branchId);
   const assignments = allAssignments.filter((item) => visible(item.brokerId));
   const visibleQuotas = quotas.filter((item) => visible(item.brokerId));
   const summary = summarizeDraft(occurrences, allAssignments, new Map(visibleQuotas.map((item) => [item.brokerId, item.quota])));

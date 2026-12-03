@@ -7,6 +7,7 @@ import { z } from "zod";
 import { AuthorizationError } from "@/shared/auth/errors";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const observationPrefix = /^Lead assumido para investigação por (?:Diretor|Gestor)\. Motivo:\s*/i;
 
@@ -46,7 +47,7 @@ export async function getLeadInvestigationObservation(leadIdInput: string) {
       eq(schema.leadInteractions.tipo, "system_alert"),
       like(schema.leadInteractions.conteudo, "Lead assumido para investigação por %. Motivo: %"),
       inArray(schema.tenantMemberships.role, ["director", "manager"]),
-      context.role === "manager" ? eq(schema.leads.branchId, context.branchId!) : undefined,
+      context.role === "manager" ? inContextUnit(schema.leads.branchId, context) : undefined,
     ))
     .orderBy(desc(schema.leadInteractions.createdAt))
     .limit(1);

@@ -1,3 +1,4 @@
+import { isContextUnit } from "@/shared/auth/unit-scope";
 /**
  * Lead tags (labels on lead conversations, like WhatsApp Business labels).
  * Pure rules: who keeps the list, who tags a lead, and what a valid tag is.
@@ -23,7 +24,7 @@ export function canTagLead(
   lead: { corretorId: string | null; branchId: string | null },
 ) {
   if (context.role === "director") return true;
-  if (context.role === "manager") return Boolean(context.branchId) && lead.branchId === context.branchId;
+  if (context.role === "manager") return Boolean(context.branchId) && isContextUnit(context, lead.branchId);
   return lead.corretorId === context.userId;
 }
 

@@ -22,6 +22,7 @@ import { enqueueAndProcessLeadDistribution, enqueueLeadDistributionJob } from "@
 import { getSystemSetting } from "@/features/system-settings/queries";
 import { DISTRIBUTION_REMOVAL_NOTE_MAX, DISTRIBUTION_REMOVAL_REASONS, type DistributionRemovalReason } from "@/features/lead-distribution/distribution-removal";
 import { claimLeadForInvestigation } from "./investigation-claim";
+import { isContextUnit, inContextUnit, contextUnitIds } from "@/shared/auth/unit-scope";
 
 const inputSchema = z.object({ leadId: z.string().uuid(), brokerId: z.string().uuid().nullable(), branchId: z.string().uuid().optional(), dutyScheduleId: z.string().uuid().optional(), assignmentMode: z.enum(["direct", "offer"]).optional() });
 
@@ -76,7 +77,7 @@ async function getManagedLead(leadId: string, options?: { allowSupervisorTeam?: 
   const accessContext = toEffectiveLeadAccessContext(context);
   const legacyAllowed =
     context.role === "director" ||
-    (context.role === "manager" && Boolean(context.branchId) && context.branchId === lead.branchId);
+    (context.role === "manager" && Boolean(context.branchId) && isContextUnit(context, lead.branchId));
 
   await evaluateShadowAuthorization({
     operationKey: "lead.reassign",
@@ -117,7 +118,7 @@ export async function getLeadDutyReassignmentOptions(leadId: string) {
           eq(schema.user.active, true),
           eq(schema.user.status, "active"),
           // Gestor (10/11): só corretores da própria unidade, nunca a lista da empresa toda.
-          context.role === "manager" ? eq(schema.tenantMemberships.branchId, context.branchId ?? "") : undefined,
+          context.role === "manager" ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined,
         )).orderBy(asc(schema.user.name));
       // Livre movimentação (2026-10-08): qualquer unidade do tenant, sem exigir ativa/aceitando leads.
       const branches = await db.select({ id: schema.branches.id, name: schema.branches.name })
@@ -135,7 +136,7 @@ export async function getLeadDutyReassignmentOptions(leadId: string) {
     });
     // Gestor (10/11): o plantão da fila mistura unidades; ele vê só os corretores da unidade dele.
     // Pela unidade ATUAL do corretor (a escala guarda a unidade da época).
-    const unitBrokers = context.role === "manager" ? new Set(await getUnitBrokerIds(context.tenantId, context.branchId ?? null)) : null;
+    const unitBrokers = context.role === "manager" ? new Set(await getUnitBrokerIds(context.tenantId, contextUnitIds(context))) : null;
     const scopedRoster = unitBrokers ? { ...roster, brokers: roster.brokers.filter((broker) => unitBrokers.has(broker.id)) } : roster;
     return { success: true as const, leadId: parsedLeadId, isPostSale: false, branches: [], ...scopedRoster };
   } catch (error) {
@@ -532,7 +533,7 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
       const isDutyReassignment = Boolean(dutyScheduleId);
       const targetBranchId = isDutyReassignment ? lead.branchId : input.branchId ?? lead.branchId;
       if (!targetBranchId) throw new Error("Selecione uma unidade para reatribuir o lead.");
-      if (context.role === "manager" && (!context.branchId || targetBranchId !== context.branchId)) {
+      if (context.role === "manager" && (!context.branchId || !isContextUnit(context, targetBranchId))) {
         throw new AuthorizationError("Gestores só podem repassar leads dentro da própria unidade.");
       }
       const accessContext = toEffectiveLeadAccessContext(context);
@@ -559,7 +560,7 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
       const [broker] = await db.select({ id: schema.user.id, branchId: schema.tenantMemberships.branchId }).from(schema.tenantMemberships)
         .innerJoin(schema.user, eq(schema.tenantMemberships.userId, schema.user.id))
         .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, input.brokerId), isDutyReassignment || isPostSale ? undefined : eq(schema.tenantMemberships.branchId, targetBranchId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active"), eq(schema.user.active, true), eq(schema.user.status, "active"))).limit(1);
-      if (context.role === "manager" && broker?.branchId !== context.branchId) {
+      if (context.role === "manager" && !isContextUnit(context, broker?.branchId)) {
         throw new AuthorizationError("Gestores só podem repassar leads a corretores da própria unidade.");
       }
       // On the active plantão is enough: the broker's own unit may differ (22/10, case Kelven).

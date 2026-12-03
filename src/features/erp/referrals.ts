@@ -9,6 +9,7 @@ import { scopeIncludes } from "./scope";
 import { PAGE_SIZE, pageSchema } from "./shared";
 import { canAccessRoute } from "@/features/custom-roles/effective-access";
 import { getRouteDefinition } from "@/features/custom-roles/routes";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const REFERRAL_STATUSES = ["registered", "validated", "contacting", "opportunity", "converted", "lost", "duplicate"] as const;
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
@@ -415,7 +416,7 @@ export async function getReferrals(rawFilters: unknown) {
   });
   const canOpenLead = (row: { leadId: string | null; branchId: string | null }) => !!row.leadId
     && canAccessRoute(access, getRouteDefinition(`/leads/${row.leadId}`))
-    && (auth.context.role !== "manager" || auth.context.branchId === row.branchId)
+    && (auth.context.role !== "manager" || isContextUnit(auth.context, row.branchId))
     && (auth.context.role !== "supervisor" || auth.context.supervisorTeamScope === true);
   return {
     filters, total: Number(totals[0]?.value ?? 0), pageSize: PAGE_SIZE, summary, canManage, canAssignOwner, members, currentUserId: auth.context.userId,

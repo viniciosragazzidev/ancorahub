@@ -16,6 +16,7 @@ import { scheduleAfterResponse } from "@/shared/async/after-response";
 import { runLeadEffectOutboxProcessor } from "@/features/leads/webhooks/services/lead-effect-outbox";
 import { getSystemSetting } from "@/features/system-settings/queries";
 import { findBranchDefaultQueueName, isPostSaleQueueName } from "@/features/lead-distribution/post-sale-transfer";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export type StatusChangeState = {
   success?: boolean;
@@ -61,7 +62,7 @@ export async function bulkReassignLeadsAction(
       .from(schema.tenantMemberships).innerJoin(schema.user, eq(schema.tenantMemberships.userId, schema.user.id))
       .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, brokerId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active"), eq(schema.user.active, true), eq(schema.user.status, "active"))).limit(1);
     if (!targetBroker?.branchId) return { mutationId, error: "O corretor de destino não está ativo em uma unidade." };
-    if (context.role === "manager" && targetBroker.branchId !== context.branchId) return { mutationId, error: "O corretor de destino está fora da unidade autorizada." };
+    if (context.role === "manager" && !isContextUnit(context, targetBroker.branchId)) return { mutationId, error: "O corretor de destino está fora da unidade autorizada." };
 
     const source = context.role === "director" ? "manual_director" : "manual_manager";
     let successCount = 0;

@@ -4,6 +4,7 @@ import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -66,7 +67,7 @@ export async function getCommissionDetailsData(): Promise<CommissionDetailsData>
   if (context.role === "broker") {
     scopeConditions.push(eq(schema.sales.brokerId, context.userId));
   } else if (context.role === "manager" && context.branchId) {
-    scopeConditions.push(eq(schema.leads.branchId, context.branchId));
+    scopeConditions.push(inContextUnit(schema.leads.branchId, context));
   }
 
   // ── Commission totals ──

@@ -11,6 +11,7 @@ import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience
 import { assertBrokerRegistrationAvailable, brokerRegistrationInput } from "@/features/team/broker-registration";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 type ActionResult = { ok: true; message: string } | { ok: false; message: string };
 
@@ -50,10 +51,10 @@ export async function updatePendingSupervisedBrokerAction(rawInput: unknown): Pr
           eq(schema.brokerInvitations.tenantId, context.tenantId),
           eq(schema.brokerInvitations.brokerProfileId, data.brokerProfileId),
           eq(schema.brokerInvitations.supervisorId, context.userId),
-          eq(schema.brokerInvitations.branchId, context.branchId!),
+          inContextUnit(schema.brokerInvitations.branchId, context),
           eq(schema.brokerInvitations.role, "broker"),
           eq(schema.brokerInvitations.status, "PENDING"),
-          eq(schema.brokerProfiles.branchId, context.branchId!),
+          inContextUnit(schema.brokerProfiles.branchId, context),
         ))
         .limit(1)
         .for("update");

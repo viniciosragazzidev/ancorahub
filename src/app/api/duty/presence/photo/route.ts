@@ -6,6 +6,7 @@ import { isR2StorageEnabled } from "@/features/storage/r2-storage-feature";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { downloadR2Object } from "@/shared/storage/r2-storage";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   const allowed = row && (
     context.role === "director"
     // Gestor (10/11): só a foto de corretor da própria unidade, pela unidade atual do corretor (o plantão é da empresa toda).
-    || (context.role === "manager" && Boolean(context.branchId) && row.brokerBranchId === context.branchId)
+    || (context.role === "manager" && Boolean(context.branchId) && isContextUnit(context, row.brokerBranchId))
     || (context.role === "broker" && row.brokerId === context.userId)
   );
   if (!row?.photoStorageKey || !allowed || !row.photoStorageKey.startsWith(`duty-presence/${context.tenantId}/`)) {

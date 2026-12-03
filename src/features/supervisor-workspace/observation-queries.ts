@@ -7,6 +7,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
 import { isSupervisorObservationInScope, pageSupervisorObservationRows, readSupervisorObservation, readSupervisorObservationStage } from "./observations-core";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const PAGE_SIZE = 50;
 
@@ -30,7 +31,7 @@ export async function getSupervisorObservationPage(context: TenantContext, filte
     .innerJoin(schema.user, eq(schema.user.id, memberships.userId))
     .where(and(
       eq(memberships.tenantId, context.tenantId),
-      eq(memberships.branchId, context.branchId),
+      inContextUnit(memberships.branchId, context),
       eq(memberships.supervisorId, context.userId),
       eq(memberships.role, "broker"),
       eq(memberships.status, "active"),
@@ -67,7 +68,7 @@ export async function getSupervisorObservationPage(context: TenantContext, filte
     .innerJoin(schema.user, eq(schema.user.id, schema.leadInteractions.userId))
     .where(and(
       eq(schema.leads.tenantId, context.tenantId),
-      eq(schema.leads.branchId, context.branchId),
+      inContextUnit(schema.leads.branchId, context),
       inArray(schema.leads.corretorId, brokerIds),
       inArray(schema.leadInteractions.userId, brokerIds),
       eq(schema.leadInteractions.tipo, "status_change"),

@@ -26,6 +26,7 @@ import { isHotLeadEarlyDistributionEnabled, notHeldByRunningQualificationSql } f
 import { getSystemSetting, setSystemSetting } from "@/features/system-settings/queries";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { preconfirmContiguousDutyTarget } from "./duty-presence-preconfirm";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export type DutyActionState = { success?: boolean; error?: string; message?: string; scheduleId?: string; scheduleIds?: string[] };
 
@@ -831,7 +832,7 @@ function availableDutyLeadConditions(context: Awaited<ReturnType<typeof getRequi
     isNull(schema.leads.distributionRemovedAt),
     isNull(schema.leads.deletedAt),
     isNull(schema.leads.archivedAt),
-    context.role === "manager" ? context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false` : undefined,
+    context.role === "manager" ? context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false` : undefined,
   );
 }
 
@@ -1079,7 +1080,7 @@ export async function setUnitPresencePhotoDefaultAction(input: unknown): Promise
     if (!parsed.success) return { ok: false, reason: "Dados inválidos para a foto da unidade." };
     const { context, db } = await assertBatchDutyAccess();
     const { branchId, value } = parsed.data;
-    if (context.role === "manager" && context.branchId !== branchId) return { ok: false, reason: "Você só pode mudar a sua unidade." };
+    if (context.role === "manager" && !isContextUnit(context, branchId)) return { ok: false, reason: "Você só pode mudar a sua unidade." };
     const [branch] = await db.select({ id: schema.branches.id }).from(schema.branches)
       .where(and(eq(schema.branches.id, branchId), eq(schema.branches.tenantId, context.tenantId))).limit(1);
     if (!branch) return { ok: false, reason: "Unidade não encontrada." };

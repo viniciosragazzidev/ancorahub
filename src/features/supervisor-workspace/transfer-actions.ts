@@ -9,6 +9,7 @@ import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 const requestSchema = z.object({
   brokerId: z.string().trim().min(1).max(80),
@@ -36,7 +37,7 @@ async function canManageBranch(context: Awaited<ReturnType<typeof getRequiredTen
   if (context.role === "director") return true;
   if (context.role !== "manager") return false;
   // Gestor: só a unidade da sessão (10/11). A tabela tenant_manager_branches não existe em produção.
-  return Boolean(context.branchId && context.branchId === branchId);
+  return Boolean(context.branchId && isContextUnit(context, branchId));
 }
 
 export async function getBrokerTransferCandidatesAction(): Promise<TransferCandidate[]> {
@@ -57,13 +58,13 @@ export async function getBrokerTransferCandidatesAction(): Promise<TransferCandi
       eq(currentSupervisorMembership.userId, schema.tenantMemberships.supervisorId),
       eq(currentSupervisorMembership.role, "supervisor"),
       eq(currentSupervisorMembership.status, "active"),
-      eq(currentSupervisorMembership.branchId, context.branchId),
+      inContextUnit(currentSupervisorMembership.branchId, context),
       eq(currentSupervisor.status, "active"),
       eq(currentSupervisor.active, true),
     ))
     .where(and(
       eq(schema.tenantMemberships.tenantId, context.tenantId),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.tenantMemberships.role, "broker"),
       eq(schema.tenantMemberships.status, "active"),
       eq(schema.user.status, "active"),
@@ -122,7 +123,7 @@ export async function requestBrokerTransferAction(input: unknown): Promise<Trans
       eq(schema.tenantMemberships.userId, context.userId),
       eq(schema.tenantMemberships.role, "supervisor"),
       eq(schema.tenantMemberships.status, "active"),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.user.status, "active"),
       eq(schema.user.active, true),
     )).limit(1);
@@ -136,7 +137,7 @@ export async function requestBrokerTransferAction(input: unknown): Promise<Trans
       eq(schema.tenantMemberships.userId, parsed.data.brokerId),
       eq(schema.tenantMemberships.role, "broker"),
       eq(schema.tenantMemberships.status, "active"),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.user.status, "active"),
       eq(schema.user.active, true),
       isNotNull(schema.tenantMemberships.supervisorId),
@@ -152,7 +153,7 @@ export async function requestBrokerTransferAction(input: unknown): Promise<Trans
       eq(schema.tenantMemberships.userId, broker.supervisorId),
       eq(schema.tenantMemberships.role, "supervisor"),
       eq(schema.tenantMemberships.status, "active"),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.user.status, "active"),
       eq(schema.user.active, true),
     )).limit(1);
@@ -201,7 +202,7 @@ export async function getPendingBrokerTransferRequestsAction(): Promise<PendingT
   if (context.role === "manager") {
     // Gestor: só a unidade da sessão (10/11). tenant_manager_branches não existe em produção e derrubava o painel.
     if (!context.branchId) return [];
-    conditions.push(eq(schema.supervisorTransferRequests.branchId, context.branchId));
+    conditions.push(inContextUnit(schema.supervisorTransferRequests.branchId, context));
   }
   const rows = await getDatabase().select({
     id: schema.supervisorTransferRequests.id,

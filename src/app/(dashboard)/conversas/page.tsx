@@ -38,6 +38,7 @@ import { OPEN_THREAD_MESSAGE_LIMIT, pickMessageIdsToLoad, summarizeIndexRows, ty
 import { buildConversationMessageIndexQuery, mapConversationMessageIndexResult } from "@/features/conversations/message-index-query";
 import { pickConversationSnapshotCursor } from "@/features/conversations/incremental-sync";
 import { resolveConversationTab } from "@/features/conversations/conversation-tab";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 // Não gerar estaticamente — a página depende de sessão e executa queries pesadas de AI
 export const dynamic = "force-dynamic";
@@ -951,7 +952,7 @@ export default async function ConversationsPage({
               eq(schema.user.status, "active"),
             ),
           ),
-          context.role === "manager" ? eq(schema.brokerProfiles.branchId, context.branchId!) : undefined,
+          context.role === "manager" ? inContextUnit(schema.brokerProfiles.branchId, context) : undefined,
         ))
         .orderBy(asc(schema.brokerProfiles.professionalName));
 

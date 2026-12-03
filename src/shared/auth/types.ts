@@ -15,6 +15,11 @@ export type TenantContext = {
   customRoleScope?: CustomRoleScope | null;
   /** Escopo de filial — null para diretores e marketing central */
   branchId: string | null;
+  /**
+   * Gestor em "Todas as unidades" (03/12/2026): as unidades dele, a do vínculo primeiro. Quando vem, os filtros de
+   * unidade usam a lista (unit-scope.ts) e branchId fica sendo a do vínculo (para o que grava numa unidade só).
+   */
+  branchIds?: readonly string[];
   /** Supervisor limited to the brokers they supervise (flag SUPERVISOR_TEAM_SCOPE, resolved on the server). */
   supervisorTeamScope?: boolean;
   /** "Ver como": a platform admin is seeing the app as this user (read only; the proxy blocks writes). */

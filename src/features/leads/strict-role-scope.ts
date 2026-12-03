@@ -4,6 +4,7 @@ import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import type { ReportDataScope } from "@/features/reports/metrics/metric-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 /** Role maximums intersected with custom/report scope. Caller still applies resource tenant filters. */
 export function buildStrictRoleLeadScope(
@@ -16,7 +17,7 @@ export function buildStrictRoleLeadScope(
     if (reportScope.leadScope) conditions.push(reportScope.leadScope);
   } else if (context.role === "manager") {
     conditions.push(context.branchId
-      ? eq(schema.leads.branchId, context.branchId)
+      ? inContextUnit(schema.leads.branchId, context)
       : sql`false`);
     if (reportScope.leadScope) conditions.push(reportScope.leadScope);
   } else if (context.role === "supervisor") {

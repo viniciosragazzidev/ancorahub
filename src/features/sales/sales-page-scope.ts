@@ -4,6 +4,7 @@ import { inSupervisorTeam } from "@/features/team/supervisor-scope";
 import type { ReportDataScope } from "@/features/reports/metrics/metric-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export function buildSalesPageScope(
   context: TenantContext,
@@ -17,7 +18,7 @@ export function buildSalesPageScope(
     if (requestedBranchId) leadConditions.push(eq(schema.leads.branchId, requestedBranchId));
   } else if (context.role === "manager") {
     leadConditions.push(context.branchId
-      ? eq(schema.leads.branchId, context.branchId)
+      ? inContextUnit(schema.leads.branchId, context)
       : sql`false`);
     if (reportScope.leadScope) leadConditions.push(reportScope.leadScope);
   } else if (context.role === "supervisor") {
@@ -42,7 +43,7 @@ export function buildSalesPageScope(
   } else if (context.role === "manager") {
     branchesWhere = and(
       eq(schema.branches.tenantId, context.tenantId),
-      context.branchId ? eq(schema.branches.id, context.branchId) : sql`false`,
+      context.branchId ? inContextUnit(schema.branches.id, context) : sql`false`,
     );
   }
 

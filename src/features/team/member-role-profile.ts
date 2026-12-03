@@ -10,6 +10,7 @@ import { isRoutePermission, routeCatalog } from "@/features/custom-roles/routes"
 import { getManagerUnitDuties } from "@/features/manager-scope/unit-duty-queries";
 
 import { getLastAccessByUser } from "./last-access-query";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Dados dos perfis por função em /equipe/[id] (28/11/2026): supervisor (o time dele), gestor de unidade (a unidade
@@ -183,7 +184,7 @@ export async function getSupervisorRoleProfile(context: TenantContext, superviso
 
 /** Gestor de unidade: as pessoas da unidade, os números dela e os plantões dos próximos 7 dias. */
 export async function getManagerRoleProfile(context: TenantContext, branchId: string | null, now = new Date()) {
-  if (!branchId || (context.role === "manager" && context.branchId !== branchId)) return null;
+  if (!branchId || (context.role === "manager" && !isContextUnit(context, branchId))) return null;
   const db = getDatabase();
   const since = new Date(now.getTime() - SALES_WINDOW_DAYS * 86_400_000);
   const [team, [memberCount], [unitLeads], [unitSales], duties] = await Promise.all([

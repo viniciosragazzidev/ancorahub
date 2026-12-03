@@ -5,6 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export type NovaTarefa = {
   leadId: string;
@@ -28,7 +29,7 @@ export async function autorizarTarefaDoLead(context: TenantContext, leadId: stri
     .from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
   if (!lead) throw new Error("Lead não encontrado.");
   if (context.role === "broker" && lead.corretorId !== context.userId) throw new Error("Você só pode gerenciar tarefas dos seus leads.");
-  if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) throw new Error("Este lead não pertence à sua filial.");
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) throw new Error("Este lead não pertence à sua filial.");
   return { db, lead };
 }
 

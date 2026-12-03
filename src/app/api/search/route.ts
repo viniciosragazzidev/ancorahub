@@ -10,6 +10,7 @@ import { getDatabase, schema } from "@/shared/db";
 import type { TenantRole } from "@/shared/db/schema";
 
 import { visibleToManagement } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 function leadScope(tenantId: string, role: TenantRole, branchId: string | null, userId: string, teamScoped = false) {
   const base = and(eq(schema.leads.tenantId, tenantId), isNull(schema.leads.deletedAt));
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
       .limit(6),
     isOutsideManagerScope(context.role, context.jobTitle) ? Promise.resolve([]) : db.select({ id: schema.clients.id, title: schema.clients.nome, subtitle: schema.clients.email, leadId: schema.clients.leadId })
       .from(schema.clients)
-      .where(and(eq(schema.clients.tenantId, context.tenantId), isNotNull(schema.clients.leadId) /* DEC-187: só clientes de venda */, ...(context.role === "manager" && context.branchId ? [eq(schema.clients.branchId, context.branchId)] : []), ...(context.role === "broker" ? [eq(schema.clients.corretorId, context.userId)] : []), ...(teamScoped ? [inSupervisorTeam(schema.clients.corretorId, context.tenantId, context.userId)] : []), or(ilike(schema.clients.nome, pattern), ilike(schema.clients.telefone, pattern), ilike(schema.clients.email, pattern))))
+      .where(and(eq(schema.clients.tenantId, context.tenantId), isNotNull(schema.clients.leadId) /* DEC-187: só clientes de venda */, ...(context.role === "manager" && context.branchId ? [inContextUnit(schema.clients.branchId, context)] : []), ...(context.role === "broker" ? [eq(schema.clients.corretorId, context.userId)] : []), ...(teamScoped ? [inSupervisorTeam(schema.clients.corretorId, context.tenantId, context.userId)] : []), or(ilike(schema.clients.nome, pattern), ilike(schema.clients.telefone, pattern), ilike(schema.clients.email, pattern))))
       .limit(6),
     isOutsideManagerScope(context.role, context.jobTitle) ? Promise.resolve([]) : db.select({ id: schema.leadTasks.id, title: schema.leadTasks.title, subtitle: schema.leads.nome, leadId: schema.leadTasks.leadId })
       .from(schema.leadTasks)
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
     db.select({ id: schema.user.id, title: schema.user.name, subtitle: schema.user.email })
       .from(schema.tenantMemberships)
       .innerJoin(schema.user, eq(schema.tenantMemberships.userId, schema.user.id))
-      .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.status, "active"), ...(context.role === "manager" && context.branchId ? [eq(schema.tenantMemberships.branchId, context.branchId)] : []), ...(context.role === "broker" ? [eq(schema.tenantMemberships.userId, context.userId)] : []), ...(teamScoped ? [eq(schema.tenantMemberships.supervisorId, context.userId)] : []), or(ilike(schema.user.name, pattern), ilike(schema.user.email, pattern))))
+      .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.status, "active"), ...(context.role === "manager" && context.branchId ? [inContextUnit(schema.tenantMemberships.branchId, context)] : []), ...(context.role === "broker" ? [eq(schema.tenantMemberships.userId, context.userId)] : []), ...(teamScoped ? [eq(schema.tenantMemberships.supervisorId, context.userId)] : []), or(ilike(schema.user.name, pattern), ilike(schema.user.email, pattern))))
       .limit(6),
   ]);
 

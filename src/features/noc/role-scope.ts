@@ -3,12 +3,13 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { TenantContext } from "@/shared/auth/types";
 import { schema } from "@/shared/db";
 import { inSupervisorTeam } from "@/features/team/supervisor-scope";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export function buildNocLeadScope(context: TenantContext): SQL {
   const tenant = eq(schema.leads.tenantId, context.tenantId);
   if (context.role === "director") return tenant;
   if (context.role === "manager") {
-    return and(tenant, context.branchId ? eq(schema.leads.branchId, context.branchId) : sql`false`)!;
+    return and(tenant, context.branchId ? inContextUnit(schema.leads.branchId, context) : sql`false`)!;
   }
   if (context.role === "supervisor") {
     return and(tenant, inSupervisorTeam(schema.leads.corretorId, context.tenantId, context.userId))!;
@@ -24,7 +25,7 @@ export function buildNocMembershipScope(context: TenantContext): SQL {
     eq(schema.tenantMemberships.status, "active"),
   ];
   if (context.role === "manager") {
-    conditions.push(context.branchId ? eq(schema.tenantMemberships.branchId, context.branchId) : sql`false`);
+    conditions.push(context.branchId ? inContextUnit(schema.tenantMemberships.branchId, context) : sql`false`);
   } else if (context.role === "supervisor") {
     conditions.push(eq(schema.tenantMemberships.supervisorId, context.userId));
   } else if (context.role !== "director") {
@@ -39,7 +40,7 @@ export function buildNocBranchScope(context: TenantContext): SQL {
     eq(schema.branches.status, "active"),
   ];
   if (context.role === "manager") {
-    conditions.push(context.branchId ? eq(schema.branches.id, context.branchId) : sql`false`);
+    conditions.push(context.branchId ? inContextUnit(schema.branches.id, context) : sql`false`);
   } else if (context.role !== "director") {
     conditions.push(sql`false`);
   }

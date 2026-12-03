@@ -10,6 +10,7 @@ import { getDatabase, schema } from "@/shared/db";
 
 import { CLOSING_STAGE_STATUSES } from "./closing-stage-notice-core";
 import { parseClosingHoldDate } from "./closing-outcome-core";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type Result = { ok: true; message: string } | { ok: false; reason: string };
 
@@ -36,7 +37,7 @@ export async function holdClosingOutcomeAction(raw: unknown): Promise<Result> {
     if (!lead) return { ok: false, reason: "Lead não encontrado." };
     const allowed = lead.corretorId === context.userId
       || context.role === "director"
-      || (context.role === "manager" && Boolean(lead.branchId) && lead.branchId === context.branchId);
+      || (context.role === "manager" && Boolean(lead.branchId) && isContextUnit(context, lead.branchId));
     if (!allowed) return { ok: false, reason: "Só o corretor do lead ou a gestão podem informar a data prevista." };
     if (!CLOSING_STAGE_STATUSES.has(lead.status)) return { ok: false, reason: "Este lead não está mais no fechamento." };
 

@@ -6,6 +6,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase } from "@/shared/db";
 
 import { campaignRow, QUESTION_LABELS, rankCounts, STAGE_LABELS, type CampaignRow, type CountRow } from "./insights-core";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export type FunnelInsights = {
   /** Leads que pararam na qualificação, pela primeira pergunta que faltou. */
@@ -40,9 +41,13 @@ const LOSS_LABELS: Record<string, string> = {
  * `since`). Gerente vê só a unidade dele.
  */
 export async function getFunnelInsights(context: TenantContext, since: Date, requestedBranchId?: string | null): Promise<FunnelInsights> {
-  const branchId = context.role === "manager" ? context.branchId ?? "__none__" : requestedBranchId ?? null;
+  // Gestor em "Todas as unidades" (03/12/2026): as unidades dele.
+  const managerUnits = context.role === "manager" ? contextUnitIds(context) : null;
+  const branchId = context.role === "manager" ? managerUnits![0] ?? "__none__" : requestedBranchId ?? null;
   const sinceIso = since.toISOString();
-  const branchFilter = branchId ? sql`and l.branch_id = ${branchId}` : sql``;
+  const branchFilter = managerUnits
+    ? sql`and l.branch_id in (${sql.join((managerUnits.length ? managerUnits : ["__none__"]).map((id) => sql`${id}`), sql`, `)})`
+    : branchId ? sql`and l.branch_id = ${branchId}` : sql``;
   const db = getDatabase();
 
   const [stoppedResult, lostResult, campaignResult] = await Promise.all([

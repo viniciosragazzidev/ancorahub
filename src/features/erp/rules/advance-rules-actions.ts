@@ -23,6 +23,7 @@ import {
   type BrokerBond,
 } from "./advance-rules";
 import { evaluateAdvanceForSale, getAdvanceRules, getBrokerBond, getRuleCatalog, isBrokerBondReady, saveAdvanceRules, setBrokerBond } from "./advance-rules-server";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type Fail = { ok: false; message: string };
 function fail(error: unknown, fallback: string): Fail {
@@ -179,7 +180,7 @@ export async function setBrokerBondAction(raw: unknown): Promise<{ ok: true; bon
       .from(schema.tenantMemberships)
       .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, input.userId))).limit(1);
     if (!member || member.role !== "broker") throw new ErpError("Corretor não encontrado nesta empresa.");
-    if (context.role === "manager" && member.branchId !== context.branchId) throw new ErpError("Este corretor é de outra unidade.");
+    if (context.role === "manager" && !isContextUnit(context, member.branchId)) throw new ErpError("Este corretor é de outra unidade.");
     const saved = await setBrokerBond(context.tenantId, input.userId, input.bond);
     if (!saved) throw new ErpError("O vínculo ainda não está disponível: falta rodar a atualização do banco (migração 0248).");
     await auditErp(getDatabase(), { tenantId: context.tenantId, actorId: auditActor(context), action: "team.broker_bond_updated", entityType: "broker_profile", entityId: input.userId, metadata: { bond: input.bond } });

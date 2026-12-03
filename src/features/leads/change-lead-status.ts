@@ -27,6 +27,7 @@ import { recordStageChange, stageActorType } from "./stage-history";
 import { isStageRegression } from "./stage-history-core";
 import { entersClosingStage, leavesClosingStage } from "./closing-outcome-core";
 import { cleanObservation, MISSING_CONTACT_OBSERVATION, missingContactObservation, OBSERVATION_MAX_LENGTH, stageChangeTimelineText } from "./contact-observation";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 // ─── Tipos ────────────────────────────────────────────────────────────
 
@@ -167,7 +168,7 @@ async function assertCanChangeStatus(
 
   // Gestor: só pode alterar leads da sua filial (caso não haja corretor atribuído)
   if (context.role === "manager" && !lead.corretorId) {
-    if (!lead.branchId || !context.branchId || context.branchId !== lead.branchId) {
+    if (!lead.branchId || !context.branchId || !isContextUnit(context, lead.branchId)) {
       throw new AuthorizationError("Você só pode alterar status de leads da sua filial.");
     }
   }

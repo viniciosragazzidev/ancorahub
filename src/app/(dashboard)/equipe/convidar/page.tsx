@@ -10,6 +10,7 @@ import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag"
 import { isCustomRolesEnabled } from "@/features/custom-roles/service";
 import { getPendingInvites } from "@/features/team/pending-invites";
 import { Invite1a1 } from "../_components/invite-1a1";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export default async function CreateTeamMemberPage() {
   const context = await getRequiredTenantContext();
@@ -33,7 +34,7 @@ export default async function CreateTeamMemberPage() {
           : []).catch(() => [])
         : Promise.resolve([]),
     ]);
-    const visibleBranches = context.role === "manager" && context.branchId ? branches.filter((branch) => branch.id === context.branchId) : branches;
+    const visibleBranches = context.role === "manager" && context.branchId ? branches.filter((branch) => isContextUnit(context, branch.id)) : branches;
     return (
       <Invite1a1
         branches={visibleBranches}

@@ -44,6 +44,7 @@ import { canExportBrokerLeads } from "@/features/team/broker-lead-export-access"
 import { getPostSaleBrokerSummaryAction } from "@/features/post-sale-audit/actions";
 import { PostSaleEvaluationCard } from "@/features/post-sale-audit/components/post-sale-evaluation-card";
 import { getBrokerRunningDutiesForViewer } from "@/features/broker-workspace/team-member-duty-now";
+import { contextUnitIds } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -245,7 +246,7 @@ export default async function TeamMemberProfilePage({
   // Behind the journey flag (inside): off, the profile shows nothing new and runs no query.
   // Gestor (10/11): o placar compara só com os corretores da unidade dele, nunca com a empresa toda.
   const ranking = !isBroker ? null : context.role === "manager"
-    ? await getUnitBrokerIds(context.tenantId, context.branchId ?? null).then((ids) => getScopedMemberOfferRanking(context.tenantId, ids, member.userId)).catch(() => null)
+    ? await getUnitBrokerIds(context.tenantId, contextUnitIds(context)).then((ids) => getScopedMemberOfferRanking(context.tenantId, ids, member.userId)).catch(() => null)
     : await getMemberOfferRanking(context.tenantId, member.userId).catch(() => null);
   const roleName = member.customRoleName ?? ({ director: "Diretor", manager: "Gestor", supervisor: "Supervisor", broker: "Corretor" }[member.role]);
   const firstContactRate = metrics.leads.total > 0 ? Math.round(((metrics.leads.total - metrics.leads.withoutFirstContact) / metrics.leads.total) * 100) : 0;

@@ -26,6 +26,7 @@ import { canEnsureLeadHolder } from "./register-sale-access";
 import { hasEffectiveRouteAccess } from "@/features/custom-roles/service";
 import { lockSaleEvidence, saleEvidenceIssue, saleEvidenceIssueMessage } from "./sale-document-validation";
 import { lockLeadAndFindActiveSale } from "@/features/leads/lead-sale-lock";
+import { isContextUnit, inContextUnit } from "@/shared/auth/unit-scope";
 
 const registerSaleInput = z.object({
   leadId: z.string().min(1),
@@ -78,7 +79,7 @@ async function assertLeadScope(leadId: string) {
   const [lead] = await db.select({ id: schema.leads.id, tenantId: schema.leads.tenantId, branchId: schema.leads.branchId, corretorId: schema.leads.corretorId, planId: schema.leads.planId, nome: schema.leads.nome, telefone: schema.leads.telefone, email: schema.leads.email, status: schema.leads.status, qualificationDetails: schema.leads.qualificationDetails, formData: schema.leads.formData }).from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, context.tenantId), isNull(schema.leads.deletedAt))).limit(1);
   if (!lead) throw new Error("Lead não encontrado.");
   if (context.role === "broker" && lead.corretorId !== context.userId) throw new Error("Você só pode operar seus próprios leads.");
-  if (context.role === "manager" && lead.branchId !== context.branchId) throw new Error("Este lead não pertence à sua unidade.");
+  if (context.role === "manager" && !isContextUnit(context, lead.branchId)) throw new Error("Este lead não pertence à sua unidade.");
   return { context, db, lead };
 }
 
@@ -95,7 +96,7 @@ export async function addLeadBeneficiaryAction(rawInput: z.input<typeof benefici
       .where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, context.tenantId), isNull(schema.leads.deletedAt))).limit(1).for("update");
     if (!lockedLead) return { error: "Lead não encontrado." };
     if (context.role === "broker" && lockedLead.corretorId !== context.userId) return { error: "Você só pode operar seus próprios leads." };
-    if (context.role === "manager" && lockedLead.branchId !== context.branchId) return { error: "Este lead não pertence à sua unidade." };
+    if (context.role === "manager" && !isContextUnit(context, lockedLead.branchId)) return { error: "Este lead não pertence à sua unidade." };
     const [holder] = await tx.select({ id: schema.leadBeneficiaries.id }).from(schema.leadBeneficiaries).where(and(eq(schema.leadBeneficiaries.leadId, input.leadId), eq(schema.leadBeneficiaries.tenantId, context.tenantId), eq(schema.leadBeneficiaries.isHolder, true))).limit(1);
     if (!holder && !input.isHolder) return { error: "O primeiro beneficiário precisa ser o titular." };
     if (input.isHolder) await tx.update(schema.leadBeneficiaries).set({ isHolder: false, updatedAt: new Date() }).where(and(eq(schema.leadBeneficiaries.leadId, input.leadId), eq(schema.leadBeneficiaries.tenantId, context.tenantId)));
@@ -174,7 +175,7 @@ export async function updateLeadBeneficiaryAction(rawInput: z.input<typeof updat
   const updated = await db.transaction(async (tx) => {
     const [lockedLead] = await tx.select({ id: schema.leads.id, branchId: schema.leads.branchId, corretorId: schema.leads.corretorId }).from(schema.leads)
       .where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, context.tenantId), isNull(schema.leads.deletedAt))).limit(1).for("update");
-    if (!lockedLead || (context.role === "broker" && lockedLead.corretorId !== context.userId) || (context.role === "manager" && lockedLead.branchId !== context.branchId)) return null;
+    if (!lockedLead || (context.role === "broker" && lockedLead.corretorId !== context.userId) || (context.role === "manager" && !isContextUnit(context, lockedLead.branchId))) return null;
     const [existing] = await tx.select({ id: schema.leadBeneficiaries.id, isHolder: schema.leadBeneficiaries.isHolder }).from(schema.leadBeneficiaries).where(and(
       eq(schema.leadBeneficiaries.id, input.beneficiaryId), eq(schema.leadBeneficiaries.leadId, input.leadId), eq(schema.leadBeneficiaries.tenantId, context.tenantId),
     )).limit(1);
@@ -212,7 +213,7 @@ export async function removeLeadBeneficiaryAction(beneficiaryId: string) {
         .limit(1)
         .for("update");
       if (!lead) return { error: "Beneficiário não encontrado." };
-      if ((context.role === "broker" && lead.corretorId !== context.userId) || (context.role === "manager" && lead.branchId !== context.branchId)) {
+      if ((context.role === "broker" && lead.corretorId !== context.userId) || (context.role === "manager" && !isContextUnit(context, lead.branchId))) {
         return { error: "Beneficiário não encontrado." };
       }
       const [beneficiary] = await tx.select({ id: schema.leadBeneficiaries.id, leadId: schema.leadBeneficiaries.leadId, isHolder: schema.leadBeneficiaries.isHolder })
@@ -735,7 +736,7 @@ export async function cancelActiveCustomerAction(rawInput: { activeCustomerId: s
   const context = await getRequiredTenantContext();
   const db = getDatabase();
   if (context.role === "broker") return { error: "Apenas gestores e diretores podem registrar cancelamentos." };
-  const [customer] = await db.select({ id: schema.activeCustomers.id, saleId: schema.activeCustomers.saleId, leadId: schema.activeCustomers.leadId, branchId: schema.activeCustomers.branchId, status: schema.activeCustomers.status }).from(schema.activeCustomers).where(and(eq(schema.activeCustomers.id, input.activeCustomerId), eq(schema.activeCustomers.tenantId, context.tenantId), context.role === "manager" ? eq(schema.activeCustomers.branchId, context.branchId ?? "") : undefined)).limit(1);
+  const [customer] = await db.select({ id: schema.activeCustomers.id, saleId: schema.activeCustomers.saleId, leadId: schema.activeCustomers.leadId, branchId: schema.activeCustomers.branchId, status: schema.activeCustomers.status }).from(schema.activeCustomers).where(and(eq(schema.activeCustomers.id, input.activeCustomerId), eq(schema.activeCustomers.tenantId, context.tenantId), context.role === "manager" ? inContextUnit(schema.activeCustomers.branchId, context) : undefined)).limit(1);
   if (!customer) return { error: "Cliente ativo não encontrado no seu escopo." };
   if (customer.status === "cancelled") return { error: "Este cliente já está cancelado." };
   const [settings] = await db.select({ days: schema.postSaleSettings.chargebackWindowDays }).from(schema.postSaleSettings).where(and(eq(schema.postSaleSettings.tenantId, context.tenantId), eq(schema.postSaleSettings.active, true))).limit(1);

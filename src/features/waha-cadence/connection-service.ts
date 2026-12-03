@@ -7,6 +7,7 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 
 import { createWahaRelaySession, disconnectWahaRelaySession, getWahaRelaySession, pauseWahaRelaySession, resumeWahaRelaySession } from "./relay-client";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export const WAHA_CONNECTIONS_FEATURE = "feature_waha_connections_enabled";
 type Scope = "tenant" | "branch";
@@ -26,7 +27,7 @@ function whereOwnNumber(context: Awaited<ReturnType<typeof getRequiredTenantCont
   return and(
     eq(schema.wahaNumbers.id, id),
     eq(schema.wahaNumbers.tenantId, context.tenantId),
-    context.role === "manager" ? eq(schema.wahaNumbers.branchId, context.branchId!) : undefined,
+    context.role === "manager" ? inContextUnit(schema.wahaNumbers.branchId, context) : undefined,
   );
 }
 
@@ -38,7 +39,7 @@ export async function listOwnWahaConnections() {
     status: schema.wahaNumbers.status, displayPhoneNumber: schema.wahaNumbers.displayPhoneNumber,
     relaySessionId: schema.wahaNumbers.relaySessionId, branchId: schema.wahaNumbers.branchId, capabilities: schema.wahaNumbers.capabilities,
     lastHealthAt: schema.wahaNumbers.lastHealthAt, lastErrorCode: schema.wahaNumbers.lastErrorCode,
-  }).from(schema.wahaNumbers).where(and(eq(schema.wahaNumbers.tenantId, context.tenantId), context.role === "manager" ? eq(schema.wahaNumbers.branchId, context.branchId!) : undefined)).orderBy(desc(schema.wahaNumbers.createdAt));
+  }).from(schema.wahaNumbers).where(and(eq(schema.wahaNumbers.tenantId, context.tenantId), context.role === "manager" ? inContextUnit(schema.wahaNumbers.branchId, context) : undefined)).orderBy(desc(schema.wahaNumbers.createdAt));
 }
 
 export async function createOwnWahaConnection(input: { label: string }) {

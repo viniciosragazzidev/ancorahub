@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { getExternalQuoteBaseUrl } from "./external-quote-config";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export async function prepareExternalQuoteAction(leadId: string) {
   const context = await getRequiredTenantContext();
@@ -21,7 +22,7 @@ export async function prepareExternalQuoteAction(leadId: string) {
   if (context.role === "broker" && lead.corretorId !== context.userId) {
     return { success: false as const, error: "Você só pode cotar seus próprios leads." };
   }
-  if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) {
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) {
     return { success: false as const, error: "Este lead não pertence à sua filial." };
   }
 

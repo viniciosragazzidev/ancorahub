@@ -14,6 +14,7 @@ import { getOvernightExtraShiftSettings, isDutyRotationEnabled } from "./duty-pr
 import { getSaoPauloDateKey } from "./dated-duty-roster";
 import { isSkipOfferStatus, rotationArrivalOrder } from "./duty-rotation";
 import { dutyQueueHistorySince, manualQueueSettingKey, parseManualQueueValue, previewQueueOrder, reconcileManualQueueOrder, type DutyQueueCandidate } from "./duty-queue-order";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export type DutyQueueOrderPreview = {
   scheduleId: string;
@@ -108,7 +109,7 @@ export async function getDutyQueueOrderPreviews(context: TenantContext, now = ne
     .where(and(
       eq(schema.unitDutySchedules.tenantId, context.tenantId),
       context.role === "manager" && context.branchId
-        ? or(isNull(schema.unitDutySchedules.branchId), eq(schema.unitDutySchedules.branchId, context.branchId))
+        ? or(isNull(schema.unitDutySchedules.branchId), inContextUnit(schema.unitDutySchedules.branchId, context))
         : undefined,
     ));
   // Gestor (05/11): só plantão exclusivo da unidade dele; sem unidade, nada.
@@ -126,10 +127,10 @@ export async function getDutyQueueOrderPreviews(context: TenantContext, now = ne
     branchScopeId: context.role === "manager" ? context.branchId : null,
   })));
   const linkedQueuesByProfile = profiles.map((profile) => profile.linkedQueues.filter((queue) =>
-    context.role !== "manager" || !context.branchId || queue.branchId === null || queue.branchId === context.branchId));
+    context.role !== "manager" || !context.branchId || queue.branchId === null || isContextUnit(context, queue.branchId)));
   const allRoster = profiles.flatMap((profile, index) => {
     const scheduleId = running[index].schedule.id;
-    return profile.roster.filter((entry) => entry.status === "active" && (context.role !== "manager" || !context.branchId || entry.branchId === context.branchId)).map((entry) => ({ ...entry, scheduleId }));
+    return profile.roster.filter((entry) => entry.status === "active" && (context.role !== "manager" || !context.branchId || isContextUnit(context, entry.branchId))).map((entry) => ({ ...entry, scheduleId }));
   });
   const brokerIds = [...new Set(allRoster.map((row) => row.brokerId))];
   if (!brokerIds.length) return running.map(({ schedule, dutyDate }, index) => ({

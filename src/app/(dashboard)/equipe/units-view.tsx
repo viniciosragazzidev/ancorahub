@@ -10,6 +10,7 @@ import { isDirectorLitePageOnServer } from "@/features/director-lite/style-flag"
 import { getManagerUnitDuties } from "@/features/manager-scope/unit-duty-queries";
 import { unitDutyDays } from "@/features/manager-scope/unit-duty-domain";
 import { Units1a1, type UnitDutySummary } from "./_components/units-1a1";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export async function UnitsView({ context }: { context: TenantContext }) {
   const db = getDatabase();
@@ -24,7 +25,7 @@ export async function UnitsView({ context }: { context: TenantContext }) {
     isDistributionHub: schema.branches.isDistributionHub,
   }).from(schema.branches).where(and(
     eq(schema.branches.tenantId, context.tenantId),
-    branchScope ? eq(schema.branches.id, branchScope) : undefined,
+    branchScope ? inContextUnit(schema.branches.id, context) : undefined,
   )).orderBy(schema.branches.name);
 
   const [distributionStats, memberCounts] = await Promise.all([

@@ -66,6 +66,7 @@ import { DistributionHealth1a1 } from "./_components/health-1a1";
 import { DirectorDailySummary1a1 } from "./_components/director-daily-summary-1a1";
 import resumo1a1 from "./_components/resumo-1a1.module.css";
 import plantoes1a1 from "./plantao/_components/plantoes-1a1.module.css";
+import { inContextUnit, isContextUnit, contextUnitValue } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -191,7 +192,7 @@ export default async function LeadDistributionPage({
     context.role === "manager" && context.branchId
       ? and(
           eq(schema.branches.tenantId, context.tenantId),
-          eq(schema.branches.id, context.branchId),
+          inContextUnit(schema.branches.id, context),
         )
       : eq(schema.branches.tenantId, context.tenantId);
 
@@ -323,7 +324,7 @@ export default async function LeadDistributionPage({
           visibleToManagement(),
           isNull(schema.leads.distributionRemovedAt),
           context.role === "manager" && context.branchId
-            ? eq(schema.leads.branchId, context.branchId)
+            ? inContextUnit(schema.leads.branchId, context)
             : undefined,
         ),
       )
@@ -410,7 +411,7 @@ export default async function LeadDistributionPage({
           isNull(schema.leads.deletedAt),
           isNull(schema.leads.archivedAt),
           context.role === "manager" && context.branchId
-            ? eq(schema.leads.branchId, context.branchId)
+            ? inContextUnit(schema.leads.branchId, context)
             : undefined,
         ),
       )
@@ -479,7 +480,7 @@ export default async function LeadDistributionPage({
           isNull(schema.leads.deletedAt),
           isNull(schema.leads.archivedAt),
           context.role === "manager" && context.branchId
-            ? eq(schema.leads.branchId, context.branchId)
+            ? inContextUnit(schema.leads.branchId, context)
             : undefined,
         ),
       )
@@ -533,7 +534,7 @@ export default async function LeadDistributionPage({
         and(
           eq(schema.metaCampaignQueueRoutes.tenantId, context.tenantId),
           context.role === "manager" && context.branchId
-            ? eq(schema.leadQueues.branchId, context.branchId)
+            ? inContextUnit(schema.leadQueues.branchId, context)
             : undefined,
         ),
       )
@@ -551,7 +552,7 @@ export default async function LeadDistributionPage({
         and(
           eq(schema.metaAdQueueRoutes.tenantId, context.tenantId),
           context.role === "manager" && context.branchId
-            ? eq(schema.leadQueues.branchId, context.branchId)
+            ? inContextUnit(schema.leadQueues.branchId, context)
             : undefined,
         ),
       )
@@ -573,7 +574,7 @@ export default async function LeadDistributionPage({
           eq(schema.unitDutySchedules.tenantId, context.tenantId),
           eq(schema.unitDutySchedules.status, "active"),
           context.role === "manager" && context.branchId
-            ? or(isNull(schema.unitDutySchedules.branchId), eq(schema.unitDutySchedules.branchId, context.branchId))
+            ? or(isNull(schema.unitDutySchedules.branchId), inContextUnit(schema.unitDutySchedules.branchId, context))
             : undefined,
         ),
       )
@@ -598,7 +599,7 @@ export default async function LeadDistributionPage({
         59,
         999,
       ),
-      branchId: context.role === "manager" && context.branchId ? context.branchId : undefined,
+      branchId: context.role === "manager" && context.branchId ? contextUnitValue(context) : undefined,
     }), NOT_LOADED),
     loadFor(["plantao"], () => getDutyRosterSnapshot(context), NOT_LOADED),
     loadFor(["filas"], () => db
@@ -701,11 +702,11 @@ export default async function LeadDistributionPage({
   });
   // Gestor (05/11): o plantão só oferece filas da unidade dele; nenhuma global nem de outra unidade.
   const plantaoQueues = queuesForControl
-    .filter((queue) => queue.status === "active" && (context.role !== "manager" || (Boolean(context.branchId) && queue.branchId === context.branchId)))
+    .filter((queue) => queue.status === "active" && (context.role !== "manager" || (Boolean(context.branchId) && isContextUnit(context, queue.branchId))))
     .map((queue) => ({ id: queue.id, name: queue.name, offerIntervalMinutes: queue.offerIntervalMinutes }));
   const unitQueueModes = context.role === "manager" && context.branchId
     ? queuesForControl
-      .filter((queue) => queue.status === "active" && queue.branchId === context.branchId)
+      .filter((queue) => queue.status === "active" && isContextUnit(context, queue.branchId))
       .map((queue) => ({ id: queue.id, name: queue.name, mode: queue.assignmentMode === "manual" ? "manual" as const : "automatic" as const }))
     : null;
   const canChangeUnitQueueMode = Boolean(unitQueueModes) && (!cargoCapabilities || cargoCapabilities.has("lead_queues_manage"));

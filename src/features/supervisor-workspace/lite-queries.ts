@@ -11,6 +11,7 @@ import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 import { isTeamListLead } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 import { addDays, zonedMidnight } from "@/features/lead-distribution/monthly-duty-plan";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const TZ = "America/Sao_Paulo";
 const TEAM_ACTIVE = ["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"] as const;
@@ -45,7 +46,7 @@ export async function getSupervisorLiteRadar(context: TenantContext, now = new D
     .where(and(
       eq(schema.tenantMemberships.tenantId, context.tenantId),
       eq(schema.tenantMemberships.supervisorId, context.userId),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.tenantMemberships.role, "broker"),
       eq(schema.tenantMemberships.status, "active"),
       inArray(schema.tenantMemberships.userId, brokerIds),
@@ -143,7 +144,7 @@ export async function getSupervisorLiteMemberPulse(input: {
     .where(and(
       eq(schema.tenantMemberships.tenantId, context.tenantId),
       eq(schema.tenantMemberships.userId, memberId),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.tenantMemberships.role, "broker"),
       eq(schema.tenantMemberships.status, "active"),
       isSupervisor ? eq(schema.tenantMemberships.supervisorId, context.userId) : undefined,
@@ -160,13 +161,13 @@ export async function getSupervisorLiteMemberPulse(input: {
     eq(schema.leads.corretorId, memberId),
     // 16/11: a lista importada fica fora do atraso e da atenção do corretor (tem a vista própria).
     sql`not ${isTeamListLead()}`,
-    isSupervisor ? inSupervisorTeam(schema.leads.corretorId, context.tenantId, context.userId) : eq(schema.leads.branchId, context.branchId),
+    isSupervisor ? inSupervisorTeam(schema.leads.corretorId, context.tenantId, context.userId) : inContextUnit(schema.leads.branchId, context),
     isNull(schema.leads.deletedAt),
     isNull(schema.leads.archivedAt),
   );
   const teamIds = (await db.select({ id: schema.tenantMemberships.userId }).from(schema.tenantMemberships).where(and(
     eq(schema.tenantMemberships.tenantId, context.tenantId),
-    eq(schema.tenantMemberships.branchId, context.branchId),
+    inContextUnit(schema.tenantMemberships.branchId, context),
     eq(schema.tenantMemberships.role, "broker"),
     eq(schema.tenantMemberships.status, "active"),
     isSupervisor ? eq(schema.tenantMemberships.supervisorId, context.userId) : undefined,
@@ -187,7 +188,7 @@ export async function getSupervisorLiteMemberPulse(input: {
         eq(schema.leadOffers.status, "ACCEPTED"),
         gte(schema.leadOffers.acceptedAt, chartStart),
         lt(schema.leadOffers.acceptedAt, tomorrowStart),
-        eq(schema.leads.branchId, context.branchId),
+        inContextUnit(schema.leads.branchId, context),
       )).groupBy(acceptedDay),
     db.select({ status: schema.leads.status, total: count() }).from(schema.leads).where(leadScope).groupBy(schema.leads.status),
     db.select({ id: schema.leads.id, name: schema.leads.nome, status: schema.leads.status, assignedAt: schema.leads.assignedAt, stageEnteredAt: schema.leads.stageEnteredAt, firstContactAt: schema.leads.firstContactAt })
@@ -251,7 +252,7 @@ async function isBrokerInLiteScope(context: TenantContext, memberId: string) {
     .where(and(
       eq(schema.tenantMemberships.tenantId, context.tenantId),
       eq(schema.tenantMemberships.userId, memberId),
-      eq(schema.tenantMemberships.branchId, context.branchId),
+      inContextUnit(schema.tenantMemberships.branchId, context),
       eq(schema.tenantMemberships.role, "broker"),
       eq(schema.tenantMemberships.status, "active"),
       isSupervisor ? eq(schema.tenantMemberships.supervisorId, context.userId) : undefined,
@@ -276,7 +277,7 @@ export async function getSupervisorLiteNextTask(input: { context: TenantContext;
       eq(schema.leadTasks.tenantId, context.tenantId),
       eq(schema.leadTasks.assignedTo, memberId),
       isNull(schema.leadTasks.completedAt),
-      eq(schema.leads.branchId, context.branchId!),
+      inContextUnit(schema.leads.branchId, context),
       isNull(schema.leads.deletedAt),
       isNull(schema.leads.archivedAt),
     ))

@@ -9,6 +9,7 @@ import { buildLeadResourceScope, toEffectiveLeadAccessContext } from "@/features
 import { evaluateShadowAuthorization } from "@/shared/auth/shadow-mode";
 import { getDatabase, schema } from "@/shared/db";
 import { INITIAL_MESSAGE_FAILURE_NOTE_PREFIX } from "@/features/communication-channels/meta-delivery-failure";
+import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
 export async function getLeadTimeline(leadId: string) {
   const context = await getRequiredTenantContext();
@@ -32,7 +33,7 @@ export async function getLeadTimeline(leadId: string) {
   const legacyAllowed =
     context.role === "director" ||
     (context.role === "broker" && lead.corretorId === context.userId) ||
-    (context.role === "manager" && Boolean(context.branchId) && lead.branchId === context.branchId);
+    (context.role === "manager" && Boolean(context.branchId) && isContextUnit(context, lead.branchId));
 
   const accessContext = toEffectiveLeadAccessContext(context);
 
@@ -148,7 +149,7 @@ export async function getUrgentLeadForUser() {
         eq(schema.leads.tenantId, context.tenantId),
         isNull(schema.leads.deletedAt),
         isNull(schema.leads.archivedAt),
-        ...(context.role === "manager" && context.branchId ? [eq(schema.leads.branchId, context.branchId)] : []),
+        ...(context.role === "manager" && context.branchId ? [inContextUnit(schema.leads.branchId, context)] : []),
       ),
     )
     .orderBy(desc(schema.leads.createdAt))

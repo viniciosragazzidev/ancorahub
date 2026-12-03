@@ -32,15 +32,23 @@ export async function listManagerActiveUnits(tenantId: string, userId: string, h
   return ids.flatMap((id) => rows.filter((row) => row.id === id));
 }
 
-export async function resolveManagerActiveUnit(tenantId: string, userId: string, homeBranchId: string | null): Promise<string | null> {
+/** Valor do cookie para "Todas as unidades". */
+export const ALL_MANAGER_UNITS = "todas";
+
+export async function resolveManagerActiveUnit(tenantId: string, userId: string, homeBranchId: string | null): Promise<{ branchId: string | null; branchIds?: string[] }> {
   const wanted = await readManagerUnitCookie();
-  if (!wanted || wanted === homeBranchId) return homeBranchId;
+  if (!wanted || wanted === homeBranchId) return { branchId: homeBranchId };
   const units = await listManagerActiveUnits(tenantId, userId, homeBranchId).catch(() => []);
-  return units.some((unit) => unit.id === wanted) ? wanted : homeBranchId;
+  if (wanted === ALL_MANAGER_UNITS) {
+    const ids = units.map((unit) => unit.id);
+    if (ids.length < 2) return { branchId: homeBranchId };
+    return { branchId: homeBranchId && ids.includes(homeBranchId) ? homeBranchId : ids[0]!, branchIds: ids };
+  }
+  return { branchId: units.some((unit) => unit.id === wanted) ? wanted : homeBranchId };
 }
 
 /** Seletor do menu: só para gestor com mais de uma unidade ativa. */
-export async function getManagerUnitSwitch(context: { tenantId: string; userId: string; role: string; branchId: string | null }) {
+export async function getManagerUnitSwitch(context: { tenantId: string; userId: string; role: string; branchId: string | null; branchIds?: readonly string[] }) {
   if (context.role !== "manager") return null;
   const [membership] = await getDatabase().select({ branchId: schema.tenantMemberships.branchId })
     .from(schema.tenantMemberships)
@@ -48,5 +56,9 @@ export async function getManagerUnitSwitch(context: { tenantId: string; userId: 
     .limit(1);
   const units = await listManagerActiveUnits(context.tenantId, context.userId, membership?.branchId ?? null);
   if (units.length < 2) return null;
-  return { options: units.map((unit) => ({ value: unit.id, label: unit.name })), current: context.branchId ?? units[0]!.id };
+  return {
+    options: [{ value: ALL_MANAGER_UNITS, label: "Todas as unidades" }, ...units.map((unit) => ({ value: unit.id, label: unit.name }))],
+    unitOptions: units.map((unit) => ({ value: unit.id, label: unit.name })),
+    current: context.branchIds?.length ? ALL_MANAGER_UNITS : context.branchId ?? units[0]!.id,
+  };
 }

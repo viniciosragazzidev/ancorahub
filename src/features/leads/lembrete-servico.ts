@@ -5,6 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const spDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
 const spDay = (date: Date) => spDayFormat.format(date);
@@ -70,7 +71,7 @@ export async function criarLembreteDoLead(context: TenantContext, entrada: Entra
     .limit(1);
   if (!lead) throw new Error("Lead nao encontrado.");
   if (context.role === "broker" && lead.corretorId !== context.userId) throw new Error("Voce so pode criar lembretes nos seus leads.");
-  if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) throw new Error("Este lead nao pertence a sua filial.");
+  if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) throw new Error("Este lead nao pertence a sua filial.");
 
   const dueAt = resolverQuandoLembrete(entrada.when, agora);
   const title = spDay(dueAt) === spDay(agora) ? "Retornar contato hoje" : "Retornar contato";

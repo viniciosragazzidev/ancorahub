@@ -11,6 +11,7 @@ import { getDashboardWelcome } from "./welcome";
 import { summarizeWhatsAppActivity } from "./whatsapp-activity";
 import { brokerWhatsAppMembershipScope, brokerWhatsAppMessageSourceCondition } from "./whatsapp-activity-query";
 import { overviewWindowBounds, resolveOverviewBranch, type OverviewFilter, type OverviewWindow } from "./overview-filter";
+import { contextUnitValue } from "@/shared/auth/unit-scope";
 
 /** Distribution states of a lead that is waiting for a broker. */
 const WAITING_STATES = ["queued", "unassigned", "returned_to_queue"] as const;
@@ -174,7 +175,7 @@ export async function getBrokerWhatsAppStatus(context: TenantContext, scope: Rep
   const empty: BrokerWhatsAppStatus = { total: 0, connected: 0, notConnected: [], activity: summarizeWhatsAppActivity([]), activityWindow };
   const brokerScope = brokerWhatsAppMembershipScope({
     role: context.role,
-    branchId: context.branchId,
+    branchId: contextUnitValue(context),
     supervisedBrokerIds: scope.supervisedBrokerIds,
   });
   if (brokerScope === null) return empty;

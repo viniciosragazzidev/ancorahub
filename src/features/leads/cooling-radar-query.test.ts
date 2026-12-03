@@ -52,7 +52,7 @@ describe("consulta do radar Esfriando", () => {
   it("gestor: filas das unidades dele e leads dos corretores delas, sem frios (03/12)", () => {
     const query = render(buildCoolingLeadsWhere({ ...base, role: "manager", jobTitle: "manager", branchId: "b-7", userId: "mgr-7" }));
     expect(query.sql).toContain("uq.branch_id in");
-    expect(query.params).toContain("mgr-7");
+    expect(query.params).toContain("b-7");
   });
 
   it("supervisor com escopo de equipe: só os corretores da equipe", () => {

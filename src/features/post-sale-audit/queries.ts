@@ -7,6 +7,7 @@ import { isPostSaleAlertOpen, postSaleAlertDetail, postSaleAlertReasons } from "
 import type { PostSaleSurveyRow } from "./overview";
 import type { PostSaleRuleFilter } from "./auto-rules";
 import { aggregatePostSaleBrokerReport, type PostSaleBrokerReportRow, type PostSaleReportBroker, type PostSaleReportSurvey } from "./reporting";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 export type PostSaleReportWindow = { from: Date; to: Date };
 
@@ -51,7 +52,7 @@ export async function loadPostSaleBrokerReport(context: TenantContext, window: P
         eq(schema.tenantMemberships.status, "active"),
         eq(schema.user.active, true),
         eq(schema.user.status, "active"),
-        context.role === "manager" ? eq(schema.tenantMemberships.branchId, context.branchId!) : undefined,
+        context.role === "manager" ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined,
       ))
       .orderBy(schema.user.name),
     db.select({
@@ -109,7 +110,7 @@ export async function loadPostSaleBrokerSummary(context: TenantContext, brokerId
       eq(schema.tenantMemberships.tenantId, context.tenantId),
       eq(schema.tenantMemberships.userId, brokerId),
       eq(schema.tenantMemberships.role, "broker"),
-      context.role === "manager" ? eq(schema.tenantMemberships.branchId, context.branchId!) : undefined,
+      context.role === "manager" ? inContextUnit(schema.tenantMemberships.branchId, context) : undefined,
     ))
     .limit(1);
   if (!membership) return null;

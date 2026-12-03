@@ -11,6 +11,7 @@ import { negotiationTimingSignalSql } from "./message-signal";
 import type { CustomerWaitingStage } from "@/features/customer-waiting/domain";
 import { getCustomerWaitingMode } from "@/features/customer-waiting/flag";
 import { loadCustomerWaitingLeads } from "@/features/customer-waiting/queries";
+import { inContextUnit } from "@/shared/auth/unit-scope";
 
 const ACTIVE_STATUSES = ["in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis"] as const;
 const BROKER_MESSAGE = sql`(${schema.whatsappMessages.direction} = 'outgoing' or (${schema.whatsappMessages.direction} = 'outbound' and coalesce(${schema.whatsappMessages.senderRole}, '') not in ('assistant', 'system'))) `;
@@ -234,7 +235,9 @@ export async function getNegotiationsDashboard(context: TenantContext, requested
     // Tainá, Nayara and Vinicios held 80 of the 90 "Fechamento" leads).
     sql`not exists (select 1 from ${schema.tenantMemberships} owner_role where owner_role.tenant_id = ${schema.leads.tenantId} and owner_role.user_id = ${schema.leads.corretorId} and owner_role.role = 'director')`,
   ];
-  if (branchId) leadConditions.push(eq(schema.leads.branchId, branchId));
+  // Gestor em "Todas as unidades" (03/12/2026): as unidades dele; senão a da sessão.
+  if (context.role === "manager" && branchId) leadConditions.push(inContextUnit(schema.leads.branchId, context));
+  else if (branchId) leadConditions.push(eq(schema.leads.branchId, branchId));
   if (context.role === "manager" && !branchId) return emptyData(scope, now);
   if (context.role === "supervisor") {
     if (!supervisorBrokerIds?.length) return emptyData(scope, now);

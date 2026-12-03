@@ -20,12 +20,13 @@ export function resolveLiveScope(context: TenantContext): LiveScope | null {
   const key = role === "director"
     ? `${context.tenantId}:all`
     : role === "manager"
-      ? `${context.tenantId}:branch:${context.branchId}`
+      ? `${context.tenantId}:branch:${context.branchIds?.length ? [...context.branchIds].sort().join(",") : context.branchId}`
       : `${context.tenantId}:${role}:${context.userId}`;
   return {
     tenantId: context.tenantId,
     role,
     branchId: role === "manager" ? context.branchId : null,
+    ...(role === "manager" && context.branchIds?.length ? { branchIds: context.branchIds } : {}),
     userId: context.userId,
     key,
     canOpenQualification: hasPermission(context.role, "acessar_qualificacao_ia"),
@@ -34,5 +35,5 @@ export function resolveLiveScope(context: TenantContext): LiveScope | null {
 
 /** O mesmo recorte de leads das telas (NOC): empresa, unidade, equipe do supervisor ou o próprio corretor. */
 export function liveLeadScope(scope: LiveScope): SQL {
-  return buildNocLeadScope({ tenantId: scope.tenantId, userId: scope.userId, role: scope.role, branchId: scope.branchId, jobTitle: scope.role });
+  return buildNocLeadScope({ tenantId: scope.tenantId, userId: scope.userId, role: scope.role, branchId: scope.branchId, branchIds: scope.branchIds, jobTitle: scope.role });
 }

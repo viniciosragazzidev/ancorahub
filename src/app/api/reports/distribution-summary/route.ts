@@ -9,6 +9,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { hasCapability } from "@/shared/auth/permissions";
 import { fetchDistributionLog } from "@/features/lead-distribution/broker-summary-service";
 import { encodeDistributionLogPdf } from "@/features/lead-distribution/distribution-log-pdf";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const dynamic = "force-dynamic";
 const querySchema = z.object({ start: z.coerce.date(), end: z.coerce.date(), branchId: z.string().optional() });
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
     const parsed = querySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
     if (parsed.end < parsed.start || (parsed.end.getTime() - parsed.start.getTime()) / 86_400_000 > 366) throw new Error("Escolha um período de até 366 dias.");
     const branchId = context.role === "manager" ? context.branchId : parsed.branchId;
-    if (context.role === "manager" && parsed.branchId && parsed.branchId !== context.branchId) return NextResponse.json({ error: "Unidade fora do seu escopo." }, { status: 403 });
+    if (context.role === "manager" && parsed.branchId && !isContextUnit(context, parsed.branchId)) return NextResponse.json({ error: "Unidade fora do seu escopo." }, { status: 403 });
     const db = getDatabase();
     const [rows, branchRow, tenantRow] = await Promise.all([
       fetchDistributionLog(context.tenantId, { startDate: parsed.start, endDate: parsed.end, branchId }),

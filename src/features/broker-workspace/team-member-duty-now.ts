@@ -10,12 +10,13 @@ import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { getSystemSetting } from "@/features/system-settings/queries";
 import { FEATURE_FLAGS } from "@/shared/feature-flags/catalog";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 /**
  * Pode o viewer ver o plantão deste corretor? Diretor: todos. Gestor: corretores da própria unidade.
  * Supervisor: corretores da própria equipe (supervisor do corretor = o viewer, na mesma unidade).
  */
-async function viewerCanSeeBroker(input: { tenantId: string; viewerId: string; role: string; branchId: string | null; supervisorTeamScope: boolean | undefined; brokerId: string }) {
+async function viewerCanSeeBroker(input: { tenantId: string; viewerId: string; role: string; branchId: string | null; branchIds?: readonly string[]; supervisorTeamScope: boolean | undefined; brokerId: string }) {
   if (input.role === "director") {
     // The director sees any broker of the tenant.
   } else if (input.role === "manager" && input.branchId) {
@@ -36,7 +37,7 @@ async function viewerCanSeeBroker(input: { tenantId: string; viewerId: string; r
     .limit(1);
   if (!member) return false;
   if (input.role === "director") return true;
-  if (member.branchId !== input.branchId) return false;
+  if (!isContextUnit(input, member.branchId)) return false;
   return input.role === "manager" || member.supervisorId === input.viewerId;
 }
 
@@ -88,6 +89,7 @@ export async function getBrokerDutyNowForViewer(input: { brokerId: string; sched
     viewerId: context.userId,
     role: context.role,
     branchId: context.branchId ?? null,
+    branchIds: context.branchIds,
     supervisorTeamScope: context.supervisorTeamScope,
     brokerId: input.brokerId,
   });
@@ -110,6 +112,7 @@ export async function getBrokerRunningDutiesForViewer(brokerId: string, now = ne
     viewerId: context.userId,
     role: context.role,
     branchId: context.branchId ?? null,
+    branchIds: context.branchIds,
     supervisorTeamScope: context.supervisorTeamScope,
     brokerId,
   });

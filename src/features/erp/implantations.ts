@@ -8,6 +8,7 @@ import { PAGE_SIZE, pageSchema } from "./shared";
 import { scopedEvidence, scopedLead, type ErpAccess } from "./records";
 import { canAccessRoute } from "@/features/custom-roles/effective-access";
 import { getRouteDefinition } from "@/features/custom-roles/routes";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 export const implantationFiltersSchema = z.object({
   q: z.string().trim().max(100).default(""),
@@ -91,7 +92,7 @@ export async function getImplantations(rawFilters: unknown) {
       ...row, stage: z.enum(IMPLANTATION_STATUSES).parse(row.stage ?? "review"), version: row.version ?? 0,
       history: row.implantationId ? history.get(row.implantationId) ?? [] : [],
       canOpenLead: canAccessRoute(capabilities, getRouteDefinition(`/leads/${row.leadId}`))
-        && (auth.context.role !== "manager" || auth.context.branchId === row.branchId)
+        && (auth.context.role !== "manager" || isContextUnit(auth.context, row.branchId))
         && (auth.context.role !== "supervisor" || auth.context.supervisorTeamScope === true),
     })),
   };

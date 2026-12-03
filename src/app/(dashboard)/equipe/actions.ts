@@ -35,6 +35,7 @@ import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-worksp
 
 import { invalidateTenantContextCache } from "@/shared/auth/tenant-context";
 import { clearSupervisedBrokers, detachFromSupervision, supervisedBrokersField, syncSupervisedBrokers } from "@/features/team/supervised-brokers";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 export type TeamActionState = { success?: boolean; error?: string; message?: string; token?: string; invitationId?: string; whatsappStatus?: "queued" | "not_available" | "failed" | "sent"; status?: "active" | "disabled" };
 
 const memberRole = z.enum(["director", "manager", "supervisor", "broker"]);
@@ -898,7 +899,7 @@ export async function transferLeadsAction(
     if (!source || !target || source.role !== "broker" || target.role !== "broker" || target.status !== "active" || !target.userActive || target.userStatus !== "active" || !target.branchId) {
       throw new Error("Selecione um corretor de destino ativo no mesmo tenant.");
     }
-    if (context.role === "manager" && (source.branchId !== context.branchId || target.branchId !== context.branchId)) {
+    if (context.role === "manager" && (!isContextUnit(context, source.branchId) || !isContextUnit(context, target.branchId))) {
       throw new Error("Gestores só podem transferir leads entre corretores da unidade autorizada.");
     }
 

@@ -15,6 +15,7 @@ import { getTeamNoticeSetting } from "@/features/team-notices/service";
 import { requireCapability } from "@/shared/auth/authorization";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
+import { isContextUnit } from "@/shared/auth/unit-scope";
 
 type OutboundRow = ClosingNoticeAttempt & { idempotencyKey: string };
 
@@ -83,7 +84,7 @@ export async function sendClosingNoticesRecoveryAction(rawLeadId: string): Promi
     if (!CLOSING_STAGE_STATUSES.has(lead.status)) {
       return { success: false, summary: "", error: "O lead não está em uma etapa de fechamento." };
     }
-    if (context.role === "manager" && (!context.branchId || lead.branchId !== context.branchId)) {
+    if (context.role === "manager" && (!context.branchId || !isContextUnit(context, lead.branchId))) {
       return { success: false, summary: "", error: "Lead fora da sua unidade." };
     }
 
