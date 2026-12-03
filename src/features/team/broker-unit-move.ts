@@ -12,7 +12,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof import("@/shared/db").getDatab
  * (leads e clientes) vai junto, para o gestor da unidade nova ver tudo. Só a unidade muda: dono, etapa, a fila e o
  * plantão de entrada (de onde o lead veio, para os relatórios de fila) e o histórico ficam como estão.
  */
-export async function moveBrokerBookToUnit(tx: Tx, input: { tenantId: string; brokerId: string; toBranchId: string; toQueueId: string; actorId: string }) {
+export async function moveBrokerBookToUnit(tx: Tx, input: { tenantId: string; brokerId: string; toBranchId: string; actorId: string }) {
   const outsideUnit = or(isNull(schema.leads.branchId), ne(schema.leads.branchId, input.toBranchId));
   const leads = await tx.update(schema.leads)
     .set({ branchId: input.toBranchId, updatedAt: new Date() })

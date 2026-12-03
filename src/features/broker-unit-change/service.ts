@@ -7,7 +7,6 @@ import { lockMonthlyDutyPlans, removeDatedRosterAssignmentFromMonthlyPlans } fro
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { getDatabase, schema } from "@/shared/db";
 import { selectAssignmentsToRelease } from "./roster-release";
-import { ensureDefaultQueue } from "@/features/lead-distribution/service";
 import { moveBrokerBookToUnit } from "@/features/team/broker-unit-move";
 
 /** A refusal whose message is safe to show to the broker. */
@@ -66,8 +65,6 @@ export async function changeOwnBranch(actor: Actor, branchId: string, now = new 
     .where(and(eq(schema.branches.id, fromBranchId), eq(schema.branches.tenantId, actor.tenantId)))
     .limit(1);
 
-  const targetQueueId = await ensureDefaultQueue(actor.tenantId, target.id, actor.userId);
-
   const releasedAssignments = await db.transaction(async (tx) => {
     // Same lock as the escala editors, so the monthly plan JSON and the slots change together.
     await lockMonthlyDutyPlans(tx, actor.tenantId);
@@ -89,7 +86,7 @@ export async function changeOwnBranch(actor: Actor, branchId: string, now = new 
       .returning({ id: schema.brokerProfiles.id });
     if (!profile) throw new BrokerUnitChangeError("Não encontramos seu perfil de corretor. Nada foi alterado.");
 
-    await moveBrokerBookToUnit(tx, { tenantId: actor.tenantId, brokerId: actor.userId, toBranchId: target.id, toQueueId: targetQueueId, actorId: actor.userId });
+    await moveBrokerBookToUnit(tx, { tenantId: actor.tenantId, brokerId: actor.userId, toBranchId: target.id, actorId: actor.userId });
 
     // Slots of plantões that belong to the old unit; company-wide plantões (no unit) stay.
     const slots = await tx.select({
