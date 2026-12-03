@@ -12,6 +12,7 @@ import {
   CLOSING_PERIOD_LABELS,
   CLOSING_STAGE_LABELS,
   PROOF_SENDER_LABELS,
+  closingProofLine,
   exitRateLabel,
   formatBrl,
   type ClosingPeriod,
@@ -209,9 +210,9 @@ function ClosingDrawer({ row, now, conversationMode, ref }: { row: ClosingReport
         {row.proof ? (
           <>
             <p className={s.proofQuote}>“{row.proof.quote}”</p>
-            <p className={s.proofMeta}>{PROOF_SENDER_LABELS[row.proof.sender]} no WhatsApp, {formatLiteDate(row.proof.at, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
+            <p className={s.proofMeta}>{PROOF_SENDER_LABELS[row.proof.sender]} no WhatsApp{row.proof.source === "marking" ? ", citado pela IA ao marcar" : ""}, {formatLiteDate(row.proof.at, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
           </>
-        ) : <p className={s.proofMeta}>Sem trecho na conversa que comprove. Confira na conversa antes de contar.</p>}
+        ) : <p className={s.proofMeta}>{closingProofLine(row).text}</p>}
       </div>
       {row.summary ? <p className={s.ai}>{row.summary}</p> : null}
       {loading ? <p className={s.tlState}>Carregando etapas</p> : timeline?.error ? <p className={s.tlState} role="alert">{timeline.error}</p> : stageEvents.length ? (

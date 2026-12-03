@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 
 import { conversationMessageBody } from "@/features/conversations/message-media-text";
 import type { TenantContext } from "@/shared/auth/types";
@@ -8,7 +8,11 @@ import { getDatabase, schema } from "@/shared/db";
 import { brokerBranchNames } from "@/features/branches/broker-branch-names";
 import {
   CLOSING_REPORT_STAGES,
+  CLOSING_STAGE_LABELS,
+  chooseClosingProof,
   pickClosingProof,
+  pickMarkingProof,
+  type ClosingMarking,
   sortClosingReportRows,
   summarizeClosingReport,
   type ClosingReportRow,
@@ -27,9 +31,8 @@ export type ClosingReportData = {
   brokers: Array<{ id: string; name: string }>;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Janela da conversa onde se procura a frase que comprova. */
-const PROOF_WINDOW_DAYS = 60;
+/** Teto de mensagens candidatas lidas por relatório (as mais recentes). */
+const PROOF_MESSAGE_LIMIT = 40_000;
 /** Só mensagens com palavras que podem comprovar; o resto nem sai do banco. */
 const PROOF_PREFILTER = String.raw`(pag|pix|comprovante|transmit|implant|entrevista|video|chamada|document|rg|cnh|cpf|carteirinha|certid|contrato|assin|ades|recebi|segue|seguem|anex|proposta)`;
 
@@ -145,10 +148,12 @@ export async function getClosingReport(
   `);
   const exitRow = ((exitRows as unknown as { rows?: unknown[] }).rows ?? (exitRows as unknown as unknown[]))[0] as { left_count?: number; closed_count?: number } | undefined;
 
-  const [proofs, brokerBranches] = await Promise.all([
-    loadProofMessages(context.tenantId, leadRows.map((lead) => lead.id), now),
+  const leadIds = leadRows.map((lead) => lead.id);
+  const [proofs, brokerBranches, markings] = await Promise.all([
+    loadProofMessages(context.tenantId, leadIds),
     // Unidade do cadastro do corretor; sem ela, a unidade do lead.
     brokerBranchNames(context.tenantId, leadRows.map((lead) => lead.brokerId ?? "")),
+    loadMarkings(context.tenantId, leadRows.map((lead) => ({ id: lead.id, status: lead.status }))),
   ]);
   const rows: ClosingReportRow[] = leadRows.map((lead) => {
     const situation = lead.status === "converted" ? "converted" : "closing";
@@ -173,7 +178,12 @@ export async function getClosingReport(
       proposalNumber: readText(lead.salePolicy) ?? readText(lead.aiProposal),
       registrationPending: situation === "converted" && !lead.hasSale,
       summary: readText(lead.aiSummary),
-      proof: pickClosingProof(proofs.get(lead.id) ?? [], situation, situation === "converted" ? since : null),
+      proof: chooseClosingProof(
+        markings.get(lead.id)?.proof ?? null,
+        pickClosingProof(proofs.get(lead.id) ?? [], situation, situation === "converted" ? since : null),
+        situation,
+      ),
+      marking: markings.get(lead.id)?.marking ?? null,
     };
   });
 
@@ -190,11 +200,10 @@ export async function getClosingReport(
   };
 }
 
-/** Mensagens que podem comprovar, dos últimos 60 dias, em ordem cronológica por lead. */
-async function loadProofMessages(tenantId: string, leadIds: string[], now: Date) {
+/** Mensagens que podem comprovar, de toda a conversa (lead antigo tem a prova antes de 60 dias), em ordem cronológica. */
+async function loadProofMessages(tenantId: string, leadIds: string[]) {
   const byLead = new Map<string, ProofMessage[]>();
   if (!leadIds.length) return byLead;
-  const since = new Date(now.getTime() - PROOF_WINDOW_DAYS * DAY_MS);
   const rows = await getDatabase()
     .select({
       leadId: schema.whatsappMessages.leadId,
@@ -209,13 +218,12 @@ async function loadProofMessages(tenantId: string, leadIds: string[], now: Date)
     .where(and(
       eq(schema.whatsappMessages.tenantId, tenantId),
       inArray(schema.whatsappMessages.leadId, leadIds),
-      sql`${schema.whatsappMessages.sentAt} >= ${since.toISOString()}::timestamptz`,
       sql`coalesce(${schema.whatsappMessages.senderRole}, '') not in ('assistant', 'system')`,
       sql`(coalesce(${schema.whatsappMessages.body}, '') || ' ' || coalesce(${schema.whatsappMessages.mediaFilename}, '')) ~* ${PROOF_PREFILTER}`,
     ))
-    .orderBy(asc(schema.whatsappMessages.sentAt))
-    .limit(20_000);
-  for (const row of rows) {
+    .orderBy(desc(schema.whatsappMessages.sentAt))
+    .limit(PROOF_MESSAGE_LIMIT);
+  for (const row of rows.reverse()) {
     if (!row.leadId || !row.sentAt) continue;
     const list = byLead.get(row.leadId) ?? [];
     list.push({
@@ -226,4 +234,102 @@ async function loadProofMessages(tenantId: string, leadIds: string[], now: Date)
     byLead.set(row.leadId, list);
   }
   return byLead;
+}
+
+const PERSON_ACTORS = new Set(["broker", "manager", "director", "supervisor", "user"]);
+const LABEL_TO_STAGE = new Map<string, string>([
+  ...Object.entries(CLOSING_STAGE_LABELS).map(([stage, label]) => [label.toLowerCase(), stage] as [string, string]),
+  ["em análise", "under_analysis"],
+  ["documentação pendente", "documentation_pending"],
+]);
+
+/** Trechos entre aspas depois de "Trechos do cliente:" ou "Trechos da conversa:" (interações antigas sem metadata). */
+function quotesFromContent(content: string) {
+  const at = content.search(/Trechos d[oa] (cliente|conversa):/i);
+  if (at < 0) return [];
+  return [...content.slice(at).matchAll(/"([^"]{3,400})"/g)].map((match) => match[1]!.trim());
+}
+
+/** Etapa de destino de "Status alterado automaticamente pela IA: X → Y". */
+function targetFromContent(content: string) {
+  const match = /→\s*([^\n(.]+)/.exec(content);
+  return match ? LABEL_TO_STAGE.get(match[1]!.trim().toLowerCase()) ?? null : null;
+}
+
+/**
+ * Como cada lead chegou à etapa atual: o trecho que a IA citou quando mudou a etapa, quem mudou (IA, alguém da equipe,
+ * o sistema) e se há conversa no CRM. Devolução do sistema (regra de chat parado desfeita) não apaga a marcação original.
+ */
+async function loadMarkings(tenantId: string, leads: Array<{ id: string; status: string }>) {
+  const result = new Map<string, { proof: ReturnType<typeof pickMarkingProof>; marking: ClosingMarking }>();
+  if (!leads.length) return result;
+  const db = getDatabase();
+  const ids = leads.map((lead) => lead.id);
+  const [history, interactions, chats] = await Promise.all([
+    db.select({
+      leadId: schema.leadStageHistory.leadId,
+      toStatus: schema.leadStageHistory.toStatus,
+      actorType: schema.leadStageHistory.actorType,
+      actorName: schema.user.name,
+      changedAt: schema.leadStageHistory.changedAt,
+    })
+      .from(schema.leadStageHistory)
+      .leftJoin(schema.user, eq(schema.user.id, schema.leadStageHistory.actorUserId))
+      .where(and(
+        eq(schema.leadStageHistory.tenantId, tenantId),
+        inArray(schema.leadStageHistory.leadId, ids),
+        inArray(schema.leadStageHistory.toStatus, ["documentation_pending", "under_analysis", "converted"]),
+      ))
+      .orderBy(desc(schema.leadStageHistory.changedAt)),
+    db.select({
+      leadId: schema.leadInteractions.leadId,
+      content: schema.leadInteractions.conteudo,
+      metadata: schema.leadInteractions.metadata,
+      createdAt: schema.leadInteractions.createdAt,
+    })
+      .from(schema.leadInteractions)
+      .where(and(
+        inArray(schema.leadInteractions.leadId, ids),
+        sql`(${schema.leadInteractions.metadata} ? 'evidence' or ${schema.leadInteractions.conteudo} like 'Status alterado automaticamente pela IA%')`,
+      ))
+      .orderBy(desc(schema.leadInteractions.createdAt)),
+    db.selectDistinct({ leadId: schema.whatsappMessages.leadId })
+      .from(schema.whatsappMessages)
+      .where(and(eq(schema.whatsappMessages.tenantId, tenantId), inArray(schema.whatsappMessages.leadId, ids))),
+  ]);
+  const withChat = new Set(chats.map((row) => row.leadId));
+
+  for (const lead of leads) {
+    const situation = lead.status === "converted" ? "converted" : "closing";
+    const moves = history.filter((row) => row.leadId === lead.id && row.toStatus === lead.status);
+    const original = moves.find((row) => row.actorType !== "system" && row.actorType !== "rule") ?? moves[0] ?? null;
+    const by: ClosingMarking["by"] = !original ? null
+      : original.actorType === "ai" ? "ai"
+      : PERSON_ACTORS.has(original.actorType) ? "person"
+      : "system";
+
+    let proof: ReturnType<typeof pickMarkingProof> = null;
+    for (const row of interactions) {
+      if (row.leadId !== lead.id) continue;
+      const metadata = (row.metadata ?? {}) as { toStatus?: unknown; evidence?: unknown; statusReason?: unknown };
+      const target = typeof metadata.toStatus === "string" ? metadata.toStatus : targetFromContent(row.content);
+      if (target !== lead.status) continue;
+      const evidence = Array.isArray(metadata.evidence)
+        ? metadata.evidence.filter((item): item is string => typeof item === "string")
+        : quotesFromContent(row.content);
+      const reason = typeof metadata.statusReason === "string" ? metadata.statusReason : /Observação:\s*([^\n]+)/.exec(row.content)?.[1] ?? null;
+      proof = pickMarkingProof(evidence, row.createdAt, situation, reason?.replace(/Trechos d[oa] (cliente|conversa):.*$/i, "").trim() || null);
+      if (proof) break;
+    }
+    result.set(lead.id, {
+      proof,
+      marking: {
+        by: proof && by === null ? "ai" : by,
+        name: by === "person" ? original?.actorName ?? null : null,
+        at: original?.changedAt ?? null,
+        hasConversation: withChat.has(lead.id),
+      },
+    });
+  }
+  return result;
 }

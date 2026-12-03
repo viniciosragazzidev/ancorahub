@@ -162,6 +162,6 @@ describe("Negociações · Fechamento e convertidos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Convertidos 1" }));
     expect(screen.queryByText("Fernanda Alves")).toBeNull();
     expect(screen.getByRole("heading", { name: "Carlos Menezes" })).toBeTruthy();
-    expect(screen.getByText(/Sem trecho na conversa que comprove/)).toBeTruthy();
+    expect(screen.getByText(/Entrou em Convertido em .*, antes do histórico de etapas do CRM/)).toBeTruthy();
   });
 });

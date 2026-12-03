@@ -25,7 +25,8 @@ const rows: ClosingReportRow[] = Array.from({ length: 36 }, (_, index) => ({
   proposalNumber: index % 4 ? `AM-${9000 + index}` : null,
   registrationPending: index % 4 === 0,
   summary: null,
-  proof: index % 5 === 0 ? null : { quote: index < 14 ? "Segue o RG, o comprovante de residência e a carteirinha da Amil antiga 😊" : "Paguei o boleto agora, segue o comprovante. Muito obrigada pela paciência com tudo, de verdade, vocês foram ótimos do começo ao fim", sender: index % 2 ? "customer" : "broker", at: new Date("2026-11-28T10:00:00-03:00"), kind: index < 14 ? "documents" : "payment" },
+  marking: index % 5 === 0 ? { by: index % 10 ? "person" as const : null, name: "Ana Lima", at: new Date("2026-11-19T13:22:00-03:00"), hasConversation: index % 3 !== 0 } : null,
+  proof: index % 5 === 0 ? null : index % 7 === 0 ? { quote: "Sim filha", sender: "customer" as const, at: new Date("2026-11-12T10:00:00-03:00"), kind: "cited" as const, source: "marking" as const, reason: "O corretor enviou a lista de documentos e a cliente confirmou que a filha tem identidade e CPF." } : { quote: index < 14 ? "Segue o RG, o comprovante de residência e a carteirinha da Amil antiga 😊" : "Paguei o boleto agora, segue o comprovante. Muito obrigada pela paciência com tudo, de verdade, vocês foram ótimos do começo ao fim", sender: index % 2 ? "customer" : "broker", at: new Date("2026-11-28T10:00:00-03:00"), kind: index < 14 ? "documents" : "payment" },
 }));
 
 describe("PDF de Fechamento e convertidos", () => {

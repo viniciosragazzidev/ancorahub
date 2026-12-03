@@ -4,7 +4,7 @@ import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib"
 
 import { REPORT_PAGE, dateTimeLabel, drawCell, drawReportFooters, drawReportLogo, embedTenantLogo, printable, reportColors as colors } from "@/features/lead-distribution/report-pdf-kit";
 
-import { CLOSING_STAGE_LABELS, PROOF_SENDER_LABELS, exitRateLabel, formatBrl, type ClosingReportRow, type ClosingReportSummary } from "./closing-report-model";
+import { CLOSING_STAGE_LABELS, closingProofLine, exitRateLabel, formatBrl, type ClosingReportRow, type ClosingReportSummary } from "./closing-report-model";
 
 type Column = { label: string; width: number; align: "left" | "right" };
 
@@ -152,10 +152,7 @@ export async function encodeClosingReportPdf(input: {
     }
 
     for (const row of rows) {
-      const proofText = row.proof
-        ? `${PROOF_SENDER_LABELS[row.proof.sender]}, ${shortDate(row.proof.at)}: "${pdfText(row.proof.quote)}"`
-        : "Sem trecho na conversa que comprove.";
-      const proofLines = wrap(proofText, italic, 7.5, tableWidth - 14, 2);
+      const proofLines = wrap(closingProofLine(row).text, italic, 7.5, tableWidth - 14, 2);
       const blockHeight = rowHeight + proofLines.length * 10 + 6;
       if (y - blockHeight < margin + footerSpace) {
         addPage();
@@ -198,7 +195,7 @@ export async function encodeClosingReportPdf(input: {
   drawSection("Em fechamento", closingRows, true, "Ninguém em Documentação pendente ou Em análise neste filtro.");
   drawSection("Convertidos no período", convertedRows, false, "Nenhuma venda convertida neste período e filtro.");
 
-  const legend = "Em fechamento: Documentação pendente ou Em análise agora. Convertido: virou Convertido no período e continua assim. A frase vem do WhatsApp do lead.";
+  const legend = "Em fechamento: Documentação pendente ou Em análise agora. Convertido: virou Convertido no período e continua assim. A frase vem do WhatsApp do lead; sem frase, a linha diz quem marcou e quando.";
   if (y - 14 < margin + footerSpace) addPage();
   page.drawText(printable(legend, 200), { x: margin, y: y - 4, size: 7, font: regular, color: colors.muted });
 

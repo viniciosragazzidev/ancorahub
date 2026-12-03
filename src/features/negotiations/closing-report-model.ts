@@ -97,8 +97,12 @@ export function resolveClosingPeriod(input: { period?: string | null; de?: strin
 // ─── Trecho que comprova ─────────────────────────────────────────────
 
 export type ProofMessage = { sender: "customer" | "broker"; text: string; at: Date };
-export type ProofKind = "payment" | "transmission" | "interview" | "signature" | "documents";
-export type ClosingProof = { quote: string; sender: "customer" | "broker"; at: Date; kind: ProofKind };
+/** "cited": trecho que a IA usou para mudar a etapa, sem palavra de prova reconhecida. */
+export type ProofKind = "payment" | "transmission" | "interview" | "signature" | "documents" | "cited";
+/** source "marking": o trecho que a IA citou quando mudou a etapa; "conversation": achado na conversa. */
+export type ClosingProof = { quote: string; sender: "customer" | "broker"; at: Date; kind: ProofKind; source?: "conversation" | "marking"; reason?: string | null };
+/** Quem pôs o lead na etapa: pela IA, à mão por alguém da equipe, pelo sistema, ou antes do histórico (by null). */
+export type ClosingMarking = { by: "ai" | "person" | "system" | null; name: string | null; at: Date | null; hasConversation: boolean };
 
 const DOC_WORDS = String.raw`(documento|documentos|documentacao|rg|cnh|cpf|comprovante de residencia|comprovante de endereco|carteirinha|certidao|contrato social|cartao cnpj|declaracao de saude)`;
 /** Cliente entregou: "segue o RG", "te mandei os documentos", "enviei a CNH". */
@@ -149,6 +153,61 @@ export function pickClosingProof(messages: readonly ProofMessage[], situation: C
   return best;
 }
 
+/**
+ * Trecho que a IA citou ao mudar a etapa ("Cliente: paguei a adesão"). Fica com o mais forte; se nenhum tiver palavra
+ * de prova, o primeiro, porque foi com ele que a IA decidiu.
+ */
+export function pickMarkingProof(evidence: readonly string[], at: Date, situation: ClosingReportSituation, reason?: string | null): ClosingProof | null {
+  const priority = situation === "converted" ? CONVERTED_PRIORITY : CLOSING_PRIORITY;
+  let best: ClosingProof | null = null;
+  for (const raw of evidence) {
+    const match = /^\s*(cliente|corretor|corretora)\s*:\s*/i.exec(raw);
+    const sender: ClosingProof["sender"] = match && match[1]!.toLowerCase() !== "cliente" ? "broker" : "customer";
+    const text = (match ? raw.slice(match[0].length) : raw).trim();
+    if (!text) continue;
+    const found = closingProofKind(text, sender);
+    const kind: ProofKind = found && priority.includes(found) ? found : "cited";
+    const candidate: ClosingProof = { quote: cleanQuote(text), sender, at, kind, source: "marking", reason: reason?.trim() || null };
+    if (!best || (kind !== "cited" && (best.kind === "cited" || priority.indexOf(kind) < priority.indexOf(best.kind)))) best = candidate;
+  }
+  return best;
+}
+
+/** Entre o trecho da marcação e o da conversa, o de prova mais forte; empate fica com o da marcação. */
+export function chooseClosingProof(marking: ClosingProof | null, conversation: ClosingProof | null, situation: ClosingReportSituation): ClosingProof | null {
+  if (!marking) return conversation;
+  if (!conversation) return marking;
+  if (marking.kind === "cited") return conversation;
+  const priority = situation === "converted" ? CONVERTED_PRIORITY : CLOSING_PRIORITY;
+  return priority.indexOf(conversation.kind) < priority.indexOf(marking.kind) ? conversation : marking;
+}
+
+const SHORT_DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Sao_Paulo" });
+const shortDate = (value: Date) => SHORT_DATE.format(value);
+
+/** A linha de prova do relatório: o trecho, ou como o lead chegou à etapa quando a conversa não tem frase que comprove. */
+export function closingProofLine(row: Pick<ClosingReportRow, "proof" | "marking" | "since" | "situation" | "stage">): { text: string; quote: boolean } {
+  const proof = row.proof;
+  if (proof) {
+    const who = PROOF_SENDER_LABELS[proof.sender];
+    const when = proof.source === "marking" ? `citado pela IA ao marcar em ${shortDate(proof.at)}` : shortDate(proof.at);
+    // Trecho sem palavra de prova: o motivo da IA explica por que ele bastou.
+    const why = proof.kind === "cited" && proof.reason ? ` Motivo da IA: ${proof.reason}` : "";
+    return { text: `${who}, ${when}: "${proof.quote}".${why}`, quote: true };
+  }
+  const marking = row.marking;
+  const stageWord = CLOSING_STAGE_LABELS[row.stage];
+  const noChat = marking && !marking.hasConversation ? " Sem conversa de WhatsApp no CRM." : " A conversa não tem frase de pagamento, proposta ou documentos.";
+  if (!marking || !marking.by) {
+    const since = row.since ?? marking?.at ?? null;
+    return { text: `Entrou em ${stageWord}${since ? ` em ${shortDate(since)}` : ""}, antes do histórico de etapas do CRM.${noChat}`, quote: false };
+  }
+  const when = marking.at ? ` em ${shortDate(marking.at)}` : "";
+  if (marking.by === "person") return { text: `Marcado à mão por ${marking.name ?? "alguém da equipe"}${when}.${noChat}`, quote: false };
+  if (marking.by === "ai") return { text: `Marcado pela IA${when}, antes de ela guardar o trecho usado.${noChat}`, quote: false };
+  return { text: `Voltou para ${stageWord} pelo sistema${when}.${noChat}`, quote: false };
+}
+
 function cleanQuote(text: string) {
   const single = text.replace(/\s+/g, " ").trim();
   return single.length > 220 ? `${single.slice(0, 217).trimEnd()}...` : single;
@@ -178,6 +237,8 @@ export type ClosingReportRow = {
   registrationPending: boolean;
   summary: string | null;
   proof: ClosingProof | null;
+  /** Como chegou à etapa; mostrado quando não há trecho. */
+  marking?: ClosingMarking | null;
 };
 
 export type ClosingReportSummary = {

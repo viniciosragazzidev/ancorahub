@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { closingProofKind, exitRateLabel, pickClosingProof, resolveClosingPeriod, sortClosingReportRows, summarizeClosingReport, type ClosingReportRow, type ProofMessage } from "./closing-report-model";
+import { chooseClosingProof, closingProofKind, closingProofLine, exitRateLabel, pickClosingProof, pickMarkingProof, resolveClosingPeriod, sortClosingReportRows, summarizeClosingReport, type ClosingReportRow, type ProofMessage } from "./closing-report-model";
 
 const now = new Date("2026-12-02T14:30:00-03:00");
 
@@ -93,5 +93,41 @@ describe("resumo e ordem", () => {
       row({ id: "f1", since: new Date("2026-11-20") }),
     ]);
     expect(sorted.map((item) => item.id)).toEqual(["f1", "f2", "c2", "c1"]);
+  });
+});
+
+describe("prova de quem marcou", () => {
+  const at = new Date("2026-11-19T13:22:00-03:00");
+
+  it("usa o trecho que a IA citou ao marcar, o mais forte primeiro", () => {
+    const proof = pickMarkingProof(["Cliente: obrigada pela ajuda", "Cliente: paguei a adesão agora"], at, "converted");
+    expect(proof).toMatchObject({ quote: "paguei a adesão agora", sender: "customer", kind: "payment", source: "marking" });
+    expect(pickMarkingProof(["Corretor: proposta transmitida para a operadora"], at, "converted")?.sender).toBe("broker");
+  });
+
+  it("trecho sem palavra de prova vem com o motivo da IA", () => {
+    const proof = pickMarkingProof(["Sim filha"], at, "closing", "Corretor enviou a lista de documentos.");
+    expect(proof?.kind).toBe("cited");
+    expect(closingProofLine({ proof, marking: null, since: at, situation: "closing", stage: "documentation_pending" }).text)
+      .toBe('Cliente, citado pela IA ao marcar em 19/11/26: "Sim filha". Motivo da IA: Corretor enviou a lista de documentos.');
+  });
+
+  it("prova da conversa ganha de trecho fraco da marcação, e empate fica com a marcação", () => {
+    const cited = pickMarkingProof(["Sim"], at, "closing");
+    const docs = pickClosingProof([{ sender: "customer", text: "Segue o RG e o CPF", at }], "closing");
+    expect(chooseClosingProof(cited, docs, "closing")?.source).not.toBe("marking");
+    const paid = pickMarkingProof(["Cliente: fiz o pix da adesão"], at, "converted");
+    const paidChat = pickClosingProof([{ sender: "customer", text: "Paguei o boleto", at }], "converted");
+    expect(chooseClosingProof(paid, paidChat, "converted")?.source).toBe("marking");
+  });
+
+  it("sem trecho, diz quem marcou e quando", () => {
+    const base = { proof: null, since: at, situation: "converted" as const, stage: "converted" as const };
+    expect(closingProofLine({ ...base, marking: { by: "person", name: "Ana Lima", at, hasConversation: true } }).text)
+      .toBe("Marcado à mão por Ana Lima em 19/11/26. A conversa não tem frase de pagamento, proposta ou documentos.");
+    expect(closingProofLine({ ...base, marking: { by: "person", name: "Ana Lima", at, hasConversation: false } }).text)
+      .toBe("Marcado à mão por Ana Lima em 19/11/26. Sem conversa de WhatsApp no CRM.");
+    expect(closingProofLine({ ...base, marking: { by: null, name: null, at: null, hasConversation: true } }).text)
+      .toBe("Entrou em Convertido em 19/11/26, antes do histórico de etapas do CRM. A conversa não tem frase de pagamento, proposta ou documentos.");
   });
 });
