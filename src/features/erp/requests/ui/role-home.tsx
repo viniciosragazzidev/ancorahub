@@ -180,18 +180,18 @@ export function FinanceHomeView({ firstName, date, home, erpFailed, firstTime }:
         </section>
       </div>
       <div className={styles.g4}>
-        <SmallCard href="/financeiro/pagamentos" title="Marcados para hoje" value={money(home.today)} detail={plural(home.today.count, "pagamento", "pagamentos")} />
-        <SmallCard href="/financeiro/pagamentos" title="Próximos 7 dias" value={money(home.nextWeek)} detail={plural(home.nextWeek.count, "pagamento", "pagamentos")} />
+        <SmallCard href="/financeiro/pagamentos" title="Marcados para hoje" value={money(home.today)} detail={home.today.count ? plural(home.today.count, "pagamento", "pagamentos") : "Nada marcado para hoje"} />
+        <SmallCard href="/financeiro/pagamentos" title="Próximos 7 dias" value={money(home.nextWeek)} detail={home.nextWeek.count ? plural(home.nextWeek.count, "pagamento", "pagamentos") : "Nada marcado na semana"} />
         {erpFailed ? (
           <section className={styles.kc}>
-            <div className={styles.kh}><h2 className={styles.kt}>Aguardando conferência no ERP</h2></div>
+            <div className={styles.kh}><h2 className={styles.kt}>Conferência no ERP</h2></div>
             <div className={cx(styles.inline, styles.bad)} role="alert" style={{ marginTop: 6 }}><AlertCircle aria-hidden="true" /><span>Não carregou</span></div>
             <div className={styles.kf} style={{ paddingTop: 12 }}><button type="button" className={styles.btn} onClick={retry}><RefreshCw aria-hidden="true" /> Tentar de novo</button></div>
           </section>
         ) : (
-          <SmallCard href="/financeiro/pagamentos" title="Aguardando conferência no ERP" value={home.erpReview.count ? plural(home.erpReview.count, "lançamento", "lançamentos") : "Nenhum agora"} detail={home.erpReview.count ? `${formatCents(home.erpReview.cents)} · a Adm confere no ERP` : "A Adm confere no ERP"} />
+          <SmallCard href="/financeiro/pagamentos" title="Conferência no ERP" value={money(home.erpReview)} detail={home.erpReview.count ? `${plural(home.erpReview.count, "lançamento", "lançamentos")} com a Adm` : "A Adm confere no ERP"} />
         )}
-        <SmallCard href="/financeiro/pagamentos?visao=mes" title="Pagos no mês" value={money(home.paidThisMonth, "R$ 0,00")} detail={`${plural(home.paidThisMonth.count, "pagamento", "pagamentos")} aos corretores`} />
+        <SmallCard href="/financeiro/pagamentos?visao=mes" title="Pagos no mês" value={money(home.paidThisMonth, "R$ 0,00")} detail={home.paidThisMonth.count ? `${plural(home.paidThisMonth.count, "pagamento", "pagamentos")} aos corretores` : "Nenhum pagamento ainda"} />
       </div>
     </Shell>
   );
