@@ -80,11 +80,11 @@ export async function decideRequestAction(input: { id: string; decision: unknown
 /** Financeiro: cria o lançamento no ERP que a aprovação não conseguiu criar. */
 export async function retryRequestEntryAction(input: { id: string }): Promise<RequestActionResult<{ warning: string | null }>> {
   try {
-    const result = await retryRequestEntry(await viewer(), z.string().min(1).parse(input.id));
+    const result = await retryRequestEntry(await viewer(), z.string().min(1).parse(input.id), registerApprovedSale);
     refresh();
     return { ok: true, warning: result.error };
   } catch (error) {
-    return failure(error, "Não consegui lançar no ERP agora.");
+    return failure(error, "Não consegui criar o lançamento agora.");
   }
 }
 

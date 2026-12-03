@@ -401,6 +401,9 @@ export type RequestListItem = {
   approvedBy: string | null;
   /** Onde a solicitação está no livro do ERP (só financeiro e pagamentos). */
   erp: { entryId: string; stage: "conferencia" | "aprovado" | "repasse" | "quitado" | "recusado" } | null;
+  /** Venda ligada na aprovação final; sem ela, o motivo que o registro da venda devolveu. */
+  saleLinked: boolean;
+  saleError: string | null;
   lastDecisionBy: string | null;
   lastDecisionAt: string | null;
   lastReason: string | null;
@@ -513,6 +516,8 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
       returnedStage: row.returnedStage,
       approvedBy: row.status === "approved" || row.status === "paid" ? approval?.name ?? null : null,
       erp: link ? { entryId: link.entryId, stage: erpStage(link) } : null,
+      saleLinked: Boolean(row.saleId),
+      saleError: row.saleError,
       lastDecisionBy: last?.name ?? null,
       lastDecisionAt: last?.at.toISOString() ?? null,
       lastReason: scope === "manager" ? authorization?.reason ?? null : last?.reason ?? null,
@@ -620,13 +625,22 @@ function entryRow(row: Row) {
   return { id: row.id, tenantId: row.tenantId, kind: row.kind, saleId: row.saleId, brokerId: row.brokerId, clientName: row.clientName, amountCents: Number(row.amountCents), paymentDueDate: row.paymentDueDate, proofKey: row.proofKey, proofName: row.proofName };
 }
 
-/** Financeiro refaz o lançamento no ERP de uma solicitação aprovada (quando a aprovação não conseguiu criar). */
-export async function retryRequestEntry(viewer: Viewer, id: string) {
-  if (!isFinance(viewer)) throw new RequestError("Só o financeiro lança no ERP.");
+/**
+ * Financeiro cria o lançamento que a aprovação não conseguiu criar. Sem venda ligada, tenta registrar a venda antes
+ * (comissão precisa dela). Idempotente: o lançamento é único por solicitação, nada é pago duas vezes.
+ */
+export async function retryRequestEntry(viewer: Viewer, id: string, registerSale?: (row: Row) => Promise<{ saleId: string | null; error: string | null }>) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro cria o lançamento.");
   const row = await loadRow(viewer, id);
   if (row.status !== "approved" && row.status !== "paid") throw new RequestError("A solicitação ainda não foi aprovada.");
+  if (!row.saleId && registerSale) {
+    const sale = await registerSale(row).catch((error) => ({ saleId: null, error: error instanceof Error ? error.message : "Não consegui registrar a venda." }));
+    await getDatabase().update(schema.commissionRequests).set({ saleId: sale.saleId, saleError: sale.error, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, row.id));
+    row.saleId = sale.saleId;
+    if (!sale.saleId && row.kind === "commission") throw new RequestError(`A venda não foi registrada: ${sale.error ?? "tente de novo."}`);
+  }
   const result = await prepareRequestEntry(entryRow(row));
-  if (!result.entryId) throw new RequestError(result.error ?? "Não consegui lançar no ERP agora.");
+  if (!result.entryId) throw new RequestError(result.error ?? "Não consegui criar o lançamento agora.");
   return result;
 }
 

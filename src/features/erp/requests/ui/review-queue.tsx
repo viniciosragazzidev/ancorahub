@@ -348,38 +348,39 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
   );
 }
 
-const ENTRY_STATUS: Record<string, string> = { submitted: "Aguardando conferência no ERP", approved: "Aprovado no ERP", rejected: "Recusado no ERP" };
+const ENTRY_STATUS: Record<string, string> = { submitted: "Aguardando conferência da Adm ou do diretor", approved: "Pronto para pagar", rejected: "Recusado na conferência" };
 
 /** O lançamento desta solicitação no livro do ERP; sem ele, o financeiro cria por aqui. */
 function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
   const entry = detail.erpEntry;
+  const needsSale = detail.kind === "commission" && !detail.saleId;
   return (
     <div className={styles.grp}>
-      <p className={styles.gt}>Lançamento no ERP</p>
+      <p className={styles.gt}>Lançamento</p>
       {entry ? (
         <>
         <dl className={styles.facts}>
-          <dt>Situação</dt><dd>{entry.payoutId ? "Em repasse no ERP" : ENTRY_STATUS[entry.status] ?? entry.status}</dd>
-          <dt>Evidência</dt><dd>{entry.hasEvidence ? "Comprovante anexado" : "Falta anexar no ERP"}</dd>
+          <dt>Situação</dt><dd>{entry.payoutId ? "Em repasse" : ENTRY_STATUS[entry.status] ?? entry.status}</dd>
+          <dt>Evidência</dt><dd>{entry.hasEvidence ? "Comprovante anexado" : "Sem comprovante: anexe no lançamento"}</dd>
         </dl>
-        <Link className={styles.btn} href={`/financeiro/lancamentos/${entry.entryId}`} style={{ textDecoration: "none" }}>Abrir no ERP</Link>
+        <Link className={styles.btn} href={`/financeiro/lancamentos/${entry.entryId}`} style={{ textDecoration: "none" }}>Abrir o lançamento</Link>
         </>
       ) : (
         <>
-          <div className={cx("inline", "warn")}><IconAlert /><span>A aprovação não criou o lançamento no ERP. A solicitação continua aprovada.</span></div>
+          <div className={cx("inline", "warn")}><IconAlert /><span>{needsSale ? `Comissão sem venda ligada${detail.saleError ? `: ${detail.saleError}` : "."} Registre a venda para criar o lançamento.` : "O lançamento ainda não foi criado. A solicitação continua aprovada."}</span></div>
           <LiteActionButton
-            busyLabel="Lançando…"
-            doneLabel="Lançado no ERP"
+            busyLabel={needsSale ? "Registrando…" : "Criando…"}
+            doneLabel="Lançamento criado"
             onAction={async () => {
               const result = await retryRequestEntryAction({ id: detail.id });
               return result.ok ? { ok: true as const } : { ok: false as const, message: result.error };
             }}
             keeps="A solicitação continua aprovada."
-            errorFallback="Não consegui lançar no ERP agora."
+            errorFallback="Não consegui criar o lançamento agora."
             buttonClassName={styles.btn}
             onDone={onDone}
           >
-            Lançar no ERP
+            {needsSale ? "Registrar a venda" : "Criar o lançamento"}
           </LiteActionButton>
         </>
       )}

@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Menu } from "@base-ui/react/menu";
 import { usePathname, useRouter } from "next/navigation";
 
 import { retryRequestEntryAction, updatePaymentAction } from "../actions";
@@ -29,30 +30,41 @@ function sum(items: RequestListItem[]) {
   return items.reduce((total, item) => total + item.amountCents, 0);
 }
 
-const ERP_STAGE: Record<NonNullable<RequestListItem["erp"]>["stage"], string> = {
-  conferencia: "Conferência no ERP",
-  aprovado: "Aprovado no ERP",
-  repasse: "Em repasse",
-  quitado: "Pago",
-  recusado: "Recusado no ERP",
-};
+type Fix = "sale" | "entry" | "date" | null;
+type Situation = { label: string; tone: "ok" | "warn" | "bad" | "neu"; next: string; fix: Fix; why?: string };
 
-/** A baixa é sempre no ERP: a situação mostra onde o pagamento está lá. */
-function situation(item: RequestListItem, today: string) {
-  if (item.status === "paid") return { label: "Pago", tone: "ok" };
-  if (!item.erp) return { label: "Falta lançar no ERP", tone: "bad" };
-  if (item.erp.stage === "recusado") return { label: ERP_STAGE.recusado, tone: "bad" };
-  if (item.paymentDueDate && item.paymentDueDate < today) return { label: "Atrasado", tone: "bad" };
-  if (item.paymentDueDate === today) return { label: "Marcado para hoje", tone: "warn" };
-  return { label: ERP_STAGE[item.erp.stage], tone: "neu" };
+/**
+ * A solicitação aprovada já é o lançamento do financeiro (03/12/2026, pedido do diretor): a situação diz o motivo
+ * quando algo trava, quem faz o próximo passo e, quando é o financeiro, a ação que resolve (no menu ⋯).
+ */
+export function situation(item: RequestListItem, today: string): Situation {
+  if (item.status === "paid") return { label: "Pago", tone: "ok", next: "Nada a fazer", fix: null };
+  if (!item.erp) {
+    if (!item.paymentDueDate) return { label: "Sem data prevista", tone: "warn", next: "Financeiro define a data", fix: "date" };
+    if (item.kind === "commission" && !item.saleLinked) return { label: "Sem venda ligada", tone: "warn", next: "Financeiro registra a venda", fix: "sale", why: item.saleError ?? undefined };
+    return { label: "Lançamento não criado", tone: "warn", next: "Financeiro cria o lançamento", fix: "entry" };
+  }
+  if (item.erp.stage === "recusado") return { label: "Recusado na conferência", tone: "bad", next: "Financeiro corrige o lançamento", fix: null };
+  if (item.erp.stage === "conferencia") return { label: "Aguardando conferência", tone: "neu", next: "Adm ou diretor confere", fix: null };
+  const late = item.paymentDueDate && item.paymentDueDate < today;
+  if (item.erp.stage === "repasse") return { label: late ? "Atrasado" : "Em repasse", tone: late ? "bad" : "neu", next: "Financeiro dá a baixa do repasse", fix: null };
+  if (item.erp.stage === "quitado") return { label: "Pago", tone: "ok", next: "Nada a fazer", fix: null };
+  if (late) return { label: "Atrasado", tone: "bad", next: "Financeiro paga e dá a baixa", fix: null };
+  if (item.paymentDueDate === today) return { label: "Marcado para hoje", tone: "warn", next: "Financeiro paga e dá a baixa", fix: null };
+  return { label: "Pronto para pagar", tone: "neu", next: "Financeiro paga na data", fix: null };
 }
+
+const FIX_LABEL: Record<Exclude<Fix, null>, [string, string]> = {
+  sale: ["Registrar a venda", "Registra a venda e cria o lançamento"],
+  entry: ["Criar o lançamento", "Entra na conferência da Adm"],
+  date: ["Definir a data prevista", "Com a data, o lançamento é criado"],
+};
 
 /** Tela 12: pagamentos aprovados pela data prevista, por dia ou por mês, com o relatório do dia. */
 export function PaymentsBoard({ items, month, view, error }: { items: RequestListItem[]; month: string; view: View; error: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const today = todayIso();
-  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [reportMenu, setReportMenu] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -60,11 +72,10 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
   const [rescheduling, setRescheduling] = useState<RequestListItem | null>(null);
 
   useEffect(() => {
-    if (!menuFor && !reportMenu) return;
+    if (!reportMenu) return;
     const close = (event: MouseEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent && event.key !== "Escape") return;
       if (event instanceof MouseEvent && (event.target as HTMLElement).closest("[data-keep-menu]")) return;
-      setMenuFor(null);
       setReportMenu(false);
     };
     window.addEventListener("mousedown", close);
@@ -73,7 +84,7 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", close);
     };
-  }, [menuFor, reportMenu]);
+  }, [reportMenu]);
 
   const go = (next: { mes?: string; visao?: View }) => {
     const search = new URLSearchParams({ mes: next.mes ?? month, visao: next.visao ?? view });
@@ -101,13 +112,12 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
   }, [items, inMonth, view]);
 
   async function run(item: RequestListItem, action: "reschedule" | "erp", paymentDueDate?: string) {
-    setMenuFor(null);
     setBusy(item.id);
     setNotice(null);
     const result = action === "erp" ? await retryRequestEntryAction({ id: item.id }) : await updatePaymentAction({ id: item.id, action, paymentDueDate });
     setBusy(null);
     if (!result.ok) return setNotice({ text: `${result.error} O pagamento continua como estava.`, bad: true });
-    setNotice({ text: action === "erp" ? `${item.brokerName}: lançado no ERP para conferência.` : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
+    setNotice({ text: action === "erp" ? `${item.brokerName}: lançamento criado. Agora a Adm confere.` : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
     router.refresh();
   }
 
@@ -171,17 +181,31 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                           <td>{item.carrierPlan.split(" · ")[0]}</td>
                           <td className={cx("right", "num")}>{formatCents(item.amountCents)}</td>
                           <td>{item.approvedBy ?? ""}</td>
-                          <td><span className={cx("bd", `t-${tag.tone}`)}>{busy === item.id ? "Salvando…" : tag.label}</span></td>
-                          <td className={styles.right} style={{ position: "relative", overflow: "visible" }} data-keep-menu>
-                            <button type="button" className={styles.ellip} aria-label={`Ações de ${item.brokerName}`} aria-expanded={menuFor === item.id} onClick={() => setMenuFor(menuFor === item.id ? null : item.id)}><IconDots /></button>
-                            {menuFor === item.id ? (
-                              <div className={styles.menu} style={{ top: 44, right: 8, width: 240, textAlign: "left" }} role="menu" aria-label="Ações do pagamento">
-                                {item.erp ? <Link className={styles.mi} role="menuitem" href={`/financeiro/lancamentos/${item.erp.entryId}`} style={{ textDecoration: "none" }}>Abrir no ERP<span>Baixa e repasse são feitos lá</span></Link> : null}
-                                {!item.erp && item.status === "approved" ? <button type="button" className={styles.mi} role="menuitem" onClick={() => void run(item, "erp")}>Lançar no ERP</button> : null}
-                                {item.status === "approved" && (!item.erp || item.erp.stage === "conferencia") ? <button type="button" className={styles.mi} role="menuitem" onClick={() => { setRescheduling(item); setMenuFor(null); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</button> : null}
-                                <Link className={styles.mi} role="menuitem" href={`/financeiro/solicitacoes?aba=aprovadas&id=${item.id}`} style={{ textDecoration: "none" }}>Abrir solicitação</Link>
-                              </div>
-                            ) : null}
+                          <td>
+                            <div className={styles.sit} title={tag.why}>
+                              <span className={cx("bd", `t-${tag.tone}`)}>{busy === item.id ? "Salvando…" : tag.label}</span>
+                              <span className={styles.sitNext}>{tag.next}</span>
+                            </div>
+                          </td>
+                          <td className={styles.right}>
+                            {/* Portal (03/12/2026): o menu abre por cima de tudo, sem ser cortado pela rolagem da tabela. */}
+                            <Menu.Root>
+                              <Menu.Trigger className={styles.ellip} aria-label={`Ações de ${item.brokerName}`}><IconDots /></Menu.Trigger>
+                              <Menu.Portal>
+                                <Menu.Positioner className="arc-venancor" data-skin="diretor" side="bottom" align="end" sideOffset={6} collisionPadding={12} style={{ zIndex: 60 }}>
+                                  <Menu.Popup className={styles.menu} style={{ position: "static", width: 260, textAlign: "left" }} aria-label="Ações do pagamento">
+                                    {tag.fix && item.status === "approved" ? (
+                                      <Menu.Item className={styles.mi} onClick={() => {
+                                        if (tag.fix === "date") { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); } else void run(item, "erp");
+                                      }}>{FIX_LABEL[tag.fix][0]}<span>{tag.why ?? FIX_LABEL[tag.fix][1]}</span></Menu.Item>
+                                    ) : null}
+                                    {item.erp ? <Menu.Item className={styles.mi} render={<Link href={`/financeiro/lancamentos/${item.erp.entryId}`} style={{ textDecoration: "none" }} />}>Abrir o lançamento<span>Conferência, repasse e baixa</span></Menu.Item> : null}
+                                    {item.status === "approved" && tag.fix !== "date" && (!item.erp || item.erp.stage === "conferencia") ? <Menu.Item className={styles.mi} onClick={() => { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</Menu.Item> : null}
+                                    <Menu.Item className={styles.mi} render={<Link href={`/financeiro/solicitacoes?aba=aprovadas&id=${item.id}`} style={{ textDecoration: "none" }} />}>Abrir solicitação</Menu.Item>
+                                  </Menu.Popup>
+                                </Menu.Positioner>
+                              </Menu.Portal>
+                            </Menu.Root>
                           </td>
                         </tr>
                       );

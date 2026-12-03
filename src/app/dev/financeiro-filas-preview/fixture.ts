@@ -12,13 +12,15 @@ const ROWS: Row[] = [
   ["r6", "commission", "approved", "Diego Moraes", "Padaria Pão Nobre", "Porto · Bronze", 150000, "2026-11-26T10:00:00.000Z", "2026-12-03", "conferencia"],
   ["r7", "advance", "approved", "Fernanda Castro", "Escola Pequeno Príncipe", "Amil · S380", 330000, "2026-11-28T10:00:00.000Z", "2026-12-03", "repasse"],
   ["r8", "commission", "approved", "Igor Mendes", "Renato Alves", "Hapvida · Mix", 95000, "2026-11-29T10:00:00.000Z", "2026-12-05", "aprovado"],
+  ["r10", "commission", "approved", "Bruno Teixeira", "Mercado Bom Preço", "Amil · S380", 122652, "2026-11-30T10:00:00.000Z", "2026-12-08", null],
+  ["r11", "advance", "approved", "Carla Nunes", "Ótica Visão", "Bradesco · Top", 87000, "2026-11-30T10:00:00.000Z", "2026-12-09", null],
   ["r9", "advance", "paid", "Juliana Prado", "Transportadora Rápida", "Bradesco · Top", 640000, "2026-11-20T10:00:00.000Z", "2026-11-28", "quitado"],
 ];
 
 export const FINANCE_ITEMS: RequestListItem[] = ROWS.map(([id, kind, status, brokerName, clientName, carrierPlan, amountCents, submittedAt, paymentDueDate, erp]) => ({
   id, kind, status, clientName, clientDetail: "", brokerId: `b-${id}`, brokerName, brokerCode: `C-${id.slice(1).padStart(3, "0")}`, supervisorName: "Ana Supervisora", carrierPlan, amountCents, submittedAt,
   paymentDueDate, paidAt: status === "paid" ? "2026-11-28T15:00:00.000Z" : null, authorizerRole: status === "manager_review" ? "commercial_manager" : null,
-  returnedCategory: null, returnedReason: null, returnedStage: null, approvedBy: "Ana Supervisora", erp: erp ? { entryId: `e-${id}`, stage: erp } : null,
+  returnedCategory: null, returnedReason: null, returnedStage: null, approvedBy: "Ana Supervisora", erp: erp ? { entryId: `e-${id}`, stage: erp } : null, saleLinked: id !== "r10", saleError: id === "r10" ? "Faltam idades, mensalidade ou vigência para registrar a venda." : null,
   lastDecisionBy: "Ana Supervisora", lastDecisionAt: "2026-12-02T12:00:00.000Z", lastReason: status === "manager_review" ? "Valor acima da regra de adiantamento." : null,
 }));
 

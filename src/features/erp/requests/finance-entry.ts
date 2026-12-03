@@ -55,9 +55,10 @@ function message(error: unknown, fallback: string) {
 
 /** Prepara o lançamento e anexa o comprovante. Nunca derruba a aprovação: devolve o erro para a tela mostrar. */
 export async function prepareRequestEntry(row: RequestEntryRow): Promise<{ entryId: string | null; error: string | null }> {
-  if (!row.saleId) return { entryId: null, error: "Sem venda registrada, o lançamento no ERP fica para depois." };
-  if (!row.paymentDueDate) return { entryId: null, error: "Sem previsão de pagamento, o lançamento no ERP fica para depois." };
-  if (!(row.amountCents > 0)) return { entryId: null, error: "Sem valor, o lançamento no ERP fica para depois." };
+  // Adiantamento entra sem venda (a regra da operadora só vale com a venda ligada); comissão precisa da venda (regra do ERP).
+  if (!row.saleId && row.kind === "commission") return { entryId: null, error: "Comissão sem venda ligada: registre a venda para criar o lançamento." };
+  if (!row.paymentDueDate) return { entryId: null, error: "Sem data prevista: defina a data para criar o lançamento." };
+  if (!(row.amountCents > 0)) return { entryId: null, error: "Sem valor: confira o valor da solicitação." };
   let entryId: string;
   try {
     entryId = await financialTransaction("erp_prepare_finance", (tx, auth) => prepareFinancialEntryInTransaction(tx, auth, {
@@ -75,7 +76,7 @@ export async function prepareRequestEntry(row: RequestEntryRow): Promise<{ entry
     }));
   } catch (error) {
     console.error("[erp-requests] lançamento no ERP falhou", error);
-    return { entryId: null, error: `Lançamento no ERP não criado: ${message(error, "tente de novo.")}` };
+    return { entryId: null, error: `Lançamento não criado: ${message(error, "tente de novo.")}` };
   }
   const evidenceError = await attachProof(row, entryId);
   return { entryId, error: evidenceError };
