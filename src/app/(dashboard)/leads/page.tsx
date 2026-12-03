@@ -69,6 +69,7 @@ import { withPerfSpan, withRequestTiming } from "@/shared/observability/request-
 import { getLocalDutyParts } from "@/features/leads/assignment";
 import { isManagementInvestigation } from "@/features/lead-distribution/duty-leads-shift-groups";
 import { TEAM_LIST_SOURCE } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { getManagerUnitIds } from "@/features/team/manager-units-queries";
 import {
   getCachedLeadsBranches,
   getCachedPausedBranchCount,
@@ -712,7 +713,8 @@ async function LeadsPageContent({
           notInArray(schema.leads.qualificationStatus, ["qualified", "hot", "warm", "cold", "disqualified", "not_qualified", "waiting_human", "no_whatsapp_contact", "meta_blocked"]),
           ...(eligibleCampaignFilter ? [eligibleCampaignFilter] : []),
           ...(queueFilter ? [queueFilter] : []),
-          context.role === "manager" && context.branchId ? eq(schema.leads.branchId, context.branchId) : undefined
+          // Gestor (03/12): em qualificação só aparece o que está nas filas da unidade dele.
+          context.role === "manager" ? buildLeadScopeWhere(context) : undefined
         )
       )
       .orderBy(desc(schema.leads.createdAt))
@@ -893,6 +895,12 @@ async function LeadsPageContent({
   // Se a consulta falhar, a linha só não aparece.
   const forecast = directorLitePage && leadCommercialValuesEnabled ? await loadLiteForecast(context, filters.branch ?? null) : null;
   const hasWorkspace = Boolean(leads.length || qualifyingLeads.length || unassignedRows.length || initialView === "esfriando" || initialView === "esperando");
+  // Gestor com mais de uma unidade (03/12/2026): seletor "Unidade" na barra; a escolha vai no ?branch= e o escopo confere no banco.
+  const managerUnitIds = context.role === "manager" ? await getManagerUnitIds(context.tenantId, context.userId, context.branchId) : [];
+  const unitTabs = managerUnitIds.length > 1 ? {
+    options: managerUnitIds.map((id) => ({ value: id, label: branches.find((branch) => branch.id === id)?.name ?? "Unidade" })),
+    current: filters.branch && managerUnitIds.includes(filters.branch) ? filters.branch : "",
+  } : undefined;
   // Props simples (serializáveis): no Lite o LeadsWorkspace (client) monta o LeadsFilters com as abas no fim da barra.
   const leadsFiltersProps = {
     branches,
@@ -923,6 +931,7 @@ async function LeadsPageContent({
         },
       }),
       period,
+      ...(unitTabs ? { unitTabs } : {}),
     } : {}),
   } satisfies LeadsFiltersProps;
   const leadsFilters = <LeadsFilters {...leadsFiltersProps} />;

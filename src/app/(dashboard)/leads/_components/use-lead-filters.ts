@@ -46,6 +46,8 @@ export type LeadsFiltersProps = {
   queueTabs?: { tabs: { value: string; label: string; count: number }[]; current: string };
   /** Só no Lite: o período (?period=) sai do topo e vira um seletor na barra. */
   period?: number;
+  /** Só no Lite, gestor com mais de uma unidade (03/12/2026): "Todas as unidades" ou uma delas (?branch=). */
+  unitTabs?: { options: { value: string; label: string }[]; current: string };
 };
 
 export const qualificationLabels: Record<string, string> = {

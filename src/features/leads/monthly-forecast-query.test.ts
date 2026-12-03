@@ -46,11 +46,13 @@ describe("escopo da previsão do mês", () => {
       scopeType: "UNITS",
       scope: { tenantWide: false, unitIds: ["unit-a"], teamIds: [], ownership: "SCOPED", provenance: { units: "LEGACY_MEMBERSHIP_BRANCH" } },
     });
+    // 03/12: a unidade sai do vínculo e das outras unidades do gestor, resolvida no banco.
     const query = render(manager);
-    expect(query.sql).toContain("\"branch_id\" in");
-    expect(query.params).toContain("unit-a");
-    expect(query.params).not.toContain("user-mgr");
-    expect(render(manager, "unit-z").sql).toContain("false");
+    expect(query.sql).toContain("uq.branch_id in");
+    expect(query.params).toContain("user-mgr");
+    const outside = render(manager, "unit-z");
+    expect(outside.sql).toContain("::text where");
+    expect(outside.params).toContain("unit-z");
   });
 
   it("supervisor com escopo de equipe: só os corretores da equipe", () => {
