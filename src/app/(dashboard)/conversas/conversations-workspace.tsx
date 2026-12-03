@@ -476,6 +476,8 @@ export function ConversationsWorkspace({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ViewFilter>("all");
   const [branchFilter, setBranchFilter] = useState<string>("all");
+  // Filtro Corretor (03/12): só a gestão; as opções são os corretores com conversa na lista (da unidade escolhida).
+  const [brokerFilter, setBrokerFilter] = useState<string>("all");
   const [profileOpen, setProfileOpen] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
@@ -513,11 +515,21 @@ export function ConversationsWorkspace({
                 : (conversation.messageCount ?? conversation.messages.length) === 0);
       const matchesBranch = branchFilter === "all" || conversation.branchId === branchFilter;
       const matchesTag = tagFilter === "all" || Boolean(conversation.tags?.some((tag) => tag.id === tagFilter));
+      const matchesBroker = brokerFilter === "all" || conversation.corretorId === brokerFilter;
 
-      return matchesQuery && matchesFilter && matchesBranch && matchesTag;
+      return matchesQuery && matchesFilter && matchesBranch && matchesTag && matchesBroker;
     });
-  }, [branchFilter, conversations, filter, query, tagFilter]);
-  const listRows = useIncrementalRows(filtered.length, `${query}|${filter}|${branchFilter}|${tagFilter}`);
+  }, [branchFilter, brokerFilter, conversations, filter, query, tagFilter]);
+  const brokerOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const conversation of conversations) {
+      if (!conversation.corretorId || byId.has(conversation.corretorId)) continue;
+      if (branchFilter !== "all" && conversation.branchId !== branchFilter) continue;
+      byId.set(conversation.corretorId, brokerDisplayName(conversation.corretorNome) || "Corretor");
+    }
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }, [branchFilter, conversations]);
+  const listRows = useIncrementalRows(filtered.length, `${query}|${filter}|${branchFilter}|${brokerFilter}|${tagFilter}`);
   const visibleRows = filtered.slice(0, listRows.count);
 
   function updateSelectedLeadInUrl(leadId: string | null) {
@@ -630,7 +642,7 @@ export function ConversationsWorkspace({
         <Select
           className="w-auto shrink-0"
           labels={{ all: directorSkinEnabled ? "Unidade" : "Todas as unidades", ...Object.fromEntries(branches.map((branch) => [branch.id, branch.name])) }}
-          onValueChange={(value) => setBranchFilter(value ?? "all")}
+          onValueChange={(value) => { setBranchFilter(value ?? "all"); setBrokerFilter("all"); }}
           value={branchFilter}
         >
           <SelectTrigger aria-label="Filtrar atendimentos por unidade" className={directorSkinEnabled ? "w-auto min-w-28 shrink-0" : "w-auto min-w-[140px] shrink-0"} size="sm">
@@ -648,6 +660,25 @@ export function ConversationsWorkspace({
               <SelectItem key={branch.id} value={branch.id}>
                 {branch.name}
               </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+
+      {directorSkinEnabled && role !== "broker" && (brokerOptions.length > 0 || brokerFilter !== "all") ? (
+        <Select
+          className="w-auto shrink-0"
+          labels={{ all: "Todos os corretores", ...Object.fromEntries(brokerOptions.map((broker) => [broker.id, broker.name])) }}
+          onValueChange={(value) => setBrokerFilter(value ?? "all")}
+          value={brokerFilter}
+        >
+          <SelectTrigger aria-label="Filtrar atendimentos por corretor" className="w-auto min-w-[130px] shrink-0" size="sm">
+            <SelectValue placeholder="Todos os corretores" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os corretores</SelectItem>
+            {brokerOptions.map((broker) => (
+              <SelectItem key={broker.id} value={broker.id}>{broker.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -721,16 +752,18 @@ export function ConversationsWorkspace({
       }}
     />
   ) : null;
-  const activeFilterCount = [filter !== "all", branchFilter !== "all", tagFilter !== "all"].filter(Boolean).length;
+  const activeFilterCount = [filter !== "all", branchFilter !== "all", brokerFilter !== "all", tagFilter !== "all"].filter(Boolean).length;
   function clearListFilters() {
     setFilter("all");
     setBranchFilter("all");
+    setBrokerFilter("all");
     setTagFilter("all");
   }
   // Vazio por filtro (Inbox do DeskComm, 25/11): diz o que está filtrando e limpa tudo, busca inclusive.
   const activeFilterLabels = describeActiveConversationFilters({
     query,
     branchName: branchFilter === "all" ? null : branches.find((branch) => branch.id === branchFilter)?.name ?? null,
+    brokerName: brokerFilter === "all" ? null : brokerOptions.find((broker) => broker.id === brokerFilter)?.name ?? null,
     tagName: tagFilter === "all" ? null : allTags.find((tag) => tag.id === tagFilter)?.name ?? null,
     situationLabel: filter === "all" ? null : statusFilters.find((option) => option.value === filter)?.label ?? null,
   });
