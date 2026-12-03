@@ -11,9 +11,8 @@ describe("situação em Pagamentos (o motivo, quem faz e a ação)", () => {
     for (const over of [{}, { kind: "commission" as const, saleLinked: false }, { paymentDueDate: null }]) expect(situation(item(over), today).label).not.toMatch(/ERP/);
   });
 
-  it("comissão sem venda: motivo e ação de registrar a venda, com o porquê", () => {
-    const tag = situation(item({ kind: "commission", saleLinked: false, saleError: "Faltam idades." }), today);
-    expect(tag).toMatchObject({ label: "Sem venda ligada", fix: "sale", next: "Financeiro registra a venda", why: "Faltam idades." });
+  it("comissão sem venda não trava: sem lançamento, a ação é criar o lançamento", () => {
+    expect(situation(item({ kind: "commission", saleLinked: false }), today)).toMatchObject({ label: "Lançamento não criado", fix: "entry" });
   });
 
   it("sem data prevista pede a data; sem lançamento pede criar", () => {

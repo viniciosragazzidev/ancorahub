@@ -55,8 +55,7 @@ function message(error: unknown, fallback: string) {
 
 /** Prepara o lançamento e anexa o comprovante. Nunca derruba a aprovação: devolve o erro para a tela mostrar. */
 export async function prepareRequestEntry(row: RequestEntryRow): Promise<{ entryId: string | null; error: string | null }> {
-  // Adiantamento entra sem venda (a regra da operadora só vale com a venda ligada); comissão precisa da venda (regra do ERP).
-  if (!row.saleId && row.kind === "commission") return { entryId: null, error: "Comissão sem venda ligada: registre a venda para criar o lançamento." };
+  // A venda é opcional (03/12/2026): sem ela, a unidade sai do corretor; a regra de adiantamento só vale com venda.
   if (!row.paymentDueDate) return { entryId: null, error: "Sem data prevista: defina a data para criar o lançamento." };
   if (!(row.amountCents > 0)) return { entryId: null, error: "Sem valor: confira o valor da solicitação." };
   let entryId: string;

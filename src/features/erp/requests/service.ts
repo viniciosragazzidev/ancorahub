@@ -626,18 +626,18 @@ function entryRow(row: Row) {
 }
 
 /**
- * Financeiro cria o lançamento que a aprovação não conseguiu criar. Sem venda ligada, tenta registrar a venda antes
- * (comissão precisa dela). Idempotente: o lançamento é único por solicitação, nada é pago duas vezes.
+ * Financeiro cria o lançamento que a aprovação não conseguiu criar (ex.: aprovadas antes de 03/12/2026 sem venda).
+ * A venda é opcional: se houver lead, tenta registrar antes, mas sem ela o lançamento sai do mesmo jeito.
+ * Idempotente: o lançamento é único por solicitação, nada é pago duas vezes.
  */
 export async function retryRequestEntry(viewer: Viewer, id: string, registerSale?: (row: Row) => Promise<{ saleId: string | null; error: string | null }>) {
   if (!isFinance(viewer)) throw new RequestError("Só o financeiro cria o lançamento.");
   const row = await loadRow(viewer, id);
   if (row.status !== "approved" && row.status !== "paid") throw new RequestError("A solicitação ainda não foi aprovada.");
-  if (!row.saleId && registerSale) {
+  if (!row.saleId && row.leadId && registerSale) {
     const sale = await registerSale(row).catch((error) => ({ saleId: null, error: error instanceof Error ? error.message : "Não consegui registrar a venda." }));
     await getDatabase().update(schema.commissionRequests).set({ saleId: sale.saleId, saleError: sale.error, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, row.id));
     row.saleId = sale.saleId;
-    if (!sale.saleId && row.kind === "commission") throw new RequestError(`A venda não foi registrada: ${sale.error ?? "tente de novo."}`);
   }
   const result = await prepareRequestEntry(entryRow(row));
   if (!result.entryId) throw new RequestError(result.error ?? "Não consegui criar o lançamento agora.");

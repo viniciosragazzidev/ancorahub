@@ -353,7 +353,6 @@ const ENTRY_STATUS: Record<string, string> = { submitted: "Aguardando conferênc
 /** O lançamento desta solicitação no livro do ERP; sem ele, o financeiro cria por aqui. */
 function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
   const entry = detail.erpEntry;
-  const needsSale = detail.kind === "commission" && !detail.saleId;
   return (
     <div className={styles.grp}>
       <p className={styles.gt}>Lançamento</p>
@@ -367,9 +366,9 @@ function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () =
         </>
       ) : (
         <>
-          <div className={cx("inline", "warn")}><IconAlert /><span>{needsSale ? `Comissão sem venda ligada${detail.saleError ? `: ${detail.saleError}` : "."} Registre a venda para criar o lançamento.` : "O lançamento ainda não foi criado. A solicitação continua aprovada."}</span></div>
+          <div className={cx("inline", "warn")}><IconAlert /><span>O lançamento ainda não foi criado. A solicitação continua aprovada.</span></div>
           <LiteActionButton
-            busyLabel={needsSale ? "Registrando…" : "Criando…"}
+            busyLabel="Criando…"
             doneLabel="Lançamento criado"
             onAction={async () => {
               const result = await retryRequestEntryAction({ id: detail.id });
@@ -380,7 +379,7 @@ function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () =
             buttonClassName={styles.btn}
             onDone={onDone}
           >
-            {needsSale ? "Registrar a venda" : "Criar o lançamento"}
+            Criar o lançamento
           </LiteActionButton>
         </>
       )}

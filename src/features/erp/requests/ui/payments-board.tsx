@@ -30,7 +30,7 @@ function sum(items: RequestListItem[]) {
   return items.reduce((total, item) => total + item.amountCents, 0);
 }
 
-type Fix = "sale" | "entry" | "date" | null;
+type Fix = "entry" | "date" | null;
 type Situation = { label: string; tone: "ok" | "warn" | "bad" | "neu"; next: string; fix: Fix; why?: string };
 
 /**
@@ -41,7 +41,6 @@ export function situation(item: RequestListItem, today: string): Situation {
   if (item.status === "paid") return { label: "Pago", tone: "ok", next: "Nada a fazer", fix: null };
   if (!item.erp) {
     if (!item.paymentDueDate) return { label: "Sem data prevista", tone: "warn", next: "Financeiro define a data", fix: "date" };
-    if (item.kind === "commission" && !item.saleLinked) return { label: "Sem venda ligada", tone: "warn", next: "Financeiro registra a venda", fix: "sale", why: item.saleError ?? undefined };
     return { label: "Lançamento não criado", tone: "warn", next: "Financeiro cria o lançamento", fix: "entry" };
   }
   if (item.erp.stage === "recusado") return { label: "Recusado na conferência", tone: "bad", next: "Financeiro corrige o lançamento", fix: null };
@@ -55,7 +54,6 @@ export function situation(item: RequestListItem, today: string): Situation {
 }
 
 const FIX_LABEL: Record<Exclude<Fix, null>, [string, string]> = {
-  sale: ["Registrar a venda", "Registra a venda e cria o lançamento"],
   entry: ["Criar o lançamento", "Entra na conferência da Adm"],
   date: ["Definir a data prevista", "Com a data, o lançamento é criado"],
 };

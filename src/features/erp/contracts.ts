@@ -96,7 +96,8 @@ export const financialInputSchema = z.object({
   amountCents: moneyCentsSchema, dueOn: dateSchema, competence: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   description: z.string().trim().min(3).max(180), evidenceDocumentId: evidenceSchema.nullable(),
 }).strict().superRefine((input, context) => {
-  if (["client_premium", "agency_receivable", "broker_commission"].includes(input.kind) && !input.saleId) context.addIssue({ code: "custom", message: "Vincule este lançamento à venda.", path: ["saleId"] });
+  // Comissão do corretor sem venda (03/12/2026, decisão do diretor): nem toda solicitação vem de um lead; a unidade sai do corretor.
+  if (["client_premium", "agency_receivable"].includes(input.kind) && !input.saleId) context.addIssue({ code: "custom", message: "Vincule este lançamento à venda.", path: ["saleId"] });
   if (["broker_commission", "advance"].includes(input.kind) && !input.beneficiaryId) context.addIssue({ code: "custom", message: "Selecione o beneficiário.", path: ["beneficiaryId"] });
 });
 
