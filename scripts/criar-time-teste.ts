@@ -1,6 +1,6 @@
 /**
- * Time de teste (03/12/2026): uma "Unidade Teste" (sem receber leads), um "Supervisor Teste" e um "Corretor Teste"
- * ligado a esse supervisor, os dois com login por e-mail e senha. Pode rodar de novo: atualiza em vez de duplicar
+ * Time de teste (03/12/2026): uma "Unidade Teste" (sem receber leads), um "Supervisor Teste", um "Corretor Teste"
+ * ligado a esse supervisor e um "Financeiro Teste" (cargo Financeiro), todos com login por e-mail e senha. Pode rodar de novo: atualiza em vez de duplicar
  * (rodar de novo troca a senha pela nova).
  *
  * O banco de produção só é alcançável de dentro do Coolify, então o padrão é IMPRIMIR o SQL (com a senha já
@@ -19,11 +19,12 @@ import { hashPassword } from "better-auth/crypto";
 
 loadEnvConfig(process.cwd());
 
-const EMAILS = { supervisor: "supervisor.teste@ancorahub.test", corretor: "corretor.teste@ancorahub.test" } as const;
+const EMAILS = { supervisor: "supervisor.teste@ancorahub.test", corretor: "corretor.teste@ancorahub.test", financeiro: "financeiro.teste@ancorahub.test" } as const;
 const IDS = {
   unidade: "teste-unidade",
   supervisor: "teste-supervisor",
   corretor: "teste-corretor",
+  financeiro: "teste-financeiro",
 } as const;
 
 function arg(name: string) {
@@ -45,9 +46,9 @@ ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, active = true, status = 
 INSERT INTO account (id, account_id, provider_id, issuer, user_id, password)
 SELECT ${q(`${id}-senha`)}, u.id, 'credential', 'local:credential', u.id, ${q(passwordHash)} FROM "user" u WHERE u.email = ${q(email)}
 ON CONFLICT (provider_id, account_id) DO UPDATE SET password = EXCLUDED.password, issuer = EXCLUDED.issuer, updated_at = now();`;
-  const membership = (email: string, role: "supervisor" | "broker", supervisorEmail: string | null) => `
+  const membership = (email: string, role: "supervisor" | "broker" | "manager", supervisorEmail: string | null, jobTitle: string = role) => `
 INSERT INTO tenant_memberships (id, tenant_id, user_id, branch_id, supervisor_id, role, job_title, status, ranking_opt_out)
-SELECT ${q(`teste-acesso-${role}`)}, t.id, u.id, ${q(IDS.unidade)}, ${supervisorEmail ? `(SELECT id FROM "user" WHERE email = ${q(supervisorEmail)})` : "NULL"}, '${role}', '${role}', 'active', true
+SELECT ${q(`teste-acesso-${jobTitle}`)}, t.id, u.id, ${q(IDS.unidade)}, ${supervisorEmail ? `(SELECT id FROM "user" WHERE email = ${q(supervisorEmail)})` : "NULL"}, '${role}', ${q(jobTitle)}, 'active', true
 FROM alvo t, "user" u WHERE u.email = ${q(email)}
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET branch_id = EXCLUDED.branch_id, supervisor_id = EXCLUDED.supervisor_id, role = EXCLUDED.role, job_title = EXCLUDED.job_title, status = 'active', updated_at = now();`;
 
@@ -62,10 +63,13 @@ SELECT ${q(IDS.unidade)}, id, 'Unidade Teste', 'unidade-teste', 'active', false,
 ON CONFLICT (id) DO UPDATE SET status = 'active', accepting_leads = false, auto_distribute = false, updated_at = now();
 ${person(IDS.supervisor, "Supervisor Teste", EMAILS.supervisor)}
 ${person(IDS.corretor, "Corretor Teste", EMAILS.corretor)}
+${person(IDS.financeiro, "Financeiro Teste", EMAILS.financeiro)}
 ${membership(EMAILS.supervisor, "supervisor", null)}
 ${membership(EMAILS.corretor, "broker", EMAILS.supervisor)}
+-- Financeiro: cargo Financeiro (perfil de gestor por dentro), com o início e o menu próprios.
+${membership(EMAILS.financeiro, "manager", null, "finance")}
 
-SELECT u.name, u.email, m.role, b.name AS unidade
+SELECT u.name, u.email, m.role, m.job_title, b.name AS unidade
 FROM tenant_memberships m JOIN "user" u ON u.id = m.user_id JOIN branches b ON b.id = m.branch_id
 WHERE b.id = ${q(IDS.unidade)};
 
@@ -88,8 +92,8 @@ async function main() {
     console.log("-- Cole no terminal do ancorahub-db (psql -U postgres -d ancorahub):\n");
     console.log(sql);
   }
-  console.log(`\n-- Logins: ${EMAILS.supervisor} e ${EMAILS.corretor}`);
-  console.log(`-- Senha dos dois: ${password}`);
+  console.log(`\n-- Logins: ${EMAILS.supervisor}, ${EMAILS.corretor} e ${EMAILS.financeiro}`);
+  console.log(`-- Senha dos três: ${password}`);
   process.exit(0);
 }
 
