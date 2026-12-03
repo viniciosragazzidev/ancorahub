@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaleSection } from "./sale-section";
 import type { LeadDetailController } from "./use-lead-detail";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 afterEach(cleanup);
 
 const controller = (leadStatus: string, stepNotice: { id: number; tone: "success" | "warning"; text: string } | null = null) =>

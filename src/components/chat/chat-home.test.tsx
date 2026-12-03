@@ -200,15 +200,14 @@ describe("ChatHome", () => {
     expect(screen.getAllByText(/Seu ranking aparece depois dos primeiros atendimentos/).length).toBeGreaterThan(0);
   });
 
-  it("Início organizado: Ações rápidas fixas, Registrar venda abre o painel e sem o botão flutuante repetido", () => {
+  it("Início organizado: Ações rápidas fixas, Nova Solicitação abre o fluxo e sem o botão flutuante repetido", () => {
     navigation.pathname = "/dashboard";
     render(<ChatHome viewerName="Ana Lima" assistants={assistants} leads={[]} nowIso="2026-10-10T12:00:00.000Z" canQuote homeActions quickSaleEnabled />);
     const section = screen.getAllByRole("region", { name: "Ações rápidas" })[0]!;
-    expect(within(section).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Registrar venda", "Novo contato"]);
+    expect(within(section).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Nova Solicitação", "Novo contato"]);
     expect(within(section).getByRole("link", { name: "Novo contato" }).getAttribute("href")).toBe("/clientes?adicionar=1");
     expect(screen.queryByRole("button", { name: /Novo atendimento/ })).toBeNull();
-    fireEvent.click(within(section).getByRole("button", { name: "Registrar venda" }));
-    expect(screen.getByRole("dialog", { name: "Registrar venda" })).toBeTruthy();
+    expect(within(section).getByRole("link", { name: "Nova Solicitação" }).getAttribute("href")).toBe("/solicitacoes/nova");
   });
 
   it("Início anterior com a chave desligada; Ações rápidas não repetem Cotação nem Agenda do Mais", () => {
@@ -220,7 +219,7 @@ describe("ChatHome", () => {
     const section = screen.getAllByRole("region", { name: "Ações rápidas" })[0]!;
     expect(within(section).queryByText("Cotação")).toBeNull();
     expect(within(section).queryByText(/Agenda/)).toBeNull();
-    // Sem a chave do Registrar venda rápido, o atalho leva à fila de leads.
-    expect(within(section).getByRole("link", { name: "Registrar venda" }).getAttribute("href")).toBe("/leads?tab=minha-fila");
+    // Nova Solicitação (03/12/2026) substitui o Registrar venda, com ou sem a chave do registro rápido.
+    expect(within(section).getByRole("link", { name: "Nova Solicitação" }).getAttribute("href")).toBe("/solicitacoes/nova");
   });
 });

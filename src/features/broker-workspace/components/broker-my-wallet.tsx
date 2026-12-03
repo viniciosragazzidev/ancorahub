@@ -31,7 +31,6 @@ import { WhatsappLogo } from "@/components/huge-icons";
 import { BrokerClientWalletList, originLabels } from "./broker-client-wallet";
 import { BrokerWalletAddContact, type BrokerWalletAddContactAction } from "./broker-wallet-add-contact";
 import type { PriorClientAction } from "./prior-client-form";
-import { QuickRegisterSaleSheet } from "./quick-register-sale";
 import { BrokerWalletTabs } from "./broker-wallet-tabs";
 import walletStyles from "./broker-client-wallet.module.css";
 import styles from "./broker-my-wallet.module.css";
@@ -143,17 +142,14 @@ function WalletFilters({ filters, origins }: { filters: BrokerWalletFilters; ori
   );
 }
 
-/** Registrar venda em dois toques (chave BROKER_QUICK_SALE): ao lado de Adicionar contato. */
+/** Nova Solicitação (03/12/2026, no lugar de Registrar venda): ao lado de Adicionar contato. */
 function WalletQuickSale() {
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
   return (
-    <>
-      <Button variant="secondary" className={styles.saleButton} aria-label="Registrar venda" onClick={() => setOpen(true)}>
-        <Receipt aria-hidden="true" className={styles.addIcon} />
-        <span className={styles.addLabel}>Registrar venda</span>
-      </Button>
-      <QuickRegisterSaleSheet open={open} onOpenChange={setOpen} />
-    </>
+    <Button variant="secondary" className={styles.saleButton} aria-label="Nova Solicitação" onClick={() => router.push("/solicitacoes/nova")}>
+      <Receipt aria-hidden="true" className={styles.addIcon} />
+      <span className={styles.addLabel}>Nova Solicitação</span>
+    </Button>
   );
 }
 

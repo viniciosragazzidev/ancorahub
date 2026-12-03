@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { Button } from "@/components/arc/button/button";
 import { LiteSuccess } from "@/components/lite/motion";
 
@@ -21,6 +23,8 @@ export function SaleSection({ c, mode = "broker", aiSalePrompt = null, registrat
     setShowSaleConfirm,
     stepNotice,
   } = c;
+
+  const router = useRouter();
 
   if (isDistributed && mode === "broker") return null;
 
@@ -59,9 +63,9 @@ export function SaleSection({ c, mode = "broker", aiSalePrompt = null, registrat
       {conversation && mode === "broker" && !isDistributed && canStartV2Registration ? (
         <div className="flex flex-col gap-3 border-t border-(--border) pt-4">
           {salePromptCopy ? <p className="text-sm font-medium text-(--success)">{salePromptCopy.title}</p> : null}
-          <p className="text-sm text-(--text-secondary)">Fechou? Responda umas perguntas rápidas ou mande o contrato que eu preencho.</p>
-          <Button variant="secondary" onClick={() => setShowSaleConfirm(true)}>
-            Registrar venda
+          <p className="text-sm text-(--text-secondary)">Fechou? Mande a proposta e o comprovante que a Sasá preenche a solicitação.</p>
+          <Button variant="secondary" onClick={() => router.push(`/solicitacoes/nova?lead=${encodeURIComponent(c.leadId)}`)}>
+            Nova Solicitação
           </Button>
         </div>
       ) : null}

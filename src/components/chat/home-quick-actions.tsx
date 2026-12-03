@@ -8,7 +8,7 @@ import { HandCoins, UserPlus, type LucideIcon } from "lucide-react";
 import css from "./home-quick-actions.module.css";
 
 export type HomeQuickAction = {
-  id: "venda" | "contato";
+  id: "solicitacao" | "contato";
   label: string;
   icon: LucideIcon;
   /** Link de destino; quando há onSelect, o toque abre o painel no próprio Início. */
@@ -18,11 +18,11 @@ export type HomeQuickAction = {
 
 /**
  * Ações rápidas do Início do corretor (chave BROKER_HOME_ACTIONS): só o que não tem atalho em outro lugar da tela.
- * Registrar venda e Novo contato. Cotação e Agenda já ficam no Mais, então não se repetem aqui.
+ * Nova Solicitação (comissão ou adiantamento, 03/12/2026, no lugar de Registrar venda) e Novo contato. Cotação e Agenda já ficam no Mais, então não se repetem aqui.
  */
-export function homeQuickActions({ onQuickSale }: { onQuickSale?: () => void }): HomeQuickAction[] {
+export function homeQuickActions(): HomeQuickAction[] {
   return [
-    { id: "venda", label: "Registrar venda", icon: HandCoins, ...(onQuickSale ? { onSelect: onQuickSale } : { href: "/leads?tab=minha-fila" }) },
+    { id: "solicitacao", label: "Nova Solicitação", icon: HandCoins, href: "/solicitacoes/nova" },
     { id: "contato", label: "Novo contato", icon: UserPlus, href: "/clientes?adicionar=1" },
   ];
 }

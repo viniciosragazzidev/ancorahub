@@ -68,10 +68,11 @@ export const JOB_TITLE_LABELS: Record<string, string> = {
   broker: "Corretor",
   marketing: "Marketing",
   finance: "Financeiro",
+  admin_manager: "Gerente administrativa",
   operations: "Operações",
   support: "Suporte",
 };
-const JOB_TITLES = ["director", "manager", "supervisor", "broker", "marketing", "finance", "operations", "support"] as const;
+const JOB_TITLES = ["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"] as const;
 const ROLE_OPTION_LABELS: Record<TenantRole, string> = {
   director: "Diretor (acesso global)",
   manager: "Gestor (gestão da unidade)",

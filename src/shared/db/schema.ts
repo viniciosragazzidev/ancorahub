@@ -48,7 +48,7 @@ export const availabilityStatusValues = ["available", "paused", "offline"] as co
 export const tenantRoleValues = ["director", "manager", "supervisor", "broker"] as const;
 export const customRoleStatusValues = ["draft", "active", "archived"] as const;
 export const customRoleScopeValues = ["none", "own", "branch", "tenant"] as const;
-export const teamJobTitleValues = ["director", "manager", "supervisor", "broker", "marketing", "finance", "operations", "support"] as const;
+export const teamJobTitleValues = ["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"] as const;
 export const userStatusValues = ["pending", "active", "disabled"] as const;
 /** `awaiting_reply` ("Aguardando retorno", 05/11): o cliente parou de responder; sai da lista ativa e volta se ele responder. */
 export const leadStatusValues = ["new", "distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply", "converted", "lost"] as const;
@@ -6342,6 +6342,73 @@ export const brokerProductionEntries = pgTable(
     uniqueIndex("broker_production_entries_tenant_competence_code_unique").on(table.tenantId, table.competence, table.externalCode),
     index("broker_production_entries_tenant_broker_idx").on(table.tenantId, table.brokerId, table.competence),
   ],
+);
+
+/**
+ * ERP › Solicitações (03/12/2026): pedido de comissão ou adiantamento do corretor, com proposta e comprovante em PDF.
+ * Fluxo: rascunho → supervisor → financeiro (→ gerente) → aprovada → paga; devolvida volta ao corretor.
+ * SQL em drizzle/0252_commission_requests.sql.
+ */
+export const commissionRequestKindValues = ["advance", "commission"] as const;
+export const commissionRequestStatusValues = ["draft", "supervisor_review", "finance_review", "manager_review", "approved", "paid", "returned", "cancelled"] as const;
+
+export const commissionRequests = pgTable(
+  "commission_requests",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    brokerId: text("broker_id").notNull().references(() => user.id),
+    supervisorId: text("supervisor_id").references(() => user.id, { onDelete: "set null" }),
+    branchId: text("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: commissionRequestKindValues }).notNull().default("advance"),
+    status: text("status", { enum: commissionRequestStatusValues }).notNull().default("draft"),
+    leadId: text("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    clientId: text("client_id").references(() => clients.id, { onDelete: "set null" }),
+    saleId: text("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    leadLink: text("lead_link"),
+    clientName: text("client_name").notNull().default(""),
+    proposalKey: text("proposal_key"),
+    proposalName: text("proposal_name"),
+    proofKey: text("proof_key"),
+    proofName: text("proof_name"),
+    extracted: jsonb("extracted").$type<unknown>(),
+    reviewed: jsonb("reviewed").$type<unknown>(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull().default(0),
+    paymentDueDate: date("payment_due_date", { mode: "string" }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    authorizerRole: text("authorizer_role"),
+    returnedCategory: text("returned_category"),
+    returnedReason: text("returned_reason"),
+    returnedStage: text("returned_stage"),
+    saleError: text("sale_error"),
+    version: integer("version").notNull().default(1),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("commission_requests_tenant_status_idx").on(table.tenantId, table.status, table.submittedAt),
+    index("commission_requests_tenant_due_idx").on(table.tenantId, table.paymentDueDate).where(sql`${table.paymentDueDate} IS NOT NULL`),
+    index("commission_requests_supervisor_idx").on(table.tenantId, table.supervisorId, table.status),
+    index("commission_requests_broker_idx").on(table.tenantId, table.brokerId, table.createdAt),
+  ],
+);
+
+export const commissionRequestEvents = pgTable(
+  "commission_request_events",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    requestId: text("request_id").notNull().references(() => commissionRequests.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").notNull().references(() => user.id),
+    stage: text("stage").notNull(),
+    action: text("action").notNull(),
+    category: text("category"),
+    reason: text("reason"),
+    paymentDueDate: date("payment_due_date", { mode: "string" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("commission_request_events_request_idx").on(table.requestId, table.createdAt)],
 );
 
 /** Código do corretor na planilha da operadora/supervisão (890, 7185...) ligado ao usuário do sistema. */

@@ -17,6 +17,8 @@ export const MANAGER_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/dashboard$/,
   /^\/equipe$/,
   /^\/equipe\/plantoes$/,
+  // Autorizações pedidas pelo financeiro (03/12/2026).
+  /^\/autorizacoes$/,
   /^\/equipe\/pos-venda$/,
   /^\/equipe\/convidar$/,
   new RegExp(`^/equipe/(?!cargos$|convidar$|dashboard$|recuperacoes$|pos-venda$|minha$|plantao$|plantoes$|repassar$|transferencia$|desempenho$)${ID}$`),

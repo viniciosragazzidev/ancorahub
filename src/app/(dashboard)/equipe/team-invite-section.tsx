@@ -23,6 +23,7 @@ const jobTitles = [
   { value: "broker", label: "Corretor" },
   { value: "marketing", label: "Marketing" },
   { value: "finance", label: "Financeiro" },
+  { value: "admin_manager", label: "Gerente administrativa" },
   { value: "operations", label: "Operações" },
   { value: "support", label: "Suporte" },
 ] as const;

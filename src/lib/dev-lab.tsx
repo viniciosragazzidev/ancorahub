@@ -56,6 +56,13 @@ export type DevLab = {
   phoneChange?: (phone: string) => Promise<import("@/features/broker-phone-change/actions").ChangeOwnPhoneState>;
   /** Formulário público (/formulario, 23/11): no lugar do POST /api/public/formulario. */
   publicForm?: { submit: (submission: import("@/features/public-form/form-flow").PublicFormSubmission) => Promise<import("@/features/public-form/form-flow").PublicFormResult> };
+  /** Nova Solicitação de comissão ou adiantamento (03/12): no lugar do POST /api/solicitacoes e do envio. */
+  commissionRequest?: {
+    read: (form: FormData) => Promise<{ ok: true; id: string; readError: string | null } | { ok: false; error: string }>;
+    opened: (id: string, readError: string | null) => void;
+    submit: (input: { id: string; kind: string; data: import("@/features/erp/requests/contracts").RequestData }) => Promise<{ ok: true } | { ok: false; error: string }>;
+    sent?: () => void;
+  };
   /** Agente IA do diretor (21/11): conversa num mundo em memória (modelo com roteiro) e Desfazer simulado. */
   directorAgent?: {
     transport: import("ai").ChatTransport<import("ai").UIMessage>;

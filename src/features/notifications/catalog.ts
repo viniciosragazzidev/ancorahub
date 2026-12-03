@@ -7,6 +7,7 @@ export const notificationCapabilities = [
   { id: "lead_feedback_reminder", label: "Lembrete de feedback", description: "Lembrete recorrente com intervalo configurável para registrar o andamento do atendimento.", channels: "Toast + push" },
   { id: "lead_sla", label: "Alertas de SLA e estagnação", description: "Alertas de lead não trabalhado ou parado na etapa.", channels: "Toast/in-app" },
   { id: "lead_service_started", label: "Atendimento iniciado", description: "Aviso para a gestão quando o corretor inicia um atendimento.", channels: "Toast/in-app" },
+  { id: "commission_request", label: "Solicitações de comissão e adiantamento", description: "Avisa o supervisor quando o corretor pede comissão ou adiantamento, o financeiro quando chega para analisar, o gerente quando o financeiro pede autorização, e o corretor e o supervisor quando a solicitação é aprovada (com a previsão de pagamento), devolvida (com o motivo), remarcada ou paga. Só no app, sem WhatsApp.", channels: "Toast + push" },
   { id: "sale_registered", label: "Venda registrada", description: "Confirmação de conversão e registro da venda.", channels: "Toast/in-app" },
   { id: "client_renewal", label: "Renovação de cliente", description: "Lembretes de aniversário e renovação contratual.", channels: "Toast/in-app" },
   { id: "lead_reengagement", label: "Reengajamento de lead", description: "Avisos de oportunidades de reengajamento.", channels: "Toast/in-app" },

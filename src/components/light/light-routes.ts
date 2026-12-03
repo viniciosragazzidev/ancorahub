@@ -27,6 +27,8 @@ export const LIGHT_ALLOWED_PREFIXES = [
   "/call-ancora",
   // Meu financeiro (somente leitura): a página ainda confere a chave, o módulo financeiro do ERP e a permissão.
   "/meu-financeiro",
+  // Solicitações de comissão e adiantamento (03/12/2026): Nova Solicitação, minhas solicitações e o detalhe.
+  "/solicitacoes",
 ] as const;
 
 /**
@@ -48,6 +50,10 @@ export const LIGHT_SUPERVISOR_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/equipe\/controle$/,
   /^\/equipe\/observacoes$/,
   /^\/equipe\/plantao$/,
+  // Solicitações da equipe (03/12/2026) e as do próprio supervisor que vende.
+  /^\/equipe\/solicitacoes$/,
+  /^\/solicitacoes(?:\/nova)?$/,
+  new RegExp(`^/solicitacoes/${ID}$`),
   /^\/plantoes\/corretor\/[^/]+$/,
   /^\/equipe\/minha\/configurar$/,
   /^\/equipe\/desempenho$/,
@@ -95,6 +101,8 @@ export const LIGHT_MANAGER_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/distribuicao$/,
   /^\/leads\/distribuicao$/,
   /^\/leads\/distribuicao\/plantao\/[^/]+$/,
+  // Autorizações pedidas pelo financeiro (03/12/2026): o gestor responde como gerente comercial.
+  /^\/autorizacoes$/,
 ];
 
 export function isLightRouteAllowed(pathname: string, audience: "broker" | "supervisor" | "manager" = "broker") {
@@ -115,6 +123,7 @@ export const LIGHT_SUPERVISOR_DESTINATIONS: readonly LightMoreDestination[] = [
   { href: "/equipe/controle", label: "Controle da equipe" },
   { href: "/equipe/observacoes", label: "Observações da equipe" },
   { href: "/equipe/minha", label: "Minha equipe" },
+  { href: "/equipe/solicitacoes", label: "Solicitações da equipe" },
   { href: "/chat-interno", label: "Chat interno" },
   { href: "/negociacoes", label: "Negociações da equipe", requires: "negotiations" },
   { href: "/equipe/desempenho", label: "Placar da equipe", requires: "teamRanking" },
@@ -131,6 +140,7 @@ export const LIGHT_MANAGER_DESTINATIONS: readonly LightMoreDestination[] = [
   { href: "/leads", label: "Leads da unidade" },
   { href: "/negociacoes", label: "Negociações", requires: "negotiations" },
   { href: "/equipe", label: "Equipe" },
+  { href: "/autorizacoes", label: "Autorizações" },
   { href: "/chat-interno", label: "Chat interno" },
   { href: "/distribuicao?view=plantao", label: "Plantão da unidade" },
   { href: "/gestao", label: "Gestão", requires: "teamManagement" },
@@ -165,6 +175,7 @@ export const LIGHT_MORE_DESTINATIONS: readonly LightMoreDestination[] = [
   { href: "/cotacao", label: "Cotação", requires: "quoteSimulator" },
   { href: "/plantoes", label: "Plantões", requires: "dutyCalendar" },
   { href: "/clientes", label: "Clientes" },
+  { href: "/solicitacoes", label: "Minhas solicitações" },
   { href: "/relacionamento", label: "Mural da gestão", requires: "relationshipCenter" },
   { href: "/notificacoes", label: "Notificações" },
   { href: "/call-ancora", label: "Call Âncora", requires: "callAncora" },
@@ -178,6 +189,7 @@ export const LIGHT_MORE_DESTINATIONS: readonly LightMoreDestination[] = [
  */
 export const LIGHT_MORE_DESTINATIONS_V2: readonly LightMoreDestination[] = [
   { href: "/clientes", label: "Minha carteira" },
+  { href: "/solicitacoes", label: "Minhas solicitações" },
   { href: "/plantoes", label: "Plantões" },
   { href: "/agenda", label: "Agenda" },
   { href: "/desempenho", label: "Desempenho" },
@@ -235,6 +247,11 @@ const RULES: readonly RouteRule[] = [
   { test: exact("/negociacoes"), route: { title: "Negociações", tab: "mais", isRoot: false, parentHref: "/dashboard" } },
   // Aberta pelo Desempenho (Início reorganizado), a seta volta para lá.
   { test: exact("/jornada"), route: (_path, search) => ({ title: "Minha jornada", tab: "mais", isRoot: false, parentHref: search?.get("de") === "desempenho" ? "/desempenho" : "/dashboard", hidesTabBar: true }) },
+  { test: exact("/solicitacoes"), route: { title: "Minhas solicitações", tab: "mais", isRoot: false, parentHref: "/dashboard", chat: true } },
+  { test: exact("/solicitacoes/nova"), route: { title: "Nova Solicitação", tab: "mais", isRoot: false, parentHref: "/solicitacoes", chat: true, hidesTabBar: true } },
+  { test: (path) => /^\/solicitacoes\/(?!nova$)[^/]+$/.test(path), route: { title: "Solicitação", tab: "mais", isRoot: false, parentHref: "/solicitacoes", chat: true, hidesTabBar: true } },
+  { test: exact("/equipe/solicitacoes"), route: { title: "Solicitações", tab: "mais", isRoot: false, parentHref: "/dashboard" } },
+  { test: exact("/autorizacoes"), route: { title: "Autorizações", tab: "mais", isRoot: false, parentHref: "/dashboard" } },
   { test: exact("/meu-financeiro"), route: { title: "Meu financeiro", tab: "mais", isRoot: false, parentHref: "/dashboard" } },
   { test: exact("/call-ancora"), route: { title: "Call Âncora", tab: "mais", isRoot: false, parentHref: "/dashboard" } },
   { test: exact("/agenda"), route: { title: "Agenda", tab: "mais", isRoot: false, parentHref: "/dashboard" } },

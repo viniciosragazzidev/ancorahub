@@ -71,11 +71,12 @@ const jobTitleLabel: Record<string, string> = {
   broker: "Corretor",
   marketing: "Marketing",
   finance: "Financeiro",
+  admin_manager: "Gerente administrativa",
   operations: "Operações",
   support: "Suporte",
 };
 
-const jobTitles = ["director", "manager", "supervisor", "broker", "marketing", "finance", "operations", "support"] as const;
+const jobTitles = ["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"] as const;
 
 function EditMemberDialog({
   member,

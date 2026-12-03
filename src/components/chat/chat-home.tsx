@@ -288,7 +288,7 @@ export function ChatHome({
   const organized = homeActions && !isSupervisor && !isManager;
   const quickSale = quickSaleEnabled && !isSupervisor && !isManager;
   const [quickSaleOpen, setQuickSaleOpen] = useState(false);
-  const quickActions = organized ? homeQuickActions({ onQuickSale: quickSale ? () => setQuickSaleOpen(true) : undefined }) : [];
+  const quickActions = organized ? homeQuickActions() : [];
 
   const list = (
     <>
@@ -368,7 +368,7 @@ export function ChatHome({
         {nextLead ? <li><Link href={nextLead.href} className={home.newItem} onClick={() => setNewOpen(false)}><strong>{isSupervisor ? "Ver" : "Atender"} {nextLead.name}</strong><span>{nextLead.preview}</span></Link></li> : null}
         {isSupervisor ? <li><Link href="/equipe" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Ver minha equipe</strong><span>Corretores, status e números</span></Link></li> : null}
         {isSupervisor ? <li><Link href="/relacionamento" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Mandar recado para a equipe</strong><span>Aviso, reconhecimento ou pedido de ciente</span></Link></li> : null}
-        {quickSale ? <li><button type="button" className={home.newItem} onClick={() => { setNewOpen(false); setQuickSaleOpen(true); }}><strong>Registrar venda</strong><span>Escolher o lead e registrar a venda dele</span></button></li> : null}
+        {!isSupervisor && !isManager ? <li><Link href="/solicitacoes/nova" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Nova Solicitação</strong><span>Comissão ou adiantamento: a Sasá lê a proposta</span></Link></li> : null}
         {canQuote ? <li><Link href="/cotacao" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Fazer uma cotação</strong><span>Simular planos para um cliente</span></Link></li> : null}
         <li><button type="button" className={home.newItem} onClick={() => { setNewOpen(false); setTab("leads"); setSearching(true); if (redesigned) { setQuery(""); requestAnimationFrame(() => searchRef.current?.focus()); } }}><strong>Buscar um lead</strong><span>{redesigned ? "Pelo nome, nas conversas carregadas" : "Pelo nome ou telefone"}</span></button></li>
         {isManager ? <><li><Link href="/leads" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Leads da unidade</strong><span>Acompanhar e repassar leads</span></Link></li><li><Link href="/equipe" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Minha unidade</strong><span>Ver corretores e operação</span></Link></li></> : isSupervisor ? null : <li><Link href="/plantoes/agora" className={home.newItem} onClick={() => setNewOpen(false)}><strong>Ver meu plantão</strong><span>Agora e próximos</span></Link></li>}

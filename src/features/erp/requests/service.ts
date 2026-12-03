@@ -1,0 +1,610 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+
+import { getDatabase, schema } from "@/shared/db";
+import { uploadR2Object } from "@/shared/storage/r2-storage";
+
+import {
+  authorizerRolesOf,
+  canCreateRequests,
+  canDecide,
+  canViewRequest,
+  isFinance,
+  isSupervisor,
+  type RequestViewer,
+} from "./access";
+import {
+  AUTHORIZER_LABEL,
+  clientDisplayName,
+  KIND_LABEL,
+  missingForSubmit,
+  requestAmountCents,
+  requestDataSchema,
+  returnCategoryLabel,
+  stageOf,
+  statusAfterResubmit,
+  statusAfterSubmit,
+  transition,
+  type RequestData,
+  type RequestDecision,
+  type RequestKind,
+  type RequestStatus,
+} from "./contracts";
+import { getBrokerBond } from "@/features/erp/rules/advance-rules-server";
+
+import { readRequestDocuments, RequestReadError } from "./extract";
+import { matchLead, type LeadCandidate } from "./lead-match";
+import { loadPeople, notifyRequest } from "./notify";
+
+// O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): dois PDFs de 4 MB cabem com folga.
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
+export class RequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RequestError";
+  }
+}
+
+/** Sem a migração 0252 as telas avisam em vez de quebrar. */
+export function isMissingTable(error: unknown) {
+  const text = error instanceof Error ? `${error.message} ${(error as { cause?: { code?: string } }).cause?.code ?? ""}` : String(error);
+  return /42P01|commission_request(s|_events)?" does not exist/.test(text);
+}
+
+type Viewer = RequestViewer & { tenantId: string };
+
+type Row = typeof schema.commissionRequests.$inferSelect;
+
+function scopeOf(row: Row) {
+  return { brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, status: row.status, authorizerRole: row.authorizerRole };
+}
+
+async function loadRow(viewer: Viewer, id: string) {
+  const [row] = await getDatabase()
+    .select()
+    .from(schema.commissionRequests)
+    .where(and(eq(schema.commissionRequests.id, id), eq(schema.commissionRequests.tenantId, viewer.tenantId)))
+    .limit(1);
+  if (!row || !canViewRequest(viewer, scopeOf(row))) throw new RequestError("Solicitação não encontrada.");
+  return row;
+}
+
+function checkPdf(file: File, label: string) {
+  if (!file || file.size === 0) throw new RequestError(`Falta ${label}.`);
+  if (file.size > MAX_FILE_BYTES) throw new RequestError(`${label[0]!.toUpperCase()}${label.slice(1)} passa de 4 MB.`);
+  if (file.type !== "application/pdf") throw new RequestError(`Envie ${label} em PDF.`);
+}
+
+async function storePdf(tenantId: string, file: File) {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-120);
+  const key = `solicitacoes/${tenantId}/${randomUUID()}-${safe}`;
+  await uploadR2Object(key, buffer, "application/pdf");
+  return { key, name: file.name.slice(0, 180), bytes: new Uint8Array(buffer) };
+}
+
+async function brokerLeads(tenantId: string, brokerId: string): Promise<LeadCandidate[]> {
+  const db = getDatabase();
+  const leads = await db
+    .select({ id: schema.leads.id, nome: schema.leads.nome, telefone: schema.leads.telefone, email: schema.leads.email })
+    .from(schema.leads)
+    .where(and(eq(schema.leads.tenantId, tenantId), eq(schema.leads.corretorId, brokerId), ne(schema.leads.status, "lost"), isNull(schema.leads.deletedAt)));
+  if (!leads.length) return [];
+  const holders = await db
+    .select({ leadId: schema.leadBeneficiaries.leadId, cpf: schema.leadBeneficiaries.cpf })
+    .from(schema.leadBeneficiaries)
+    .where(and(eq(schema.leadBeneficiaries.tenantId, tenantId), inArray(schema.leadBeneficiaries.leadId, leads.map((lead) => lead.id))));
+  return leads.map((lead) => ({ ...lead, cpfs: holders.filter((holder) => holder.leadId === lead.id && holder.cpf).map((holder) => holder.cpf!.replace(/\D/g, "")) }));
+}
+
+async function membershipOf(tenantId: string, userId: string) {
+  const [membership] = await getDatabase()
+    .select({ supervisorId: schema.tenantMemberships.supervisorId, branchId: schema.tenantMemberships.branchId })
+    .from(schema.tenantMemberships)
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.userId, userId), eq(schema.tenantMemberships.status, "active")))
+    .limit(1);
+  return membership ?? { supervisorId: null, branchId: null };
+}
+
+async function addEvent(tx: Pick<ReturnType<typeof getDatabase>, "insert">, input: { tenantId: string; requestId: string; actorId: string; stage: string; action: string; category?: string | null; reason?: string | null; paymentDueDate?: string | null }) {
+  await tx.insert(schema.commissionRequestEvents).values({ id: randomUUID(), category: null, reason: null, paymentDueDate: null, ...input });
+}
+
+/** Etapa 2 (telas 02 e 03): guarda os PDFs, a Sasá lê e procura o lead. Devolve o rascunho para revisão. */
+export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: File; proof: File }) {
+  if (!canCreateRequests(viewer)) throw new RequestError("Só corretores pedem comissão ou adiantamento.");
+  checkPdf(input.proposal, "a proposta");
+  checkPdf(input.proof, "o comprovante de pagamento");
+  const db = getDatabase();
+  const leads = await brokerLeads(viewer.tenantId, viewer.userId);
+  if (input.leadId && !leads.some((lead) => lead.id === input.leadId)) throw new RequestError("Esse lead não está com você.");
+  const [proposal, proof] = await Promise.all([storePdf(viewer.tenantId, input.proposal), storePdf(viewer.tenantId, input.proof)]);
+  let data: RequestData | null = null;
+  let readError: string | null = null;
+  try {
+    data = await readRequestDocuments({ proposal: proposal.bytes, proof: proof.bytes }, { tenantId: viewer.tenantId, userId: viewer.userId });
+  } catch (error) {
+    readError = error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.";
+  }
+  const match = input.leadId ? { leadId: input.leadId, reason: "broker" as const } : data ? matchLead(data, leads) : null;
+  const leadLink = input.leadId ? "broker_marked" : match ? "ai_matched" : "new_client";
+  const id = randomUUID();
+  await db.insert(schema.commissionRequests).values({
+    id,
+    tenantId: viewer.tenantId,
+    brokerId: viewer.userId,
+    kind: input.kind,
+    status: "draft",
+    leadId: match?.leadId ?? null,
+    leadLink,
+    clientName: data ? clientDisplayName(data) : "",
+    proposalKey: proposal.key,
+    proposalName: proposal.name,
+    proofKey: proof.key,
+    proofName: proof.name,
+    extracted: data,
+    amountCents: data ? requestAmountCents(data) : 0,
+  });
+  return { id, readError };
+}
+
+/** Tela 04: o corretor confere e envia. Sem lead, cria o cliente como lead dele. */
+export async function submitRequest(viewer: Viewer, input: { id: string; kind: RequestKind; data: RequestData }) {
+  const data = requestDataSchema.parse(input.data);
+  const missing = missingForSubmit(data);
+  if (missing.length) throw new RequestError(`Falta ${missing.join(", ")}.`);
+  const row = await loadRow(viewer, input.id);
+  if (row.brokerId !== viewer.userId) throw new RequestError("Só quem pediu pode enviar.");
+  if (row.status !== "draft") throw new RequestError("Esta solicitação já foi enviada.");
+  const db = getDatabase();
+  const membership = await membershipOf(viewer.tenantId, viewer.userId);
+  const supervisorId = membership.supervisorId && membership.supervisorId !== viewer.userId ? membership.supervisorId : null;
+  const status = statusAfterSubmit(Boolean(supervisorId));
+  const name = clientDisplayName(data);
+  let leadId = row.leadId;
+  let branchId = membership.branchId;
+  await db.transaction(async (tx) => {
+    if (leadId) {
+      const [lead] = await tx.select({ id: schema.leads.id, branchId: schema.leads.branchId }).from(schema.leads)
+        .where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, viewer.tenantId), eq(schema.leads.corretorId, viewer.userId))).limit(1);
+      if (!lead) throw new RequestError("Esse lead não está mais com você.");
+      branchId = lead.branchId ?? branchId;
+    } else {
+      leadId = randomUUID();
+      const phone = data.phones[0] ?? "";
+      await tx.insert(schema.leads).values({
+        id: leadId,
+        tenantId: viewer.tenantId,
+        branchId,
+        corretorId: viewer.userId,
+        nome: name,
+        telefone: phone,
+        email: data.emails[0] ?? null,
+        origem: "manual",
+        tipo: data.planType === "pme" || data.planType === "empresarial" ? "PJ" : "PF",
+        status: "under_analysis",
+        distributionStatus: "assigned",
+        assignmentSource: "automatic",
+        distributionUpdatedAt: new Date(),
+        assignedAt: new Date(),
+        consentimentoLgpd: true,
+        formData: { origem: "solicitacao_comissao" },
+      });
+      await tx.insert(schema.leadInteractions).values({ id: randomUUID(), leadId, userId: viewer.userId, tipo: "note", conteudo: "Cliente criado pela Nova Solicitação, com os dados da proposta." });
+    }
+    const updated = await tx.update(schema.commissionRequests).set({
+      kind: input.kind,
+      status,
+      supervisorId,
+      branchId,
+      leadId,
+      clientName: name,
+      reviewed: data,
+      amountCents: requestAmountCents(data),
+      submittedAt: new Date(),
+      updatedAt: new Date(),
+      version: sql`${schema.commissionRequests.version} + 1`,
+    }).where(and(eq(schema.commissionRequests.id, row.id), eq(schema.commissionRequests.status, "draft"))).returning({ id: schema.commissionRequests.id });
+    if (!updated.length) throw new RequestError("Esta solicitação já foi enviada.");
+    await addEvent(tx, { tenantId: viewer.tenantId, requestId: row.id, actorId: viewer.userId, stage: "broker", action: "submitted" });
+  });
+  await notifyRequest({ event: "submitted", tenantId: viewer.tenantId, requestId: row.id, status, kind: input.kind, clientName: name, brokerId: viewer.userId, supervisorId, branchId, leadId }).catch((error) => console.error("[erp-requests] aviso falhou", error));
+  return { status, supervisorId };
+}
+
+/** Tela 06: troca o comprovante (ou a proposta) e reenvia para quem devolveu. */
+export async function resubmitRequest(viewer: Viewer, input: { id: string; proof: File | null; proposal: File | null }) {
+  const row = await loadRow(viewer, input.id);
+  if (row.brokerId !== viewer.userId) throw new RequestError("Só quem pediu pode reenviar.");
+  if (row.status !== "returned") throw new RequestError("Esta solicitação não está devolvida.");
+  if (input.proof) checkPdf(input.proof, "o comprovante de pagamento");
+  if (input.proposal) checkPdf(input.proposal, "a proposta");
+  const [proof, proposal] = await Promise.all([input.proof ? storePdf(viewer.tenantId, input.proof) : null, input.proposal ? storePdf(viewer.tenantId, input.proposal) : null]);
+  const status = statusAfterResubmit(row.returnedStage, Boolean(row.supervisorId));
+  await getDatabase().transaction(async (tx) => {
+    const updated = await tx.update(schema.commissionRequests).set({
+      status,
+      ...(proof ? { proofKey: proof.key, proofName: proof.name } : {}),
+      ...(proposal ? { proposalKey: proposal.key, proposalName: proposal.name } : {}),
+      updatedAt: new Date(),
+      version: sql`${schema.commissionRequests.version} + 1`,
+    }).where(and(eq(schema.commissionRequests.id, row.id), eq(schema.commissionRequests.status, "returned"))).returning({ id: schema.commissionRequests.id });
+    if (!updated.length) throw new RequestError("Esta solicitação já foi reenviada.");
+    await addEvent(tx, { tenantId: viewer.tenantId, requestId: row.id, actorId: viewer.userId, stage: "broker", action: "resubmitted" });
+  });
+  await notifyRequest({ event: "resubmitted", tenantId: viewer.tenantId, requestId: row.id, status, kind: row.kind, clientName: row.clientName, brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, leadId: row.leadId }).catch((error) => console.error("[erp-requests] aviso falhou", error));
+  return { status };
+}
+
+const ACTION_OF: Record<RequestDecision["type"], string> = { approve: "approved", return: "returned", request_authorization: "authorization_requested", refuse: "refused" };
+
+export type DecisionOutcome = { status: RequestStatus; saleRegistered: boolean; saleError: string | null; alreadyDecided?: { by: string; at: string } };
+
+/** Telas 07 a 11: supervisor, financeiro e gerente decidem a etapa atual. Trava a linha: dois decidindo, vale o primeiro. */
+export async function decideRequest(
+  viewer: Viewer,
+  input: { id: string; decision: RequestDecision },
+  registerSale: (row: Row) => Promise<{ saleId: string | null; error: string | null }>,
+): Promise<DecisionOutcome> {
+  const db = getDatabase();
+  const decision = input.decision;
+  let next: RequestStatus | null = null;
+  let stage: ReturnType<typeof stageOf> = null;
+  let row: Row | null = null;
+  await db.transaction(async (tx) => {
+    const [locked] = await tx.select().from(schema.commissionRequests)
+      .where(and(eq(schema.commissionRequests.id, input.id), eq(schema.commissionRequests.tenantId, viewer.tenantId)))
+      .for("update").limit(1);
+    if (!locked || !canViewRequest(viewer, scopeOf(locked))) throw new RequestError("Solicitação não encontrada.");
+    stage = stageOf(locked.status);
+    if (!stage) {
+      const [last] = await tx.select({ actorId: schema.commissionRequestEvents.actorId, at: schema.commissionRequestEvents.createdAt, name: schema.user.name })
+        .from(schema.commissionRequestEvents).leftJoin(schema.user, eq(schema.user.id, schema.commissionRequestEvents.actorId))
+        .where(eq(schema.commissionRequestEvents.requestId, locked.id)).orderBy(desc(schema.commissionRequestEvents.createdAt)).limit(1);
+      throw new AlreadyDecidedError(last?.name ?? "Outra pessoa", last?.at ?? new Date());
+    }
+    if (!canDecide(viewer, scopeOf(locked))) throw new RequestError("Esta solicitação não está com você.");
+    const result = transition(locked.status, stage, decision);
+    if (!result.ok) throw new RequestError(result.error);
+    next = result.status;
+    const due = decision.type === "approve" ? decision.paymentDueDate ?? locked.paymentDueDate : decision.type === "request_authorization" ? decision.paymentDueDate ?? locked.paymentDueDate : locked.paymentDueDate;
+    const returning = decision.type === "return" || decision.type === "refuse";
+    const [updated] = await tx.update(schema.commissionRequests).set({
+      status: next,
+      paymentDueDate: due ?? null,
+      authorizerRole: decision.type === "request_authorization" ? decision.authorizer : locked.authorizerRole,
+      ...(returning ? { returnedCategory: decision.category, returnedReason: decision.reason.trim(), returnedStage: stage } : {}),
+      updatedAt: new Date(),
+      version: sql`${schema.commissionRequests.version} + 1`,
+    }).where(eq(schema.commissionRequests.id, locked.id)).returning();
+    row = updated ?? locked;
+    await addEvent(tx, {
+      tenantId: viewer.tenantId,
+      requestId: locked.id,
+      actorId: viewer.userId,
+      stage: stage!,
+      action: ACTION_OF[decision.type],
+      category: returning ? decision.category : null,
+      reason: returning || decision.type === "request_authorization" ? decision.reason.trim() : null,
+      paymentDueDate: next === "approved" ? due ?? null : null,
+    });
+  });
+  const finalRow = row as Row | null;
+  if (!finalRow || !next) throw new RequestError("Não consegui decidir agora.");
+  let saleRegistered = false;
+  let saleError: string | null = null;
+  // Venda só na aprovação final (decisão de 03/12/2026).
+  if (next === "approved" && !finalRow.saleId) {
+    const sale = await registerSale(finalRow).catch((error) => ({ saleId: null, error: error instanceof Error ? error.message : "Não consegui registrar a venda." }));
+    saleRegistered = Boolean(sale.saleId);
+    saleError = sale.error;
+    await db.update(schema.commissionRequests).set({ saleId: sale.saleId, saleError: sale.error, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, finalRow.id));
+  }
+  await notifyRequest({
+    event: decision.type === "approve" && next === "finance_review" ? "supervisor_approved" : next === "approved" ? "approved" : next === "manager_review" ? "authorization_requested" : "returned",
+    tenantId: viewer.tenantId,
+    requestId: finalRow.id,
+    status: next,
+    kind: finalRow.kind,
+    clientName: finalRow.clientName,
+    brokerId: finalRow.brokerId,
+    supervisorId: finalRow.supervisorId,
+    branchId: finalRow.branchId,
+    leadId: finalRow.leadId,
+    paymentDueDate: finalRow.paymentDueDate,
+    authorizerRole: finalRow.authorizerRole,
+    category: finalRow.returnedCategory,
+    reason: finalRow.returnedReason,
+  }).catch((error) => console.error("[erp-requests] aviso falhou", error));
+  return { status: next, saleRegistered, saleError };
+}
+
+export class AlreadyDecidedError extends RequestError {
+  constructor(public by: string, public at: Date) {
+    super(`${by} já decidiu esta solicitação.`);
+    this.name = "AlreadyDecidedError";
+  }
+}
+
+/** Tela 12: marcar como pago ou mudar a data prevista (financeiro). */
+export async function updatePayment(viewer: Viewer, input: { id: string; action: "paid" | "reschedule"; paymentDueDate?: string }) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro mexe nos pagamentos.");
+  const row = await loadRow(viewer, input.id);
+  if (row.status !== "approved") throw new RequestError(row.status === "paid" ? "Este pagamento já foi marcado como pago." : "Esta solicitação ainda não foi aprovada.");
+  if (input.action === "reschedule" && !input.paymentDueDate) throw new RequestError("Informe a nova data.");
+  await getDatabase().transaction(async (tx) => {
+    const updated = await tx.update(schema.commissionRequests).set(
+      input.action === "paid"
+        ? { status: "paid", paidAt: new Date(), updatedAt: new Date(), version: sql`${schema.commissionRequests.version} + 1` }
+        : { paymentDueDate: input.paymentDueDate!, updatedAt: new Date(), version: sql`${schema.commissionRequests.version} + 1` },
+    ).where(and(eq(schema.commissionRequests.id, row.id), eq(schema.commissionRequests.status, "approved"))).returning({ id: schema.commissionRequests.id });
+    if (!updated.length) throw new RequestError("Este pagamento mudou. Atualize a tela.");
+    await addEvent(tx, { tenantId: viewer.tenantId, requestId: row.id, actorId: viewer.userId, stage: "finance", action: input.action === "paid" ? "paid" : "due_date_changed", paymentDueDate: input.paymentDueDate ?? null });
+  });
+  await notifyRequest({ event: input.action === "paid" ? "paid" : "rescheduled", tenantId: viewer.tenantId, requestId: row.id, status: input.action === "paid" ? "paid" : "approved", kind: row.kind, clientName: row.clientName, brokerId: row.brokerId, supervisorId: row.supervisorId, branchId: row.branchId, leadId: row.leadId, paymentDueDate: input.paymentDueDate ?? row.paymentDueDate }).catch((error) => console.error("[erp-requests] aviso falhou", error));
+}
+
+// ─── Leitura ────────────────────────────────────────────────────────────────
+
+export type RequestListItem = {
+  id: string;
+  kind: RequestKind;
+  status: RequestStatus;
+  clientName: string;
+  clientDetail: string;
+  brokerId: string;
+  brokerName: string;
+  brokerCode: string | null;
+  supervisorName: string | null;
+  carrierPlan: string;
+  amountCents: number;
+  submittedAt: string | null;
+  paymentDueDate: string | null;
+  paidAt: string | null;
+  authorizerRole: string | null;
+  returnedCategory: string | null;
+  returnedReason: string | null;
+  returnedStage: string | null;
+  approvedBy: string | null;
+  lastDecisionBy: string | null;
+  lastDecisionAt: string | null;
+  lastReason: string | null;
+};
+
+export type ListScope = "broker" | "supervisor" | "finance" | "manager" | "payments";
+
+function lives(data: RequestData | null) {
+  const count = data?.people.length ?? 0;
+  const pme = data?.planType === "pme" || data?.planType === "empresarial";
+  if (!count) return pme ? "PME" : "";
+  return `${pme ? "PME · " : ""}${count} ${count === 1 ? "vida" : "vidas"}`;
+}
+
+function dataOf(row: Pick<Row, "reviewed" | "extracted">): RequestData | null {
+  const parsed = requestDataSchema.safeParse(row.reviewed ?? row.extracted);
+  return parsed.success ? parsed.data : null;
+}
+
+export async function listRequests(viewer: Viewer, scope: ListScope, filter: { statuses?: RequestStatus[]; month?: string } = {}): Promise<RequestListItem[]> {
+  const db = getDatabase();
+  const table = schema.commissionRequests;
+  const where: SQL[] = [eq(table.tenantId, viewer.tenantId), ne(table.status, "draft")];
+  if (scope === "broker") where.push(eq(table.brokerId, viewer.userId));
+  else if (scope === "supervisor") {
+    if (!isSupervisor(viewer)) return [];
+    where.push(eq(table.supervisorId, viewer.userId));
+  } else if (scope === "finance" || scope === "payments") {
+    if (!isFinance(viewer)) return [];
+  } else if (scope === "manager") {
+    const roles = authorizerRolesOf(viewer);
+    if (!roles.length) return [];
+    const events = sql`exists (select 1 from "commission_request_events" e where e."request_id" = ${table.id} and e."action" = 'authorization_requested')`;
+    where.push(and(inArray(table.authorizerRole, roles), events)!);
+    if (viewer.role === "manager" && !roles.includes("admin_manager")) {
+      const units = viewer.branchIds?.length ? [...viewer.branchIds] : viewer.branchId ? [viewer.branchId] : [];
+      if (units.length) where.push(or(isNull(table.branchId), inArray(table.branchId, units))!);
+    }
+  }
+  if (filter.statuses?.length) where.push(inArray(table.status, filter.statuses));
+  if (filter.month) {
+    const start = `${filter.month}-01`;
+    const [y, m] = filter.month.split("-").map(Number) as [number, number];
+    const end = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+    where.push(gte(table.paymentDueDate, start), lt(table.paymentDueDate, end));
+  }
+  const broker = schema.user;
+  const rows = await db
+    .select({
+      row: table,
+      brokerName: broker.name,
+      brokerCode: schema.brokerProfiles.internalCode,
+      supervisorName: sql<string | null>`(select u."name" from "user" u where u."id" = ${table.supervisorId})`,
+    })
+    .from(table)
+    .innerJoin(broker, eq(broker.id, table.brokerId))
+    .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, table.brokerId), eq(schema.brokerProfiles.tenantId, table.tenantId)))
+    .where(and(...where))
+    .orderBy(scope === "payments" ? asc(table.paymentDueDate) : desc(table.submittedAt))
+    .limit(500);
+  if (!rows.length) return [];
+  const lastEvents = await db
+    .select({ requestId: schema.commissionRequestEvents.requestId, action: schema.commissionRequestEvents.action, reason: schema.commissionRequestEvents.reason, at: schema.commissionRequestEvents.createdAt, name: schema.user.name })
+    .from(schema.commissionRequestEvents)
+    .innerJoin(schema.user, eq(schema.user.id, schema.commissionRequestEvents.actorId))
+    .where(inArray(schema.commissionRequestEvents.requestId, rows.map((item) => item.row.id)))
+    .orderBy(desc(schema.commissionRequestEvents.createdAt));
+  return rows.map(({ row, brokerName, brokerCode, supervisorName }) => {
+    const data = dataOf(row);
+    const decisions = lastEvents.filter((event) => event.requestId === row.id && event.action !== "submitted" && event.action !== "resubmitted");
+    const last = decisions[0];
+    const authorization = lastEvents.find((event) => event.requestId === row.id && event.action === "authorization_requested");
+    const approval = lastEvents.find((event) => event.requestId === row.id && event.action === "approved");
+    return {
+      id: row.id,
+      kind: row.kind,
+      status: row.status,
+      clientName: row.clientName || "Cliente sem nome",
+      clientDetail: lives(data),
+      brokerId: row.brokerId,
+      brokerName,
+      brokerCode: brokerCode ?? null,
+      supervisorName,
+      carrierPlan: [data?.carrierName, data?.planName].filter(Boolean).join(" · "),
+      amountCents: Number(row.amountCents),
+      submittedAt: row.submittedAt?.toISOString() ?? null,
+      paymentDueDate: row.paymentDueDate,
+      paidAt: row.paidAt?.toISOString() ?? null,
+      authorizerRole: row.authorizerRole,
+      returnedCategory: row.returnedCategory,
+      returnedReason: row.returnedReason,
+      returnedStage: row.returnedStage,
+      approvedBy: row.status === "approved" || row.status === "paid" ? approval?.name ?? null : null,
+      lastDecisionBy: last?.name ?? null,
+      lastDecisionAt: last?.at.toISOString() ?? null,
+      lastReason: scope === "manager" ? authorization?.reason ?? null : last?.reason ?? null,
+    };
+  });
+}
+
+export type RequestDetail = {
+  id: string;
+  kind: RequestKind;
+  status: RequestStatus;
+  data: RequestData | null;
+  extractedOnly: boolean;
+  clientName: string;
+  leadId: string | null;
+  leadName: string | null;
+  leadLink: string | null;
+  brokerId: string;
+  branchId: string | null;
+  brokerName: string;
+  brokerCode: string | null;
+  brokerBond: string | null;
+  supervisorName: string | null;
+  amountCents: number;
+  paymentDueDate: string | null;
+  submittedAt: string | null;
+  proposalName: string | null;
+  proofName: string | null;
+  returnedCategory: string | null;
+  returnedReason: string | null;
+  returnedStage: string | null;
+  authorizerRole: string | null;
+  saleId: string | null;
+  saleError: string | null;
+  version: number;
+  canDecide: boolean;
+  events: Array<{ action: string; stage: string; actorName: string; at: string; category: string | null; reason: string | null; paymentDueDate: string | null }>;
+};
+
+export async function getRequestDetail(viewer: Viewer, id: string): Promise<RequestDetail> {
+  const row = await loadRow(viewer, id);
+  const db = getDatabase();
+  // No rascunho o supervisor ainda não foi gravado: a tela 04 diz para quem vai.
+  const draftSupervisor = row.status === "draft" ? (await membershipOf(viewer.tenantId, row.brokerId)).supervisorId : null;
+  const supervisorId = row.supervisorId ?? (draftSupervisor && draftSupervisor !== row.brokerId ? draftSupervisor : null);
+  const [[broker], [supervisor], events] = await Promise.all([
+    db.select({ name: schema.user.name, code: schema.brokerProfiles.internalCode })
+      .from(schema.user)
+      .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, schema.user.id), eq(schema.brokerProfiles.tenantId, viewer.tenantId)))
+      .where(eq(schema.user.id, row.brokerId)).limit(1),
+    supervisorId ? db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, supervisorId)).limit(1) : Promise.resolve([] as Array<{ name: string }>),
+    db.select({ action: schema.commissionRequestEvents.action, stage: schema.commissionRequestEvents.stage, actorName: schema.user.name, at: schema.commissionRequestEvents.createdAt, category: schema.commissionRequestEvents.category, reason: schema.commissionRequestEvents.reason, paymentDueDate: schema.commissionRequestEvents.paymentDueDate })
+      .from(schema.commissionRequestEvents).innerJoin(schema.user, eq(schema.user.id, schema.commissionRequestEvents.actorId))
+      .where(eq(schema.commissionRequestEvents.requestId, row.id)).orderBy(desc(schema.commissionRequestEvents.createdAt)),
+  ]);
+  const bond = await getBrokerBond(db, viewer.tenantId, row.brokerId).catch(() => null);
+  const [lead] = row.leadId ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, row.leadId), eq(schema.leads.tenantId, viewer.tenantId))).limit(1) : [];
+  return {
+    id: row.id,
+    kind: row.kind,
+    status: row.status,
+    data: dataOf(row),
+    extractedOnly: !row.reviewed,
+    clientName: row.clientName,
+    leadId: row.leadId,
+    leadName: lead?.nome ?? null,
+    leadLink: row.leadLink,
+    brokerId: row.brokerId,
+    branchId: row.branchId,
+    brokerName: broker?.name ?? "Corretor",
+    brokerCode: broker?.code ?? null,
+    brokerBond: bond === "interno" ? "Interno" : bond === "externo" ? "Externo" : null,
+    supervisorName: supervisor?.name ?? null,
+    amountCents: Number(row.amountCents),
+    paymentDueDate: row.paymentDueDate,
+    submittedAt: row.submittedAt?.toISOString() ?? null,
+    proposalName: row.proposalName,
+    proofName: row.proofName,
+    returnedCategory: row.returnedCategory,
+    returnedReason: row.returnedReason,
+    returnedStage: row.returnedStage,
+    authorizerRole: row.authorizerRole,
+    saleId: row.saleId,
+    saleError: row.saleError,
+    version: row.version,
+    canDecide: canDecide(viewer, scopeOf(row)),
+    events: events.map((event) => ({ ...event, at: event.at.toISOString() })),
+  };
+}
+
+/** Rascunho para a tela 04 (só o dono). */
+export async function getDraft(viewer: Viewer, id: string) {
+  const detail = await getRequestDetail(viewer, id);
+  if (detail.status !== "draft") throw new RequestError("Esta solicitação já foi enviada.");
+  return detail;
+}
+
+/** Chave do arquivo para o download (rota de arquivos checa o acesso aqui). */
+export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" | "comprovante") {
+  const row = await loadRow(viewer, id);
+  const key = which === "proposta" ? row.proposalKey : row.proofKey;
+  const name = which === "proposta" ? row.proposalName : row.proofName;
+  if (!key) throw new RequestError("Arquivo não encontrado.");
+  return { key, name: name ?? `${which}.pdf` };
+}
+
+export { AUTHORIZER_LABEL, KIND_LABEL, returnCategoryLabel };
+
+/** Linhas do relatório do dia (aprovadas ou pagas com a data prevista no dia). */
+export async function paymentsForDay(viewer: Viewer, day: string) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro gera o relatório de pagamentos.");
+  const table = schema.commissionRequests;
+  const rows = await getDatabase()
+    .select({ row: table, brokerName: schema.user.name, brokerCode: schema.brokerProfiles.internalCode, brokerCpf: schema.brokerProfiles.cpf })
+    .from(table)
+    .innerJoin(schema.user, eq(schema.user.id, table.brokerId))
+    .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, table.brokerId), eq(schema.brokerProfiles.tenantId, table.tenantId)))
+    .where(and(eq(table.tenantId, viewer.tenantId), inArray(table.status, ["approved", "paid"]), eq(table.paymentDueDate, day)))
+    .orderBy(asc(schema.user.name));
+  const [tenant] = await getDatabase().select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, viewer.tenantId)).limit(1);
+  return {
+    companyName: tenant?.name ?? "Corretora",
+    rows: rows.map(({ row, brokerName, brokerCode, brokerCpf }) => {
+      const data = dataOf(row);
+      return { brokerName, brokerCode: brokerCode ?? null, brokerCpf: brokerCpf ?? null, clientName: row.clientName, kind: row.kind, carrier: data?.carrierName ?? "", amountCents: Number(row.amountCents), paymentDueDate: day };
+    }),
+  };
+}
+
+/** Tela 10: quem autoriza em cada função (nomes para o financeiro escolher). */
+export async function authorizerOptions(viewer: Viewer, branchId: string | null) {
+  if (!isFinance(viewer)) return [];
+  const people = await loadPeople(viewer.tenantId, branchId);
+  const ids = [...new Set([...people.commercialManagers, ...people.adminManagers])];
+  const names = ids.length ? await getDatabase().select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, ids)) : [];
+  const label = (list: string[]) => {
+    const found = list.map((id) => names.find((row) => row.id === id)?.name).filter((name): name is string => Boolean(name));
+    if (!found.length) return null;
+    return found.length === 1 ? found[0]! : `${found[0]} e mais ${found.length - 1}`;
+  };
+  return [
+    { role: "commercial_manager" as const, name: label(people.commercialManagers), label: AUTHORIZER_LABEL.commercial_manager },
+    { role: "admin_manager" as const, name: label(people.adminManagers), label: AUTHORIZER_LABEL.admin_manager },
+  ];
+}
+

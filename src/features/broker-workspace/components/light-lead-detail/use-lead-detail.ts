@@ -470,6 +470,7 @@ export function useLeadDetail({
     const currentStepOption = STEP_OPTIONS.find((s) => s.id === selectedStep);
 
   return {
+    leadId: lead.id,
     accepted,
     leadStatus,
     handoffUrl,

@@ -13,6 +13,10 @@ const ID = "[^/]+";
 /** Rotas que o supervisor abre. Cada uma confere a equipe na própria página ou consulta. */
 export const SUPERVISOR_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/dashboard$/,
+  // Solicitações de comissão e adiantamento (03/12/2026).
+  /^\/equipe\/solicitacoes$/,
+  /^\/solicitacoes(?:\/nova)?$/,
+  new RegExp(`^/solicitacoes/${ID}$`),
   new RegExp(`^/dashboard/c/${ID}$`),
   /^\/relatorios$/,
   new RegExp(`^/relatorios/drill/${ID}$`),

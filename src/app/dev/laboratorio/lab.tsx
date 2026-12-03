@@ -43,18 +43,20 @@ import { labRecoveryCallQueue, RecoveryFunnelLab } from "./recovery-funnel-lab";
 import { labRecoverySettings, RecoveryCadenceLab } from "./recovery-cadence-lab";
 import { NurtureLab } from "./nurture-lab";
 import { PostSaleConversationLab } from "./post-sale-conversation-lab";
+import { CommissionRequestLab } from "./commission-request-lab";
 import { ContactStageLab, createLabLeadStatus, type LabTimelineEntry } from "./contact-stage-lab";
 import { createLabSasa, LAB_SASA_SPEECH, labSasaOpenBlock, labSasaPhrasesBlock, labSasaQuestionsBlock, labSasaWorld } from "./sasa-lab";
 import type { SaleSpokenDraft } from "@/features/sasa/drafts";
 import { SasaVoiceSettings } from "@/features/sasa-voice/components/sasa-voice-settings";
 
-type Flow = "icones" | "plantao" | "lead" | "venda" | "sasa" | "botao" | "lista" | "conquistas" | "movimento" | "callAncora" | "leadHover" | "etapaLead" | "funilRecuperacao" | "cadenciaRecuperacao" | "nutricao" | "accordee" | "agenteDiretor" | "telefone" | "vozSasa" | "formulario" | "posVendaConversa" | "entreiEmContato";
+type Flow = "icones" | "plantao" | "lead" | "venda" | "sasa" | "botao" | "lista" | "conquistas" | "movimento" | "callAncora" | "leadHover" | "etapaLead" | "funilRecuperacao" | "cadenciaRecuperacao" | "nutricao" | "accordee" | "agenteDiretor" | "telefone" | "vozSasa" | "formulario" | "posVendaConversa" | "entreiEmContato" | "solicitacao";
 type Outcome = "ok" | "falha" | "liberacao";
 
 const FLOWS: { id: Flow; label: string }[] = [
   { id: "plantao", label: "Aceitar plantão" },
   { id: "lead", label: "Aceitar lead" },
   { id: "venda", label: "Registrar venda" },
+  { id: "solicitacao", label: "Nova Solicitação (comissão ou adiantamento)" },
   { id: "sasa", label: "Sasá: pedidos por texto e voz" },
   { id: "botao", label: "Botão do Sasá" },
   { id: "lista", label: "Lista da equipe (supervisor)" },
@@ -308,6 +310,8 @@ export function FlowLab() {
           />
         ) : flow === "formulario" ? (
           <PublicFormChat />
+        ) : flow === "solicitacao" ? (
+          <CommissionRequestLab key={`${delay}-${outcome}`} delay={delay} failing={outcome === "falha"} />
         ) : flow === "venda" ? (
           <SaleChat lead={LAB_SALE_LEAD} catalog={LAB_SALE_CATALOG} services={lab.sale!} backHref="/dev/laboratorio" doneHref="/dev/laboratorio" spokenDraft={saleDraft} />
         ) : flow === "sasa" ? (

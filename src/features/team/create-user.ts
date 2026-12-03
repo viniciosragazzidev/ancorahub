@@ -32,7 +32,7 @@ export const createUserInput = z.object({
   // value server-side so only the two supported access profiles reach the
   // permission guard. A manager request still goes through requireCanCreateRole.
   role: z.preprocess((value) => value === "director" ? "director" : value === "manager" ? "manager" : value === "supervisor" ? "supervisor" : "broker", z.enum(["director", "manager", "supervisor", "broker"])),
-  jobTitle: z.enum(["director", "manager", "supervisor", "broker", "marketing", "finance", "operations", "support"]).default("broker"),
+  jobTitle: z.enum(["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"]).default("broker"),
   branchId: z.string().uuid(),
   customRoleId: z.preprocess(
     (value) => typeof value === "string" && (value.trim() === "" || value === "__none__") ? null : value,
