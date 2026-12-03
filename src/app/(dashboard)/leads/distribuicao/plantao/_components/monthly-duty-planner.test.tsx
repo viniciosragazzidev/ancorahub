@@ -3,11 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/components/ui/sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/distribuicao" }));
 vi.mock("@/features/lead-distribution/monthly-duty-actions", () => ({
   generateMonthlyDutyPlanAction: vi.fn(),
   getMonthlyDutyPlanAction: vi.fn().mockResolvedValue(null),
-  publishMonthlyDutyPlanAction: vi.fn(),
+  publishMonthlyDutyPlanForScreenAction: vi.fn(),
   updateMonthlyDutyDraftAction: vi.fn(),
   setMonthlyDutyDayExcludedAction: vi.fn(),
 }));
@@ -20,11 +21,12 @@ vi.mock("@/features/lead-distribution/duty-type-actions", () => ({
 import {
   generateMonthlyDutyPlanAction,
   getMonthlyDutyPlanAction,
-  publishMonthlyDutyPlanAction,
+  publishMonthlyDutyPlanForScreenAction,
   setMonthlyDutyDayExcludedAction,
   updateMonthlyDutyDraftAction,
   type MonthlyDutyPlanView,
 } from "@/features/lead-distribution/monthly-duty-actions";
+import { toast } from "@/components/ui/sonner";
 import type { DutyTypeOption } from "./duty-type-ui";
 import { MonthlyDutyPlanner, useMonthlyDutyPlans, type PlannerSchedule } from "./monthly-duty-planner";
 
@@ -244,15 +246,26 @@ describe("monthly duty planner", () => {
 
   it("asks for confirmation before publishing", async () => {
     vi.mocked(getMonthlyDutyPlanAction).mockResolvedValue(draft);
-    vi.mocked(publishMonthlyDutyPlanAction).mockResolvedValue({ ...draft, status: "published", publishedAt: "2026-11-30T12:00:00.000Z" });
+    vi.mocked(publishMonthlyDutyPlanForScreenAction).mockResolvedValue({ ok: true, view: { ...draft, status: "published", publishedAt: "2026-11-30T12:00:00.000Z" } });
     render(<Harness />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Publicar escala" }));
-    expect(publishMonthlyDutyPlanAction).not.toHaveBeenCalled();
+    expect(publishMonthlyDutyPlanForScreenAction).not.toHaveBeenCalled();
     const buttons = await screen.findAllByRole("button", { name: "Publicar escala" });
     fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() => expect(publishMonthlyDutyPlanAction).toHaveBeenCalledWith(draft.id));
+    await waitFor(() => expect(publishMonthlyDutyPlanForScreenAction).toHaveBeenCalledWith(draft.id));
     expect(await screen.findByText(/Para mudar, gere uma nova/)).toBeTruthy();
+  });
+
+  it("shows the real reason when publishing fails", async () => {
+    vi.mocked(getMonthlyDutyPlanAction).mockResolvedValue(draft);
+    vi.mocked(publishMonthlyDutyPlanForScreenAction).mockResolvedValue({ ok: false, reason: "Um corretor já está neste plantão nesse dia por fora da proposta. Gere a escala de novo e publique." });
+    render(<Harness />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Publicar escala" }));
+    const buttons = await screen.findAllByRole("button", { name: "Publicar escala" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Um corretor já está neste plantão"), expect.anything()));
   });
 
   it("offers the escala PDF and a per-broker view", async () => {

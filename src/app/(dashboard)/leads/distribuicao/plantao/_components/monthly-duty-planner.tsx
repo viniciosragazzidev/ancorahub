@@ -19,11 +19,12 @@ import {
   generateMonthlyDutyPlanAction,
   getMonthlyDutyPlanAction,
   addBrokerToPublishedOccurrenceAction,
-  publishMonthlyDutyPlanAction,
+  publishMonthlyDutyPlanForScreenAction,
   removeBrokerFromPublishedOccurrenceAction,
   setMonthlyDutyDayExcludedAction,
   updateMonthlyDutyDraftAction,
   type MonthlyDutyPlanView,
+  type MonthlyPlanResult,
 } from "@/features/lead-distribution/monthly-duty-actions";
 import {
   addDays,
@@ -325,12 +326,17 @@ export function MonthlyDutyPlanner({
   }
 
   /** Feedback (FEEDBACK.md): nível 1 nas ações da escala; publicar o mês é nível 2 (`milestone`, "escala-mes"). */
-  function run(key: string, task: () => Promise<MonthlyDutyPlanView>, success: string, after?: () => void, options: { milestone?: boolean } = {}) {
+  function run(key: string, task: () => Promise<MonthlyDutyPlanView | MonthlyPlanResult>, success: string, after?: () => void, options: { milestone?: boolean } = {}) {
     setBusyKey(key);
     plantaoTap();
     startTransition(async () => {
       try {
-        setPlan(await task());
+        const outcome = await task();
+        // Ação que devolve o motivo (publicar): o erro vira Error aqui, no cliente, com o texto real.
+        if ("ok" in outcome) {
+          if (!outcome.ok) throw new Error(outcome.reason);
+          setPlan(outcome.view);
+        } else setPlan(outcome);
         after?.();
         plantaoDone(success, options);
       } catch (error) {
@@ -395,7 +401,7 @@ export function MonthlyDutyPlanner({
 
   function publish() {
     if (!plan) return;
-    run("publish", () => publishMonthlyDutyPlanAction(plan.id), "Escala publicada. Os corretores foram notificados.", () => setConfirmPublish(false), { milestone: true });
+    run("publish", () => publishMonthlyDutyPlanForScreenAction(plan.id), "Escala publicada. Os corretores foram notificados.", () => setConfirmPublish(false), { milestone: true });
   }
 
   // ---- review data
