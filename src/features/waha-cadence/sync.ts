@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 import { getSystemSetting } from "@/features/system-settings/queries";
@@ -40,18 +40,31 @@ function providerChatId(value: unknown): string | null {
  * eventos móveis que o WAHA não entregou sem criar um segundo caminho de
  * persistência ou de autorização.
  */
-export async function syncBrokerWahaMessages(input: { limit?: number } = {}) {
+/**
+ * 03/12 (Anderson e Delourdes): com mais de 20 conexões prontas, a consulta sem ordem pegava sempre as mesmas 20 e as
+ * outras nunca eram reconciliadas. A cada minuto o job anda uma página, de modo que toda conexão passa em poucos minutos.
+ */
+export function syncConnectionOffset(total: number, now: Date, pageSize = MAX_CONNECTIONS_PER_RUN) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (Math.floor(now.getTime() / 60_000) % pages) * pageSize;
+}
+
+export async function syncBrokerWahaMessages(input: { limit?: number; now?: Date } = {}) {
   if ((await getSystemSetting(WAHA_CONNECTIONS_FEATURE)) === "false") {
     console.info("[waha/sync] skipped", { reason: "feature_disabled" });
     return { sessions: 0, events: 0, processed: 0, ignored: 0, skipped: "feature_disabled" as const };
   }
 
   const db = getDatabase();
+  const readyConnection = and(eq(schema.whatsappConnections.status, "ready"), isNotNull(schema.whatsappConnections.userId), isNotNull(schema.whatsappConnections.sessionName));
+  const [{ total }] = await db.select({ total: count() }).from(schema.whatsappConnections).where(readyConnection);
   const connections = await db
     .select({ tenantId: schema.whatsappConnections.tenantId, userId: schema.whatsappConnections.userId, sessionName: schema.whatsappConnections.sessionName })
     .from(schema.whatsappConnections)
-    .where(and(eq(schema.whatsappConnections.status, "ready"), isNotNull(schema.whatsappConnections.userId), isNotNull(schema.whatsappConnections.sessionName)))
-    .limit(MAX_CONNECTIONS_PER_RUN);
+    .where(readyConnection)
+    .orderBy(asc(schema.whatsappConnections.id))
+    .limit(MAX_CONNECTIONS_PER_RUN)
+    .offset(syncConnectionOffset(Number(total), input.now ?? new Date()));
 
   let sessions = 0;
   let events = 0;
@@ -64,6 +77,8 @@ export async function syncBrokerWahaMessages(input: { limit?: number } = {}) {
       .select({ id: schema.leads.id, phone: schema.leads.telefone })
       .from(schema.leads)
       .where(and(eq(schema.leads.tenantId, connection.tenantId), eq(schema.leads.corretorId, connection.userId), isNull(schema.leads.deletedAt)))
+      // Os leads mais recentes primeiro: sem ordem, o lead que acabou de chegar ficava fora dos 50.
+      .orderBy(desc(schema.leads.updatedAt))
       .limit(MAX_LEADS_PER_CONNECTION);
     const leadSuffixes = new Set(leads.map((lead) => phoneSubscriberSuffix(lead.phone)).filter(Boolean));
     let chatIds = [...new Set(leads.map((lead) => lead.phone.replace(/\D/g, "")).filter((phone) => /^\d{10,15}$/.test(phone)).map((phone) => `${phone}@c.us`))];
