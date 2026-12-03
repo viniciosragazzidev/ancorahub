@@ -78,7 +78,7 @@ const ORIGEM_OPTIONS = [
 const PAGE_SIZES = ["10", "20", "50", "100"];
 
 export function LeadsLiteFilters(props: LeadsFiltersProps) {
-  const { hideOriginFilters = false, hideManagementFilters = false, branches, brokers, tags = [], trailing, queueTabs, period } = props;
+  const { hideOriginFilters = false, hideManagementFilters = false, branches, brokers, tags = [], trailing, queueTabs, period, unitTabs } = props;
   // Supervisor e gestor (01/12/2026): sem Origem, Campanhas Meta, Tag e Filial; o Corretor traz só a equipe ou a unidade.
   const hideOrigin = hideOriginFilters || hideManagementFilters;
   const filters = useLeadFilters(props);
@@ -116,6 +116,17 @@ export function LeadsLiteFilters(props: LeadsFiltersProps) {
     startNavigation(() => router.push(next.size ? `${pathname}?${next}` : (pathname ?? "/leads"), { scroll: false }));
   };
   const showQueues = Boolean(queueTabs && queueTabs.tabs.length > 2);
+  // Unidade do gestor (03/12): vale na hora, como a fila; "Todas as unidades" tira o ?branch=.
+  const showUnits = Boolean(unitTabs && unitTabs.options.length > 1);
+  const unitOptions = [{ value: "", label: "Todas as unidades" }, ...(unitTabs?.options ?? [])];
+  const selectUnit = (value: string) => {
+    const next = new URLSearchParams(urlParams.toString());
+    if (value) next.set("branch", value);
+    else next.delete("branch");
+    next.delete("page");
+    next.delete("fila");
+    startNavigation(() => router.push(next.size ? `${pathname}?${next}` : (pathname ?? "/leads"), { scroll: false }));
+  };
   const panelWrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -252,6 +263,9 @@ export function LeadsLiteFilters(props: LeadsFiltersProps) {
           onChange={selectStatusPill}
           options={STATUS_PILLS.map((pill) => ({ value: pill.id, label: pill.id ? pill.label : "Todas as etapas" }))}
         />
+        {showUnits && unitTabs ? (
+          <PillSelect label="Unidade" bare value={unitTabs.current} onChange={selectUnit} options={unitOptions} />
+        ) : null}
         {showQueues && queueTabs ? (
           <PillSelect
             label="Fila"
@@ -280,6 +294,9 @@ export function LeadsLiteFilters(props: LeadsFiltersProps) {
           <div className={styles.sheetBody}>
             {/* Os seletores da barra do computador: valem na hora, como lá. */}
             <div className={a1.filterGrid}>
+              {showUnits && unitTabs ? (
+                <PillSelect label="Unidade" value={unitTabs.current} onChange={selectUnit} options={unitOptions} />
+              ) : null}
               {showQueues && queueTabs ? (
                 <PillSelect
                   label="Fila"
