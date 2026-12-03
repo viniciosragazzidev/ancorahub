@@ -45,8 +45,9 @@ const JOB_TITLES = [
   { value: "supervisor", label: "Supervisor" },
   { value: "broker", label: "Corretor" },
   { value: "marketing", label: "Marketing" },
+  { value: "plantao", label: "Plantão" },
   { value: "finance", label: "Financeiro" },
-  { value: "admin_manager", label: "Gerente administrativa" },
+  { value: "admin_manager", label: "Adm" },
   { value: "operations", label: "Operações" },
   { value: "support", label: "Suporte" },
 ] as const;

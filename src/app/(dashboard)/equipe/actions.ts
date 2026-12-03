@@ -18,6 +18,7 @@ import {
   requireCanUpdateMemberAuthority,
 } from "@/shared/auth/team-permissions";
 import { getDatabase, schema } from "@/shared/db";
+import { roleForCargo } from "@/shared/auth/cargos";
 import { generateNextInternalCode, createBrokerInvitation } from "@/features/team/onboarding-helpers";
 import { processMetaOutboundBatch } from "@/features/communication-channels/outbound-service";
 import { scheduleAfterResponse } from "@/shared/async/after-response";
@@ -84,7 +85,7 @@ const updateMemberInput = z.object({
     (value) => typeof value === "string" && (value.trim() === "" || value === "__none__") ? null : value,
     z.string().uuid().nullable().optional(),
   ),
-});
+}).transform((input) => ({ ...input, role: roleForCargo(input.jobTitle) ?? input.role }));
 
 /**
  * The member's new WhatsApp, normalized like the invite (digits, 10 to 15), or null when unchanged.

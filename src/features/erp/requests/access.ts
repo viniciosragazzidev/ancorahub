@@ -11,18 +11,23 @@ export type RequestViewer = {
 /** Função "Gerente administrativa" (03/12/2026): novo valor de `tenant_memberships.job_title`. */
 export const ADMIN_MANAGER_JOB_TITLE = "admin_manager";
 
+/** Diretor de verdade: o cargo Plantão usa o papel de diretor por dentro, mas não decide pagamentos (03/12/2026). */
+function isDirector(viewer: RequestViewer) {
+  return viewer.role === "director" && viewer.jobTitle !== "plantao";
+}
+
 export function isFinance(viewer: RequestViewer) {
-  return viewer.role === "director" || viewer.jobTitle === "finance";
+  return isDirector(viewer) || viewer.jobTitle === "finance";
 }
 
 /** Gestor responde como gerente comercial (decisão de 03/12/2026); o diretor também pode autorizar. */
 export function isCommercialManager(viewer: RequestViewer) {
-  if (viewer.role === "director") return true;
-  return viewer.role === "manager" && viewer.jobTitle !== "finance" && viewer.jobTitle !== ADMIN_MANAGER_JOB_TITLE;
+  if (isDirector(viewer)) return true;
+  return viewer.role === "manager" && viewer.jobTitle !== "finance" && viewer.jobTitle !== ADMIN_MANAGER_JOB_TITLE && viewer.jobTitle !== "marketing";
 }
 
 export function isAdminManager(viewer: RequestViewer) {
-  return viewer.role === "director" || viewer.jobTitle === ADMIN_MANAGER_JOB_TITLE;
+  return isDirector(viewer) || viewer.jobTitle === ADMIN_MANAGER_JOB_TITLE;
 }
 
 export function authorizerRolesOf(viewer: RequestViewer): AuthorizerRole[] {

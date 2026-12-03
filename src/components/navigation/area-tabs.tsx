@@ -36,7 +36,7 @@ export function AreaTabs() {
   const user = useNavUser(initialUser);
 
   // Na prévia de desenvolvimento o endereço simulado (com a query) vem do shell.
-  const location = previewPathname ? resolveNavLocation(previewPathname) : resolveNavLocation(currentPathname, searchParams);
+  const location = previewPathname ? resolveNavLocation(previewPathname) : resolveNavLocation(currentPathname, searchParams, user?.jobTitle ?? null);
   if (!location || !user) return null;
   // Abas do hub (ex.: Atendimento IA) ficam fora da fileira; aberta, a aba do hub entra no fim para mostrar onde a pessoa está.
   const tabs = navRowTabs(location.area, { ...user, negotiationsEnabled, postSaleAuditEnabled, autoSaleEnabled, internalChatEnabled, erpPaths }, location.tab.id);

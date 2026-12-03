@@ -1,0 +1,85 @@
+/* Inícios do Financeiro e da Adm: porta 1:1 do artifact "ERP · Início do Financeiro e da Adm" (03/12/2026), tokens do .arc-venancor. */
+.r *,.r *::before,.r *::after{box-sizing:border-box}
+.r{font-family:var(--font-body);color:var(--foreground);-webkit-font-smoothing:antialiased}
+.r p,.r h1,.r h2{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.main{width:100%;max-width:1192px;padding:32px 40px;display:flex;flex-direction:column;gap:20px;min-width:0}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.h1{font-size:22px;font-weight:500;letter-spacing:-.01em}
+.sub{margin-top:4px;font-size:14px;color:var(--text-secondary)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:9999px;border:1px solid var(--border);background:var(--surface);font:inherit;font-size:14px;font-weight:500;color:var(--foreground);cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--surface-muted)}
+.btn svg{width:16px;height:16px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:9999px;border:0;background:var(--chat-action);color:var(--surface);font:inherit;font-size:16px;font-weight:500;cursor:pointer;box-shadow:0 3px 0 var(--chat-action-base, oklch(46% 0.19 260));width:100%;text-decoration:none}
+.cta.sm{min-height:44px;font-size:14px;width:auto}
+.bd{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;white-space:nowrap}
+.tBad{color:var(--danger);background:rgb(212 38 58 / .08)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.span2{grid-column:span 2}
+.kc{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;min-width:0;position:relative}
+a.kc:hover{background:#fafafb}
+.kh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kt{font-size:14px;font-weight:500;color:var(--foreground)}
+.kh svg{width:18px;height:18px;color:var(--text-muted);flex:none}
+.kv{font-size:28px;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv.big{font-size:36px}
+.ks{font-size:14px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.kx{font-size:12px;color:var(--text-muted)}
+.rows{display:flex;flex-direction:column;margin:8px -20px 0;border-top:1px solid var(--border-subtle)}
+.rw{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:16px;align-items:center;min-height:56px;padding:0 20px;border-bottom:1px solid var(--border-subtle);text-decoration:none;color:inherit;font-size:14px}
+.rw:hover{background:var(--background)}
+.who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.who b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who b.plain{font-weight:400}
+.who span{font-size:12px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.val span{display:block;font-size:12px;color:var(--text-muted)}
+.rw.two{grid-template-columns:minmax(0,1fr) auto}
+.kf{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:16px}
+.kf .kx{flex:1}
+.gone{opacity:.45}
+.toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:var(--surface-muted);font-size:14px}
+.toast svg{width:18px;height:18px;color:var(--success);flex:none}
+.upd{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 12px;border-radius:9999px;background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--text-secondary)}
+.upd svg{width:14px;height:14px}
+.sk{display:block;border-radius:9999px;background:#ebebf0}
+.offl{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:9999px;background:var(--surface);border:1px solid var(--border);font-size:14px;color:var(--foreground)}
+.offl svg{width:18px;height:18px;color:var(--text-secondary);flex:none}
+.offl span{color:var(--text-secondary)}
+.inline{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--surface-muted);font-size:14px;color:var(--foreground)}
+.inline svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--text-secondary)}
+.inline.bad{background:rgb(212 38 58 / .08)}
+.inline.bad svg{color:var(--danger)}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px}
+.et{font-size:16px;font-weight:500}
+.es{font-size:14px;color:var(--text-secondary);max-width:360px}
+.mini{display:none;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:60px;padding:0 16px;background:var(--surface);border:1px solid var(--border);border-radius:24px;text-decoration:none;color:inherit;font-size:14px}
+.mini b{font-weight:500}
+.mv{font-variant-numeric:tabular-nums;font-weight:500;text-align:right}
+.mv span{display:block;font-size:12px;font-weight:400;color:var(--text-muted)}
+.mini svg{width:16px;height:16px;color:var(--text-muted)}
+.desk{display:contents}
+.phoneOnly{display:none}
+/* celular (375): uma coluna, linhas de toque no lugar dos cartões pequenos */
+@media (max-width:767px){
+  .main{padding:16px 16px 24px;gap:12px}
+  .top{padding:0 4px}
+  .g3,.g4,.g2{display:flex;flex-direction:column;gap:12px}
+  .span2{grid-column:auto}
+  .kc{padding:16px}
+  .kv.big{font-size:28px}
+  .rows{margin:8px -16px 0}
+  .rw{padding:0 16px;grid-template-columns:minmax(0,1fr) auto}
+  .rw .mid{display:none}
+  .kf .kx,.deskOnly{display:none}
+  .kf .cta.sm{width:100%;min-height:50px;font-size:16px}
+  .smallCard{display:none}
+  .mini{display:grid}
+  .phoneOnly{display:block}
+  .deskOnlyBlock{display:none}
+  .cap3 > :nth-child(n+4){display:none}
+  .lateCard .rows,.lateCard .kf{display:none}
+}
+.cover{position:absolute;inset:0;border-radius:24px}

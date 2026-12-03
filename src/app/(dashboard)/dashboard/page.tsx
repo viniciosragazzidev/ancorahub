@@ -34,6 +34,9 @@ import { liteDashboardTabs } from "@/features/dashboard/director-lite-tabs";
 import { hasPermission } from "@/shared/auth/permissions";
 import { FunnelInsightsPanel } from "@/features/funnel-insights/components/funnel-insights-panel";
 import { getFunnelInsights } from "@/features/funnel-insights/queries";
+import { builtInCargoOf } from "@/shared/auth/cargos";
+import { RoleHomeSkeleton } from "@/features/erp/requests/ui/role-home";
+import { AdmHomeContent, FinanceHomeContent } from "@/features/erp/requests/ui/role-home-content";
 
 type DashboardSearchParams = Record<string, string | string[] | undefined>;
 
@@ -65,6 +68,15 @@ export default async function DashboardPage({
       return (
         <Suspense fallback={<LightPageSkeleton variant="dashboard" />}>
           <ChatHomeContent />
+        </Suspense>
+      );
+    }
+    // Cargos Financeiro e Adm (03/12/2026): início próprio, só com o que eles aprovam e conferem.
+    const cargo = builtInCargoOf(context.role, context.jobTitle)?.key;
+    if (cargo === "finance" || cargo === "admin_manager") {
+      return (
+        <Suspense fallback={<RoleHomeSkeleton />}>
+          {cargo === "finance" ? <FinanceHomeContent /> : <AdmHomeContent />}
         </Suspense>
       );
     }

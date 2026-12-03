@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { deleteTeamMemberAction, toggleTeamMemberStatusAction, updateTeamMemberAction, transferLeadsAction, resendInviteAction, revokeInviteAction, generateResetPasswordLinkAction, type TeamActionState } from "./actions";
 
 import type { TenantRole } from "@/shared/db/schema";
+import { TEAM_JOB_TITLES } from "@/shared/auth/cargos";
 
 type BranchOption = { id: string; name: string };
 type CustomRoleOption = { id: string; name: string; scope: "none" | "own" | "branch" | "tenant" };
@@ -76,7 +77,7 @@ const jobTitleLabel: Record<string, string> = {
   support: "Suporte",
 };
 
-const jobTitles = ["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"] as const;
+const jobTitles = TEAM_JOB_TITLES;
 
 function EditMemberDialog({
   member,

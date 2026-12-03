@@ -77,6 +77,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
 
   const go = (next: { mes?: string; visao?: View }) => {
     const search = new URLSearchParams({ mes: next.mes ?? month, visao: next.visao ?? view });
+    // Menus Adiantamentos e Comissões do Financeiro: o tipo continua ao trocar de mês ou de visão.
+    const tipo = new URLSearchParams(window.location.search).get("tipo");
+    if (tipo) search.set("tipo", tipo);
     router.push(`${pathname}?${search.toString()}`, { scroll: false });
   };
 

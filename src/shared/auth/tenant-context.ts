@@ -13,6 +13,7 @@ import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/querie
 import { getSuperAdminRoleOverride } from "@/features/super-admin/role-impersonation";
 import { isActivePlatformAdmin, readViewAsTargetId, VIEW_AS_ROLES } from "@/features/super-admin/view-as";
 import { selectSingleActiveMembership } from "./active-membership";
+import { builtInCargoId } from "./cargos";
 import { resolveManagerActiveUnit } from "@/features/team/manager-active-unit";
 import {
   markTenantStart,
@@ -135,7 +136,10 @@ async function resolveRequiredTenantContext(): Promise<TenantContext> {
     markDbEnd();
     markTenantEnd();
 
-    const membership = selectSingleActiveMembership(memberships);
+    const selected = selectSingleActiveMembership(memberships);
+    // Cargo embutido (Plantão, Financeiro, Adm, 03/12/2026): vira um cargo virtual de escopo geral da empresa.
+    const builtIn = selected.customRoleId ? null : builtInCargoId(selected.role, selected.jobTitle);
+    const membership = builtIn ? { ...selected, customRoleId: builtIn, customRoleScope: "tenant" as const } : selected;
 
     if (!membership.userActive) {
       throw new AuthorizationError("The authenticated user is inactive.");

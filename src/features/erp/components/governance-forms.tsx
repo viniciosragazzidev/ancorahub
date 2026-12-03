@@ -35,7 +35,7 @@ type EventRow = Governance["events"][number];
 const INITIAL: ErpActionResult = { ok: true, message: "" };
 const roleLabels: Record<(typeof ERP_AUDIENCES)[number], string> = {
   director: "Diretor", manager: "Gestor", supervisor: "Supervisor", broker: "Corretor",
-  finance: "Financeiro", operations: "Operações", marketing: "Marketing", support: "Suporte",
+  finance: "Financeiro", admin_manager: "Adm", operations: "Operações", marketing: "Marketing", support: "Suporte",
 };
 
 function Result({ state }: { state: ErpActionResult }) {

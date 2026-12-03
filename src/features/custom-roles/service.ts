@@ -13,6 +13,7 @@ import { getRouteDefinitionByKey, isRoutePermission, routeCatalog, routePermissi
 import { AREAS_SEM_CORTE_FINO } from "./presets";
 import { canAccessRoute, resolveEffectiveAccess, type CargoAtribuido, type EffectiveAccess } from "./effective-access";
 import { hasCapability, type PermissionKey } from "@/shared/auth/permissions";
+import { builtInCargoPermissions } from "@/shared/auth/cargos";
 
 const roleInput = z.object({
   id: z.string().uuid().optional(),
@@ -47,6 +48,9 @@ import type { TenantRole } from "@/shared/db/schema";
  * controla criar e editar cargos na tela.
  */
 async function readCargo(tenantId: string, customRoleId: string, db: DatabaseExecutor): Promise<CargoAtribuido> {
+  // Cargo embutido (Plantão, Financeiro, Adm, 03/12/2026): a lista mora no código, sem ler o banco.
+  const builtIn = builtInCargoPermissions(customRoleId);
+  if (builtIn) return { status: "active", permissions: builtIn };
   const [role] = await db.select({ id: schema.customRoles.id, status: schema.customRoles.status })
     .from(schema.customRoles)
     .where(and(eq(schema.customRoles.id, customRoleId), eq(schema.customRoles.tenantId, tenantId)))

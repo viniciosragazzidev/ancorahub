@@ -160,6 +160,8 @@ export const routeCatalog: readonly RouteDefinition[] = [
   { key: "configuracoes", path: "/configuracoes", label: "Configurações avançadas", description: "Comissões e configurações avançadas.", category: "Administração", fallbackPermission: "ver_comissionamento", legacyOpen: true },
   { key: "extensao", path: "/extensao", label: "Extensão do WhatsApp", description: "Extensão do navegador.", category: "Integrações", fallbackPermission: "acessar_conversas", legacyOpen: true },
   { key: "assistente", path: "/assistente", label: "Assistente", description: "Assistente de IA.", category: "Operação", fallbackPermission: "acessar_dashboard", legacyOpen: true },
+  // Autorizações pedidas pelo financeiro (03/12/2026): a página confere quem autoriza; aberta como antes para quem não tem cargo.
+  { key: "autorizacoes", path: "/autorizacoes", label: "Autorizações", description: "Pedidos de pagamento que o financeiro mandou autorizar.", category: "Financeiro", fallbackPermission: "acessar_dashboard", legacyOpen: true },
   { key: "guia", path: "/guia", label: "Guia", description: "Guia de uso.", category: "Pessoal", fallbackPermission: "acessar_guia", legacyOpen: true },
   ...ERP_IMPLEMENTED_ROUTES.filter((route) => !route.noCargo),
 ] as const;

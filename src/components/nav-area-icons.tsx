@@ -23,6 +23,11 @@ export const AreaIconInicio = makeAreaIcon("M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5",
 export const AreaIconConversas = makeAreaIcon("M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z", "AreaIconConversas");
 export const AreaIconLeads = makeAreaIcon("M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8", "AreaIconLeads");
 export const AreaIconDistribuicao = makeAreaIcon("M4 6h10M4 12h16M4 18h7M18 4l3 2-3 2M14 16l3 2-3 2", "AreaIconDistribuicao");
+// Cargos Financeiro e Adm (03/12/2026): Adiantamentos, Comissões, Autorizações e Conferência do ERP.
+export const AreaIconAdiantamentos = makeAreaIcon("M3 6h18v14H3zM3 10h18M16 15h2M7 6V5a2 2 0 0 1 2-2h8", "AreaIconAdiantamentos");
+export const AreaIconComissoes = makeAreaIcon("M19 5 5 19M6.5 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM17.5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "AreaIconComissoes");
+export const AreaIconAutorizacoes = makeAreaIcon("M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4", "AreaIconAutorizacoes");
+export const AreaIconConferencia = makeAreaIcon("M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4", "AreaIconConferencia");
 export const AreaIconComercial = makeAreaIcon("M3 7h18v13H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18", "AreaIconComercial");
 export const AreaIconFinanceiro = makeAreaIcon("M12 2v20M17 6.5A4.5 4.5 0 0 0 12.5 4h-1a3.5 3.5 0 0 0 0 7h1a3.5 3.5 0 0 1 0 7h-1A4.5 4.5 0 0 1 7 15.5", "AreaIconFinanceiro");
 export const AreaIconErp = makeAreaIcon("M4 20V10M10 20V4M16 20v-7M22 20H2", "AreaIconErp");

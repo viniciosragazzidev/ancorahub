@@ -31,6 +31,13 @@ describe("createUserInput", () => {
     expect(createUserInput.safeParse({ ...validInput, email: "", brokerCode: "código inválido" }).success)
       .toBe(false);
   });
+
+  it("Plantão, Financeiro e Adm definem o perfil de acesso pelo cargo", () => {
+    expect(createUserInput.parse({ ...validInput, email: "", jobTitle: "plantao" }).role).toBe("director");
+    expect(createUserInput.parse({ ...validInput, email: "", jobTitle: "finance" }).role).toBe("manager");
+    expect(createUserInput.parse({ ...validInput, email: "", jobTitle: "admin_manager" }).role).toBe("manager");
+    expect(createUserInput.parse({ ...validInput, email: "", jobTitle: "marketing", role: "manager" }).role).toBe("manager");
+  });
 });
 
 describe("classifyExistingTeamIdentity", () => {

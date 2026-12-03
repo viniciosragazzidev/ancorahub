@@ -94,3 +94,12 @@ Corretor e Supervisor continuam existindo para quem vende e lidera.
 
 ## Pontos para decidir
 - O destino de quem hoje tem operations ou support.
+
+## Implementado (03/12/2026, branch feat/erp-solicitacoes)
+- Cargos embutidos em `src/shared/auth/cargos.ts`: Plantão (perfil diretor), Financeiro e Adm (perfil gestor). Valem só com o perfil base, então nada muda antes da migração.
+- Escolher o cargo em /equipe (editar ou convidar) define o perfil de acesso.
+- Menu por cargo (`cargoMenuOf` em `nav-registry.ts`) e inícios próprios em `/dashboard` (`features/erp/requests/ui/role-home*.tsx`).
+- Gestor: aba "Aprovação de pagamentos" (/autorizacoes) na área Financeiro.
+- Migração das pessoas: `npx tsx scripts/migrar-cargos.ts` (só mostra) e depois `--apply`. O Plantão só troca se o "Plantões" do banco der os mesmos acessos (ou com `--force`).
+- Para a Adm abrir a Conferência do ERP, o módulo Financeiro do ERP precisa liberar "Adm" em /administracao/erp.
+- Ficou de fora: contadores no menu (21, 27...).

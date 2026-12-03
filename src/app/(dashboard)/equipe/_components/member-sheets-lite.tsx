@@ -19,6 +19,7 @@ import { LiteSidePanel } from "@/components/lite/data/side-panel";
 import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";
 import type { TenantRole } from "@/shared/db/schema";
+import { roleForCargo, TEAM_JOB_TITLE_LABELS, TEAM_JOB_TITLES } from "@/shared/auth/cargos";
 
 import { setMemberAgentAccessAction } from "@/features/agent/access-actions";
 import { setManagerUnitsAction } from "@/features/team/manager-units-actions";
@@ -61,18 +62,8 @@ export type CustomRoleOption = { id: string; name: string; scope: "none" | "own"
 
 export const ROLE_LABELS: Record<TenantRole, string> = { director: "Diretor", manager: "Gestor", supervisor: "Supervisor", broker: "Corretor" };
 export const STATUS_LABELS: Record<TeamMemberLite["status"], string> = { active: "Ativo", pending: "Pendente", disabled: "Desativado" };
-export const JOB_TITLE_LABELS: Record<string, string> = {
-  director: "Diretor",
-  manager: "Gestor",
-  supervisor: "Supervisor",
-  broker: "Corretor",
-  marketing: "Marketing",
-  finance: "Financeiro",
-  admin_manager: "Gerente administrativa",
-  operations: "Operações",
-  support: "Suporte",
-};
-const JOB_TITLES = ["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"] as const;
+export const JOB_TITLE_LABELS: Record<string, string> = TEAM_JOB_TITLE_LABELS;
+const JOB_TITLES = TEAM_JOB_TITLES;
 const ROLE_OPTION_LABELS: Record<TenantRole, string> = {
   director: "Diretor (acesso global)",
   manager: "Gestor (gestão da unidade)",
@@ -135,6 +126,7 @@ export function EditMemberLite({ member, open, onOpenChange, branches, currentRo
   const chooseJobTitle = (value: string) => {
     setJobTitle(value);
     if (value === "director" || value === "manager" || value === "supervisor" || value === "broker") setRole(value);
+    else if (roleForCargo(value)) setRole(roleForCargo(value)!);
   };
   const chooseRole = (value: string) => {
     setRole(value);

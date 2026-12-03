@@ -88,7 +88,7 @@ export const PERMISSIONS = {
 
 export type PermissionKey = keyof typeof PERMISSIONS;
 
-export type JobTitleCapability = "marketing" | "finance" | "operations" | "support";
+export type JobTitleCapability = "marketing" | "finance" | "admin_manager" | "operations" | "support";
 
 export const JOB_TITLE_CAPABILITIES: Record<JobTitleCapability, readonly PermissionKey[]> = {
   operations: ["erp_view_operations", "erp_manage_operations", "erp_import_data", "acessar_chat_interno"],
@@ -117,6 +117,8 @@ export const JOB_TITLE_CAPABILITIES: Record<JobTitleCapability, readonly Permiss
     "ver_comissao_equipe",
     "acessar_chat_interno",
   ],
+  // Adm (Keila, 03/12/2026): autoriza pedidos e confere no ERP o que o financeiro preparou.
+  admin_manager: ["erp_view_finance", "erp_approve_finance", "acessar_financeiro", "acessar_chat_interno"],
   support: ["acessar_chat_interno"],
 };
 

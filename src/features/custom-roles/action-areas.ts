@@ -43,6 +43,8 @@ const REGRAS: readonly Regra[] = [
   ["src/features/super-admin/", livre],
   ["src/features/system-report/", livre],
   ["src/features/erp/platform-actions", livre],
+  // Solicitações de comissão e adiantamento (03/12): cada ação confere dentro quem pode (corretor, supervisor, Adm, Financeiro).
+  ["src/features/erp/requests/", livre],
   ["src/features/erp/governance-actions", cap("erp_manage_modules")],
   ["src/features/erp/import-actions", cap("erp_import_data")],
   ["src/features/erp/production-actions", cap("erp_import_data")],

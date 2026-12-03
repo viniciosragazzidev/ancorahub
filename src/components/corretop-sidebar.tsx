@@ -19,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 // Ícones de marcador (25/11/2026): só o celular segue daqui; as áreas usam os ícones do artifact (27/11/2026).
 import { SmartphoneIcon, SparkleIcon } from "@/components/icons/marker-icons";
-import { AreaIconInicio, AreaIconConversas, AreaIconLeads, AreaIconDistribuicao, AreaIconComercial, AreaIconEquipe, AreaIconIa, AreaIconMarketing, AreaIconConfig, AreaIconFinanceiro, AreaIconErp } from "@/components/nav-area-icons";
+import { AreaIconInicio, AreaIconConversas, AreaIconLeads, AreaIconDistribuicao, AreaIconComercial, AreaIconEquipe, AreaIconIa, AreaIconMarketing, AreaIconConfig, AreaIconFinanceiro, AreaIconErp, AreaIconAdiantamentos, AreaIconComissoes, AreaIconAutorizacoes, AreaIconConferencia } from "@/components/nav-area-icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,6 +90,10 @@ const areaPresentation: Record<NavAreaId, Pick<NavItemConfig, "icon" | "iconTone
   configuracoes: { icon: AreaIconConfig, iconTone: "text-slate-600 dark:text-slate-300" },
   financeiro: { icon: AreaIconFinanceiro, iconTone: "text-teal-600 dark:text-teal-300" },
   erp: { icon: AreaIconErp, iconTone: "text-primary" },
+  adiantamentos: { icon: AreaIconAdiantamentos, iconTone: "text-teal-600 dark:text-teal-300" },
+  "comissoes-financeiro": { icon: AreaIconComissoes, iconTone: "text-teal-600 dark:text-teal-300" },
+  "autorizacoes-adm": { icon: AreaIconAutorizacoes, iconTone: "text-teal-600 dark:text-teal-300" },
+  "conferencia-erp": { icon: AreaIconConferencia, iconTone: "text-teal-600 dark:text-teal-300" },
 };
 
 export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathname, initialOnDuty, negotiationsEnabled = false, postSaleAuditEnabled = false, internalChatEnabled = false, callAncoraEnabled = false, erpPaths = [], unitSwitch }: { unitSwitch?: ReactNode; logoUrl?: string | null; tenantName?: string | null; initialUser?: UserDisplayInfo | null; initialPathname?: string; initialOnDuty?: boolean; negotiationsEnabled?: boolean; postSaleAuditEnabled?: boolean; internalChatEnabled?: boolean; callAncoraEnabled?: boolean; erpPaths?: readonly string[] }) {
@@ -119,7 +123,7 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
   // A query decide a aba (Comissões mora em /settings?tab=comissoes, Plantões em /distribuicao?view=plantao):
   // sem ela o menu acendia Configurações em Comissões e nunca acendia a Área de Plantão.
   const searchParams = useSearchParams();
-  const activeLocation = resolveNavLocation(pathname, searchParams);
+  const activeLocation = resolveNavLocation(pathname, searchParams, user?.jobTitle ?? null);
   const isPlantaoActive = activeLocation?.area.id === "distribuicao" && activeLocation.tab.id === "plantoes";
   const activeAreaId = activeLocation?.area.id ?? null;
   // O corretor também tem número desde 27/11: os clientes dele esperando resposta.

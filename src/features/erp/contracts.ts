@@ -6,7 +6,7 @@ export const ERP_IMPLEMENTED_MODULES: ReadonlySet<ErpModuleKey> = new Set(ERP_MO
 export const IMPORT_STATUS = { preview: "A conferir", applied: "Aplicado", rejected: "Rejeitado" };
 export const erpModuleKeySchema = z.enum(ERP_MODULE_KEYS);
 export const ERP_ROLES = ["director", "manager", "supervisor", "broker"] as const;
-export const ERP_AUDIENCES = [...ERP_ROLES, "finance", "operations", "marketing", "support"] as const;
+export const ERP_AUDIENCES = [...ERP_ROLES, "finance", "admin_manager", "operations", "marketing", "support"] as const;
 export const erpModuleSettingsSchema = z.object({
   module: erpModuleKeySchema,
   enabled: z.boolean(),

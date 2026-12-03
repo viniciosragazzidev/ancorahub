@@ -17,6 +17,11 @@ export type AuthorizerRole = (typeof AUTHORIZER_ROLES)[number];
 
 export const KIND_LABEL: Record<RequestKind, string> = { advance: "Adiantamento", commission: "Comissão" };
 
+/** `?tipo=` das telas do Financeiro (menus Adiantamentos e Comissões, 03/12/2026). */
+export function kindFromParam(value: string | null | undefined): RequestKind | null {
+  return value === "adiantamento" ? "advance" : value === "comissao" ? "commission" : null;
+}
+
 export const AUTHORIZER_LABEL: Record<AuthorizerRole, string> = {
   commercial_manager: "Gerente comercial",
   admin_manager: "Gerente administrativa",

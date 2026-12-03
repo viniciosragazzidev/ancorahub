@@ -14,6 +14,7 @@ import { generateNextInternalCode, createBrokerInvitation } from "./onboarding-h
 import { enqueueBrokerInvitation } from "./broker-invitation-delivery";
 import { classifyExistingTeamIdentity } from "./identity-reuse-policy";
 import { isContextUnit } from "@/shared/auth/unit-scope";
+import { roleForCargo } from "@/shared/auth/cargos";
 
 export const createUserInput = z.object({
   name: z.string().trim().min(2).max(120),
@@ -32,7 +33,7 @@ export const createUserInput = z.object({
   // value server-side so only the two supported access profiles reach the
   // permission guard. A manager request still goes through requireCanCreateRole.
   role: z.preprocess((value) => value === "director" ? "director" : value === "manager" ? "manager" : value === "supervisor" ? "supervisor" : "broker", z.enum(["director", "manager", "supervisor", "broker"])),
-  jobTitle: z.enum(["director", "manager", "supervisor", "broker", "marketing", "finance", "admin_manager", "operations", "support"]).default("broker"),
+  jobTitle: z.enum(schema.teamJobTitleValues).default("broker"),
   branchId: z.string().uuid(),
   customRoleId: z.preprocess(
     (value) => typeof value === "string" && (value.trim() === "" || value === "__none__") ? null : value,
@@ -43,7 +44,8 @@ export const createUserInput = z.object({
     (value) => typeof value === "string" && value.trim() === "" ? null : value,
     z.enum(["interno", "externo"]).nullable().optional(),
   ),
-});
+  // Plantão, Financeiro e Adm são cargos do tipo do diretor: o cargo decide o perfil de acesso (03/12/2026).
+}).transform((input) => ({ ...input, role: roleForCargo(input.jobTitle) ?? input.role }));
 
 export async function createTeamUser(rawInput: unknown) {
   const input = createUserInput.parse(rawInput);

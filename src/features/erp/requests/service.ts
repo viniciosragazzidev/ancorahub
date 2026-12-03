@@ -432,7 +432,7 @@ function erpStage(link: { status: string; inPayout: boolean; settledCents: numbe
   return link.status === "approved" ? "aprovado" : "conferencia";
 }
 
-export async function listRequests(viewer: Viewer, scope: ListScope, filter: { statuses?: RequestStatus[]; month?: string } = {}): Promise<RequestListItem[]> {
+export async function listRequests(viewer: Viewer, scope: ListScope, filter: { statuses?: RequestStatus[]; month?: string; kind?: RequestKind | null } = {}): Promise<RequestListItem[]> {
   await syncFromErp(viewer.tenantId);
   const db = getDatabase();
   const table = schema.commissionRequests;
@@ -454,6 +454,7 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
     }
   }
   if (filter.statuses?.length) where.push(inArray(table.status, filter.statuses));
+  if (filter.kind) where.push(eq(table.kind, filter.kind));
   if (filter.month) {
     const start = `${filter.month}-01`;
     const [y, m] = filter.month.split("-").map(Number) as [number, number];

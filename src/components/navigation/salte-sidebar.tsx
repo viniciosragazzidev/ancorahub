@@ -18,7 +18,7 @@ import {
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal,
 } from "lucide-react";
 
-import { AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
+import { AreaIconAdiantamentos, AreaIconAutorizacoes, AreaIconComissoes, AreaIconConferencia, AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";
 import { Avatar as ArcAvatar } from "@/components/arc/avatar/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NavPending } from "@/components/nav-pending";
@@ -36,7 +36,10 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
 /** Ícone de linha de cada aba (área:aba). Sem entrada, um círculo pequeno. */
 const TAB_ICONS: Record<string, IconType> = {
-  "inicio:painel": LayoutGrid, "inicio:ao-vivo": Radio,
+  "inicio:painel": LayoutGrid,
+  "adiantamentos:solicitacoes": Inbox, "adiantamentos:pagamentos": CalendarClock, "adiantamentos:lancamentos": ReceiptText,
+  "comissoes-financeiro:solicitacoes": Inbox, "comissoes-financeiro:pagamentos": CalendarClock, "comissoes-financeiro:lancamentos": ReceiptText,
+  "autorizacoes-adm:autorizacoes": ShieldCheck, "conferencia-erp:conferencia": ClipboardCheck, "financeiro:aprovacao-pagamentos": ShieldCheck, "inicio:ao-vivo": Radio,
   "conversas:conversas": MessageCircle,
   "leads:leads": Users, "leads:leads-empresa": Users, "leads:leads-listagens": ListChecks, "leads:sem-resposta": Hourglass, "leads:leads-qualificacao": UserCheck, "leads:recuperacao": Repeat, "leads:pos-venda": ShieldCheck, "leads:importacoes": Upload, "leads:arquivados": Archive, "leads:tarefas": ListChecks, "leads:ligacoes": Phone,
   "distribuicao:hoje": LayoutGrid, "distribuicao:regras": Route, "distribuicao:filas": ListOrdered, "distribuicao:plantoes": CalendarClock, "distribuicao:saude": HeartPulse,
@@ -57,6 +60,10 @@ const TAB_ICONS: Record<string, IconType> = {
 /** Rótulo curto e ícone de cada grupo no rail. */
 const GROUP_RAIL: Record<string, { label: string; icon: ComponentType<{ className?: string; weight?: "fill" | "regular" }> }> = {
   inicio: { label: "Início", icon: AreaIconInicio },
+  adiantamentos: { label: "Adiantamentos", icon: AreaIconAdiantamentos },
+  "comissoes-financeiro": { label: "Comissões", icon: AreaIconComissoes },
+  "autorizacoes-adm": { label: "Autorizações", icon: AreaIconAutorizacoes },
+  "conferencia-erp": { label: "Conferência do ERP", icon: AreaIconConferencia },
   conversas: { label: "Conversas", icon: AreaIconConversas },
   chat: { label: "Chat", icon: AreaIconChat },
   leads: { label: "Leads", icon: AreaIconLeads },

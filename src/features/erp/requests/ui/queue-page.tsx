@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { authorizerRolesOf, isFinance, isSupervisor } from "../access";
+import type { RequestKind } from "../contracts";
 import { MISSING_TABLE_MESSAGE } from "../errors";
 import { authorizerOptions, getRequestDetail, isMissingTable, listRequests, RequestError, type RequestDetail, type RequestListItem } from "../service";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
@@ -15,7 +16,7 @@ const ALLOWED: Record<QueueScope, (viewer: Parameters<typeof isFinance>[0]) => b
 };
 
 /** Filas do supervisor (telas 07 e 08), do financeiro (09 e 10) e do gerente (11). `?id=` abre o painel. */
-export async function QueuePage({ scope, selectedId }: { scope: QueueScope; selectedId: string | null }) {
+export async function QueuePage({ scope, selectedId, kind = null }: { scope: QueueScope; selectedId: string | null; kind?: RequestKind | null }) {
   const context = await getRequiredTenantContext();
   const viewer = { tenantId: context.tenantId, userId: context.userId, role: context.role, jobTitle: context.jobTitle, branchId: context.branchId, branchIds: context.branchIds };
   if (!ALLOWED[scope](viewer)) redirect("/dashboard");
@@ -24,7 +25,7 @@ export async function QueuePage({ scope, selectedId }: { scope: QueueScope; sele
   let authorizers: AuthorizerOption[] = [];
   let error: string | null = null;
   try {
-    items = await listRequests(viewer, scope);
+    items = await listRequests(viewer, scope, { kind });
     if (selectedId) {
       detail = await getRequestDetail(viewer, selectedId).catch((cause) => {
         if (cause instanceof RequestError) return null;

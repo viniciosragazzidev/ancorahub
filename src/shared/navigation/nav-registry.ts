@@ -6,8 +6,9 @@
 import type { PermissionKey } from "@/shared/auth/permissions";
 import type { TenantRole } from "@/shared/db/schema";
 import { canShowNavigationItem, type NavigationAccessUser } from "@/shared/navigation-access";
+import { cargoMenuOf } from "@/shared/auth/cargos";
 
-export type NavAreaId = "inicio" | "conversas" | "leads" | "distribuicao" | "comercial" | "financeiro" | "erp" | "equipe" | "chat-interno" | "atendimento-ia" | "marketing" | "configuracoes";
+export type NavAreaId = "inicio" | "adiantamentos" | "comissoes-financeiro" | "autorizacoes-adm" | "conferencia-erp" | "conversas" | "leads" | "distribuicao" | "comercial" | "financeiro" | "erp" | "equipe" | "chat-interno" | "atendimento-ia" | "marketing" | "configuracoes";
 
 export type NavSection = "Principal" | "Operação" | "Crescimento" | "Sistema";
 
@@ -45,6 +46,8 @@ export type NavTab = {
    * Sem cargo vale só o papel, como antes.
    */
   cargoCapability?: string;
+  /** Só estes cargos (job_title) enxergam a aba: menus próprios do Financeiro e da Adm (03/12/2026). */
+  onlyJobTitles?: readonly string[];
   /** Só para quem não tem cargo (a página recusa quem tem, ex.: /equipe/cargos). */
   noCargo?: boolean;
   /**
@@ -70,6 +73,47 @@ export const NAV_AREAS: readonly NavArea[] = [
     section: "Principal",
     tabs: [
       { id: "painel", label: "Painel", description: "Números do dia, da equipe e do funil", href: "/dashboard", permission: "acessar_dashboard", paths: ["/dashboard", "/relatorios"] },
+    ],
+  },
+  // Menus dos cargos Financeiro e Adm (03/12/2026, docs/implementations/active/2026-12-03-cargos-enxutos.md): só eles veem.
+  {
+    id: "adiantamentos",
+    label: "Adiantamentos",
+    fullLabel: "Adiantamentos dos corretores",
+    section: "Operação",
+    tabs: [
+      { id: "solicitacoes", label: "Solicitações", description: "Adiantamentos pedidos pelos corretores, para aprovar", href: "/financeiro/solicitacoes?tipo=adiantamento", permission: "erp_view_finance", onlyJobTitles: ["finance"] },
+      { id: "pagamentos", label: "Pagamentos", description: "Adiantamentos aprovados, por data prevista", href: "/financeiro/pagamentos?tipo=adiantamento", permission: "erp_view_finance", onlyJobTitles: ["finance"] },
+      { id: "lancamentos", label: "Lançamentos", description: "Adiantamentos no livro do ERP", href: "/financeiro/adiantamentos", permission: "erp_view_finance", requires: "erp", onlyJobTitles: ["finance"] },
+    ],
+  },
+  {
+    id: "comissoes-financeiro",
+    label: "Comissões",
+    fullLabel: "Comissões dos corretores",
+    section: "Operação",
+    tabs: [
+      { id: "solicitacoes", label: "Solicitações", description: "Comissões pedidos pelos corretores, para aprovar", href: "/financeiro/solicitacoes?tipo=comissao", permission: "erp_view_finance", onlyJobTitles: ["finance"] },
+      { id: "pagamentos", label: "Pagamentos", description: "Comissões aprovados, por data prevista", href: "/financeiro/pagamentos?tipo=comissao", permission: "erp_view_finance", onlyJobTitles: ["finance"] },
+      { id: "lancamentos", label: "Lançamentos", description: "Comissões no livro do ERP", href: "/financeiro/comissoes", permission: "erp_view_finance", requires: "erp", onlyJobTitles: ["finance"] },
+    ],
+  },
+  {
+    id: "autorizacoes-adm",
+    label: "Autorizações",
+    fullLabel: "Pedidos para você autorizar",
+    section: "Operação",
+    tabs: [
+      { id: "autorizacoes", label: "Autorizações", description: "Pagamentos que o financeiro mandou você autorizar", href: "/autorizacoes", permission: "erp_approve_finance", onlyJobTitles: ["admin_manager"] },
+    ],
+  },
+  {
+    id: "conferencia-erp",
+    label: "Conferência do ERP",
+    fullLabel: "Lançamentos para conferir",
+    section: "Operação",
+    tabs: [
+      { id: "conferencia", label: "Conferência do ERP", description: "Lançamentos que o financeiro preparou, para você conferir", href: "/financeiro?status=submitted", permission: "erp_approve_finance", onlyJobTitles: ["admin_manager"] },
     ],
   },
   {
@@ -155,6 +199,8 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "solicitacoes", label: "Solicitações", description: "Comissões e adiantamentos pedidos pelos corretores", href: "/financeiro/solicitacoes", permission: "erp_approve_finance", requires: "erp" },
       { id: "pagamentos", label: "Pagamentos", description: "Pagamentos aprovados por dia e o relatório do dia", href: "/financeiro/pagamentos", permission: "erp_approve_finance", requires: "erp" },
       { id: "autorizacoes", label: "Autorizações", description: "Solicitações em que o financeiro pediu autorização", href: "/autorizacoes", permission: "erp_approve_finance", roles: ["director"] },
+      // Gestor (03/12/2026): mantém o menu de hoje e ganha a aprovação de pagamentos da unidade.
+      { id: "aprovacao-pagamentos", label: "Aprovação de pagamentos", description: "Pagamentos que o financeiro mandou você autorizar", href: "/autorizacoes", permission: "acessar_dashboard", roles: ["manager"], excludeJobTitles: ["marketing", "finance", "admin_manager"] },
       { id: "adiantamentos", label: "Adiantamentos", description: "Adiantamentos feitos aos corretores", href: "/financeiro/adiantamentos", permission: "erp_view_finance", requires: "erp" },
       { id: "caixa", label: "Caixa", description: "Saldo e fluxo de caixa por período", href: "/financeiro/fluxo-caixa", permission: "erp_view_finance", requires: "erp" },
       { id: "fechamentos", label: "Fechamentos", description: "Fechamento do mês e conferência final", href: "/financeiro/fechamentos", permission: "erp_view_finance", requires: "erp" },
@@ -306,7 +352,11 @@ function tabMatchScore(tab: NavTab, pathname: string, search: NavSearch | null) 
 export type NavMatch = { area: NavArea; tab: NavTab };
 
 /** Área e aba de um endereço: vence o caminho mais específico entre todas as abas. */
-export function resolveNavLocation(pathname: string, search: NavSearch | null = null): NavMatch | null {
+/**
+ * `jobTitle`: abas de cargo (onlyJobTitles) só valem para quem tem o cargo e, no empate, vencem as do menu de sempre
+ * (a Adm em /autorizacoes acende Autorizações do menu dela). Sem jobTitle, nada muda para ninguém.
+ */
+export function resolveNavLocation(pathname: string, search: NavSearch | null = null, jobTitle: string | null = null): NavMatch | null {
   const [rawPath, rawQuery] = pathname.split("?");
   const path = (rawPath || "/").replace(/(.)\/+$/, "$1");
   const query = search ?? (rawQuery ? new URLSearchParams(rawQuery) : null);
@@ -314,8 +364,9 @@ export function resolveNavLocation(pathname: string, search: NavSearch | null = 
   let bestScore = 0;
   for (const area of NAV_AREAS) {
     for (const tab of area.tabs) {
+      if (tab.onlyJobTitles && !(jobTitle && tab.onlyJobTitles.includes(jobTitle))) continue;
       const score = tabMatchScore(tab, path, query);
-      if (score > bestScore) {
+      if (score > bestScore || (score > 0 && score === bestScore && tab.onlyJobTitles)) {
         bestScore = score;
         found = { area, tab };
       }
@@ -330,6 +381,7 @@ export function canShowNavTab(tab: NavTab, user: NavAccessUser | null) {
   if (!user?.roleKey) return false;
   if (tab.roles && !tab.roles.includes(user.roleKey)) return false;
   if (tab.excludeJobTitles && user.jobTitle && tab.excludeJobTitles.includes(user.jobTitle)) return false;
+  if (tab.onlyJobTitles && !(user.jobTitle && tab.onlyJobTitles.includes(user.jobTitle))) return false;
   // This allowlist is built by the server's module + cargo + resource-scope guards.
   // It is also the narrow exception to the manager's unchanged legacy menu boundary.
   if (tab.requires === "erp") return user.erpPaths?.includes(pathOf(tab.href)) === true;
@@ -362,7 +414,10 @@ export function navRowTabs(area: NavArea, user: NavAccessUser | null, currentTab
 
 /** Áreas que o usuário enxerga, cada uma com o destino da primeira aba visível. */
 export function visibleNavAreas(user: NavAccessUser | null) {
-  return NAV_AREAS.flatMap((area) => {
+  // Cargo com menu próprio (Financeiro, Adm): só as áreas do cargo, na ordem dele.
+  const menu = user ? cargoMenuOf(user.roleKey, user.jobTitle) : null;
+  const areas = menu ? menu.flatMap((id) => NAV_AREAS.filter((area) => area.id === id)) : NAV_AREAS;
+  return areas.flatMap((area) => {
     const tabs = visibleNavTabs(area, user);
     return tabs.length > 0 ? [{ area, tabs, href: tabs[0].href }] : [];
   });
@@ -380,6 +435,10 @@ export type NavGroup = { id: string; label: string; areas: readonly NavAreaId[] 
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   { id: "inicio", label: "Início", areas: ["inicio"] },
+  { id: "adiantamentos", label: "Adiantamentos", areas: ["adiantamentos"] },
+  { id: "comissoes-financeiro", label: "Comissões", areas: ["comissoes-financeiro"] },
+  { id: "autorizacoes-adm", label: "Autorizações", areas: ["autorizacoes-adm"] },
+  { id: "conferencia-erp", label: "Conferência do ERP", areas: ["conferencia-erp"] },
   { id: "conversas", label: "Conversas", areas: ["conversas"] },
   { id: "chat", label: "Chat", areas: ["chat-interno"] },
   { id: "leads", label: "Leads", areas: ["leads", "distribuicao"] },

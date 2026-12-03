@@ -91,7 +91,7 @@ export const MANAGER_HOME_PATH = "/equipe";
 export const MANAGER_SETTINGS_TABS = ["conta", "seguranca"] as const;
 
 /** Funções com papel "manager" que NÃO são gestor de unidade (marketing e financeiro usam o papel manager). */
-const NON_UNIT_MANAGER_JOB_TITLES: ReadonlySet<string> = new Set(["marketing", "finance"]);
+const NON_UNIT_MANAGER_JOB_TITLES: ReadonlySet<string> = new Set(["marketing", "finance", "admin_manager"]);
 
 /**
  * É o gestor de unidade, que perdeu as áreas de sistema (distribuição, atendimento IA, marketing, integrações,

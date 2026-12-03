@@ -9,6 +9,7 @@ import { isActivePlatformAdmin, readViewAsTargetId } from "@/features/super-admi
 import { TtlCache } from "@/shared/cache/ttl-cache";
 import type { TenantRole } from "@/shared/db/schema";
 import { listEffectiveCapabilities, listEffectiveRoutes } from "@/features/custom-roles/service";
+import { builtInCargoId, TEAM_JOB_TITLE_LABELS } from "./cargos";
 import { listAgentOffUsers } from "@/features/agent/access";
 import { isUserProfileEnabled } from "@/features/user-profile/feature";
 import { FEATURE_FLAGS, getFeatureFlag } from "@/features/system-settings/queries";
@@ -81,16 +82,7 @@ export async function getRoleRedirect(): Promise<string> {
   return ROLE_REDIRECT[role] ?? "/corretor/resumo";
 }
 
-const JOB_TITLE_LABELS: Record<string, string> = {
-  director: "Diretor",
-  manager: "Gestor",
-  supervisor: "Supervisor",
-  broker: "Corretor",
-  marketing: "Marketing",
-  finance: "Financeiro",
-  operations: "Operações",
-  support: "Suporte",
-};
+const JOB_TITLE_LABELS: Record<string, string> = TEAM_JOB_TITLE_LABELS;
 
 /**
  * Sidebars, the command palette and the agent drawer each call this on every
@@ -171,12 +163,14 @@ async function loadUserDisplayInfo(sessionUser: { id: string; name: string }, op
   }
 
   const redirectLogout = role ? ROLE_REDIRECT[role] ?? "/login" : "/login";
+  // Cargo embutido (03/12/2026) vale como cargo: o menu e as telas seguem a lista do cargo.
+  const cargoId = membership ? membership.customRoleId ?? builtInCargoId(role ?? membership.role, jobTitle) : null;
   // Agente IA desligado na ficha da pessoa (24/11): a permissão sai da lista e a sidebar esconde o link.
   const agentOffUsers = membership ? await listAgentOffUsers(membership.tenantId).catch(() => [] as string[]) : [];
   const permissions = membership
     ? [
-      ...(await listEffectiveCapabilities({ tenantId: membership.tenantId, role: role ?? membership.role, jobTitle, customRoleId: membership.customRoleId })),
-      ...(await listEffectiveRoutes({ tenantId: membership.tenantId, customRoleId: membership.customRoleId })),
+      ...(await listEffectiveCapabilities({ tenantId: membership.tenantId, role: role ?? membership.role, jobTitle, customRoleId: cargoId })),
+      ...(await listEffectiveRoutes({ tenantId: membership.tenantId, customRoleId: cargoId })),
     ].filter((permission) => permission !== "usar_agente_ia" || !agentOffUsers.includes(sessionUser.id))
     : [];
   const userProfileEnabled = await isUserProfileEnabled();
