@@ -175,10 +175,8 @@ function emptyData(scope: NegotiationsScope, now: Date): NegotiationsDashboardDa
   };
 }
 
-/** Consulta única da página: limites de tenant e equipe/unidade vêm somente do contexto autenticado. */
-export async function getNegotiationsDashboard(context: TenantContext, requestedBranchId?: string | null, now = new Date()): Promise<NegotiationsDashboardData> {
-  if (!canAccessNegotiations(context)) throw new Error("A área de negociações não está disponível para este papel.");
-
+/** Escopo da área (diretor, gestor da unidade, supervisor da equipe): só do contexto autenticado. */
+export async function resolveNegotiationScope(context: TenantContext, requestedBranchId?: string | null): Promise<{ scope: NegotiationsScope; supervisorBrokerIds: string[] | null }> {
   const db = getDatabase();
   const branches = context.role === "director"
     ? await db.select({ id: schema.branches.id, name: schema.branches.name })
@@ -214,6 +212,16 @@ export async function getNegotiationsDashboard(context: TenantContext, requested
         ? "Nenhum corretor está associado à sua equipe."
         : null,
   };
+  return { scope, supervisorBrokerIds };
+}
+
+/** Consulta única da página: limites de tenant e equipe/unidade vêm somente do contexto autenticado. */
+export async function getNegotiationsDashboard(context: TenantContext, requestedBranchId?: string | null, now = new Date()): Promise<NegotiationsDashboardData> {
+  if (!canAccessNegotiations(context)) throw new Error("A área de negociações não está disponível para este papel.");
+
+  const db = getDatabase();
+  const { scope, supervisorBrokerIds } = await resolveNegotiationScope(context, requestedBranchId);
+  const branchId = scope.branchId;
   if (scope.scopeMessage) return emptyData(scope, now);
 
   const leadConditions = [

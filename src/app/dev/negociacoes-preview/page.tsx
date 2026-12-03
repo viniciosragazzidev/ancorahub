@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { createNegotiationsFixture, withCustomerWaitingFixture } from "@/features/negotiations/fixtures";
 import { NegotiationsDashboard } from "@/features/negotiations/negotiations-dashboard";
+import { ClosingReportPage } from "@/features/negotiations/closing-report-page";
+import { createClosingReportFixture } from "@/features/negotiations/closing-report-fixtures";
+import { resolveClosingPeriod } from "@/features/negotiations/closing-report-model";
 
 type PreviewRole = "director" | "manager" | "supervisor";
 
@@ -40,7 +43,12 @@ export default async function NegotiationsPreviewPage({ searchParams }: { search
       initialSidebarOnDuty={false}
       branding={{ tenantName: "Âncora Saúde", brandColor: null, logoUrl: null }}
     >
-      <NegotiationsDashboard data={data} activeTab={params.aba === "estatisticas" ? "statistics" : "negotiations"} generatedAt={new Date(data.generatedAt)} />
+      {params.aba === "estatisticas" || params.aba === "andamento" ? (
+        <NegotiationsDashboard data={data} activeTab={params.aba === "estatisticas" ? "statistics" : "negotiations"} generatedAt={new Date(data.generatedAt)} />
+      ) : (() => {
+        const period = resolveClosingPeriod({ period: typeof params.periodo === "string" ? params.periodo : null }, new Date("2026-12-02T14:32:00-03:00"));
+        return <ClosingReportPage data={createClosingReportFixture()} period={{ period: period.period, fromDay: period.fromDay, toDay: period.toDay, label: period.label }} conversationMode="inbox" />;
+      })()}
     </AppShell>
   );
 }
