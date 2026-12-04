@@ -9,6 +9,7 @@ import { DEFAULT_EXTRA_SHIFT_STARTS_AT, effectiveAttendanceMode, extendedShiftHo
 import { getPublishedDutyScheduleIds, getSaoPauloDateKey, selectEffectiveDutyAssignments } from "./dated-duty-roster";
 import { saveOwnDutyPresenceAnswer, type SelfDutyPresenceAnswer } from "./duty-presence-self-confirm";
 import { loadDutyPhotoRule, loadDutyPhotoRules } from "./duty-photo-setting";
+import { isDutyAutoApprove } from "./duty-auto-approve-setting";
 
 export { SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES, SELF_CONFIRM_TOLERANCE_MINUTES } from "./duty-presence-domain";
 
@@ -725,8 +726,12 @@ export async function confirmOwnDutyPresence(input: { tenantId: string; brokerId
   if (windowState === "late") return { ok: false, reason: "late" };
   if (windowState !== "available") return { ok: false, reason: "outside_window" };
   if (presencial && !input.photoStorageKey) return { ok: false, reason: "photo_required" };
+  // "Auto aprovar" (04/12, ligado por padrão): a confirmação com foto já sai aprovada, liberada pelo próprio corretor.
+  const autoApproved = presencial && await isDutyAutoApprove(input.tenantId, occurrence.scheduleId);
   const answer: SelfDutyPresenceAnswer = presencial
-    ? { status: "pending", confirmedAt: null, confirmedBy: null, photoStorageKey: input.photoStorageKey, photoTakenAt: now, updatedAt: now }
+    ? autoApproved
+      ? { status: "confirmed", confirmedAt: now, confirmedBy: input.brokerId, photoStorageKey: input.photoStorageKey, photoTakenAt: now, updatedAt: now }
+      : { status: "pending", confirmedAt: null, confirmedBy: null, photoStorageKey: input.photoStorageKey, photoTakenAt: now, updatedAt: now }
     : { status: "confirmed", confirmedAt: now, confirmedBy: null, photoStorageKey: null, photoTakenAt: null, updatedAt: now };
   const saved = await saveOwnDutyPresenceAnswer(db, {
     tenantId: input.tenantId,
@@ -743,9 +748,9 @@ export async function confirmOwnDutyPresence(input: { tenantId: string; brokerId
   if (saved.kind !== "saved") return { ok: false, reason: saved.kind === "absent" ? "absent" : "outside_window" };
   await db.insert(schema.auditLogs).values({
     id: randomUUID(), userId: input.brokerId, entidade: "duty_presence_confirmation",
-    entidadeId: saved.confirmationId, acao: presencial ? "duty_presence_photo_sent" : "duty_presence_confirmed_app", createdAt: now,
+    entidadeId: saved.confirmationId, acao: autoApproved ? "duty_presence_auto_approved" : presencial ? "duty_presence_photo_sent" : "duty_presence_confirmed_app", createdAt: now,
   });
-  return { ok: true, confirmationId: saved.confirmationId, awaitingRelease: presencial };
+  return { ok: true, confirmationId: saved.confirmationId, awaitingRelease: presencial && !autoApproved };
 }
 
 /**

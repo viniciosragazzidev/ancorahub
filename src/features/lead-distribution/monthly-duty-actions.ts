@@ -1228,7 +1228,7 @@ export async function setMonthlyDutyDayExcludedAction(rawInput: unknown): Promis
 
 const scheduleDaySchema = z.object({
   scheduleId: z.string().min(1),
-  dutyDate: z.string().regex(/^d{4}-d{2}-d{2}$/),
+  dutyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   brokerId: z.string().min(1),
 });
 

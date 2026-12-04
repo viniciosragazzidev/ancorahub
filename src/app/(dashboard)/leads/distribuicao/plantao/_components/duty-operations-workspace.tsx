@@ -270,6 +270,7 @@ function DutyFormSheet({
   const setField = (patch: Partial<typeof fields>) => setFields((current) => ({ ...current, ...patch }));
   // "Exigir foto na confirmação" (25/11): plantão > unidade > modalidade. "Padrão" segue a unidade.
   const [photoChoice, setPhotoChoice] = useState<SchedulePresencePhotoChoice>(() => schedule?.presencePhotoChoice ?? "default");
+  const [autoApprove, setAutoApprove] = useState<boolean>(() => schedule?.presenceAutoApprove ?? true);
   const photoDefault = presencePhotoDefaultSummary(snapshot, schedule?.branchId ?? (snapshot.branches.length === 1 ? snapshot.branches[0].id : null), fields.attendanceMode);
   function chooseType(id: string) {
     setTypeId(id);
@@ -434,6 +435,12 @@ function DutyFormSheet({
               <PlSelect id="duty-photo-choice" value={photoChoice} disabled={!snapshot.photoSettingReady}
                 onChange={(value) => setPhotoChoice(value === "always" || value === "never" ? value : "default")}
                 options={[{ value: "default", label: photoDefault.label }, { value: "always", label: "Sempre exigir foto" }, { value: "never", label: "Nunca exigir foto" }]} />
+            </PlField>
+            <input type="hidden" name="presenceAutoApprove" value={autoApprove ? "true" : "false"} />
+            <PlField as="p" label="Auto aprovar" hint={autoApprove
+              ? "Ao confirmar a presença, o corretor já fica aprovado e recebe leads. A foto fica salva para consulta."
+              : "No presencial, a foto espera a aprovação da gestão antes de o corretor receber leads."}>
+              <PlSwitch checked={autoApprove} onChange={setAutoApprove} label="Aprovar quem confirma presença" />
             </PlField>
 
             <div className={pl.box}>
