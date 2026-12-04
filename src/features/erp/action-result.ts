@@ -4,16 +4,19 @@ import { ErpError, type ErpActionResult } from "./contracts";
 import { dbCauseOf } from "./requests/entry-failure";
 
 /** Falha do banco numa ação do ERP, em pt-BR. */
-function dbActionText(code: string | null, text = "") {
+function dbActionText(code: string | null, text = "", constraint: string | null = null) {
+  const rule = constraint ?? /constraint "([^"]+)"/.exec(text)?.[1] ?? null;
   // Regra antiga de duas pessoas no banco (0230), tirada pela 0255: o Financeiro aprova sozinho desde 03/12/2026.
-  if (code === "23514" && /independent_(approval|settlement)/.test(text)) return "O banco ainda exige outra pessoa para aprovar: falta aplicar a atualização 0255 do banco. Avise o diretor.";
+  if (code === "23514" && rule && /independent_(approval|settlement)/.test(rule)) return "O banco ainda exige outra pessoa para aprovar: falta aplicar a atualização 0255 do banco. Avise o diretor.";
+  if (code === "23514" && rule && /positive_amount/.test(rule)) return "O banco recusou: o valor precisa ser maior que zero.";
+  // 04/12/2026: a regra recusada vai junto, para o suporte achar a trava sem abrir o log.
+  if (code === "23514") return rule ? `O banco recusou um valor fora da regra (${rule}).` : "O banco recusou um valor fora da regra.";
   switch (code) {
     case "42501": return "O banco recusou a permissão para gravar no financeiro. Avise o diretor.";
     case "42P01": case "42703": return "O banco está sem uma atualização do financeiro. Avise o diretor para aplicar as atualizações.";
     case "40P01": case "55P03": case "40001": return "Outra pessoa mexia neste item ao mesmo tempo. Tente de novo.";
     case "23505": return "Este registro já existe. Atualize a página para ver.";
     case "23503": return "Este item está ligado a outro registro e não pode mudar assim.";
-    case "23514": return "O banco recusou um valor fora da regra.";
     case "P0001": return "O banco bloqueou a mudança: este fato do financeiro já está aprovado e não muda.";
     default: return code ? "O banco não aceitou a operação." : null;
   }
@@ -42,6 +45,6 @@ export async function erpAction(work: () => Promise<{ message: string; id?: stri
     const correlationId = crypto.randomUUID().slice(0, 8);
     const cause = dbCauseOf(error);
     console.error("erp.action_failed", { correlationId, errorType: error instanceof Error ? error.name : "unknown", message: error instanceof Error ? error.message.slice(0, 500) : String(error), cause });
-    return { ok: false, message: `${dbActionText(cause?.code ?? null, cause?.message ?? "") ?? "Não foi possível concluir. Atualize a página e tente de novo."} Código para o suporte: ${correlationId}.` };
+    return { ok: false, message: `${dbActionText(cause?.code ?? null, cause?.message ?? "", cause?.constraint ?? null) ?? "Não foi possível concluir. Atualize a página e tente de novo."} Código para o suporte: ${correlationId}.` };
   }
 }

@@ -3,11 +3,16 @@ function message(error: unknown) {
 }
 
 /** O erro do banco por trás do "failed query" do Drizzle (fica em error.cause). */
-export function dbCauseOf(error: unknown): { code: string | null; message: string } | null {
+export type DbCause = { code: string | null; message: string; constraint: string | null; table: string | null; column: string | null; detail: string | null };
+
+/** O erro do banco por trás do "failed query" do Drizzle. postgres-js usa constraint_name/table_name; node-postgres, constraint/table. */
+export function dbCauseOf(error: unknown): DbCause | null {
   const cause = (error as { cause?: unknown } | null)?.cause;
   if (!cause || typeof cause !== "object") return null;
-  const { code, message: text } = cause as { code?: unknown; message?: unknown };
-  return { code: typeof code === "string" ? code : null, message: typeof text === "string" ? text : "" };
+  const raw = cause as Record<string, unknown>;
+  const text = (...keys: string[]) => { for (const key of keys) if (typeof raw[key] === "string" && raw[key]) return raw[key] as string; return null; };
+  return { code: text("code"), message: text("message") ?? "", constraint: text("constraint_name", "constraint"), table: text("table_name", "table"),
+    column: text("column_name", "column"), detail: text("detail")?.slice(0, 300) ?? null };
 }
 
 const RETRY = "Tente de novo em instantes. Se continuar, avise o diretor com o horário.";

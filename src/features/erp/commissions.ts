@@ -2,7 +2,9 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, schema } from "@/shared/db";
-import { auditErp, canSeeAgencyBooks, erpScopeSql, getErpEffectiveAccess, requireErpAccess } from "./access";
+import { alias } from "drizzle-orm/pg-core";
+import { auditErp, canSeeAgencyBooks, erpScopeSql, getErpEffectiveAccess, hasAgencyScope, requireErpAccess } from "./access";
+import type { ErpAccess } from "./records";
 import { ErpError, recordIdSchema } from "./contracts";
 import { deterministicUuid, DIVERGENCE_LABELS, legacyDivergence, numericToCents, scheduleDueOn } from "./commission-core";
 import { financialTransaction, likePattern, prepareFinancialEntryInTransaction } from "./finance";
@@ -65,6 +67,7 @@ export async function getCommissionOverview(raw: unknown) {
     db.select().from(schema.erpSettlements).where(and(eq(schema.erpSettlements.tenantId, auth.context.tenantId), inArray(schema.erpSettlements.entryId, entryIds))),
     db.select().from(schema.erpOffsets).where(and(eq(schema.erpOffsets.tenantId, auth.context.tenantId), inArray(schema.erpOffsets.commissionEntryId, entryIds))),
   ]) : [[], []];
+  const requests = await requestCommissions(auth, filters);
   const access = await getErpEffectiveAccess(auth.context);
   const agency = canSeeAgencyBooks(auth.context) && auth.scope.mode !== "owners";
   const canBring = agency && !auth.context.viewAs && access.capabilities.has("erp_prepare_finance");
@@ -72,7 +75,9 @@ export async function getCommissionOverview(raw: unknown) {
   await auditErp(db, { tenantId: auth.context.tenantId, actorId: auth.context.viewAs?.adminUserId ?? auth.context.userId, action: "erp.commissions.viewed", entityType: "erp_access", entityId: "commissions", metadata: { count: rows.length, page: filters.page } });
   const entryByCommission = new Map(entries.map((entry) => [entry.originCommissionId, entry]));
   return { filters, total, pageSize: PAGE_SIZE, agency, canBring, canPurge,
-    summary: { installments: summary?.installments ?? 0, expectedCents: summary?.expectedCents ?? 0, conferred: summary?.conferred ?? 0, pendingLegacy: summary?.pendingLegacy ?? 0 },
+    summary: { installments: (summary?.installments ?? 0) + requests.length, expectedCents: (summary?.expectedCents ?? 0) + requests.reduce((sum, row) => sum + (row.outsideSchedule ? row.amountCents : 0), 0),
+      conferred: (summary?.conferred ?? 0) + requests.length, pendingLegacy: summary?.pendingLegacy ?? 0 },
+    requests,
     rows: rows.map((row) => {
     const entry = entryByCommission.get(row.id);
     const paid = entry ? settledCents(movements.filter((movement) => movement.entryId === entry.id)) : 0;
@@ -82,6 +87,37 @@ export async function getCommissionOverview(raw: unknown) {
     return { ...row, expectedCents: expected, paidByRequest: entry ? null : requestBySale.get(row.saleId) ?? null, entry: entry ? { id: entry.id, reference: entry.reference, status: entry.status, amountCents: entry.amountCents } : null,
       paidCents: paid, offsetCents: offset, divergence, divergenceLabel: divergence ? DIVERGENCE_LABELS[divergence] : null };
   }) };
+}
+
+/**
+ * Comissões pedidas pelo corretor (04/12/2026): o lançamento SOL- nasce da solicitação, sem parcela do cronograma.
+ * Antes não apareciam aqui e a tela dizia zero com comissão já lançada. Entram nos números do mês; o previsto só soma
+ * as que não têm cronograma na venda, para não contar duas vezes.
+ */
+async function requestCommissions(auth: ErpAccess, filters: z.infer<typeof filtersSchema>) {
+  const db = getDatabase(); const tenantId = auth.context.tenantId;
+  const beneficiary = alias(schema.user, "request_commission_broker");
+  const pattern = likePattern(filters.q);
+  const rows = await db.select({
+    id: schema.erpFinancialEntries.id, reference: schema.erpFinancialEntries.reference, description: schema.erpFinancialEntries.description,
+    competence: schema.erpFinancialEntries.competence, status: schema.erpFinancialEntries.status, amountCents: schema.erpFinancialEntries.amountCents,
+    brokerName: beneficiary.name,
+    outsideSchedule: sql<boolean>`NOT EXISTS (SELECT 1 FROM commission_schedule c WHERE c.tenant_id = ${tenantId} AND c.sale_id = ${schema.erpFinancialEntries.saleId})`,
+  }).from(schema.erpFinancialEntries).leftJoin(beneficiary, eq(beneficiary.id, schema.erpFinancialEntries.beneficiaryId))
+    .where(and(eq(schema.erpFinancialEntries.tenantId, tenantId), eq(schema.erpFinancialEntries.kind, "broker_commission"), isNull(schema.erpFinancialEntries.originCommissionId),
+      ilike(schema.erpFinancialEntries.reference, "SOL-%"), ne(schema.erpFinancialEntries.status, "rejected"),
+      erpScopeSql(auth.scope, schema.erpFinancialEntries.branchId, schema.erpFinancialEntries.ownerId),
+      hasAgencyScope(auth) ? undefined : eq(schema.erpFinancialEntries.beneficiaryId, auth.context.userId),
+      filters.competence ? eq(schema.erpFinancialEntries.competence, filters.competence) : undefined,
+      filters.q ? or(ilike(schema.erpFinancialEntries.description, pattern), ilike(beneficiary.name, pattern), ilike(schema.erpFinancialEntries.reference, pattern)) : undefined))
+    .orderBy(desc(schema.erpFinancialEntries.competence), desc(schema.erpFinancialEntries.createdAt)).limit(200);
+  const ids = rows.map((row) => row.id);
+  const [movements, offsets] = ids.length ? await Promise.all([
+    db.select().from(schema.erpSettlements).where(and(eq(schema.erpSettlements.tenantId, tenantId), inArray(schema.erpSettlements.entryId, ids))),
+    db.select().from(schema.erpOffsets).where(and(eq(schema.erpOffsets.tenantId, tenantId), inArray(schema.erpOffsets.commissionEntryId, ids))),
+  ]) : [[], []];
+  return rows.map((row) => ({ ...row, amountCents: Number(row.amountCents), outsideSchedule: Boolean(row.outsideSchedule),
+    paidCents: settledCents(movements.filter((movement) => movement.entryId === row.id)), offsetCents: settledCents(offsets.filter((item) => item.commissionEntryId === row.id)) }));
 }
 
 /** Brings a sale's pending legacy installments into the ERP as submitted entries (idempotent per installment). */
