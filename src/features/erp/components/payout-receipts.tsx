@@ -7,6 +7,7 @@ import type { getPayouts, getReceipt, PayoutReceipt } from "../payouts";
 import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpSection, type ErpColumn } from "../ui/erp-kit";
 import { formatCompetence, formatInstant } from "../ui/format";
 import { formatDay, PayoutFacts, useUrlPanel } from "./payout-parts";
+import { PdfViewer, receiptDocument, type PdfDocument } from "./pdf-viewer";
 
 type ReceiptList = Awaited<ReturnType<typeof getPayouts>>;
 type ReceiptRow = ReceiptList["rows"][number];
@@ -19,6 +20,7 @@ export const IMMUTABLE_NOTE = "Cada recibo é uma versão fixa dos itens pagos e
 export function ReceiptsList({ data, preview, previewMissing }: { data: ReceiptList; preview: ReceiptData | null; previewMissing: boolean }) {
   const panel = useUrlPanel("recibo");
   const [openId, setOpenId] = useState<string | null>(panel.value);
+  const [pdf, setPdf] = useState<PdfDocument | null>(null);
   const shown = preview && preview.id === openId ? preview : null;
   const openReceipt = (id: string) => {
     setOpenId(id);
@@ -44,11 +46,13 @@ export function ReceiptsList({ data, preview, previewMissing }: { data: ReceiptL
       {shown ? <>
         <ReceiptFacts data={shown} />
         <ErpNote>{shown.receipt.items.length} comissão(ões) neste recibo.</ErpNote>
-        <div><Button render={<Link href={`/financeiro/recibos/${shown.id}`} />}>Abrir para imprimir</Button></div>
+        <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => setPdf(receiptDocument({ id: shown.id, number: shown.receipt.number }, shown.receipt.beneficiary.name))}>Ver recibo</Button>
+          <Button variant="ghost" render={<Link href={`/financeiro/recibos/${shown.id}`} />}>Página do recibo</Button></div>
       </> : previewMissing && panel.value === openId
         ? <ErpNote>Recibo não encontrado no seu escopo.</ErpNote>
         : <p className="text-sm text-muted-foreground" role="status">Carregando recibo…</p>}
     </ErpPanel>
+    <PdfViewer doc={pdf} onClose={() => setPdf(null)} />
   </>;
 }
 

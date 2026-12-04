@@ -9,11 +9,13 @@ import {
   EntryStatusBadge, EvidenceBlock, MarkPaidBlock, MovementForm, MovementStatusBadge, ReviewBlock, SettlementBlock, entryBlocks, formatDate, movementLabel,
   type EntryDetail, type EntryMovement,
 } from "./finance-workspace";
+import { PdfViewer, hasProof, proofDocument, proofNumberOf, type PdfDocument } from "./pdf-viewer";
 
 /** Full record of an entry: summary KPIs, evidence, review, settlement and the movements list (row → drawer). */
 export function FinancialEntryDetail({ detail }: { detail: EntryDetail }) {
   const router = useRouter();
   const [movementId, setMovementId] = useState<string | null>(null);
+  const [proof, setProof] = useState<PdfDocument | null>(null);
   const movement = detail.movements.find((row) => row.id === movementId) ?? null;
   const blocks = entryBlocks(detail);
   const refresh = () => router.refresh();
@@ -58,8 +60,10 @@ export function FinancialEntryDetail({ detail }: { detail: EntryDetail }) {
         <div><MovementStatusBadge status={movement.status} /></div>
         {movement.reason ? <ErpNote>{movement.reason}</ErpNote> : null}
         {movement.evidenceDocumentId ? <div><Button variant="link" render={<a href={`/api/erp/documents/${movement.evidenceDocumentId}`} />}>Conferir evidência</Button></div> : null}
+        {hasProof(movement) ? <div><Button type="button" variant="outline" onClick={() => setProof(proofDocument({ id: movement.id, number: proofNumberOf(movement) }, detail.entry.reference))}>Ver comprovante</Button></div> : null}
         <MovementForm key={movement.id} detail={detail} movement={movement} onChanged={() => { setMovementId(null); refresh(); }} />
       </> : null}
     </ErpPanel>
+    <PdfViewer doc={proof} onClose={() => setProof(null)} />
   </>;
 }

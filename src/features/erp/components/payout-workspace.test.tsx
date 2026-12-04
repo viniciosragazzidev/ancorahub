@@ -97,7 +97,7 @@ describe.each(SKINS)("ERP payouts screens (%s skin)", (skin) => {
     expect(screen.getByRole("button", { name: "Conferir no ERP" })).toBeInTheDocument();
   });
 
-  it("receipts: row opens the preview with print link and reversed amount", () => {
+  it("receipts: row opens the preview with the PDF button, page link and reversed amount", () => {
     search = new URLSearchParams("recibo=p2");
     const data = { ...payoutList, canPrepare: false, rows: [payoutRows[1]] };
     const preview = { id: "p2", digest: "a".repeat(64), reversedCents: 1500, receipt: { version: 1 as const, number: "RP-2026-000001", issuedAt: "2026-11-12T12:00:00.000Z",
@@ -106,7 +106,8 @@ describe.each(SKINS)("ERP payouts screens (%s skin)", (skin) => {
     mount(skin, <ReceiptsList data={data} preview={preview} previewMissing={false} />);
     expect(screen.getAllByText("RP-2026-000001").length).toBeGreaterThan(0);
     expect(screen.queryByText("2026-10")).toBeNull();
-    expect(screen.getByRole("link", { name: "Abrir para imprimir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver recibo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Página do recibo" })).toBeInTheDocument();
     expect(screen.getAllByText(/Estornado depois da emissão/).length).toBeGreaterThan(0);
   });
 

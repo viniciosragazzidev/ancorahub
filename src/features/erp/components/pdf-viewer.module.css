@@ -1,0 +1,125 @@
+/* Visualizador de PDF em tela cheia (04/12/2026): comprovante de pagamento e recibo de repasse. Tokens do Lite. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  padding: 16px;
+  background: rgb(16 16 40 / 0.32);
+}
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-panel, 1.5rem);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-floating);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: var(--surface-muted);
+}
+.primary {
+  border: 0;
+  background: var(--chat-action);
+  color: var(--surface);
+}
+.primary:hover {
+  background: var(--chat-action);
+  filter: brightness(0.96);
+}
+.close {
+  width: 44px;
+  padding: 0;
+}
+.btn svg {
+  width: 16px;
+  height: 16px;
+}
+.frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--background);
+}
+.state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .scrim {
+    padding: 0;
+  }
+  .panel {
+    border-radius: 0;
+  }
+  .bar {
+    flex-wrap: wrap;
+    padding: 8px 8px 8px 16px;
+  }
+  .title {
+    flex-basis: calc(100% - 52px);
+  }
+  .bar .btn:not(.close) {
+    flex: 1;
+  }
+}
+@media (max-width: 640px) {
+  .close {
+    order: 1;
+  }
+  .bar .btn:not(.close) {
+    order: 2;
+  }
+}

@@ -23,6 +23,7 @@ import { formatCompetence, formatDay } from "../ui/format";
 import { ServerSearchPick, type PickedRecord } from "./ledger-search-pick";
 import { AdvanceRulePreview } from "../rules/advance-rule-preview";
 import { PurgeButton } from "./purge-button";
+import { PdfViewer, hasProof, proofDocument, proofNumberOf, type PdfDocument } from "./pdf-viewer";
 
 export const INITIAL_RESULT: ErpActionResult = { ok: true, message: "" };
 export const FORM_STACK = "flex flex-col gap-3";
@@ -215,8 +216,9 @@ export function MovementForm({ detail, movement, onChanged }: { detail: EntryDet
   if (canReverse(detail, movement)) return <SettlementForm detail={detail} reversalId={movement.id} onChanged={onChanged} />;
   return null;
 }
-export function movementMenu(detail: EntryDetail, movement: EntryMovement, open: () => void): ErpMenuItem[] {
+export function movementMenu(detail: EntryDetail, movement: EntryMovement, open: () => void, openProof?: () => void): ErpMenuItem[] {
   const items: ErpMenuItem[] = [];
+  if (openProof && hasProof(movement)) items.push({ id: "proof", label: "Ver comprovante", onSelect: openProof });
   if (movement.canReview) items.push({ id: "review", label: "Conferir liquidação", onSelect: open });
   if (canReverse(detail, movement)) items.push({ id: "reverse", label: "Solicitar estorno", onSelect: open });
   return items;
@@ -274,6 +276,7 @@ function EntrySummary({ detail }: { detail: EntryDetail }) {
 /** Movements inside the drawer: a short list; the row menu opens the applicable form below it. */
 function DrawerMovements({ detail, onChanged }: { detail: EntryDetail; onChanged: () => void }) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [proof, setProof] = useState<PdfDocument | null>(null);
   const active = detail.movements.find((row) => row.id === activeId) ?? null;
   return <Titled title="Liquidações e estornos">
     {detail.movements.length ? <ul className="flex flex-col divide-y divide-border">{detail.movements.map((row) => <li key={row.id}
@@ -283,13 +286,14 @@ function DrawerMovements({ detail, onChanged }: { detail: EntryDetail; onChanged
         <p className="text-xs text-muted-foreground">{formatDate(row.occurredOn)}</p>
       </div>
       <div className="flex items-center gap-1"><MovementStatusBadge status={row.status} />
-        <ErpRowMenu label={`Ações de ${movementLabel(row).toLowerCase()}`} items={movementMenu(detail, row, () => setActiveId(row.id))} /></div>
+        <ErpRowMenu label={`Ações de ${movementLabel(row).toLowerCase()}`} items={movementMenu(detail, row, () => setActiveId(row.id), () => setProof(proofDocument({ id: row.id, number: proofNumberOf(row) }, detail.entry.reference)))} /></div>
     </li>)}</ul> : <ErpNote>Nenhuma liquidação registrada.</ErpNote>}
     {active ? <Titled title={`${active.canReview ? "Conferir liquidação" : "Solicitar estorno"} · ${formatCents(active.amountCents)}`}>
       {active.reason ? <ErpNote>{active.reason}</ErpNote> : null}
       <MovementForm key={active.id} detail={detail} movement={active} onChanged={() => { setActiveId(null); onChanged(); }} />
       <div><Button type="button" variant="ghost" onClick={() => setActiveId(null)}>Cancelar</Button></div>
     </Titled> : null}
+    <PdfViewer doc={proof} onClose={() => setProof(null)} />
   </Titled>;
 }
 
