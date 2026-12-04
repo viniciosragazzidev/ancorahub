@@ -112,7 +112,7 @@ export function NegotiationsDashboard({ data, activeTab, generatedAt, conversati
         if (activeFilter === "no_reply" && !lead.waiting) return false;
         if (activeFilter !== "all" && activeFilter !== "customers_waiting" && activeFilter !== "no_reply" && lead.level !== activeFilter) return false;
         if (brokerFilter !== "all" && lead.brokerId !== brokerFilter) return false;
-        if (needle && ![lead.name, lead.brokerName, lead.branchName, lead.ai.summary, lead.ai.nextBestAction].some((value) => value?.toLocaleLowerCase("pt-BR").includes(needle))) return false;
+        if (needle && ![lead.name, lead.brokerName, lead.branchName, lead.ai.summary, directorReading(lead.ai)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(needle))) return false;
         return true;
       })
       .sort((left, right) => GROUP_ORDER.indexOf(left.level) - GROUP_ORDER.indexOf(right.level));
@@ -174,7 +174,7 @@ export function NegotiationsDashboard({ data, activeTab, generatedAt, conversati
                 {pageRows.length ? (
                   <div className={s.scroll}>
                     <table className={`${s.table} ${s.resp}`} aria-label="Lista de negociações">
-                      <thead><tr><th>Cliente</th><th>Nível</th><th>Etapa</th><th>Corretor</th><th>Próximo passo</th><th className={s.num}>Última conversa</th></tr></thead>
+                      <thead><tr><th>Cliente</th><th>Nível</th><th>Etapa</th><th>Corretor</th><th>Leitura da IA</th><th className={s.num}>Última conversa</th></tr></thead>
                       <tbody>
                         {pageRows.map((lead) => (
                           <tr key={lead.id} tabIndex={0} aria-selected={selectedLead?.id === lead.id} onClick={() => openLead(lead)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLead(lead); } }}>
@@ -182,7 +182,7 @@ export function NegotiationsDashboard({ data, activeTab, generatedAt, conversati
                             <td className={s.stc}><span className={`${s.lvl} ${lead.level === "closing" ? s.lvlHot : ""}`}>{CHIP_LABELS[lead.level]}</span></td>
                             <td className={s.hm}>{statusLabel(lead.status)}</td>
                             <td className={s.hm}>{lead.brokerName}</td>
-                            <td className={s.hm}>{lead.ai.nextBestAction ?? "Sem sugestão da IA"}</td>
+                            <td className={s.hm}>{directorReading(lead.ai)}</td>
                             <td className={s.num}>{relativeTime(lead.lastExchangeAt ?? lead.lastCustomerMessageAt ?? lead.lastBrokerMessageAt, generatedAt)}</td>
                           </tr>
                         ))}
@@ -242,4 +242,13 @@ export function NegotiationsDashboard({ data, activeTab, generatedAt, conversati
       </LiteSidePanel>
     </NegotiationsFrame>
   );
+}
+
+/**
+ * Coluna da tabela (04/12, pedido do diretor): quem vê Negociações é diretor, gestor ou supervisor, então a linha traz
+ * a leitura para a direção (ação da direção quando há, senão em que pé está a venda), nunca o passo do corretor.
+ */
+export function directorReading(ai: { directorAttention: string | null; directorAction: string | null; directorBrief: string | null; summary: string | null }) {
+  if (ai.directorAttention && ai.directorAttention !== "NONE" && ai.directorAction) return ai.directorAction;
+  return ai.directorBrief ?? ai.summary ?? "A IA ainda não leu esta conversa.";
 }
