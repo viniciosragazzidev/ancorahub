@@ -29,20 +29,25 @@ export async function getImplantations(rawFilters: unknown) {
   const auth = await requireErpAccess("implantations", "erp_view_operations");
   const db = getDatabase();
   const tenantId = auth.context.tenantId;
-  const stageSql = sql<string>`coalesce(${schema.erpImplantations.status}, 'review')`;
+  // 04/12 (diretor): implantação é contrato vendido, não negociação. Entra só quem tem venda ativa registrada ou um
+  // registro de implantação já aberto. Documentação e Em análise ficam no Fechamento do CRM. Sem registro, a venda
+  // nasce como "Enviado à operadora"; com vigência começada há mais de 30 dias, já é contrato ativo ("Implantado").
+  const activeSale = sql`exists (select 1 from ${schema.sales} s where s.lead_id = ${schema.leads.id} and s.tenant_id = ${tenantId} and s.status = 'active')`;
+  const settledSale = sql`exists (select 1 from ${schema.sales} s where s.lead_id = ${schema.leads.id} and s.tenant_id = ${tenantId} and s.status = 'active' and s.coverage_start_date < current_date - 30)`;
+  const stageSql = sql<string>`coalesce(${schema.erpImplantations.status}, case when ${settledSale} then 'implanted' else 'submitted' end)`;
   const search = filters.q
     ? or(ilike(schema.leads.nome, `%${filters.q}%`), ilike(schema.erpImplantations.policyNumber, `%${filters.q}%`),
       ilike(schema.erpImplantations.reference, `%${filters.q}%`))
     : undefined;
   const base = and(eq(schema.leads.tenantId, tenantId), isNull(schema.leads.deletedAt),
     erpScopeSql(auth.scope, schema.leads.branchId, schema.leads.corretorId),
-    or(inArray(schema.leads.status, ["documentation_pending", "under_analysis", "converted"]), eq(schema.erpImplantations.tenantId, tenantId)), search);
+    or(and(eq(schema.leads.status, "converted"), activeSale), eq(schema.erpImplantations.tenantId, tenantId)), search);
   const conditions = filters.status === "all" ? base : and(base, eq(stageSql, filters.status));
   const join = and(eq(schema.erpImplantations.leadId, schema.leads.id), eq(schema.erpImplantations.tenantId, tenantId));
   const [rows, totals, stageCounts] = await Promise.all([
     db.select({
       leadId: schema.leads.id, name: schema.leads.nome, branchId: schema.leads.branchId, brokerId: schema.leads.corretorId, brokerName: schema.user.name,
-      implantationId: schema.erpImplantations.id, stage: schema.erpImplantations.status, reference: schema.erpImplantations.reference,
+      implantationId: schema.erpImplantations.id, stage: stageSql, reference: schema.erpImplantations.reference,
       policyNumber: schema.erpImplantations.policyNumber, coverageStartsOn: schema.erpImplantations.coverageStartsOn,
       evidenceId: schema.erpImplantations.evidenceDocumentId, reason: schema.erpImplantations.reason,
       version: schema.erpImplantations.version, updatedAt: schema.erpImplantations.updatedAt,
@@ -89,7 +94,7 @@ export async function getImplantations(rawFilters: unknown) {
     canManage: !auth.context.viewAs && capabilities.capabilities.has("erp_manage_operations"),
     canApproveDocument: capabilities.capabilities.has("aprovar_documentos"),
     rows: rows.map((row) => ({
-      ...row, stage: z.enum(IMPLANTATION_STATUSES).parse(row.stage ?? "review"), version: row.version ?? 0,
+      ...row, stage: z.enum(IMPLANTATION_STATUSES).catch("submitted").parse(row.stage), version: row.version ?? 0,
       history: row.implantationId ? history.get(row.implantationId) ?? [] : [],
       canOpenLead: canAccessRoute(capabilities, getRouteDefinition(`/leads/${row.leadId}`))
         && (auth.context.role !== "manager" || isContextUnit(auth.context, row.branchId))
@@ -120,10 +125,12 @@ export async function saveImplantationInTransaction(tx: ErpTransaction, auth: Er
   if (!CLOSING_LEAD_STATUSES.includes(lead.status) && !["cancelled", "refused"].includes(input.status)) throw new ErpError("O negócio precisa estar em fechamento para seguir na implantação.");
   const [current] = await tx.select().from(schema.erpImplantations).where(and(eq(schema.erpImplantations.tenantId, auth.context.tenantId), eq(schema.erpImplantations.leadId, lead.id))).for("update");
   if ((current?.version ?? 0) !== input.expectedVersion) throw new ErpError("A implantação mudou. Atualize a página e confira novamente.");
-  const from = z.enum(IMPLANTATION_STATUSES).parse(current?.status ?? "review");
-  assertImplantationTransition(from, input);
   const [sale] = await tx.select({ id: schema.sales.id, status: schema.sales.status, policyNumber: schema.sales.policyNumber, coverageStartsOn: schema.sales.coverageStartDate }).from(schema.sales)
     .where(and(eq(schema.sales.tenantId, auth.context.tenantId), eq(schema.sales.leadId, lead.id))).orderBy(desc(schema.sales.createdAt)).limit(1);
+  // Mesma etapa inicial da lista (04/12): venda sem registro nasce "Enviado à operadora"; vigência há mais de 30 dias, "Implantado".
+  const settled = sale?.status === "active" && sale.coverageStartsOn && sale.coverageStartsOn < new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const from = z.enum(IMPLANTATION_STATUSES).parse(current?.status ?? (sale?.status === "active" ? (settled ? "implanted" : "submitted") : "review"));
+  assertImplantationTransition(from, input);
   if (sale?.status === "active" && ["cancelled", "refused"].includes(input.status)) throw new ErpError("Este contrato já foi registrado. Trate o cancelamento na ficha do contrato para preservar suas regras e histórico.");
   if (input.evidenceDocumentId) await scopedEvidence(tx, auth, input.evidenceDocumentId, { leadId: lead.id });
   if (input.status === "implanted" && input.evidenceDocumentId) {
