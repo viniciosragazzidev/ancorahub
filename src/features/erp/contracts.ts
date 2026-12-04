@@ -109,6 +109,17 @@ export const settlementInputSchema = z.object({
 export function assertIndependentReview(actorId: string, preparedBy: string) {
   if (actorId === preparedBy) throw new ErpError("A aprovação precisa ser feita por outra pessoa autorizada.");
 }
+/**
+ * Exceção às duas pessoas (03/12/2026, decisão do diretor, registrada no DESIGN.md): no lançamento que nasce de uma
+ * solicitação aprovada, o Financeiro, o Gerente Financeiro e o diretor criam e aprovam sozinhos. Continua valendo:
+ * quem recebe não aprova, a evidência é obrigatória, nada é pago duas vezes e a auditoria diz quem aprovou.
+ * Regra de conferência obrigatória que bata tira essa exceção (ver rules/review-rules.ts).
+ */
+export function canApproveOwnRequestEntry(context: { role: string; jobTitle?: string | null; viewAs?: unknown }) {
+  if (context.viewAs) return false;
+  if (context.jobTitle === "finance" || context.jobTitle === "finance_manager") return true;
+  return context.role === "director" && context.jobTitle !== "plantao";
+}
 /** Nobody approves, pays or confirms money addressed to themselves. */
 export function assertNotBeneficiary(actorId: string, beneficiaryId: string | null | undefined) {
   if (beneficiaryId && actorId === beneficiaryId) throw new ErpError("Quem recebe o valor não pode aprová-lo, pagá-lo ou conferi-lo. Peça a outra pessoa autorizada.");

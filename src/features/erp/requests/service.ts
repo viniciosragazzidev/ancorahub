@@ -37,7 +37,11 @@ import { getAdvanceRules, getBrokerBond } from "@/features/erp/rules/advance-rul
 
 import { readRequestDocuments, RequestReadError } from "./extract";
 import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntry, syncPaymentsFromErp, type RequestEntryStatus } from "./finance-entry";
-import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck } from "./rules-check";
+import { dbCauseOf, entryFailureText } from "./entry-failure";
+import { approveOwnRequestEntry, type OwnApproval } from "@/features/erp/finance";
+import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck, type RulesVerdict } from "./rules-check";
+import { firstReviewRule, type ReviewFacts, type ReviewRule } from "@/features/erp/rules/review-rules";
+import { getReviewRules } from "@/features/erp/rules/review-rules-server";
 import { matchLead, type LeadCandidate } from "./lead-match";
 import { REQUEST_LEAD_SOURCE } from "./request-lead-sql";
 import { companyNet as computeCompanyNet, type CompanyNet } from "@/features/erp/rules/company-fees";
@@ -312,7 +316,7 @@ export async function decideRequest(
   }
   // Aprovada: entra no livro do ERP como lançamento a conferir, com o comprovante como evidência.
   let entryError: string | null = null;
-  if (next === "approved") entryError = (await prepareRequestEntry(entryRow(finalRow))).error;
+  if (next === "approved") entryError = (await settleRequestEntry(viewer, finalRow, { mode: "approve" })).error;
   await notifyRequest({
     event: decision.type === "approve" && next === "finance_review" ? "supervisor_approved" : next === "approved" ? "approved" : next === "manager_review" ? "authorization_requested" : "returned",
     tenantId: viewer.tenantId,
@@ -391,6 +395,10 @@ export type RequestListItem = {
   salePending: string | null;
   /** Lead do cliente, para a pendência abrir direto nele. */
   leadId: string | null;
+  /** Por que o lançamento espera a conferência da Adm: regra que bateu ou pedido do Financeiro. */
+  erpReview: string | null;
+  /** Regra de conferência obrigatória que deve bater ao aprovar (o servidor confere de novo na hora). */
+  erpReviewRule: string | null;
   lastDecisionBy: string | null;
   lastDecisionAt: string | null;
   lastReason: string | null;
@@ -475,10 +483,12 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
   const entries = scope === "finance" || scope === "payments"
     ? await entriesForRequests(viewer.tenantId, rows.map((item) => item.row.id)).catch(() => new Map<string, never>())
     : new Map();
+  const reviewRules = scope === "finance" || scope === "payments" ? await getReviewRules(viewer.tenantId).catch(() => [] as ReviewRule[]) : [];
   return rows.map(({ row, brokerName, brokerCode, supervisorName }) => {
     const link = entries.get(row.id);
     const data = dataOf(row);
-    const decisions = lastEvents.filter((event) => event.requestId === row.id && event.action !== "submitted" && event.action !== "resubmitted");
+    const decisions = lastEvents.filter((event) => event.requestId === row.id && event.action !== "submitted" && event.action !== "resubmitted" && !isEntryEvent(event.action));
+    const review = lastEvents.find((event) => event.requestId === row.id && isEntryEvent(event.action));
     const last = decisions[0];
     const authorization = lastEvents.find((event) => event.requestId === row.id && event.action === "authorization_requested");
     const approval = lastEvents.find((event) => event.requestId === row.id && event.action === "approved");
@@ -507,6 +517,8 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
       saleError: row.saleError,
       salePending: salePendingOf(row),
       leadId: row.leadId,
+      erpReview: link?.status === "submitted" && review && review.action !== ENTRY_APPROVED ? review.reason : null,
+      erpReviewRule: reviewRules.length && (!link || link.status === "submitted") ? firstReviewRule(reviewRules, reviewFactsOf(row, data, null))?.name ?? null : null,
       lastDecisionBy: last?.name ?? null,
       lastDecisionAt: last?.at.toISOString() ?? null,
       lastReason: scope === "manager" ? authorization?.reason ?? null : last?.reason ?? null,
@@ -550,6 +562,9 @@ export type RequestDetail = {
   companyNet: CompanyNet | null;
   /** Conferência com as regras de adiantamento e comissão do Comercial; null sem dados lidos. */
   rules: RequestRulesCheck | null;
+  /** Por que o lançamento espera a Adm (regra que bateu ou pedido), e a regra que deve bater ao aprovar. */
+  erpReview: string | null;
+  erpReviewRule: string | null;
   events: Array<{ action: string; stage: string; actorName: string; at: string; category: string | null; reason: string | null; paymentDueDate: string | null }>;
 };
 
@@ -615,7 +630,11 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     rules,
     erpEntry,
     companyNet,
-    events: events.map((event) => ({ ...event, at: event.at.toISOString() })),
+    erpReview: erpEntry?.status === "submitted" ? events.find((event) => isEntryEvent(event.action) && event.action !== ENTRY_APPROVED)?.reason ?? null : null,
+    erpReviewRule: isFinance(viewer) && (row.status === "approved" || row.status === "paid") && (!erpEntry || erpEntry.status === "submitted")
+      ? firstReviewRule(await getReviewRules(viewer.tenantId).catch(() => [] as ReviewRule[]), reviewFactsOf(row, data, rules?.verdict ?? null))?.name ?? null
+      : null,
+    events: events.filter((event) => isFinance(viewer) || authorizerRolesOf(viewer).length > 0 || !isEntryEvent(event.action)).map((event) => ({ ...event, at: event.at.toISOString() })),
   };
 }
 
@@ -665,15 +684,96 @@ async function applyRequestSale(row: Row, registerSale: RequestSaleRegistrar) {
  * lançamento que a aprovação não conseguiu criar. Venda e lançamento são independentes: um não trava o outro.
  * Idempotente: venda e lançamento são únicos por solicitação, nada é registrado nem pago duas vezes.
  */
-export async function retryRequestEntry(viewer: Viewer, id: string, registerSale?: RequestSaleRegistrar) {
-  if (!isFinance(viewer)) throw new RequestError("Só o financeiro tenta de novo.");
+export async function retryRequestEntry(viewer: Viewer, id: string, registerSale?: RequestSaleRegistrar, plan: EntryPlan = { mode: "approve" }) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro cria o lançamento.");
   const row = await loadRow(viewer, id);
   if (row.status !== "approved" && row.status !== "paid") throw new RequestError("A solicitação ainda não foi aprovada.");
   let saleError: string | null = null;
   if (!row.saleId && registerSale) saleError = (await applyRequestSale(row, registerSale)).error;
-  const result = await prepareRequestEntry(entryRow(row));
+  const result = await settleRequestEntry(viewer, row, plan);
   if (!result.entryId) throw new RequestError(result.error ?? "Não consegui criar o lançamento agora.");
   return { ...result, saleError: row.saleId ? null : saleError };
+}
+
+/** Eventos do lançamento no histórico da solicitação (o corretor não vê). */
+const ENTRY_APPROVED = "entry_approved";
+const ENTRY_REVIEW_REQUIRED = "entry_review_required";
+const ENTRY_REVIEW_REQUESTED = "entry_review_requested";
+function isEntryEvent(action: string) {
+  return action === ENTRY_APPROVED || action === ENTRY_REVIEW_REQUIRED || action === ENTRY_REVIEW_REQUESTED;
+}
+
+/** Fatos para prever a regra na tela. A aprovação usa os do lançamento (valor, tipo, unidade, corretor). */
+function reviewFactsOf(row: Row, data: RequestData | null, verdict: RulesVerdict | null): ReviewFacts {
+  return {
+    amountCents: Number(row.amountCents),
+    kind: row.kind === "advance" ? "advance" : "broker_commission",
+    carrierName: data?.carrierName ?? null,
+    branchId: row.branchId,
+    advanceException: row.kind === "advance" && (Boolean(row.authorizerRole) || (verdict !== null && verdict !== "pode")),
+    brokerId: row.brokerId,
+    hasSale: Boolean(row.saleId),
+    hasLead: Boolean(row.leadId),
+    dueInDays: row.paymentDueDate ? Math.round((Date.parse(`${row.paymentDueDate}T12:00:00Z`) - Date.now()) / 86_400_000) : null,
+  };
+}
+
+export type EntryPlan = { mode: "approve" } | { mode: "review"; reason: string };
+export type EntrySettlement = { entryId: string | null; error: string | null; approved: boolean; review: string | null };
+
+/**
+ * Financeiro cria e aprova sozinho (03/12/2026): prepara o lançamento, anexa o comprovante e aprova, a menos que uma
+ * regra de conferência obrigatória bata ou alguém tenha pedido a conferência da Adm. "Pedir conferência da Adm" só
+ * prepara e registra o motivo. Idempotente: lançamento único por solicitação, aprovar de novo não muda nada.
+ */
+async function settleRequestEntry(viewer: Viewer, row: Row, plan: EntryPlan): Promise<EntrySettlement> {
+  const prepared = await prepareRequestEntry(entryRow(row));
+  if (!prepared.entryId) return { ...prepared, approved: false, review: null };
+  const db = getDatabase();
+  const event = (action: string, reason: string) => addEvent(db, { tenantId: row.tenantId, requestId: row.id, actorId: viewer.userId, stage: "payments", action, reason: reason.slice(0, 300) });
+  if (plan.mode === "review") {
+    const reason = plan.reason.trim();
+    if (reason.length < 5) throw new RequestError("Diga em poucas palavras o que a Adm deve conferir.");
+    const current = await findRequestEntry(row.tenantId, row.id);
+    if (current?.status === "approved") throw new RequestError("Este lançamento já foi aprovado. Para mudar, estorne pelo ERP.");
+    await event(ENTRY_REVIEW_REQUESTED, `Conferência pedida: ${reason}`);
+    return { ...prepared, approved: false, review: `Conferência pedida: ${reason}` };
+  }
+  const current = await findRequestEntry(row.tenantId, row.id);
+  if (current?.status === "approved") return { ...prepared, approved: true, review: null };
+  const entryEvents = await db.select({ action: schema.commissionRequestEvents.action, reason: schema.commissionRequestEvents.reason }).from(schema.commissionRequestEvents)
+    .where(and(eq(schema.commissionRequestEvents.requestId, row.id), inArray(schema.commissionRequestEvents.action, [ENTRY_REVIEW_REQUESTED, ENTRY_REVIEW_REQUIRED])));
+  const requested = entryEvents.find((item) => item.action === ENTRY_REVIEW_REQUESTED);
+  const data = dataOf(row);
+  const bond = row.kind === "advance" ? await getBrokerBond(db, row.tenantId, row.brokerId).catch(() => null) : null;
+  const verdict = row.kind === "advance" && data ? (await rulesCheckFor(row.tenantId, row.kind, data, bond).catch(() => null))?.verdict ?? null : null;
+  const due = row.paymentDueDate ? Math.round((Date.parse(`${row.paymentDueDate}T12:00:00Z`) - Date.now()) / 86_400_000) : null;
+  let outcome: OwnApproval;
+  try {
+    outcome = await approveOwnRequestEntry({
+      entryId: prepared.entryId,
+      requestId: row.id,
+      reviewRequested: Boolean(requested),
+      facts: {
+        carrierName: data?.carrierName ?? null,
+        // Fora da regra (ou sem conseguir conferir) ou com exceção autorizada pelo gerente.
+        advanceException: row.kind === "advance" && (Boolean(row.authorizerRole) || verdict !== "pode"),
+        hasLead: Boolean(row.leadId),
+        dueInDays: due,
+      },
+    });
+  } catch (error) {
+    console.error("[erp-requests] aprovação do lançamento falhou", { cause: dbCauseOf(error), error });
+    return { ...prepared, approved: false, review: null, error: prepared.error ?? entryFailureText(error).replace("Lançamento não criado", "Lançamento criado, mas não aprovado") };
+  }
+  if (outcome.approved) {
+    await event(ENTRY_APPROVED, "Lançamento criado e aprovado pelo Financeiro").catch(() => undefined);
+    return { ...prepared, approved: true, review: null };
+  }
+  if (outcome.rule && !entryEvents.some((item) => item.action === ENTRY_REVIEW_REQUIRED && item.reason === outcome.reason)) {
+    await event(ENTRY_REVIEW_REQUIRED, outcome.reason).catch(() => undefined);
+  }
+  return { ...prepared, approved: false, review: outcome.reason };
 }
 
 export type RequestSalePlan =

@@ -68,15 +68,20 @@ export async function requireErpAdmin(db: ErpDatabase = getDatabase()) {
  * Everything ERP authorization needs about the viewer, loaded once. Outside a transaction it is memoized for the
  * request (navigation, layout and page share it); inside a transaction it is always reloaded with that connection.
  */
-async function loadErpBase(db: ErpDatabase) {
+async function loadErpBase(db: ErpDatabase, inTransaction = false) {
   const context = await freshErpContext(db);
-  const [platform, settings, access, trusted, supervisedIds] = await Promise.all([
-    getErpPlatformState(db),
-    db.select().from(schema.erpModuleSettings).where(eq(schema.erpModuleSettings.tenantId, context.tenantId)),
-    getErpEffectiveAccess(context, db),
-    resolveAccessContext(context, db),
-    context.role === "supervisor" ? getSupervisedBrokerIds(context.tenantId, context.userId, db) : Promise.resolve([] as string[]),
-  ]);
+  const reads = [
+    () => getErpPlatformState(db),
+    () => db.select().from(schema.erpModuleSettings).where(eq(schema.erpModuleSettings.tenantId, context.tenantId)),
+    () => getErpEffectiveAccess(context, db),
+    () => resolveAccessContext(context, db),
+    () => context.role === "supervisor" ? getSupervisedBrokerIds(context.tenantId, context.userId, db) : Promise.resolve([] as string[]),
+  ] as const;
+  // Na transação, uma leitura por vez (03/12/2026): leituras em paralelo dividem a mesma conexão, e uma falha
+  // tolerada (savepoint em resolveAccessContext) não pode cair no meio de outra consulta.
+  const [platform, settings, access, trusted, supervisedIds] = inTransaction
+    ? [await reads[0](), await reads[1](), await reads[2](), await reads[3](), await reads[4]()] as const
+    : await Promise.all([reads[0](), reads[1](), reads[2](), reads[3](), reads[4]()]);
   return { context, platform, settings, access, cargo: trusted.scope, supervisedIds };
 }
 const requestErpBase = cache(() => loadErpBase(getDatabase()));
@@ -101,7 +106,7 @@ export function decideErpAccess(base: ErpBase, module: ErpModuleKey, capability:
 }
 
 export async function requireErpAccess(module: ErpModuleKey, capability: PermissionKey, db?: ErpDatabase) {
-  return decideErpAccess(db ? await loadErpBase(db) : await requestErpBase(), module, capability);
+  return decideErpAccess(db ? await loadErpBase(db, true) : await requestErpBase(), module, capability);
 }
 
 /** Read-only capabilities a support view-as session may use. */

@@ -38,4 +38,15 @@ describe("cargo embutido Financeiro no ERP", () => {
     expect(entryFailureText(new Error("A operação financeira exige um cargo delegado para a unidade ou empresa."))).toBe("Lançamento não criado: seu cargo não lança no ERP financeiro desta empresa. O diretor ajusta o seu cargo em Equipe.");
     expect(entryFailureText(new Error("Este módulo não está liberado para seu perfil nesta empresa."))).toMatch(/O diretor libera em Administração, Módulos\.$/);
   });
+
+  it("falha do banco nunca mostra SQL", () => {
+    const failed = (code?: string) => Object.assign(new Error(`Failed query: select "id", "request_id" from "erp_financial_entries" where (tenant_id = $1)\nparams: x`), code ? { cause: Object.assign(new Error("boom"), { code }) } : {});
+    for (const code of ["25P02", "42501", "42P01", "40P01", "XX000", undefined]) {
+      const text = entryFailureText(failed(code));
+      expect(text).toMatch(/^Lançamento não criado: /);
+      expect(text).not.toMatch(/select|erp_financial_entries|params|\$1/i);
+    }
+    expect(entryFailureText(failed("42501"))).toMatch(/Avise o diretor/);
+    expect(entryFailureText(failed("25P02"))).toMatch(/Tente de novo/);
+  });
 });

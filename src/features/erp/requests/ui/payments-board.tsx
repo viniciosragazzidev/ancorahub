@@ -31,7 +31,7 @@ function sum(items: RequestListItem[]) {
   return items.reduce((total, item) => total + item.amountCents, 0);
 }
 
-type Fix = "entry" | "date" | null;
+type Fix = "entry" | "approve" | "date" | null;
 type Situation = { label: string; tone: "ok" | "warn" | "bad" | "neu"; next: string; fix: Fix; why?: string };
 
 /**
@@ -42,10 +42,16 @@ export function situation(item: RequestListItem, today: string): Situation {
   if (item.status === "paid") return { label: "Pago", tone: "ok", next: "Nada a fazer", fix: null };
   if (!item.erp) {
     if (!item.paymentDueDate) return { label: "Sem data prevista", tone: "warn", next: "Financeiro define a data", fix: "date" };
-    return { label: "Lançamento não criado", tone: "warn", next: "Financeiro cria o lançamento", fix: "entry" };
+    if (item.erpReviewRule) return { label: "Lançamento não criado", tone: "warn", next: "Financeiro envia para a conferência da Adm", fix: "entry", why: `A regra "${item.erpReviewRule}" exige a conferência da Adm.` };
+    return { label: "Lançamento não criado", tone: "warn", next: "Financeiro cria e aprova", fix: "entry" };
   }
   if (item.erp.stage === "recusado") return { label: "Recusado na conferência", tone: "bad", next: "Financeiro corrige o lançamento", fix: null };
-  if (item.erp.stage === "conferencia") return { label: "Aguardando conferência", tone: "neu", next: "Adm ou diretor confere", fix: null };
+  if (item.erp.stage === "conferencia") {
+    // Financeiro aprova sozinho (03/12/2026); só espera a Adm quando uma regra exige ou alguém pediu a conferência.
+    const why = item.erpReview ?? (item.erpReviewRule ? `Conferência obrigatória pela regra "${item.erpReviewRule}".` : null);
+    if (why) return { label: "Aguardando conferência", tone: "neu", next: "Adm ou diretor confere", fix: null, why };
+    return { label: "Aguardando aprovação", tone: "warn", next: "Financeiro aprova o lançamento", fix: "approve" };
+  }
   const late = item.paymentDueDate && item.paymentDueDate < today;
   if (item.erp.stage === "repasse") return { label: late ? "Atrasado" : "Em repasse", tone: late ? "bad" : "neu", next: "Financeiro dá a baixa do repasse", fix: null };
   if (item.erp.stage === "quitado") return { label: "Pago", tone: "ok", next: "Nada a fazer", fix: null };
@@ -54,10 +60,18 @@ export function situation(item: RequestListItem, today: string): Situation {
   return { label: "Pronto para pagar", tone: "neu", next: "Financeiro paga na data", fix: null };
 }
 
-const FIX_LABEL: Record<Exclude<Fix, null>, [string, string]> = {
-  entry: ["Criar o lançamento", "Entra na conferência da Adm"],
-  date: ["Definir a data prevista", "Com a data, o lançamento é criado"],
-};
+/** Texto da ação e a linha de apoio no menu ⋯ e no "!". */
+function fixLabel(fix: Exclude<Fix, null>, item: RequestListItem): [string, string] {
+  if (fix === "date") return ["Definir a data prevista", "Com a data, o lançamento é criado"];
+  if (item.erpReviewRule) return ["Enviar para conferência", `Regra "${item.erpReviewRule}": a Adm confere`];
+  if (fix === "approve") return ["Aprovar o lançamento", "Fica pronto para pagar"];
+  return ["Criar e aprovar o lançamento", "Sai aprovado, pronto para pagar"];
+}
+
+/** "Pedir conferência da Adm" vale enquanto o lançamento não foi aprovado e nenhuma regra já exige a Adm. */
+function canAskReview(item: RequestListItem, tag: Situation) {
+  return item.status === "approved" && Boolean(item.paymentDueDate) && (tag.fix === "entry" || tag.fix === "approve") && !item.erpReviewRule;
+}
 
 /** Tela 12: pagamentos aprovados pela data prevista, por dia ou por mês, com o relatório do dia. */
 export function PaymentsBoard({ items, month, view, error }: { items: RequestListItem[]; month: string; view: View; error: string | null }) {
@@ -119,8 +133,15 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     // Falha não vira aviso grande (03/12/2026): fica no "!" da linha, com o motivo e o próximo passo.
     if (!result.ok) return setRowErrors((current) => ({ ...current, [item.id]: `${result.error} O pagamento continua como estava.` }));
     setRowErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
-    const warning = "warning" in result ? result.warning : null;
-    setNotice({ text: action === "erp" ? (warning ? `${item.brokerName}: lançamento em dia. A venda ficou pendente no "!" da linha.` : `${item.brokerName}: venda e lançamento em dia.`) : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
+    const erp = "approved" in result ? result as unknown as { warning: string | null; approved: boolean; review: string | null } : null;
+    const warning = erp?.warning ?? null;
+    const entry = !erp ? "lançamento em dia"
+      : erp.approved ? "lançamento aprovado, pronto para pagar"
+      : erp.review ? `lançamento enviado para a conferência da Adm (${erp.review.replace(/.$/, "")})`
+      : "lançamento criado, ainda não aprovado";
+    setNotice({ text: action === "erp" ? (warning ? `${item.brokerName}: ${entry}. O que ficou pendente está no "!" da linha.` : `${item.brokerName}: ${entry}.`) : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
+    // Criado mas não aprovado por um erro: o motivo fica no "!" com "Tentar de novo".
+    if (erp && !erp.approved && !erp.review && warning) setRowErrors((current) => ({ ...current, [item.id]: warning }));
     router.refresh();
   }
 
@@ -132,7 +153,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     const rowError = rowErrors[item.id];
     if (rowError) list.push({ ...splitPending(rowError), action: { label: "Tentar de novo", onClick: () => void run(item, "erp"), busy: busyRow } });
     if (tag.fix && item.status === "approved" && !(rowError && tag.fix === "entry")) {
-      list.push({ what: `${tag.label}.`, who: tag.next, action: { label: FIX_LABEL[tag.fix][0], onClick: tag.fix === "date" ? openDate : () => void run(item, "erp"), busy: busyRow } });
+      list.push({ what: tag.why ?? `${tag.label}.`, who: tag.next, action: { label: fixLabel(tag.fix, item)[0], onClick: tag.fix === "date" ? openDate : () => void run(item, "erp"), busy: busyRow } });
+    } else if (!tag.fix && tag.why) {
+      list.push({ what: tag.why, who: `${tag.next}. Depois, fica pronto para pagar.`, ...(item.erp ? { action: { label: "Abrir o lançamento", href: `/financeiro/lancamentos/${item.erp.entryId}` } } : {}) });
     } else if (!tag.fix && tag.tone === "bad") {
       list.push({ what: `${tag.label}.`, who: tag.next, ...(item.erp ? { action: { label: "Abrir o lançamento", href: `/financeiro/lancamentos/${item.erp.entryId}` } } : {}) });
     }
@@ -221,8 +244,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                                     {tag.fix && item.status === "approved" ? (
                                       <Menu.Item className={styles.mi} onClick={() => {
                                         if (tag.fix === "date") { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); } else void run(item, "erp");
-                                      }}>{FIX_LABEL[tag.fix][0]}<span>{tag.why ?? FIX_LABEL[tag.fix][1]}</span></Menu.Item>
+                                      }}>{fixLabel(tag.fix, item)[0]}<span>{fixLabel(tag.fix, item)[1]}</span></Menu.Item>
                                     ) : null}
+                                    {canAskReview(item, tag) ? <Menu.Item className={styles.mi} render={<Link href={`/financeiro/solicitacoes?aba=aprovadas&id=${item.id}&conferencia=1`} style={{ textDecoration: "none" }} />}>Pedir conferência da Adm<span>Diga o que a Adm deve conferir</span></Menu.Item> : null}
                                     {item.erp ? <Menu.Item className={styles.mi} render={<Link href={`/financeiro/lancamentos/${item.erp.entryId}`} style={{ textDecoration: "none" }} />}>Abrir o lançamento<span>Conferência, repasse e baixa</span></Menu.Item> : null}
                                     {item.status === "approved" && tag.fix !== "date" && (!item.erp || item.erp.stage === "conferencia") ? <Menu.Item className={styles.mi} onClick={() => { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</Menu.Item> : null}
                                     <Menu.Item className={styles.mi} render={<Link href={`/financeiro/solicitacoes?aba=aprovadas&id=${item.id}`} style={{ textDecoration: "none" }} />}>Abrir solicitação</Menu.Item>

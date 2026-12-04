@@ -20,7 +20,7 @@ import {
 import { formatCents, formatDate, formatDayMonth, formatDueDate, formatWhen, formatWhenLower, initials, todayIso } from "../format";
 import type { RequestDetail, RequestListItem } from "../service";
 import { IconAlert, IconCalendar, IconCheck, IconClose, IconDots, IconDown, IconFile, IconInfo, IconNext, IconSearch } from "./icons";
-import { PendingsButton, splitPending } from "./pendings";
+import { PendingsButton, splitPending, type Pending } from "./pendings";
 import styles from "./requests.module.css";
 
 const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).map((name) => styles[name as string] ?? name).join(" ");
@@ -421,42 +421,82 @@ function CompanyNetGroup({ net }: { net: RequestDetail["companyNet"] }) {
   );
 }
 
-/** O lançamento desta solicitação no livro do ERP; sem ele, o financeiro cria por aqui. */
+/**
+ * O lançamento desta solicitação no livro do ERP (03/12/2026): o Financeiro cria e aprova sozinho. A conferência da Adm
+ * só entra quando uma regra de conferência obrigatória bate ou quando o Financeiro pede, com o motivo.
+ */
 function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
+  const params = useSearchParams();
   const entry = detail.erpEntry;
+  const [asking, setAsking] = useState(params.get("conferencia") === "1");
+  const [reason, setReason] = useState("");
+  const waiting = detail.erpReview ?? (entry?.status === "submitted" && detail.erpReviewRule ? `Conferência obrigatória pela regra "${detail.erpReviewRule}".` : null);
+  const canAct = !entry || (entry.status === "submitted" && !waiting);
+  const mainLabel = detail.erpReviewRule ? "Enviar para conferência" : entry ? "Aprovar o lançamento" : "Criar e aprovar o lançamento";
+  const pendings: Pending[] = waiting
+    ? [{ what: waiting, who: "A Adm ou o diretor confere. Depois, fica pronto para pagar." }]
+    : detail.erpReviewRule
+      ? [{ what: `A regra "${detail.erpReviewRule}" exige a conferência da Adm.`, who: "O Financeiro envia. A Adm ou o diretor aprova." }]
+      : !entry ? [{ what: "O lançamento ainda não foi criado.", who: "O Financeiro cria e aprova por aqui. A solicitação continua aprovada." }] : [];
+  const status = !entry ? "Não criado"
+    : entry.payoutId ? "Em repasse"
+    : entry.status === "submitted" ? (waiting ? "Aguardando conferência da Adm" : "Aguardando sua aprovação")
+    : ENTRY_STATUS[entry.status] ?? entry.status;
   return (
     <div className={styles.grp}>
       <p className={cx("gt", "gtPend")}>
         Lançamento
-        <PendingsButton subject="o lançamento" items={entry ? [] : [{ what: "O lançamento ainda não foi criado.", who: "O financeiro cria por aqui. A solicitação continua aprovada." }]} />
+        <PendingsButton subject="o lançamento" items={pendings} />
       </p>
-      {entry ? (
-        <>
-        <dl className={styles.facts}>
-          <dt>Situação</dt><dd>{entry.payoutId ? "Em repasse" : ENTRY_STATUS[entry.status] ?? entry.status}</dd>
-          <dt>Evidência</dt><dd>{entry.hasEvidence ? "Comprovante anexado" : "Sem comprovante: anexe no lançamento"}</dd>
-        </dl>
-        <Link className={styles.btn} href={`/financeiro/lancamentos/${entry.entryId}`} style={{ textDecoration: "none" }}>Abrir o lançamento</Link>
-        </>
-      ) : (
-        <>
-          <dl className={styles.facts}><dt>Situação</dt><dd>Não criado</dd></dl>
+      <dl className={styles.facts}>
+        <dt>Situação</dt><dd>{status}</dd>
+        {entry ? <><dt>Evidência</dt><dd>{entry.hasEvidence ? "Comprovante anexado" : "Sem comprovante: anexe no lançamento"}</dd></> : null}
+      </dl>
+      {canAct && !asking ? (
+        <LiteActionButton
+          busyLabel={detail.erpReviewRule ? "Enviando…" : "Aprovando…"}
+          doneLabel={detail.erpReviewRule ? "Enviado" : "Aprovado"}
+          onAction={async () => {
+            const result = await retryRequestEntryAction({ id: detail.id });
+            if (!result.ok) return { ok: false as const, message: result.error };
+            if (!result.approved && !result.review) return { ok: false as const, message: result.warning ?? "Lançamento criado, ainda não aprovado." };
+            return { ok: true as const };
+          }}
+          keeps="A solicitação continua aprovada."
+          errorFallback="Não consegui criar o lançamento agora."
+          buttonClassName={styles.btn}
+          onDone={onDone}
+        >
+          {mainLabel}
+        </LiteActionButton>
+      ) : null}
+      {canAct && !detail.erpReviewRule && !asking ? (
+        <button type="button" className={cx("btn", "ghost")} onClick={() => setAsking(true)}>Pedir conferência da Adm</button>
+      ) : null}
+      {canAct && !detail.erpReviewRule && asking ? (
+        <div className={styles.field}>
+          <label className={styles.lab} htmlFor="conferencia-adm">O que a Adm deve conferir?</label>
+          <textarea id="conferencia-adm" className={cx("ta", "taInput")} value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} />
+          <span className={styles.hint}>O lançamento fica aguardando a Adm ou o diretor aprovar.</span>
           <LiteActionButton
-            busyLabel="Criando…"
-            doneLabel="Lançamento criado"
+            busyLabel="Enviando…"
+            doneLabel="Enviado à Adm"
             onAction={async () => {
-              const result = await retryRequestEntryAction({ id: detail.id });
+              if (reason.trim().length < 5) return { ok: false as const, message: "Diga em poucas palavras o que a Adm deve conferir." };
+              const result = await retryRequestEntryAction({ id: detail.id, review: reason.trim() });
               return result.ok ? { ok: true as const } : { ok: false as const, message: result.error };
             }}
             keeps="A solicitação continua aprovada."
-            errorFallback="Não consegui criar o lançamento agora."
+            errorFallback="Não consegui pedir a conferência agora."
             buttonClassName={styles.btn}
-            onDone={onDone}
+            onDone={() => { setAsking(false); onDone(); }}
           >
-            Criar o lançamento
+            Pedir conferência da Adm
           </LiteActionButton>
-        </>
-      )}
+          <button type="button" className={cx("btn", "ghost")} onClick={() => setAsking(false)}>Cancelar</button>
+        </div>
+      ) : null}
+      {entry ? <Link className={canAct ? cx("btn", "ghost") : styles.btn} href={`/financeiro/lancamentos/${entry.entryId}`} style={{ textDecoration: "none" }}>Abrir o lançamento</Link> : null}
     </div>
   );
 }

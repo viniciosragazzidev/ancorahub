@@ -60,12 +60,17 @@ export async function decideRequestAction(input: { id: string; decision: unknown
   }
 }
 
-/** Financeiro, "Tentar de novo": registra a venda que faltou (cria o cliente se precisar) e o lançamento no ERP. */
-export async function retryRequestEntryAction(input: { id: string }): Promise<RequestActionResult<{ warning: string | null }>> {
+/**
+ * Financeiro, "Criar e aprovar o lançamento": registra a venda que faltou (cria o cliente se precisar), cria o
+ * lançamento no ERP e aprova, salvo regra de conferência obrigatória. Com `review`, só cria e pede a conferência da Adm.
+ */
+export async function retryRequestEntryAction(input: { id: string; review?: string }): Promise<RequestActionResult<{ warning: string | null; approved: boolean; review: string | null }>> {
   try {
-    const result = await retryRequestEntry(await viewer(), z.string().min(1).parse(input.id), registerApprovedSale);
+    const parsed = z.object({ id: z.string().min(1), review: z.string().trim().max(300).optional() }).parse(input);
+    const plan = parsed.review !== undefined ? { mode: "review" as const, reason: parsed.review } : { mode: "approve" as const };
+    const result = await retryRequestEntry(await viewer(), parsed.id, registerApprovedSale, plan);
     refresh();
-    return { ok: true, warning: result.saleError ?? result.error };
+    return { ok: true, warning: result.saleError ?? result.error, approved: result.approved, review: result.review };
   } catch (error) {
     return failure(error, "Não consegui criar o lançamento agora.");
   }

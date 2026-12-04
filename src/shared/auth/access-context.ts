@@ -15,6 +15,16 @@ import { getDatabase, schema, type DatabaseExecutor } from "@/shared/db";
 import { withPerfSpan } from "@/shared/observability/request-timing";
 import { contextUnitIds } from "@/shared/auth/unit-scope";
 
+/**
+ * Leitura que pode falhar e é engolida (03/12/2026). Dentro de uma transação, um erro engolido deixa a transação
+ * abortada e a próxima consulta falha ("failed query" no lançamento do Financeiro, porque tenant_manager_branches não
+ * existe em produção). Por isso, com transação, a leitura roda num savepoint: se falhar, só ela volta atrás.
+ */
+function softRead<T>(database: DatabaseExecutor | undefined, read: (db: DatabaseExecutor) => Promise<T>): Promise<T> {
+  if (!database) return read(getDatabase());
+  return database.transaction((savepoint) => read(savepoint));
+}
+
 export type { AccessScopeType };
 
 export type AccessContext = TenantContext & {
@@ -96,7 +106,7 @@ export async function resolveAccessContext(
       // Resolução canônica de filiais vinculadas via tenant_manager_branches
       const managerBranches = await withPerfSpan("scope.manager_branches", async () => {
         try {
-          return await (database ?? getDatabase())
+          return await softRead(database, (db) => db
             .select({ branchId: schema.tenantManagerBranches.branchId })
             .from(schema.tenantManagerBranches)
             .innerJoin(
@@ -112,7 +122,7 @@ export async function resolveAccessContext(
                 eq(schema.tenantManagerBranches.tenantId, context.tenantId),
                 eq(schema.tenantManagerBranches.userId, context.userId),
               ),
-            );
+            ));
         } catch {
           return [];
         }
@@ -143,8 +153,8 @@ export async function resolveAccessContext(
     // One rule everywhere (lists, detail, search): the team scope wins over any custom role scope.
     const teamScoped = context.role === "supervisor" && Boolean(context.supervisorTeamScope);
     const teamIds = teamScoped
-      ? await (database ?? getDatabase()).select({ userId: schema.tenantMemberships.userId }).from(schema.tenantMemberships)
-        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.supervisorId, context.userId), eq(schema.tenantMemberships.status, "active")))
+      ? await softRead(database, (db) => db.select({ userId: schema.tenantMemberships.userId }).from(schema.tenantMemberships)
+        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.supervisorId, context.userId), eq(schema.tenantMemberships.status, "active"))))
         .then((rows) => rows.map((row) => row.userId))
         .catch(() => [] as string[])
       : [];

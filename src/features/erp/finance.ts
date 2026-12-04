@@ -4,7 +4,9 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDatabase, schema } from "@/shared/db";
 import { auditActor, auditErp, erpScopeSql, hasAgencyScope, getErpEffectiveAccess, requireErpAccess, type ErpDatabase, type ErpTransaction } from "./access";
-import { ErpError, FINANCIAL_KINDS, assertIndependentReview, assertNotBeneficiary, financialInputSchema, settlementInputSchema } from "./contracts";
+import { ErpError, FINANCIAL_KINDS, assertIndependentReview, assertNotBeneficiary, canApproveOwnRequestEntry, financialInputSchema, settlementInputSchema } from "./contracts";
+import { firstReviewRule, type ReviewFacts, type ReviewRule } from "./rules/review-rules";
+import { getReviewRules } from "./rules/review-rules-server";
 import { assertOccurredByToday, assertPaymentCapacity, checkedCents, requireSameRequest, settledCents } from "./ledger";
 import { scopedEvidence, scopedFinancialEntry, type ErpAccess } from "./records";
 import { scopeIncludes } from "./scope";
@@ -125,6 +127,50 @@ export async function reviewFinancialEntry(raw: unknown) {
     return entry.id;
   });
 }
+/** Resultado da aprovação direta: aprovado, ou por que ficou para a conferência da Adm. */
+export type OwnApproval = { approved: true } | { approved: false; rule: ReviewRule | null; reason: string };
+
+/**
+ * Financeiro cria e aprova sozinho (03/12/2026): só lançamento de solicitação, só quem canApproveOwnRequestEntry, e
+ * nunca quando uma regra de conferência obrigatória bate ou a conferência da Adm foi pedida. As demais travas são as
+ * mesmas da conferência: período aberto, quem recebe não aprova, evidência obrigatória, partes resolvidas de novo.
+ * Os fatos de valor, tipo, unidade e corretor vêm do lançamento; operadora e exceção vêm da solicitação.
+ */
+export async function approveOwnRequestEntry(input: { entryId: string; requestId: string; facts: Omit<ReviewFacts, "amountCents" | "kind" | "branchId" | "brokerId" | "hasSale">; reviewRequested: boolean }): Promise<OwnApproval> {
+  return financialTransaction("erp_approve_finance", async (tx, auth) => {
+    const entry = await scopedFinancialEntry(tx, auth, input.entryId, true);
+    if (entry.requestId !== input.requestId) throw new ErpError("Este lançamento não é desta solicitação.");
+    if (entry.status === "approved") return { approved: true } as const;
+    if (entry.status !== "submitted") return { approved: false, rule: null, reason: "Este lançamento já foi revisado." } as const;
+    if (!canApproveOwnRequestEntry(auth.context)) return { approved: false, rule: null, reason: "Seu cargo não aprova sozinho: o lançamento foi para a conferência da Adm." } as const;
+    if (input.reviewRequested) return { approved: false, rule: null, reason: "A conferência da Adm foi pedida para este lançamento." } as const;
+    const facts: ReviewFacts = {
+      ...input.facts,
+      amountCents: Number(entry.amountCents),
+      kind: entry.kind === "advance" ? "advance" : "broker_commission",
+      branchId: entry.branchId,
+      brokerId: entry.beneficiaryId ?? "",
+      hasSale: Boolean(entry.saleId),
+    };
+    const rule = firstReviewRule(await getReviewRules(auth.context.tenantId), facts);
+    if (rule) {
+      await auditErp(tx, { tenantId: auth.context.tenantId, actorId: auditActor(auth.context), action: "erp.finance.review_required", entityType: "erp_financial_entry", entityId: entry.id, metadata: { ruleId: rule.id, ruleName: rule.name } });
+      return { approved: false, rule, reason: `Conferência obrigatória pela regra "${rule.name}".` } as const;
+    }
+    assertNotBeneficiary(auth.context.userId, entry.beneficiaryId);
+    await assertOpenPeriods(tx, auth.context.tenantId, [entry.competence]);
+    if (!entry.evidenceDocumentId) return { approved: false, rule: null, reason: "Falta o comprovante: anexe a evidência para aprovar." } as const;
+    await scopedEvidence(tx, auth, entry.evidenceDocumentId, { entryId: entry.id });
+    await resolveEntryParties(tx, auth, financialInputSchema.parse({ requestId: entry.requestId, reference: entry.reference, kind: entry.kind, saleId: entry.saleId, branchId: entry.branchId, beneficiaryId: entry.beneficiaryId, amountCents: entry.amountCents, dueOn: entry.dueOn, competence: entry.competence, description: entry.description, evidenceDocumentId: entry.evidenceDocumentId }));
+    const updated = await tx.update(schema.erpFinancialEntries).set({ status: "approved", approvedBy: auth.context.userId, approvedAt: new Date(), version: entry.version + 1 })
+      .where(and(eq(schema.erpFinancialEntries.id, entry.id), eq(schema.erpFinancialEntries.tenantId, auth.context.tenantId), eq(schema.erpFinancialEntries.status, "submitted")))
+      .returning({ id: schema.erpFinancialEntries.id });
+    if (!updated.length) throw new ErpError("O lançamento mudou. Atualize e confira novamente.");
+    await auditErp(tx, { tenantId: auth.context.tenantId, actorId: auditActor(auth.context), action: "erp.finance.approve", entityType: "erp_financial_entry", entityId: entry.id, metadata: { reason: "Criado e aprovado pelo Financeiro (sem conferência da Adm)", selfApproved: true, preparedBy: entry.createdBy, version: entry.version + 1, reviewRule: null } });
+    return { approved: true } as const;
+  });
+}
+
 export async function entryMovements(db: ErpDatabase, tenantId: string, entryId: string) {
   return db.select().from(schema.erpSettlements).where(and(eq(schema.erpSettlements.tenantId, tenantId), eq(schema.erpSettlements.entryId, entryId)));
 }

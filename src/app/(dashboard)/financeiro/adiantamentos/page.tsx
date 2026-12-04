@@ -6,6 +6,8 @@ import { OffsetPreparePanel, OffsetsList } from "@/features/erp/components/finan
 import { ErpPage } from "@/features/erp/ui/erp-page";
 import { AdvanceRulesButton } from "@/features/erp/rules/advance-rules-panel";
 import { CompanyFeesButton } from "@/features/erp/rules/company-fees-panel";
+import { ReviewRulesButton } from "@/features/erp/rules/review-rules-panel";
+import { countActiveReviewRulesForViewer } from "@/features/erp/rules/review-rules-server";
 import { countActiveCompanyFeesForViewer } from "@/features/erp/rules/company-fees-server";
 import { countAdvanceRulesForViewer } from "@/features/erp/rules/advance-rules-server";
 import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
@@ -26,7 +28,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
     getFinancialEntries({ kind: "advance", q: view === "advances" ? raw.q : undefined, page: view === "advances" ? raw.page : undefined }),
     countAdvanceRulesForViewer(),
   ]);
-  const feesCount = await countActiveCompanyFeesForViewer();
+  const [feesCount, reviewCount] = await Promise.all([countActiveCompanyFeesForViewer(), countActiveReviewRulesForViewer()]);
   const selectors = entries.canPrepare ? await getFinanceSelectors() : null;
   const primary = view === "advances"
     ? (entries.canPrepare && selectors ? <ErpPrimaryAction label="Novo adiantamento" /> : null)
@@ -41,6 +43,8 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
     <AdvanceRulesButton initialCount={rulesCount} />
     {/* Taxas e impostos da empresa (03/12/2026): ao lado das regras, no mesmo padrão de gaveta. */}
     <CompanyFeesButton initialCount={feesCount} />
+    {/* Conferência obrigatória da Adm (03/12/2026): quando o Financeiro não aprova sozinho. */}
+    <ReviewRulesButton initialCount={reviewCount} />
     {primary}
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/adiantamentos" breadcrumb="Financeiro" title="Adiantamentos" actions={actions}>

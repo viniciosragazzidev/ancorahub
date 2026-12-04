@@ -21,9 +21,15 @@ describe("situação em Pagamentos (o motivo, quem faz e a ação)", () => {
   });
 
   it("depois de criado: conferência da Adm, pronto para pagar, atrasado e pago", () => {
-    expect(situation(item({ erp: { entryId: "e", stage: "conferencia" } }), today)).toMatchObject({ label: "Aguardando conferência", next: "Adm ou diretor confere", fix: null });
+    expect(situation(item({ erp: { entryId: "e", stage: "conferencia" }, erpReview: "Conferência pedida: conferir" }), today)).toMatchObject({ label: "Aguardando conferência", next: "Adm ou diretor confere", fix: null });
     expect(situation(item({ erp: { entryId: "e", stage: "aprovado" } }), today).label).toBe("Pronto para pagar");
     expect(situation(item({ erp: { entryId: "e", stage: "aprovado" }, paymentDueDate: "2026-12-01" }), today).label).toBe("Atrasado");
     expect(situation(item({ status: "paid" }), today).label).toBe("Pago");
+  });
+
+  it("Financeiro cria e aprova sozinho; regra de conferência obrigatória vira envio para a Adm", () => {
+    expect(situation(item({ erp: { entryId: "e", stage: "conferencia" } }), today)).toMatchObject({ label: "Aguardando aprovação", fix: "approve" });
+    expect(situation(item({ erpReviewRule: "Acima de 5 mil" }), today)).toMatchObject({ fix: "entry", why: 'A regra "Acima de 5 mil" exige a conferência da Adm.' });
+    expect(situation(item({ erp: { entryId: "e", stage: "conferencia" }, erpReview: "Conferência pedida: valor diferente" }), today)).toMatchObject({ label: "Aguardando conferência", fix: null, why: "Conferência pedida: valor diferente" });
   });
 });
