@@ -551,7 +551,7 @@ function DueDateField({ value, onChange, hint }: { value: string; onChange: (val
       <label className={styles.lab} htmlFor="previsao">Previsão de pagamento</label>
       <div className={cx("inp", "inpWrap")}>
         <span className={styles.num}>{formatDueDate(value)}</span><IconCalendar />
-        <input id="previsao" className={styles.dateInput} type="date" min={todayIso()} value={value} onChange={(event) => { if (event.target.value) onChange(event.target.value); }} />
+        <input id="previsao" className={styles.dateInput} type="date" min={todayIso()} value={value} onClick={(event) => { try { event.currentTarget.showPicker?.(); } catch { /* sem showPicker: o navegador abre o seu */ } }} onChange={(event) => { if (event.target.value) onChange(event.target.value); }} />
       </div>
       {hint ? <span className={styles.hint}>{hint}</span> : null}
     </div>
