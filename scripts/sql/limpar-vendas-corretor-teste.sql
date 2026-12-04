@@ -4,7 +4,8 @@
 --   * as vendas (e, em cascata, o cronograma de comissão e o cliente ativo da venda);
 --   * as solicitações de comissão e adiantamento (e o histórico delas);
 --   * os lançamentos do ERP dele ou dessas vendas, com baixas, compensações, repasses e comprovantes ligados.
--- NÃO apaga: o usuário, os leads, os clientes e a trilha de auditoria do ERP (erp_events é só de inclusão).
+--   * os clientes da carteira dele (Minha carteira), que nascem da venda.
+-- NÃO apaga: o usuário, os leads e a trilha de auditoria do ERP (erp_events é só de inclusão).
 --
 -- Como usar (banco do Coolify, ancorahub-db):
 --   1. Rode o bloco PRÉVIA e confira se é o corretor certo e as contagens.
@@ -87,11 +88,15 @@ UPDATE erp_documents SET sale_id = NULL WHERE sale_id IN (SELECT id FROM alvo_ve
 -- Vendas (cronograma de comissão e cliente ativo saem em cascata; proposta convertida fica sem a venda).
 DELETE FROM sales WHERE id IN (SELECT id FROM alvo_vendas);
 
+-- Clientes da carteira (Minha carteira): nascem da venda e não saem com ela. O que aponta para eles sai em cascata ou fica sem o cliente.
+DELETE FROM clients WHERE corretor_id IN (SELECT id FROM alvo_corretor);
+
 -- Conferência: tudo deve dar 0.
 SELECT
   (SELECT count(*) FROM sales WHERE broker_id IN (SELECT id FROM alvo_corretor)) AS vendas_restantes,
   (SELECT count(*) FROM commission_requests WHERE broker_id IN (SELECT id FROM alvo_corretor)) AS solicitacoes_restantes,
   (SELECT count(*) FROM erp_financial_entries WHERE beneficiary_id IN (SELECT id FROM alvo_corretor)) AS lancamentos_restantes,
-  (SELECT count(*) FROM erp_payouts WHERE beneficiary_id IN (SELECT id FROM alvo_corretor)) AS repasses_restantes;
+  (SELECT count(*) FROM erp_payouts WHERE beneficiary_id IN (SELECT id FROM alvo_corretor)) AS repasses_restantes,
+  (SELECT count(*) FROM clients WHERE corretor_id IN (SELECT id FROM alvo_corretor)) AS clientes_restantes;
 
 ROLLBACK; -- troque por COMMIT depois de conferir as contagens acima
