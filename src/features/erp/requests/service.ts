@@ -592,6 +592,8 @@ export type RequestDetail = {
   proofName: string | null;
   /** Adiantamento: próxima parcela livre e total de parcelas, para o supervisor escolher (04/12/2026). */
   advancePlan?: AdvancePlan | null;
+  /** Só o diretor apaga de vez (04/12/2026). */
+  canPurge?: boolean;
   /** Boleto que o corretor mandou junto (opcional); null sem boleto ou antes da migração 0253. */
   boletoName?: string | null;
   returnedCategory: string | null;
@@ -668,6 +670,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     proofName: row.proofName,
     boletoName: boleto?.name ?? null,
     advancePlan: row.kind === "advance" ? await advancePlanFor(row).catch(() => null) : null,
+    canPurge: viewer.role === "director" && viewer.jobTitle !== "plantao",
     returnedCategory: row.returnedCategory,
     returnedReason: row.returnedReason,
     returnedStage: row.returnedStage,

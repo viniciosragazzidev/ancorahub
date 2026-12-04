@@ -6,6 +6,10 @@ import { z } from "zod";
 import { registerApprovedRequestSaleAction } from "@/features/post-sale/actions";
 
 import { AUTHORIZER_ROLES, REQUEST_KINDS, RETURN_CATEGORY_VALUES, requestDataSchema, type RequestData } from "./contracts";
+import { erpAction } from "../action-result";
+import type { ErpActionResult } from "../contracts";
+import { purgeCommissionRequest } from "../purge";
+
 import { requestFailure, requestViewer as viewer } from "./errors";
 import { decideRequest, retryRequestEntry, submitRequest, updatePayment } from "./service";
 
@@ -85,4 +89,9 @@ export async function updatePaymentAction(input: { id: string; action: "paid" | 
   } catch (error) {
     return failure(error, "Não consegui atualizar o pagamento agora.");
   }
+}
+
+/** Diretor apaga a solicitação, o histórico e o lançamento que ela gerou. A venda registrada fica. */
+export async function purgeRequestAction(id: string): Promise<ErpActionResult> {
+  return erpAction(async () => { await purgeCommissionRequest({ id }); refresh(); for (const path of ["/financeiro/lancamentos", "/financeiro"]) revalidatePath(path); return { message: "Solicitação apagada." }; });
 }

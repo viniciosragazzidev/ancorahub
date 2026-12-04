@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCents, type ErpActionResult } from "../contracts";
-import { bringScheduleAction } from "../commission-actions";
+import { bringScheduleAction, purgeInstallmentAction } from "../commission-actions";
+import { PurgeButton } from "./purge-button";
 import { ENTRY_STATUS_LABELS } from "../shared";
 import type { getCommissionOverview } from "../commissions";
 import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpStatus, type ErpColumn, type ErpTone } from "../ui/erp-kit";
@@ -45,6 +47,7 @@ function BringScheduleForm({ saleId }: { saleId: string }) {
 }
 
 function CommissionPanel({ data, row, onClose }: { data: Overview; row: CommissionRow | null; onClose: () => void }) {
+  const router = useRouter();
   return <ErpPanel open={row !== null} onOpenChange={(open) => { if (!open) onClose(); }} title={row ? row.clientName : "Parcela"}
     description={row ? `${row.monthNumber}ª parcela · ${formatCompetence(row.referenceMonth, "long")}` : undefined}>
     {row ? <>
@@ -68,6 +71,8 @@ function CommissionPanel({ data, row, onClose }: { data: Overview; row: Commissi
       </> : row.paidByRequest ? <ErpNote>A comissão desta venda saiu pela solicitação {row.paidByRequest.reference}. O cronograma não paga de novo; acompanhe pelo lançamento da solicitação.</ErpNote>
         : <ErpNote>Esta parcela ainda não foi conferida no ERP. Sem conferência não há valor pago registrado.</ErpNote>}
       {canBringRow(data, row) ? <BringScheduleForm key={row.saleId} saleId={row.saleId} /> : null}
+      {data.canPurge ? <PurgeButton key={`purge-${row.id}`} label="Apagar parcela" warning={row.entry ? "A parcela sai do cronograma da venda junto com o lançamento dela no ERP." : "A parcela sai do cronograma da venda."}
+        run={() => purgeInstallmentAction(row.id)} onDone={() => { onClose(); router.refresh(); }} /> : null}
     </> : null}
   </ErpPanel>;
 }

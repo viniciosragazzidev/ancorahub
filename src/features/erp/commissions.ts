@@ -6,6 +6,7 @@ import { auditErp, canSeeAgencyBooks, erpScopeSql, getErpEffectiveAccess, requir
 import { ErpError, recordIdSchema } from "./contracts";
 import { deterministicUuid, DIVERGENCE_LABELS, legacyDivergence, numericToCents, scheduleDueOn } from "./commission-core";
 import { financialTransaction, likePattern, prepareFinancialEntryInTransaction } from "./finance";
+import { canPurgeErp } from "./purge";
 import { settledCents } from "./ledger";
 import { PAGE_SIZE, pageSchema, periodSchema } from "./shared";
 
@@ -67,9 +68,10 @@ export async function getCommissionOverview(raw: unknown) {
   const access = await getErpEffectiveAccess(auth.context);
   const agency = canSeeAgencyBooks(auth.context) && auth.scope.mode !== "owners";
   const canBring = agency && !auth.context.viewAs && access.capabilities.has("erp_prepare_finance");
+  const canPurge = agency && access.capabilities.has("erp_approve_finance") && canPurgeErp(auth.context);
   await auditErp(db, { tenantId: auth.context.tenantId, actorId: auth.context.viewAs?.adminUserId ?? auth.context.userId, action: "erp.commissions.viewed", entityType: "erp_access", entityId: "commissions", metadata: { count: rows.length, page: filters.page } });
   const entryByCommission = new Map(entries.map((entry) => [entry.originCommissionId, entry]));
-  return { filters, total, pageSize: PAGE_SIZE, agency, canBring,
+  return { filters, total, pageSize: PAGE_SIZE, agency, canBring, canPurge,
     summary: { installments: summary?.installments ?? 0, expectedCents: summary?.expectedCents ?? 0, conferred: summary?.conferred ?? 0, pendingLegacy: summary?.pendingLegacy ?? 0 },
     rows: rows.map((row) => {
     const entry = entryByCommission.get(row.id);

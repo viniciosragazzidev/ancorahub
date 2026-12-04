@@ -10,6 +10,7 @@ import {
 import { prepareFinancialEntryWithRecurrence, startRecurringExpense, stopRecurringExpense } from "./recurring-expenses";
 import { prepareOffset, prepareOffsetReversal, reviewOffset } from "./offsets";
 import { prepareClosing, reviewClosing } from "./closing";
+import { purgeFinancialEntry } from "./purge";
 
 function refresh(id?: string) { revalidatePath("/financeiro", "layout"); if (id) revalidatePath(`/financeiro/lancamentos/${id}`); }
 
@@ -24,6 +25,11 @@ async function erpRead<T>(work: () => Promise<T>): Promise<ErpReadResult<T>> {
     console.error("erp.read_failed", { errorType: error instanceof Error ? error.name : "unknown" });
     return { ok: false, message: "Não foi possível carregar. Atualize a página e tente novamente." };
   }
+}
+
+/** Diretor apaga o lançamento (Lançamentos e Adiantamentos), com o que estiver ligado a ele. */
+export async function purgeFinancialEntryAction(id: string): Promise<ErpActionResult> {
+  return erpAction(async () => { await purgeFinancialEntry({ id }); refresh(); return { message: "Lançamento apagado." }; });
 }
 
 export async function loadFinancialEntryAction(id: string) {

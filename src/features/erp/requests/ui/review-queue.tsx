@@ -6,7 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { LiteActionButton } from "@/components/lite/controls";
 
-import { decideRequestAction, retryRequestEntryAction } from "../actions";
+import { PurgeButton } from "../../components/purge-button";
+import { decideRequestAction, purgeRequestAction, retryRequestEntryAction } from "../actions";
 import {
   advanceRangeError,
   advanceRangeLabel,
@@ -346,6 +347,9 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         {scope === "finance" ? <ClientGroup detail={detail} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <SaleGroup detail={detail} onDone={() => router.refresh()} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <ErpEntryGroup detail={detail} onDone={() => router.refresh()} /> : null}
+        {detail.canPurge ? (
+          <div className={styles.grp}><p className={styles.gt}>Apagar</p><PurgeButton label="Apagar solicitação" warning="A solicitação, o histórico e o lançamento dela no financeiro somem. A venda registrada fica." run={() => purgeRequestAction(detail.id)} onDone={() => { router.refresh(); onClose(); }} /></div>
+        ) : null}
       </div>
       {decidable ? (
         <div className={styles.pf}>

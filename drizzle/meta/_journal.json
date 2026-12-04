@@ -1317,6 +1317,20 @@
                         "when":  1796500000000,
                         "tag":  "0253_commission_request_boleto",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  190,
+                        "version":  "7",
+                        "when":  1796600000000,
+                        "tag":  "0254_erp_director_purge",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  191,
+                        "version":  "7",
+                        "when":  1796700000000,
+                        "tag":  "0255_erp_self_approval",
+                        "breakpoints":  true
                     }
                 ]
 }

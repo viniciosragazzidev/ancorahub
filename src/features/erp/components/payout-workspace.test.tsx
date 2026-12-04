@@ -89,7 +89,7 @@ describe.each(SKINS)("ERP payouts screens (%s skin)", (skin) => {
     const row = { id: "c1", saleId: "s1", monthNumber: 1, referenceMonth: "2026-10", percentage: "10.00", amount: "100.00", legacyStatus: "pending" as const,
       clientName: "Cliente Teste", brokerId: "u1", brokerName: "Ana Souza", saleStatus: "active" as const, expectedCents: 10000, entry: null,
       paidCents: 0, offsetCents: 0, divergence: null, divergenceLabel: null, paidByRequest: null };
-    const data = { filters: { competence: undefined, q: "", page: 1 }, total: 1, pageSize: 25, agency: true, canBring: true, rows: [row],
+    const data = { filters: { competence: undefined, q: "", page: 1 }, total: 1, pageSize: 25, agency: true, canBring: true, canPurge: false, rows: [row],
       summary: { installments: 1, expectedCents: 10000, conferred: 0, pendingLegacy: 1 } };
     mount(skin, <CommissionsList data={data} />);
     expect(screen.queryByRole("button", { name: "Conferir no ERP" })).toBeNull();

@@ -15,6 +15,7 @@ import { syncLegacyInstallment } from "./legacy-sync";
 import { confirmedSettledSql, openBalanceSql } from "./balances";
 import { PAGE_SIZE, pageSchema, periodSchema, uuidSchema } from "./shared";
 import { recurringEntryIds } from "./recurring-flags";
+import { canPurgeErp } from "./purge";
 import { decidirPreparoAdiantamento } from "./rules/advance-rules";
 import { ADVANCE_EXCEPTION_ACTION, evaluateAdvanceForSale, getAdvanceExceptions } from "./rules/advance-rules-server";
 
@@ -387,6 +388,8 @@ export async function getFinancialEntry(id: string) {
     cashCents: settledCents(movements), offsetCents: offsets.confirmed, agency,
     canPrepare: operator && access.capabilities.has("erp_prepare_finance"),
     canApprove: canApproveFinance && (canActAlone(auth.context) || entry.createdBy !== auth.context.userId),
+    // Só o diretor apaga (04/12/2026).
+    canPurge: operator && canApproveFinance && canPurgeErp(auth.context),
     movements: movements.map((row) => ({
       id: row.id, kind: row.kind, amountCents: row.amountCents, occurredOn: row.occurredOn, status: row.status,
       evidenceDocumentId: agency ? row.evidenceDocumentId : null, reason: agency ? row.reason : null,
