@@ -15,6 +15,7 @@ import { confirmedSettledSql, notInOpenPayoutSql } from "../balances";
 import { uploadErpEvidence } from "../documents";
 import { activePayoutFor, financialTransaction, prepareFinancialEntryInTransaction } from "../finance";
 import { KIND_LABEL, type RequestKind } from "./contracts";
+import { entryFailureText } from "./entry-failure";
 import { notifyRequest } from "./notify";
 
 const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
@@ -75,7 +76,7 @@ export async function prepareRequestEntry(row: RequestEntryRow): Promise<{ entry
     }));
   } catch (error) {
     console.error("[erp-requests] lançamento no ERP falhou", error);
-    return { entryId: null, error: `Lançamento não criado: ${message(error, "tente de novo.")}` };
+    return { entryId: null, error: entryFailureText(error) };
   }
   const evidenceError = await attachProof(row, entryId);
   return { entryId, error: evidenceError };

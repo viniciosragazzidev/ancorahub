@@ -2,6 +2,11 @@ import type { TenantContext } from "@/shared/auth/types";
 
 export type ErpScope = { mode: "tenant" } | { mode: "units"; unitIds: readonly string[] } | { mode: "owners"; ownerIds: readonly string[]; unitIds?: readonly string[] } | { mode: "none" };
 
+/** Cargo embutido Financeiro: função financeiro, papel gestor, sem cargo personalizado. */
+export function isBuiltInFinance(context: Pick<TenantContext, "role" | "jobTitle" | "customRoleId">) {
+  return context.role === "manager" && context.jobTitle === "finance" && !context.customRoleId;
+}
+
 /** Role ceiling intersected with the trusted cargo boundary; client filters never widen it. */
 export function resolveErpScope(input: {
   context: TenantContext; financial: boolean; supervisedIds: readonly string[];
@@ -28,6 +33,9 @@ export function resolveErpScope(input: {
     if (context.customRoleScope === "tenant" && cargo.tenantWide) return { mode: "tenant" };
     if (context.customRoleScope === "branch" && cargo.unitIds.length) return { mode: "units", unitIds: cargo.unitIds };
   }
+  // Cargo embutido Financeiro (03/12/2026): o financeiro da empresa responde pela empresa toda nos livros financeiros,
+  // sem depender de cargo personalizado delegado. Cargo personalizado continua com o escopo que ele define.
+  if (input.financial && isBuiltInFinance(context)) return { mode: "tenant" };
   if (context.role === "manager") {
     if (!context.branchId || (!cargo.tenantWide && !cargo.unitIds.includes(context.branchId))) return { mode: "none" };
     return { mode: "units", unitIds: [context.branchId] };
