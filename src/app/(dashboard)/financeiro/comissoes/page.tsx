@@ -27,7 +27,7 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
     {authorization.show ? <AuthorizationTabs base="/financeiro/comissoes" mainLabel="Parcelas" active="main" count={authorization.count} /> : null}
     <ErpStats>
       <ErpStat label="Parcelas" value={summary.installments.toLocaleString("pt-BR")} sublabel="no filtro" />
-      <ErpStat label="Previsto" value={formatCents(summary.expectedCents)} sublabel="pelo cronograma das vendas" />
+      <ErpStat label="Previsto" value={formatCents(summary.expectedCents)} sublabel="cronograma e solicitações" />
       <ErpStat label="Conferidas no ERP" value={summary.conferred.toLocaleString("pt-BR")} sublabel="com lançamento" />
       {data.agency ? <ErpStat label="Sem conferência" value={summary.pendingLegacy.toLocaleString("pt-BR")} sublabel="pendentes de venda ativa" /> : null}
     </ErpStats>

@@ -90,7 +90,7 @@ describe.each(SKINS)("ERP payouts screens (%s skin)", (skin) => {
       clientName: "Cliente Teste", brokerId: "u1", brokerName: "Ana Souza", saleStatus: "active" as const, expectedCents: 10000, entry: null,
       paidCents: 0, offsetCents: 0, divergence: null, divergenceLabel: null, paidByRequest: null };
     const data = { filters: { competence: undefined, q: "", page: 1 }, total: 1, pageSize: 25, agency: true, canBring: true, canPurge: false, rows: [row],
-      summary: { installments: 1, expectedCents: 10000, conferred: 0, pendingLegacy: 1 } };
+      summary: { installments: 1, expectedCents: 10000, conferred: 0, pendingLegacy: 1 }, requests: [] };
     mount(skin, <CommissionsList data={data} />);
     expect(screen.queryByRole("button", { name: "Conferir no ERP" })).toBeNull();
     openRow("Cliente Teste");

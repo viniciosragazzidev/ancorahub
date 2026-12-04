@@ -15,6 +15,7 @@ import { PayoutFacts } from "./payout-parts";
 
 type Overview = Awaited<ReturnType<typeof getCommissionOverview>>;
 type CommissionRow = Overview["rows"][number];
+type RequestRow = Overview["requests"][number];
 
 const INITIAL: ErpActionResult = { ok: true, message: "" };
 const SCHEDULE_STATUS_LABELS: Record<string, string> = {
@@ -82,6 +83,7 @@ function CommissionPanel({ data, row, onClose }: { data: Overview; row: Commissi
  * drawer; "Conferir no ERP" lives there. Numbers, search and month are rendered by the page.
  */
 export function CommissionsList({ data }: { data: Overview }) {
+  const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = data.rows.find((row) => row.id === openId) ?? null;
   const columns: ErpColumn<CommissionRow>[] = [
@@ -99,12 +101,24 @@ export function CommissionsList({ data }: { data: Overview }) {
     { id: "paid", label: "Pago ao corretor", numeric: true,
       render: (row) => row.entry ? <ErpCell title={formatCents(row.paidCents)} sub={row.offsetCents ? `+ ${formatCents(row.offsetCents)} compensado` : undefined} /> : row.paidByRequest ? <ErpCell title="Na solicitação" sub={row.paidByRequest.reference} /> : "Sem registro" },
   ];
+  const requestColumns: ErpColumn<RequestRow>[] = [
+    { id: "who", label: "Comissão", primary: true, render: (row) => <ErpCell title={row.description} sub={`${row.brokerName ?? "Corretor"} · ${row.reference}`} /> },
+    { id: "competence", label: "Competência", nowrap: true, render: (row) => formatCompetence(row.competence) },
+    { id: "amount", label: "Valor", numeric: true, render: (row) => formatCents(row.amountCents) },
+    { id: "status", label: "Conferência", render: (row) => <ErpStatus tone={ENTRY_TONE[row.status] ?? "neutral"}>{entryLabel(row.status)}</ErpStatus> },
+    { id: "paid", label: "Pago ao corretor", numeric: true,
+      render: (row) => <ErpCell title={formatCents(row.paidCents)} sub={row.offsetCents ? `+ ${formatCents(row.offsetCents)} compensado` : undefined} /> },
+  ];
+  const showSchedule = data.rows.length > 0 || data.requests.length === 0;
   return <>
-    <ErpList title={data.agency ? "Parcelas de comissão" : "Minhas parcelas"} count={data.total} countLabel={["parcela", "parcelas"]} columns={columns}
+    {data.requests.length ? <ErpList title={data.agency ? "Pedidas pelo corretor" : "Minhas solicitações"} count={data.requests.length} countLabel={["comissão", "comissões"]}
+      columns={requestColumns} rows={data.requests} rowKey={(row) => row.id} onRowOpen={(row) => router.push(`/financeiro/lancamentos/${row.id}`)}
+      emptyTitle="Nenhuma comissão pedida neste filtro" emptyText="As comissões pedidas pelo corretor aparecem aqui depois da aprovação." /> : null}
+    {showSchedule ? <ErpList title={data.agency ? "Parcelas de comissão" : "Minhas parcelas"} count={data.total} countLabel={["parcela", "parcelas"]} columns={columns}
       rows={data.rows} rowKey={(row) => row.id}
       onRowOpen={(row) => setOpenId(row.id)} emptyTitle="Nenhuma parcela de comissão neste filtro"
       emptyText="As parcelas nascem do cronograma da venda registrada. Sem cronograma, não há valor previsto."
-      footer={<ErpPager page={data.filters.page} total={data.total} pageSize={data.pageSize} label="Paginação de comissões" />} />
+      footer={<ErpPager page={data.filters.page} total={data.total} pageSize={data.pageSize} label="Paginação de comissões" />} /> : null}
     <CommissionPanel data={data} row={open} onClose={() => setOpenId(null)} />
   </>;
 }
