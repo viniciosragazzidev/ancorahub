@@ -289,11 +289,11 @@ export async function decideRequest(
     if (!canDecide(viewer, scopeOf(locked))) throw new RequestError("Esta solicitação não está com você.");
     const result = transition(locked.status, stage, decision);
     if (!result.ok) throw new RequestError(result.error);
-    // Adiantamento: o supervisor diz quais parcelas ele cobre (04/12/2026), a partir da próxima ainda não adiantada.
+    // Adiantamento e comissão: o supervisor diz quais parcelas cobre (04/12/2026), a partir da próxima ainda não pedida.
     let advanceScope: string | null = null;
-    if (decision.type === "approve" && stage === "supervisor" && locked.kind === "advance") {
+    if (decision.type === "approve" && stage === "supervisor") {
       const plan = await advancePlanFor(locked);
-      const problem = advanceRangeError(plan, decision.advanceRange);
+      const problem = advanceRangeError(plan, decision.advanceRange, locked.kind);
       if (problem) throw new RequestError(problem);
       advanceScope = advanceRangeCategory(decision.advanceRange!);
     }
@@ -669,7 +669,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     proposalName: row.proposalName,
     proofName: row.proofName,
     boletoName: boleto?.name ?? null,
-    advancePlan: row.kind === "advance" ? await advancePlanFor(row).catch(() => null) : null,
+    advancePlan: await advancePlanFor(row).catch(() => null),
     canPurge: viewer.role === "director" && viewer.jobTitle !== "plantao",
     returnedCategory: row.returnedCategory,
     returnedReason: row.returnedReason,
@@ -746,6 +746,38 @@ export async function retryRequestEntry(viewer: Viewer, id: string, registerSale
   const result = await settleRequestEntry(viewer, row, plan);
   if (!result.entryId) throw new RequestError(result.error ?? "Não consegui criar o lançamento agora.");
   return { ...result, saleError: row.saleId ? null : saleError };
+}
+
+/**
+ * Marcar como pago (04/12/2026): um ou vários pagamentos de uma vez, sem conferência. Sem lançamento aprovado, cria e
+ * aprova antes (as regras de conferência obrigatória continuam valendo). Cada um segue sozinho: um que falha não
+ * derruba os outros, e o motivo volta para a linha.
+ */
+export async function markRequestsPaid(viewer: Viewer, input: { ids: readonly string[]; paidOn: string }, registerSale?: RequestSaleRegistrar) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro marca como pago.");
+  const { financialTransaction, markEntryPaidInTransaction } = await import("@/features/erp/finance");
+  const paid: string[] = [];
+  const failed: Array<{ id: string; error: string }> = [];
+  for (const id of new Set(input.ids)) {
+    try {
+      const row = await loadRow(viewer, id);
+      if (row.status === "paid") throw new RequestError("Já está pago.");
+      if (row.status !== "approved") throw new RequestError("Ainda não foi aprovada pelo financeiro.");
+      let entry = await findRequestEntry(viewer.tenantId, row.id);
+      if (!entry || entry.status === "submitted") {
+        const created = await retryRequestEntry(viewer, row.id, registerSale);
+        if (!created.approved) throw new RequestError(created.review ? `O lançamento foi para a conferência da Adm: ${created.review}` : created.error ?? "O lançamento não foi aprovado.");
+        entry = await findRequestEntry(viewer.tenantId, row.id);
+      }
+      if (!entry) throw new RequestError("Não achei o lançamento desta solicitação.");
+      await financialTransaction("erp_approve_finance", (tx, auth) => markEntryPaidInTransaction(tx, auth, { entryId: entry!.entryId, paidOn: input.paidOn }));
+      paid.push(id);
+    } catch (error) {
+      failed.push({ id, error: error instanceof Error && error.message ? error.message : "Não consegui marcar como pago." });
+    }
+  }
+  if (paid.length) await syncPaymentsFromErp(viewer.tenantId).catch((error) => console.error("[erp-requests] baixa não voltou para a solicitação", error));
+  return { paid, failed };
 }
 
 /** Eventos do lançamento no histórico da solicitação (o corretor não vê). */
@@ -985,7 +1017,7 @@ async function advancePlanFor(row: Row): Promise<AdvancePlan> {
   const events = schema.commissionRequestEvents;
   const prior = await getDatabase().select({ category: events.category }).from(events)
     .innerJoin(table, eq(table.id, events.requestId))
-    .where(and(eq(table.tenantId, row.tenantId), eq(table.brokerId, row.brokerId), eq(table.kind, "advance"), ne(table.id, row.id),
+    .where(and(eq(table.tenantId, row.tenantId), eq(table.brokerId, row.brokerId), eq(table.kind, row.kind), ne(table.id, row.id),
       inArray(table.status, ["finance_review", "manager_review", "approved", "paid"]),
       row.leadId ? eq(table.leadId, row.leadId) : and(isNull(table.leadId), eq(table.clientName, row.clientName)),
       eq(events.stage, "supervisor"), eq(events.action, "approved")));

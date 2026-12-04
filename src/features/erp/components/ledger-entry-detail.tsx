@@ -6,7 +6,7 @@ import { FINANCIAL_LABELS, formatCents } from "../contracts";
 import { ErpList, ErpNote, ErpPanel, ErpSection, ErpStat, ErpStats, ErpStatus, type ErpColumn } from "../ui/erp-kit";
 import { formatCompetence } from "../ui/format";
 import {
-  EntryStatusBadge, EvidenceBlock, MovementForm, MovementStatusBadge, ReviewBlock, SettlementBlock, entryBlocks, formatDate, movementLabel,
+  EntryStatusBadge, EvidenceBlock, MarkPaidBlock, MovementForm, MovementStatusBadge, ReviewBlock, SettlementBlock, entryBlocks, formatDate, movementLabel,
   type EntryDetail, type EntryMovement,
 } from "./finance-workspace";
 
@@ -38,7 +38,8 @@ export function FinancialEntryDetail({ detail }: { detail: EntryDetail }) {
       <EvidenceBlock detail={detail} onChanged={refresh} /></ErpSection> : null}
     {blocks.review ? <ErpSection title="Conferência independente" description="Outra pessoa autorizada aprova ou rejeita o valor conferido.">
       <ReviewBlock detail={detail} onChanged={refresh} /></ErpSection> : null}
-    {blocks.settlement ? <ErpSection title="Registrar liquidação"><SettlementBlock detail={detail} onChanged={refresh} /></ErpSection> : null}
+    {detail.canMarkPaid ? <ErpSection title="Pagamento"><MarkPaidBlock detail={detail} onChanged={refresh} /></ErpSection> : null}
+    {blocks.settlement && !detail.canMarkPaid ? <ErpSection title="Registrar liquidação"><SettlementBlock detail={detail} onChanged={refresh} /></ErpSection> : null}
     <ErpList<EntryMovement>
       title="Liquidações e estornos"
       count={detail.movements.length}

@@ -130,10 +130,11 @@ export function advanceRangeOptions(plan: AdvancePlan): AdvanceRange[] {
 }
 
 /** Por que a escolha não vale; null quando vale. */
-export function advanceRangeError(plan: AdvancePlan, range: AdvanceRange | null | undefined): string | null {
-  if (plan.total !== null && plan.next > plan.total) return `As ${plan.total} parcelas deste cliente já foram adiantadas.`;
-  if (!range) return "Escolha quais parcelas o adiantamento cobre.";
-  if (range.from !== plan.next) return `O adiantamento começa na ${plan.next}ª parcela: as anteriores já foram adiantadas.`;
+export function advanceRangeError(plan: AdvancePlan, range: AdvanceRange | null | undefined, kind: RequestKind = "advance"): string | null {
+  const [done, noun] = kind === "advance" ? ["adiantadas", "O adiantamento"] : ["pedidas", "A comissão"];
+  if (plan.total !== null && plan.next > plan.total) return `As ${plan.total} parcelas deste cliente já foram ${done}.`;
+  if (!range) return `Escolha quais parcelas ${noun.toLowerCase()} cobre.`;
+  if (range.from !== plan.next) return `${noun} começa na ${plan.next}ª parcela: as anteriores já foram ${done}.`;
   if (range.to < range.from) return "Confira as parcelas escolhidas.";
   if (plan.total === null ? range.to !== range.from : range.to > plan.total) return plan.total === null ? "Sem regra de comissão para esta operadora: escolha uma parcela por vez." : `Esta venda tem ${plan.total} parcelas.`;
   return null;

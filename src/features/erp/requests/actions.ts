@@ -11,7 +11,7 @@ import type { ErpActionResult } from "../contracts";
 import { purgeCommissionRequest } from "../purge";
 
 import { requestFailure, requestViewer as viewer } from "./errors";
-import { decideRequest, retryRequestEntry, submitRequest, updatePayment } from "./service";
+import { decideRequest, markRequestsPaid, retryRequestEntry, submitRequest, updatePayment } from "./service";
 
 export type RequestActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -94,4 +94,17 @@ export async function updatePaymentAction(input: { id: string; action: "paid" | 
 /** Diretor apaga a solicitação, o histórico e o lançamento que ela gerou. A venda registrada fica. */
 export async function purgeRequestAction(id: string): Promise<ErpActionResult> {
   return erpAction(async () => { await purgeCommissionRequest({ id }); refresh(); for (const path of ["/financeiro/lancamentos", "/financeiro"]) revalidatePath(path); return { message: "Solicitação apagada." }; });
+}
+
+/** Financeiro marca um ou vários pagamentos como pagos, sem conferência (04/12/2026). */
+export async function markRequestsPaidAction(input: { ids: string[]; paidOn: string }): Promise<RequestActionResult<{ paid: string[]; failed: Array<{ id: string; error: string }> }>> {
+  try {
+    const parsed = z.object({ ids: z.array(z.string().min(1)).min(1).max(200), paidOn: isoDate }).parse(input);
+    const result = await markRequestsPaid(await viewer(), parsed, registerApprovedSale);
+    refresh();
+    for (const path of ["/financeiro/lancamentos", "/financeiro"]) revalidatePath(path);
+    return { ok: true, ...result };
+  } catch (error) {
+    return failure(error, "Não consegui marcar como pago agora.");
+  }
 }

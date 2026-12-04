@@ -15,6 +15,8 @@ describe("parcelas do adiantamento (04/12/2026)", () => {
     expect(advanceRangeError({ next: 3, total: 2, installmentsCents: [] }, { from: 3, to: 3 })).toMatch(/já foram adiantadas/);
     expect(advanceRangeError({ next: 1, total: 2, installmentsCents: [] }, null)).toMatch(/Escolha/);
     expect(advanceRangeError({ next: 2, total: 4, installmentsCents: [] }, { from: 2, to: 4 })).toBeNull();
+    expect(advanceRangeError({ next: 2, total: 3, installmentsCents: [] }, { from: 1, to: 1 }, "commission")).toMatch(/A comissão começa na 2ª parcela/);
+    expect(advanceRangeError({ next: 4, total: 3, installmentsCents: [] }, null, "commission")).toMatch(/já foram pedidas/);
   });
 
   it("lê a escolha guardada, inclusive o formato do primeiro dia", () => {

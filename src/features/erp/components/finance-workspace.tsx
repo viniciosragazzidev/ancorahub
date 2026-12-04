@@ -12,7 +12,7 @@ import { recurringRowAction } from "../recurring-expenses-core";
 import { Field, FieldError, FieldLabel, FieldSuccess } from "@/components/ui/field";
 import { FINANCIAL_KINDS, FINANCIAL_LABELS, formatCents, type ErpActionResult, type FinancialKind } from "../contracts";
 import {
-  loadFinancialEntryAction, prepareFinancialEntryAction, purgeFinancialEntryAction, prepareSettlementAction, reverseSettlementAction, reviewFinancialEntryAction,
+  loadFinancialEntryAction, markEntryPaidAction, prepareFinancialEntryAction, purgeFinancialEntryAction, prepareSettlementAction, reverseSettlementAction, reviewFinancialEntryAction,
   reviewSettlementAction, searchFinanceBeneficiariesAction, searchFinanceSalesAction, startRecurringExpenseAction, stopRecurringExpenseAction,
 } from "../finance-actions";
 import { submitErpFile } from "../client-file-request";
@@ -293,6 +293,31 @@ function DrawerMovements({ detail, onChanged }: { detail: EntryDetail; onChanged
   </Titled>;
 }
 
+/** Hoje em São Paulo (AAAA-MM-DD). */
+function todaySaoPaulo() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** Marcar como pago num passo (04/12/2026): data do pagamento e um clique, sem conferência. */
+export function MarkPaidBlock({ detail, onChanged }: { detail: EntryDetail; onChanged: () => void }) {
+  const today = todaySaoPaulo();
+  const [paidOn, setPaidOn] = useState(today);
+  const [result, setResult] = useState<ErpActionResult>(INITIAL_RESULT);
+  const [pending, start] = useTransition();
+  const id = `paid-on-${detail.entry.id}`;
+  return <div className={FORM_STACK}>
+    <Field><FieldLabel htmlFor={id}>Pago em</FieldLabel>
+      <Input id={id} type="date" max={today} value={paidOn} disabled={pending} onChange={(event) => setPaidOn(event.target.value)} /></Field>
+    <ErpNote>Baixa de {formatCents(detail.entry.amountCents - detail.settledCents)}, com o comprovante do lançamento como evidência.</ErpNote>
+    <FinanceFeedback result={result} />
+    <div><Button type="button" loading={pending} disabled={!paidOn} onClick={() => start(async () => {
+      const next = await markEntryPaidAction(detail.entry.id, paidOn);
+      setResult(next);
+      if (next.ok) onChanged();
+    })}>Marcar como pago</Button></div>
+  </div>;
+}
+
 /** Drawer body of an entry: summary, link to the full record and every action the viewer may take. */
 export function EntryPanelBody({ detail, onChanged, onRemoved }: { detail: EntryDetail; onChanged: () => void; onRemoved?: () => void }) {
   const blocks = entryBlocks(detail);
@@ -301,7 +326,8 @@ export function EntryPanelBody({ detail, onChanged, onRemoved }: { detail: Entry
     <div><Button variant="outline" render={<Link href={`/financeiro/lancamentos/${detail.entry.id}`} />}>Abrir ficha completa</Button></div>
     {blocks.evidence ? <Titled title="Evidências"><EvidenceBlock detail={detail} onChanged={onChanged} /></Titled> : null}
     {blocks.review ? <Titled title="Conferência independente"><ReviewBlock detail={detail} onChanged={onChanged} /></Titled> : null}
-    {blocks.settlement ? <Titled title="Registrar liquidação"><SettlementBlock detail={detail} onChanged={onChanged} /></Titled> : null}
+    {detail.canMarkPaid ? <Titled title="Pagamento"><MarkPaidBlock detail={detail} onChanged={onChanged} /></Titled> : null}
+    {blocks.settlement && !detail.canMarkPaid ? <Titled title="Registrar liquidação"><SettlementBlock detail={detail} onChanged={onChanged} /></Titled> : null}
     <DrawerMovements detail={detail} onChanged={onChanged} />
     {detail.canPurge ? <Titled title="Apagar"><PurgeButton label="Apagar lançamento" warning="O lançamento some com as baixas, compensações e comprovantes dele; um repasse que ficar vazio também sai."
       run={() => purgeFinancialEntryAction(detail.entry.id)} onDone={() => { onRemoved?.(); onChanged(); }} /></Titled> : null}

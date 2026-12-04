@@ -4,7 +4,7 @@ import { z } from "zod";
 import { erpAction, erpValidationMessage } from "./action-result";
 import { ErpError, parseMoneyCents, type ErpActionResult } from "./contracts";
 import {
-  getFinancialEntry, prepareSettlement, prepareSettlementReversal, reviewFinancialEntry, reviewSettlement,
+  getFinancialEntry, markEntryPaid, prepareSettlement, prepareSettlementReversal, reviewFinancialEntry, reviewSettlement,
   searchFinanceBeneficiaries, searchFinanceSales,
 } from "./finance";
 import { prepareFinancialEntryWithRecurrence, startRecurringExpense, stopRecurringExpense } from "./recurring-expenses";
@@ -25,6 +25,20 @@ async function erpRead<T>(work: () => Promise<T>): Promise<ErpReadResult<T>> {
     console.error("erp.read_failed", { errorType: error instanceof Error ? error.name : "unknown" });
     return { ok: false, message: "Não foi possível carregar. Atualize a página e tente novamente." };
   }
+}
+
+/** Marcar como pago num passo (04/12/2026): sem conferência, com as regras do ERP. */
+export async function markEntryPaidAction(entryId: string, paidOn: string): Promise<ErpActionResult> {
+  return erpAction(async () => {
+    await markEntryPaid({ entryId, paidOn });
+    const { syncPaymentsFromErp } = await import("./requests/finance-entry");
+    const { requireErpAccess } = await import("./access");
+    const auth = await requireErpAccess("finance", "erp_approve_finance");
+    await syncPaymentsFromErp(auth.context.tenantId).catch(() => undefined);
+    refresh();
+    for (const path of ["/financeiro/pagamentos", "/financeiro/solicitacoes", "/solicitacoes"]) revalidatePath(path);
+    return { message: "Marcado como pago." };
+  });
 }
 
 /** Diretor apaga o lançamento (Lançamentos e Adiantamentos), com o que estiver ligado a ele. */
