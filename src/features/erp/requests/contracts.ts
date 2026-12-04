@@ -88,8 +88,13 @@ export function statusAfterResubmit(returnedStage: string | null, hasSupervisor:
   return statusAfterSubmit(hasSupervisor);
 }
 
+/** Supervisor, no adiantamento (04/12/2026): o adiantamento é da 1ª parcela ou da comissão toda. */
+export const ADVANCE_SCOPES = ["primeira", "total"] as const;
+export type AdvanceScope = (typeof ADVANCE_SCOPES)[number];
+export const ADVANCE_SCOPE_LABEL: Record<AdvanceScope, string> = { primeira: "Só a 1ª parcela", total: "Total" };
+
 export type RequestDecision =
-  | { type: "approve"; paymentDueDate?: string }
+  | { type: "approve"; paymentDueDate?: string; advanceScope?: AdvanceScope }
   | { type: "return"; category: ReturnCategory; reason: string }
   | { type: "request_authorization"; authorizer: AuthorizerRole; reason: string; paymentDueDate?: string }
   | { type: "refuse"; category: ReturnCategory; reason: string };

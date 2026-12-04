@@ -285,6 +285,9 @@ export async function decideRequest(
     if (!canDecide(viewer, scopeOf(locked))) throw new RequestError("Esta solicitação não está com você.");
     const result = transition(locked.status, stage, decision);
     if (!result.ok) throw new RequestError(result.error);
+    // Adiantamento: o supervisor diz se é da 1ª parcela ou total (04/12/2026); fica no histórico da aprovação.
+    const advanceScope = decision.type === "approve" && stage === "supervisor" && locked.kind === "advance" ? decision.advanceScope ?? null : null;
+    if (decision.type === "approve" && stage === "supervisor" && locked.kind === "advance" && !advanceScope) throw new RequestError("Escolha se o adiantamento é só da 1ª parcela ou total.");
     next = result.status;
     const due = decision.type === "approve" ? decision.paymentDueDate ?? locked.paymentDueDate : decision.type === "request_authorization" ? decision.paymentDueDate ?? locked.paymentDueDate : locked.paymentDueDate;
     const returning = decision.type === "return" || decision.type === "refuse";
@@ -303,7 +306,7 @@ export async function decideRequest(
       actorId: viewer.userId,
       stage: stage!,
       action: ACTION_OF[decision.type],
-      category: returning ? decision.category : null,
+      category: returning ? decision.category : advanceScope,
       reason: returning || decision.type === "request_authorization" ? decision.reason.trim() : null,
       paymentDueDate: next === "approved" ? due ?? null : null,
     });

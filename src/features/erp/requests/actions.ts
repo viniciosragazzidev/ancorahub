@@ -34,7 +34,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válid
 const reason = z.string().trim().min(3, "Escreva o motivo.").max(600, "Motivo muito longo.");
 
 const decisionInput = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("approve"), paymentDueDate: isoDate.optional() }),
+  z.object({ type: z.literal("approve"), paymentDueDate: isoDate.optional(), advanceScope: z.enum(["primeira", "total"]).optional() }),
   z.object({ type: z.literal("return"), category: z.enum(RETURN_CATEGORY_VALUES), reason }),
   z.object({ type: z.literal("request_authorization"), authorizer: z.enum(AUTHORIZER_ROLES), reason, paymentDueDate: isoDate.optional() }),
   z.object({ type: z.literal("refuse"), category: z.enum(RETURN_CATEGORY_VALUES), reason }),
