@@ -182,6 +182,8 @@
 .pfMsg{padding:0 20px 12px;font-size:12px;color:var(--danger);text-align:center}
 .pbScroll{overflow-y:auto}
 .dateInput{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+/* No computador o calendário só abre pelo ícone do campo: o ícone invisível cobre o campo todo (04/12/2026). */
+.dateInput::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;cursor:pointer}
 .inpWrap{position:relative}
 .taInput{width:100%;resize:vertical;font:inherit;font-size:14px;outline:none;background:var(--surface)}
 .selectWrap{position:relative}
