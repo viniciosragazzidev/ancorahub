@@ -161,6 +161,8 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "documentos", label: "Documentos", description: "Documentos dos clientes e das vendas", href: "/documentos", permission: "acessar_documentos" },
       { id: "comissoes", label: "Comissões", description: "Regras de comissão por operadora e plano", href: "/settings?tab=comissoes", permission: "ver_comissionamento", roles: ["director", "manager"], paths: ["/configuracoes/comissoes"], accessPath: "/configuracoes/comissoes" },
       { id: "ferramentas", label: "Ferramentas", description: "Validador de comprovante e outras ferramentas de venda", href: "/ferramentas", permission: "acessar_ferramentas", paths: ["/ferramentas/validador-comprovante"] },
+      // Supervisor (04/12/2026, pedido do diretor): as solicitações da equipe ficam no Comercial, não em Equipe.
+      { id: "solicitacoes-equipe", label: "Solicitações", description: "Comissões e adiantamentos que os corretores da equipe pediram", href: "/equipe/solicitacoes", permission: "convidar_corretor", roles: ["supervisor"] },
     ],
   },
   {
@@ -211,7 +213,6 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "plantao-equipe", label: "Plantão da equipe", description: "Quem da sua equipe está de plantão hoje", href: "/equipe/plantao", permission: "convidar_corretor", roles: ["supervisor"], paths: ["/plantoes/corretor"] },
       { id: "controle-equipe", label: "Controle", description: "Quem da equipe está atendendo, atrasado ou parado agora", href: "/equipe/controle", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "observacoes-equipe", label: "Observações", description: "O que você anotou sobre cada corretor da equipe", href: "/equipe/observacoes", permission: "convidar_corretor", roles: ["supervisor"] },
-      { id: "solicitacoes-equipe", label: "Solicitações", description: "Comissões e adiantamentos que os corretores da equipe pediram", href: "/equipe/solicitacoes", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "desempenho-equipe", label: "Desempenho", description: "Placar e resultados dos corretores da equipe", href: "/equipe/desempenho", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "transferencias", label: "Transferências", description: "Pedir um corretor de outra equipe da unidade", href: "/equipe/transferencia", permission: "convidar_corretor", roles: ["supervisor"] },
       { id: "plantoes-unidade", label: "Plantões da unidade", description: "Plantões dos corretores da sua unidade", href: "/equipe/plantoes", permission: "convidar_corretor", roles: ["manager"], paths: ["/plantoes/corretor"] },
