@@ -338,6 +338,23 @@ export async function reserveDistributionBranch<T>(input: {
   });
 }
 
+/** Em que filtro a lista de corretores esvaziou (04/12). */
+export type EligibleBrokersEmptyCause = "no_running_duty" | "no_released_roster" | "roster_unavailable" | "only_previous_owner" | "policy";
+
+const NO_ELIGIBLE_BROKER = "Nenhum corretor elegível nesta unidade";
+
+/** Motivo com a causa. Sempre começa por "Nenhum corretor elegível", que mantém o lead esperando (isDeferredDistributionReason). */
+export function describeNoEligibleBroker(cause: EligibleBrokersEmptyCause | null | undefined) {
+  switch (cause) {
+    case "no_running_duty": return `${NO_ELIGIBLE_BROKER}: nenhum plantão desta fila está no horário agora.`;
+    case "no_released_roster": return `${NO_ELIGIBLE_BROKER}: o plantão está no horário, mas nenhum escalado está liberado (presença por confirmar, ausente ou no limite de leads).`;
+    case "roster_unavailable": return `${NO_ELIGIBLE_BROKER}: os escalados liberados estão pausados, offline, inativos ou sem telefone no cadastro.`;
+    case "only_previous_owner": return `${NO_ELIGIBLE_BROKER}: o único escalado liberado é quem já teve este lead e não pode recebê-lo de novo.`;
+    case "policy": return `${NO_ELIGIBLE_BROKER}: os escalados estão fora da lista de corretores desta fila.`;
+    default: return `${NO_ELIGIBLE_BROKER}.`;
+  }
+}
+
 export function isDeferredDistributionReason(reason: string) {
   const normalized = reason.toLocaleLowerCase("pt-BR");
   return (

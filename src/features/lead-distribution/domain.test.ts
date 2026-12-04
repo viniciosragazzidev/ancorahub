@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automaticDistributionHoldReason, buildManualOfferLeadReleaseUpdate, buildPendingLeadOfferLeadUpdate, calculateBrokerRankingScore, canRotateProvisionalLeadOwner, chooseBroker, COLD_HELD_BY_QUEUE_REASON, defaultIntelligentDistributionPolicy, getDutyCoverage, isAcceptedOfferAssignment, isAutomaticDistributionBranch, isBlockingActiveOffer, isPlantaoOnlyBranch, isDeferredDistributionReason, isHeldDistributionReason, isValidDutyWindow, LEAD_OFFER_ACCEPT_GRACE_MS, OFFER_ENQUEUE_GRACE_MS, rankBrokers, readDistributionPolicy, resolveDistributionCandidate, resolveDistributionPolicyScope, resolveDutyFallbackDecision, resolveLeadOfferAcceptance, resolveLeadOfferCycle, resolveQueueCandidateBranchIds, reserveDistributionBranch, selectDistributionBranch, shouldHoldColdLead, shouldReleaseUnacceptedProvisionalOwner, shuffle } from "./domain";
+import { automaticDistributionHoldReason, buildManualOfferLeadReleaseUpdate, buildPendingLeadOfferLeadUpdate, calculateBrokerRankingScore, canRotateProvisionalLeadOwner, chooseBroker, COLD_HELD_BY_QUEUE_REASON, defaultIntelligentDistributionPolicy, describeNoEligibleBroker, getDutyCoverage, isAcceptedOfferAssignment, isAutomaticDistributionBranch, isBlockingActiveOffer, isPlantaoOnlyBranch, isDeferredDistributionReason, isHeldDistributionReason, isValidDutyWindow, LEAD_OFFER_ACCEPT_GRACE_MS, OFFER_ENQUEUE_GRACE_MS, rankBrokers, readDistributionPolicy, resolveDistributionCandidate, resolveDistributionPolicyScope, resolveDutyFallbackDecision, resolveLeadOfferAcceptance, resolveLeadOfferCycle, resolveQueueCandidateBranchIds, reserveDistributionBranch, selectDistributionBranch, shouldHoldColdLead, shouldReleaseUnacceptedProvisionalOwner, shuffle } from "./domain";
 
 describe("provisional assignment rotation guard", () => {
   it("does not rotate a lead after the broker has started or contacted the customer", () => {
@@ -625,6 +625,11 @@ describe("lead distribution domain", () => {
 
   it("keeps a queue retryable while its configured unit has no eligible broker", () => {
     expect(isDeferredDistributionReason("Nenhum corretor elegível nesta unidade.")).toBe(true);
+    for (const cause of ["no_running_duty", "no_released_roster", "roster_unavailable", "only_previous_owner", "policy", null] as const) {
+      const reason = describeNoEligibleBroker(cause);
+      expect(reason.startsWith("Nenhum corretor elegível nesta unidade")).toBe(true);
+      expect(isDeferredDistributionReason(reason)).toBe(true);
+    }
     expect(isDeferredDistributionReason("Aguardando intervalo entre ofertas: os corretores elegíveis receberam um lead há pouco.")).toBe(true);
     expect(isDeferredDistributionReason("A fila configurada pertence a outra unidade.")).toBe(true);
   });

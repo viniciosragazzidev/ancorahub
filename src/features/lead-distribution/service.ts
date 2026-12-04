@@ -6,7 +6,7 @@ import { operationDayStart } from "./broker-day-history";
 import { getDatabase, schema } from "@/shared/db";
 import { AuthorizationError } from "@/shared/auth/errors";
 import type { TenantContext } from "@/shared/auth/types";
-import { automaticDistributionHoldReason, calculateBrokerRankingScore, canRotateProvisionalLeadOwner, COLD_HELD_BY_QUEUE_REASON, defaultIntelligentDistributionPolicy, isAutomaticDistributionBranch, isHeldByRunningQualification, isPlantaoOnlyBranch, resolveDistributionCandidate, resolveWeightedDistributionCandidate, resolveDistributionPolicyScope, resolveDutyFallbackDecision, resolveLeadOfferCycle, resolveQueueCandidateBranchIds, reserveDistributionBranch, shouldHoldColdLead, type IntelligentDistributionPolicy } from "./domain";
+import { automaticDistributionHoldReason, calculateBrokerRankingScore, canRotateProvisionalLeadOwner, COLD_HELD_BY_QUEUE_REASON, defaultIntelligentDistributionPolicy, describeNoEligibleBroker, type EligibleBrokersEmptyCause, isAutomaticDistributionBranch, isHeldByRunningQualification, isPlantaoOnlyBranch, resolveDistributionCandidate, resolveWeightedDistributionCandidate, resolveDistributionPolicyScope, resolveDutyFallbackDecision, resolveLeadOfferCycle, resolveQueueCandidateBranchIds, reserveDistributionBranch, shouldHoldColdLead, type IntelligentDistributionPolicy } from "./domain";
 import { isHotLeadEarlyDistributionEnabled } from "./qualification-hold";
 import { resolvePlantaoPriority } from "./plantao-priority";
 import type { PlantaoPriorityOfferInput } from "./plantao-priority-core";
@@ -1207,11 +1207,23 @@ export async function processQueuedLead(
       if (!rosterBrokerIds && broker.branchId && rosterOnlyBranchIds.has(broker.branchId)) return false;
       return (!rosterBrokerIds || rosterBrokerIds.has(broker.id)) && broker.id !== brokerToExclude && !intelligentPolicy.value.excludedBrokerIds.includes(broker.id) && (!allowedBrokerSet || allowedBrokerSet.has(broker.id));
     });
-    return { brokers: rosterBrokers, rosterByBranch, scheduleIdByBroker, manualRosterBrokerIdsBySchedule, rotationRosterBrokerIdsBySchedule, dutyDateBySchedule, startPresenceBySchedule, hasActiveSelectedSchedule };
+    // 04/12: "Nenhum corretor elegível" sem causa deixou o diretor horas sem saber o que barrava a Carmen.
+    // Guarda em que filtro a lista esvaziou, para o motivo do job dizer.
+    const emptyCause: EligibleBrokersEmptyCause | null = rosterBrokers.length ? null
+      : rosterResults.some(([, result]) => result.brokerIds !== null) && !hasActiveSelectedSchedule && !plantaoBranchOf.size
+        ? "no_running_duty"
+        : rosterResults.some(([, result]) => result.brokerIds !== null) && !plantaoBranchOf.size
+          ? "no_released_roster"
+          : !membershipBrokers.length
+            ? "roster_unavailable"
+            : brokerToExclude && allBrokers.some((broker) => broker.id === brokerToExclude)
+              ? "only_previous_owner"
+              : "policy";
+    return { brokers: rosterBrokers, rosterByBranch, scheduleIdByBroker, manualRosterBrokerIdsBySchedule, rotationRosterBrokerIdsBySchedule, dutyDateBySchedule, startPresenceBySchedule, hasActiveSelectedSchedule, emptyCause };
   };
 
   traceLeadStep(leadId, "eligible_brokers");
-  let { brokers, rosterByBranch, scheduleIdByBroker, manualRosterBrokerIdsBySchedule, rotationRosterBrokerIdsBySchedule, dutyDateBySchedule, startPresenceBySchedule, hasActiveSelectedSchedule } = await loadEligibleBrokers(targetBranchIds);
+  let { brokers, rosterByBranch, scheduleIdByBroker, manualRosterBrokerIdsBySchedule, rotationRosterBrokerIdsBySchedule, dutyDateBySchedule, startPresenceBySchedule, hasActiveSelectedSchedule, emptyCause } = await loadEligibleBrokers(targetBranchIds);
   // Everyone on duty reached this plantão's cap: the lead waits (the queue's
   // "no broker" rules are for an empty roster, not for a full one).
   if (!brokers.length && brokersStoppedByDutyCap > 0) {
@@ -1306,7 +1318,7 @@ export async function processQueuedLead(
     }
   }
   if (!brokers.length) {
-    return { status: "queued", leadId, reason: "Nenhum corretor elegível nesta unidade." };
+    return { status: "queued", leadId, reason: describeNoEligibleBroker(emptyCause) };
   }
 
   // Duty-exclusive queues route by roster, not by unit: an escalado is
