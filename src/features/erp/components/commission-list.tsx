@@ -31,7 +31,7 @@ function entryLabel(status: string) {
 
 /** A sale's pending installments can be brought to the ERP once, while nothing of it is in the ERP yet. */
 function canBringRow(data: Overview, row: CommissionRow) {
-  return data.canBring && row.saleStatus === "active" && row.legacyStatus === "pending" && !row.entry;
+  return data.canBring && row.saleStatus === "active" && row.legacyStatus === "pending" && !row.entry && !row.paidByRequest;
 }
 
 function BringScheduleForm({ saleId }: { saleId: string }) {
@@ -65,7 +65,8 @@ function CommissionPanel({ data, row, onClose }: { data: Overview; row: Commissi
         ]} />
         {row.divergenceLabel ? <ErpNote>Divergência: {row.divergenceLabel}</ErpNote> : null}
         <div><Button variant="outline" render={<Link href={`/financeiro/lancamentos/${row.entry.id}`} />}>Abrir lançamento</Button></div>
-      </> : <ErpNote>Esta parcela ainda não foi conferida no ERP. Sem conferência não há valor pago registrado.</ErpNote>}
+      </> : row.paidByRequest ? <ErpNote>A comissão desta venda saiu pela solicitação {row.paidByRequest.reference}. O cronograma não paga de novo; acompanhe pelo lançamento da solicitação.</ErpNote>
+        : <ErpNote>Esta parcela ainda não foi conferida no ERP. Sem conferência não há valor pago registrado.</ErpNote>}
       {canBringRow(data, row) ? <BringScheduleForm key={row.saleId} saleId={row.saleId} /> : null}
     </> : null}
   </ErpPanel>;
@@ -88,9 +89,10 @@ export function CommissionsList({ data }: { data: Overview }) {
     { id: "conference", label: "Conferência", render: (row) => row.entry
       ? <span className="flex flex-wrap items-center gap-1"><ErpStatus tone={row.divergence ? "danger" : ENTRY_TONE[row.entry.status] ?? "neutral"}>
         {row.divergence ? "Divergência" : entryLabel(row.entry.status)}</ErpStatus></span>
+      : row.paidByRequest ? <ErpStatus tone={ENTRY_TONE[row.paidByRequest.status] ?? "neutral"}>Pela solicitação</ErpStatus>
       : <ErpStatus>Não conferida</ErpStatus> },
     { id: "paid", label: "Pago ao corretor", numeric: true,
-      render: (row) => row.entry ? <ErpCell title={formatCents(row.paidCents)} sub={row.offsetCents ? `+ ${formatCents(row.offsetCents)} compensado` : undefined} /> : "Sem registro" },
+      render: (row) => row.entry ? <ErpCell title={formatCents(row.paidCents)} sub={row.offsetCents ? `+ ${formatCents(row.offsetCents)} compensado` : undefined} /> : row.paidByRequest ? <ErpCell title="Na solicitação" sub={row.paidByRequest.reference} /> : "Sem registro" },
   ];
   return <>
     <ErpList title={data.agency ? "Parcelas de comissão" : "Minhas parcelas"} count={data.total} countLabel={["parcela", "parcelas"]} columns={columns}

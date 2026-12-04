@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, schema } from "@/shared/db";
 import { auditErp, canSeeAgencyBooks, erpScopeSql, getErpEffectiveAccess, requireErpAccess } from "./access";
@@ -36,21 +36,28 @@ export async function getCommissionOverview(raw: unknown) {
     .leftJoin(schema.user, eq(schema.user.id, schema.sales.brokerId)).where(conditions) : null;
   // Numbers of the month and scope (search does not change them): expected installments and how many reached the ERP.
   const conferred = sql`EXISTS (SELECT 1 FROM erp_financial_entries e WHERE e.tenant_id = ${auth.context.tenantId} AND e.origin_commission_id = ${schema.commissionSchedule.id} AND e.status IN ('submitted', 'approved'))`;
+  // 04/12/2026: comissão que saiu pela solicitação do corretor (SOL-) não volta a pagar pelo cronograma.
+  const byRequest = sql`EXISTS (SELECT 1 FROM erp_financial_entries e WHERE e.tenant_id = ${auth.context.tenantId} AND e.sale_id = ${schema.sales.id} AND e.kind = 'broker_commission' AND e.origin_commission_id IS NULL AND e.reference LIKE 'SOL-%' AND e.status <> 'rejected')`;
   const summaryQuery = db.select({
     installments: sql<number>`count(*)::int`.mapWith(Number),
     expectedCents: sql<number>`coalesce(sum(round(${schema.commissionSchedule.amount} * 100)), 0)::bigint`.mapWith(Number),
     conferred: sql<number>`count(*) FILTER (WHERE ${conferred})::int`.mapWith(Number),
-    pendingLegacy: sql<number>`count(*) FILTER (WHERE ${schema.commissionSchedule.status} = 'pending' AND ${schema.sales.status} = 'active' AND NOT ${conferred})::int`.mapWith(Number),
+    pendingLegacy: sql<number>`count(*) FILTER (WHERE ${schema.commissionSchedule.status} = 'pending' AND ${schema.sales.status} = 'active' AND NOT ${conferred} AND NOT ${byRequest})::int`.mapWith(Number),
   }).from(schema.commissionSchedule)
     .innerJoin(schema.sales, and(eq(schema.sales.id, schema.commissionSchedule.saleId), eq(schema.sales.tenantId, auth.context.tenantId)))
     .innerJoin(schema.leads, and(eq(schema.leads.id, schema.sales.leadId), eq(schema.leads.tenantId, auth.context.tenantId), isNull(schema.leads.deletedAt))).where(scoped);
   const ids = rows.map((row) => row.id);
-  const [counted, entries, [summary]] = await Promise.all([
+  const saleIds = [...new Set(rows.map((row) => row.saleId))];
+  const [counted, entries, [summary], requestEntries] = await Promise.all([
     countQuery ?? Promise.resolve(null),
     ids.length ? db.select().from(schema.erpFinancialEntries)
       .where(and(eq(schema.erpFinancialEntries.tenantId, auth.context.tenantId), inArray(schema.erpFinancialEntries.originCommissionId, ids))) : Promise.resolve([]),
     summaryQuery,
+    saleIds.length ? db.select({ saleId: schema.erpFinancialEntries.saleId, reference: schema.erpFinancialEntries.reference, status: schema.erpFinancialEntries.status }).from(schema.erpFinancialEntries)
+      .where(and(eq(schema.erpFinancialEntries.tenantId, auth.context.tenantId), inArray(schema.erpFinancialEntries.saleId, saleIds), eq(schema.erpFinancialEntries.kind, "broker_commission"),
+        isNull(schema.erpFinancialEntries.originCommissionId), ilike(schema.erpFinancialEntries.reference, "SOL-%"), ne(schema.erpFinancialEntries.status, "rejected"))) : Promise.resolve([]),
   ]);
+  const requestBySale = new Map(requestEntries.map((entry) => [entry.saleId, { reference: entry.reference, status: entry.status }]));
   const total = counted ? Number(counted[0]?.value ?? 0) : rows.length;
   const entryIds = entries.map((entry) => entry.id);
   const [movements, offsets] = entryIds.length ? await Promise.all([
@@ -70,7 +77,7 @@ export async function getCommissionOverview(raw: unknown) {
     const offset = entry ? settledCents(offsets.filter((item) => item.commissionEntryId === entry.id)) : 0;
     const expected = numericToCents(row.amount);
     const divergence = legacyDivergence(row.legacyStatus, entry ? { status: entry.status, amountCents: entry.amountCents, settledCents: paid + offset } : null);
-    return { ...row, expectedCents: expected, entry: entry ? { id: entry.id, reference: entry.reference, status: entry.status, amountCents: entry.amountCents } : null,
+    return { ...row, expectedCents: expected, paidByRequest: entry ? null : requestBySale.get(row.saleId) ?? null, entry: entry ? { id: entry.id, reference: entry.reference, status: entry.status, amountCents: entry.amountCents } : null,
       paidCents: paid, offsetCents: offset, divergence, divergenceLabel: divergence ? DIVERGENCE_LABELS[divergence] : null };
   }) };
 }
