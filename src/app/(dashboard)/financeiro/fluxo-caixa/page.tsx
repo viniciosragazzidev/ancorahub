@@ -11,7 +11,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const requested = periodSchema.safeParse(params.competence);
   const data = await getCashMovements(requested.success ? requested.data : currentPeriod());
   const actions = <ErpHeaderActions><ErpHelp title="Como funciona: Caixa">
-    <p>Entram somente liquidações confirmadas por outra pessoa, com os estornos compensatórios já descontados.</p>
+    <p>Entram só os pagamentos e recebimentos confirmados (marcados como pagos ou conferidos), pela data do pagamento, com os estornos já descontados.</p>
     <p>Mensalidades pagas pelo cliente à operadora e compensações internas não são movimento de caixa da corretora.</p>
     <p>O saldo inicial não é informado: a variação do mês não representa o saldo bancário.</p>
   </ErpHelp></ErpHeaderActions>;

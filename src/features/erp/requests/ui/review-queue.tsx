@@ -6,13 +6,20 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { LiteActionButton } from "@/components/lite/controls";
 
-import { decideRequestAction, retryRequestEntryAction } from "../actions";
+import { PurgeButton } from "../../components/purge-button";
+import { decideRequestAction, markRequestsPaidAction, purgeRequestAction, retryRequestEntryAction } from "../actions";
 import {
+  advanceRangeError,
+  advanceRangeLabel,
+  advanceRangeOptions,
+  parseAdvanceRange,
   AUTHORIZER_LABEL,
   BROKER_STATUS_LABEL,
   BROKER_STATUS_TONE,
   KIND_LABEL,
   RETURN_CATEGORIES,
+  type AdvancePlan,
+  type AdvanceRange,
   type AuthorizerRole,
   type RequestStatus,
   type ReturnCategory,
@@ -255,6 +262,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
   const [mode, setMode] = useState<PanelMode>("detail");
   const [menu, setMenu] = useState(false);
   const [dueDate, setDueDate] = useState(detail.paymentDueDate ?? addBusinessDays(todayIso(), 5));
+  const [advanceRange, setAdvanceRange] = useState<AdvanceRange | null>(null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -294,6 +302,8 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
 
   const supervisorApproval = detail.events.find((event) => event.stage === "supervisor" && event.action === "approved");
   const authorization = detail.events.find((event) => event.action === "authorization_requested");
+  const chosenRange = supervisorApproval?.category ? parseAdvanceRange(supervisorApproval?.category, detail.advancePlan?.total ?? null) : null;
+  const advanceChoice = chosenRange ? advanceRangeLabel(chosenRange, detail.advancePlan?.total ?? null) : null;
   const decidable = detail.canDecide;
   return (
     <Panel label={title} onScrim={onClose}>
@@ -320,21 +330,27 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
           <div className={styles.inline}><IconInfo /><span><b style={{ fontWeight: 500 }}>{authorization.actorName}, do financeiro:</b> {lowerFirst(authorization.reason ?? "")}</span></div>
         ) : null}
         {scope !== "supervisor" && decidable ? <DueDateField value={dueDate} onChange={setDueDate} hint={scope === "finance" ? "O corretor e o supervisor recebem essa data." : null} /> : null}
+        {scope === "supervisor" && decidable && detail.advancePlan ? <AdvanceRangeField kind={detail.kind} plan={detail.advancePlan} value={advanceRange} onChange={setAdvanceRange} /> : null}
         <RulesGroup rules={detail.rules} />
         {scope !== "supervisor" ? <CompanyNetGroup net={detail.companyNet} /> : null}
         <ProposalGroup detail={detail} />
+        {/* 04/12/2026: quem libera (financeiro, diretor, Adm) também vê os PDFs que o corretor mandou. */}
+        <FilesGroup detail={detail} />
         {scope === "supervisor" ? <ClientGroup detail={detail} /> : null}
         <BrokerGroup detail={detail} />
         {scope === "finance" ? (
-          <div className={styles.grp}><p className={styles.gt}>Supervisor</p><dl className={styles.facts}><dt>Aprovou</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd></dl></div>
+          <div className={styles.grp}><p className={styles.gt}>Supervisor</p><dl className={styles.facts}><dt>Aprovou</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd>{advanceChoice ? <><dt>Parcelas</dt><dd>{advanceChoice}</dd></> : null}</dl></div>
         ) : null}
         {scope === "manager" ? (
-          <div className={styles.grp}><p className={styles.gt}>Quem já aprovou</p><dl className={styles.facts}><dt>Supervisor</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd></dl></div>
+          <div className={styles.grp}><p className={styles.gt}>Quem já aprovou</p><dl className={styles.facts}><dt>Supervisor</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd>{advanceChoice ? <><dt>Parcelas</dt><dd>{advanceChoice}</dd></> : null}</dl></div>
         ) : null}
         {scope === "finance" ? <ClientGroup detail={detail} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <SaleGroup detail={detail} onDone={() => router.refresh()} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <ErpEntryGroup detail={detail} onDone={() => router.refresh()} /> : null}
-        {scope === "supervisor" ? <FilesGroup detail={detail} /> : null}
+        {scope === "finance" && detail.status === "approved" && detail.paymentDueDate && !detail.erpReviewRule && !detail.erpReview && !detail.erpEntry?.payoutId ? <MarkPaidGroup detail={detail} onDone={() => { router.refresh(); onClose(); }} /> : null}
+        {detail.canPurge ? (
+          <div className={styles.grp}><p className={styles.gt}>Apagar</p><PurgeButton label="Apagar solicitação" warning="A solicitação, o histórico e o lançamento dela no financeiro somem. A venda registrada fica." run={() => purgeRequestAction(detail.id)} onDone={() => { router.refresh(); onClose(); }} /></div>
+        ) : null}
       </div>
       {decidable ? (
         <div className={styles.pf}>
@@ -342,7 +358,11 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
           <LiteActionButton
             busyLabel={scope === "manager" ? "Autorizando…" : "Aprovando…"}
             doneLabel={scope === "supervisor" ? "Aprovada, foi ao financeiro" : scope === "manager" ? "Autorizada, aviso enviado" : "Aprovada, aviso enviado"}
-            onAction={() => decide({ type: "approve", ...(scope === "supervisor" ? {} : { paymentDueDate: dueDate }) })}
+            onAction={() => {
+              const problem = scope === "supervisor" && detail.advancePlan ? advanceRangeError(detail.advancePlan, advanceRange, detail.kind) : null;
+              if (problem) return Promise.resolve({ ok: false as const, message: problem });
+              return decide({ type: "approve", ...(scope === "supervisor" ? (advanceRange ? { advanceRange } : {}) : { paymentDueDate: dueDate }) });
+            }}
             keeps="A solicitação continua pendente."
             errorFallback={scope === "manager" ? "Não consegui autorizar agora." : "Não consegui aprovar agora."}
             buttonClassName={cx("cta", "sm", "ctaFill")}
@@ -431,6 +451,41 @@ function CompanyNetGroup({ net }: { net: RequestDetail["companyNet"] }) {
  * O lançamento desta solicitação no livro do ERP (03/12/2026): o Financeiro cria e aprova sozinho. A conferência da Adm
  * só entra quando uma regra de conferência obrigatória bate ou quando o Financeiro pede, com o motivo.
  */
+/** Marcar como pago (04/12/2026): a data e um clique, sem conferência. Sem lançamento aprovado, cria e aprova antes. */
+function MarkPaidGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
+  const today = todayIso();
+  const [paidOn, setPaidOn] = useState(today);
+  return (
+    <div className={styles.grp}>
+      <p className={styles.gt}>Pagamento</p>
+      <div className={styles.field}>
+        <label className={styles.lab} htmlFor="pago-em">Pago em</label>
+        <div className={cx("inp", "inpWrap")}>
+          <span className={styles.num}>{formatDueDate(paidOn)}</span><IconCalendar />
+          <input id="pago-em" className={styles.dateInput} type="date" max={today} value={paidOn} onClick={(event) => { try { event.currentTarget.showPicker?.(); } catch { /* sem showPicker */ } }} onChange={(event) => { if (event.target.value) setPaidOn(event.target.value); }} />
+        </div>
+        <span className={styles.hint}>O corretor recebe o aviso de pago.</span>
+      </div>
+      <LiteActionButton
+        busyLabel="Marcando…"
+        doneLabel="Pago, aviso enviado"
+        onAction={async () => {
+          const result = await markRequestsPaidAction({ ids: [detail.id], paidOn });
+          if (!result.ok) return { ok: false as const, message: result.error };
+          const fail = result.failed[0];
+          return fail ? { ok: false as const, message: fail.error } : { ok: true as const };
+        }}
+        keeps="Continua a pagar."
+        errorFallback="Não consegui marcar como pago agora."
+        buttonClassName={styles.btn}
+        onDone={onDone}
+      >
+        Marcar como pago
+      </LiteActionButton>
+    </div>
+  );
+}
+
 function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
   const params = useSearchParams();
   const entry = detail.erpEntry;
@@ -545,6 +600,30 @@ function lockedSentence(detail: RequestDetail) {
   return `${BROKER_STATUS_LABEL[detail.status]}.`;
 }
 
+/** Supervisor (04/12/2026): quais parcelas o adiantamento ou a comissão cobre, da próxima ainda não pedida até a última. */
+function AdvanceRangeField({ kind, plan, value, onChange }: { kind: RequestDetail["kind"]; plan: AdvancePlan; value: AdvanceRange | null; onChange: (value: AdvanceRange) => void }) {
+  const options = advanceRangeOptions(plan);
+  const done = plan.total !== null && plan.next > plan.total;
+  const doneWord = kind === "advance" ? "adiantada" : "pedida";
+  const hint = done ? `As ${plan.total} parcelas deste cliente já foram ${doneWord}s.`
+    : plan.total === null ? "Sem regra de comissão para esta operadora: uma parcela por vez."
+    : `${plan.total} ${plan.total === 1 ? "parcela" : "parcelas"} na regra${plan.next > 1 ? `; até a ${plan.next - 1}ª já foi ${doneWord}` : ""}.`;
+  return (
+    <div className={styles.field}>
+      <span className={styles.lab} id="advance-range">{kind === "advance" ? "O adiantamento cobre" : "A comissão cobre"}</span>
+      {done ? null : (
+        <div className={cx("seg", "segWrap")} role="radiogroup" aria-labelledby="advance-range">
+          {options.map((option) => {
+            const on = value?.from === option.from && value?.to === option.to;
+            return <button key={option.to} type="button" className={cx("sg", on && "sgOn")} role="radio" aria-checked={on} onClick={() => onChange(option)}>{advanceRangeLabel(option, plan.total)}</button>;
+          })}
+        </div>
+      )}
+      <span className={styles.hint}>{hint}</span>
+    </div>
+  );
+}
+
 function DueDateField({ value, onChange, hint }: { value: string; onChange: (value: string) => void; hint: string | null }) {
   return (
     <div className={styles.field}>
@@ -637,6 +716,7 @@ function FilesGroup({ detail }: { detail: RequestDetail }) {
       <div className={styles.files}>
         <a className={styles.file} href={href("proposta")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Proposta</b><span>{detail.proposalName ?? "proposta.pdf"}</span></span><IconNext /></a>
         <a className={styles.file} href={href("comprovante")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Comprovante de pagamento</b><span>{detail.proofName ?? "comprovante.pdf"}</span></span><IconNext /></a>
+        {detail.boletoName ? <a className={styles.file} href={href("boleto")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Boleto</b><span>{detail.boletoName}</span></span><IconNext /></a> : null}
       </div>
     </div>
   );

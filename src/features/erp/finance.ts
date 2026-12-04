@@ -15,6 +15,7 @@ import { syncLegacyInstallment } from "./legacy-sync";
 import { confirmedSettledSql, openBalanceSql } from "./balances";
 import { PAGE_SIZE, pageSchema, periodSchema, uuidSchema } from "./shared";
 import { recurringEntryIds } from "./recurring-flags";
+import { canPurgeErp } from "./purge";
 import { decidirPreparoAdiantamento } from "./rules/advance-rules";
 import { ADVANCE_EXCEPTION_ACTION, evaluateAdvanceForSale, getAdvanceExceptions } from "./rules/advance-rules-server";
 
@@ -287,6 +288,68 @@ export async function reviewSettlement(raw: unknown) {
   });
 }
 
+/**
+ * Marcar como pago (04/12/2026, pedido do diretor): um passo só, sem a conferência da liquidação. Vale para quem age
+ * sozinho (Financeiro, Gerente Financeiro, diretor). As regras continuam: lançamento aprovado, fora de repasse,
+ * período aberto, quem recebe não se paga, saldo e compensações, e um comprovante do lançamento como evidência.
+ */
+export async function markEntryPaidInTransaction(tx: ErpTransaction, auth: ErpAccess, input: { entryId: string; paidOn: string; evidenceDocumentId?: string | null }) {
+  assertOccurredByToday(input.paidOn);
+  if (!canActAlone(auth.context)) throw new ErpError("Seu cargo não marca como pago sozinho. Peça ao Financeiro.");
+  const entry = await scopedFinancialEntry(tx, auth, input.entryId, true);
+  if (entry.status !== "approved") throw new ErpError(entry.status === "submitted" ? "Aprove o lançamento antes de marcar como pago." : "Este lançamento foi recusado.");
+  if (await activePayoutFor(tx, auth.context.tenantId, entry.id)) throw new ErpError("Está em um repasse em andamento: a baixa é pelo repasse.");
+  assertNotBeneficiary(auth.context.userId, entry.beneficiaryId);
+  await assertOpenPeriods(tx, auth.context.tenantId, [entry.competence, input.paidOn]);
+  let movements = await entryMovements(tx, auth.context.tenantId, entry.id);
+  if (movements.some((row) => row.status === "pending" && row.kind !== "payment")) throw new ErpError("Há um estorno aguardando conferência neste lançamento. Confira ou rejeite antes.");
+  // Liquidação já preparada pelo caminho antigo: entra como confirmada, sem pedir a conferência.
+  const offsets = await getEntryOffsets(tx, auth.context.tenantId, entry.id);
+  const extra = entry.kind === "broker_commission" ? offsets.confirmed + offsets.reserved : 0;
+  const pendingRows = movements.filter((row) => row.status === "pending" && row.kind === "payment" && !row.payoutId);
+  if (pendingRows.length) {
+    assertPaymentCapacity(entry.amountCents, settledCents(movements) + extra, 0, pendingRows.reduce((total, row) => total + row.amountCents, 0));
+    for (const row of pendingRows) {
+      await tx.update(schema.erpSettlements).set({ status: "confirmed", reviewedBy: auth.context.userId, reviewedAt: new Date() })
+        .where(and(eq(schema.erpSettlements.id, row.id), eq(schema.erpSettlements.tenantId, auth.context.tenantId)));
+      await auditErp(tx, { tenantId: auth.context.tenantId, actorId: auth.context.userId, action: "erp.settlement.confirm", entityType: "erp_settlement", entityId: row.id, metadata: { entryId: entry.id, reason: "Marcado como pago", direct: true, kind: row.kind } });
+    }
+    movements = await entryMovements(tx, auth.context.tenantId, entry.id);
+  }
+  const covered = settledCents(movements) + extra;
+  const amountCents = entry.amountCents - covered;
+  if (amountCents <= 0) {
+    if (!pendingRows.length) throw new ErpError("Este lançamento já está pago.");
+    await syncPaidCommission(tx, auth, entry);
+    return { entryId: entry.id, amountCents: 0 };
+  }
+  assertPaymentCapacity(entry.amountCents, covered, 0, amountCents);
+  let evidenceId = input.evidenceDocumentId ?? entry.evidenceDocumentId ?? null;
+  if (!evidenceId) {
+    const [doc] = await tx.select({ id: schema.erpDocuments.id }).from(schema.erpDocuments)
+      .where(and(eq(schema.erpDocuments.tenantId, auth.context.tenantId), eq(schema.erpDocuments.financialEntryId, entry.id), eq(schema.erpDocuments.state, "ready")))
+      .orderBy(desc(schema.erpDocuments.createdAt)).limit(1);
+    evidenceId = doc?.id ?? null;
+  }
+  if (!evidenceId) throw new ErpError("O lançamento está sem comprovante. Anexe um no lançamento e marque de novo.");
+  await scopedEvidence(tx, auth, evidenceId, { entryId: entry.id });
+  const id = crypto.randomUUID();
+  await tx.insert(schema.erpSettlements).values({ id, tenantId: auth.context.tenantId, entryId: entry.id, requestId: crypto.randomUUID(), kind: "payment", amountCents, occurredOn: input.paidOn,
+    evidenceDocumentId: evidenceId, reason: "Marcado como pago", status: "confirmed", createdBy: auth.context.userId, reviewedBy: auth.context.userId, reviewedAt: new Date() });
+  await auditErp(tx, { tenantId: auth.context.tenantId, actorId: auth.context.userId, action: "erp.settlement.confirm", entityType: "erp_settlement", entityId: id, metadata: { entryId: entry.id, amountCents, occurredOn: input.paidOn, direct: true, reason: "Marcado como pago" } });
+  await syncPaidCommission(tx, auth, entry);
+  return { entryId: entry.id, amountCents };
+}
+async function syncPaidCommission(tx: ErpTransaction, auth: ErpAccess, entry: { id: string; kind: string; originCommissionId: string | null; amountCents: number }) {
+  if (entry.kind !== "broker_commission") return;
+  const after = await getEntryOffsets(tx, auth.context.tenantId, entry.id);
+  await syncLegacyInstallment(tx, auth.context.tenantId, auth.context.userId, entry, settledCents(await entryMovements(tx, auth.context.tenantId, entry.id)) + after.confirmed);
+}
+export async function markEntryPaid(raw: unknown) {
+  const input = z.object({ entryId: uuid, paidOn: z.iso.date() }).strict().parse(raw);
+  return financialTransaction("erp_approve_finance", (tx, auth) => markEntryPaidInTransaction(tx, auth, input));
+}
+
 const ENTRY_FILTER_STATUSES = ["all", "submitted", "approved", "rejected"] as const;
 const filtersSchema = z.object({
   kind: z.enum(["all", ...FINANCIAL_KINDS]).default("all"),
@@ -387,6 +450,10 @@ export async function getFinancialEntry(id: string) {
     cashCents: settledCents(movements), offsetCents: offsets.confirmed, agency,
     canPrepare: operator && access.capabilities.has("erp_prepare_finance"),
     canApprove: canApproveFinance && (canActAlone(auth.context) || entry.createdBy !== auth.context.userId),
+    // Só o diretor apaga (04/12/2026).
+    canPurge: operator && canApproveFinance && canPurgeErp(auth.context),
+    // Marcar como pago num passo (04/12/2026): quem age sozinho, lançamento aprovado com saldo.
+    canMarkPaid: canApproveFinance && canActAlone(auth.context) && entry.status === "approved" && entry.amountCents > settledCents(movements) + (entry.kind === "broker_commission" ? offsets.confirmed : 0),
     movements: movements.map((row) => ({
       id: row.id, kind: row.kind, amountCents: row.amountCents, occurredOn: row.occurredOn, status: row.status,
       evidenceDocumentId: agency ? row.evidenceDocumentId : null, reason: agency ? row.reason : null,

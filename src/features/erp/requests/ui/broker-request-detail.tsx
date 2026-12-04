@@ -66,7 +66,7 @@ function phoneLabel(digits: string) {
   return digits;
 }
 
-function fileHref(id: string, which: "proposta" | "comprovante") {
+function fileHref(id: string, which: "proposta" | "comprovante" | "boleto") {
   return `/api/solicitacoes/${encodeURIComponent(id)}/arquivo?tipo=${which}`;
 }
 
@@ -302,6 +302,7 @@ function RequestStatusView({ detail }: { detail: RequestDetail }) {
         <div className={styles.files}>
           <a className={styles.file} href={fileHref(detail.id, "proposta")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Proposta</b><span>{detail.proposalName ?? "proposta.pdf"}</span></span><IconNext /></a>
           <a className={styles.file} href={fileHref(detail.id, "comprovante")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Comprovante de pagamento</b><span>{detail.proofName ?? "comprovante.pdf"}</span></span><IconNext /></a>
+          {detail.boletoName ? <a className={styles.file} href={fileHref(detail.id, "boleto")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Boleto</b><span>{detail.boletoName}</span></span><IconNext /></a> : null}
         </div>
       </section>
       {detail.status === "returned" ? (

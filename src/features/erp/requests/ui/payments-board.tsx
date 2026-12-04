@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { usePathname, useRouter } from "next/navigation";
 
-import { retryRequestEntryAction, updatePaymentAction } from "../actions";
+import { markRequestsPaidAction, retryRequestEntryAction, updatePaymentAction } from "../actions";
 import { KIND_LABEL } from "../contracts";
 import { formatCents, formatDayGroup, formatMonth, shiftMonth, todayIso } from "../format";
 import type { RequestListItem } from "../service";
@@ -73,6 +73,14 @@ function canAskReview(item: RequestListItem, tag: Situation) {
   return item.status === "approved" && Boolean(item.paymentDueDate) && (tag.fix === "entry" || tag.fix === "approve") && !item.erpReviewRule;
 }
 
+/** Dá para marcar como pago daqui: aprovada, com data, fora de repasse e sem conferência da Adm pendente. */
+function payable(item: RequestListItem, tag: Situation) {
+  if (item.status !== "approved" || !item.paymentDueDate) return false;
+  if (!item.erp) return !item.erpReviewRule;
+  if (item.erp.stage === "aprovado") return true;
+  return item.erp.stage === "conferencia" && !tag.why;
+}
+
 /** Tela 12: pagamentos aprovados pela data prevista, por dia ou por mês, com o relatório do dia. */
 export function PaymentsBoard({ items, month, view, error }: { items: RequestListItem[]; month: string; view: View; error: string | null }) {
   const router = useRouter();
@@ -84,6 +92,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const dateInput = useRef<HTMLInputElement>(null);
   const [rescheduling, setRescheduling] = useState<RequestListItem | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [paidOn, setPaidOn] = useState(today);
+  const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     if (!reportMenu) return;
@@ -145,6 +156,33 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     router.refresh();
   }
 
+  async function markPaid(ids: string[], on: string) {
+    if (!ids.length) return;
+    setPaying(true);
+    setBusy(ids.length === 1 ? ids[0]! : null);
+    setNotice(null);
+    const result = await markRequestsPaidAction({ ids, paidOn: on });
+    setPaying(false);
+    setBusy(null);
+    if (!result.ok) return setNotice({ text: `${result.error} Nada foi marcado.`, bad: true });
+    setRowErrors((current) => {
+      const next = { ...current };
+      for (const id of result.paid) delete next[id];
+      for (const fail of result.failed) next[fail.id] = `${fail.error} Continua a pagar.`;
+      return next;
+    });
+    setPicked(new Set());
+    const paid = result.paid.length;
+    const failed = result.failed.length;
+    setNotice({
+      text: paid && !failed ? (paid === 1 ? "Marcado como pago. Aviso enviado ao corretor." : `${paid} pagamentos marcados como pagos. Avisos enviados.`)
+        : paid ? `${paid} ${paid === 1 ? "marcado" : "marcados"} como ${paid === 1 ? "pago" : "pagos"}; ${failed} não ${failed === 1 ? "deu" : "deram"}: o motivo está no "!" da linha.`
+        : `Nenhum foi marcado: o motivo está no "!" da linha.`,
+      bad: !paid,
+    });
+    router.refresh();
+  }
+
   /** O que falta em cada linha, com quem resolve e a ação: mora no "!" ao lado do selo. */
   function pendingsOf(item: RequestListItem, tag: Situation): Pending[] {
     const list: Pending[] = [];
@@ -167,6 +205,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     }
     return list;
   }
+
+  const payableIds = groups.flatMap(([, rows]) => rows).filter((item) => payable(item, situation(item, today))).map((item) => item.id);
+  const allPicked = payableIds.length > 0 && payableIds.every((id) => picked.has(id));
 
   const strip: Array<[string, number, number]> = [
     ["Marcados para hoje", sum(todayItems), todayItems.length],
@@ -206,6 +247,15 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
           <div key={label} className={styles.st}><p className={styles.sl}>{label}</p><p className={styles.sv}>{formatCents(cents)}</p><p className={cx("sl", "num")}>{count(n)}</p></div>
         ))}
       </section>
+      {picked.size ? (
+        <div className={styles.bulk} role="region" aria-label="Selecionados">
+          <span><b className={styles.num}>{picked.size}</b> {picked.size === 1 ? "selecionado" : "selecionados"} · <span className={styles.num}>{formatCents(sum(items.filter((item) => picked.has(item.id))))}</span></span>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: "auto" }}><span className={styles.lab}>Pago em</span>
+            <input className={styles.bulkDate} type="date" max={today} value={paidOn} disabled={paying} onChange={(event) => setPaidOn(event.target.value)} /></label>
+          <button type="button" className={styles.btn} disabled={paying} onClick={() => setPicked(new Set())}>Limpar</button>
+          <button type="button" className={cx("cta", "sm")} disabled={paying || !paidOn} aria-disabled={paying} onClick={() => void markPaid([...picked], paidOn)}>{paying ? "Marcando…" : picked.size === 1 ? "Marcar como pago" : `Marcar ${picked.size} como pagos`}</button>
+        </div>
+      ) : null}
       {notice ? <div className={cx("inline", notice.bad && "bad")} role={notice.bad ? "alert" : "status"}><span>{notice.text}</span></div> : null}
       <section className={styles.card} style={{ flex: 1 }}>
         {error ? (
@@ -213,15 +263,19 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
         ) : groups.length ? (
           <div className={styles.tableWrap}>
             <table>
-              <thead><tr><th>Corretor</th><th>Cliente</th><th>Tipo</th><th>Operadora</th><th className={styles.right}>Valor</th><th>Aprovado por</th><th>Situação</th><th className={styles.right}><span className="sr-only">Ações</span></th></tr></thead>
+              <thead><tr><th className={styles.pickCell}>{payableIds.length ? <label className={styles.pick}><input type="checkbox" aria-label="Selecionar todos que dá para marcar como pago" checked={allPicked} disabled={paying} onChange={() => setPicked(allPicked ? new Set() : new Set(payableIds))} /></label> : null}</th><th>Corretor</th><th>Cliente</th><th>Tipo</th><th>Operadora</th><th className={styles.right}>Valor</th><th>Aprovado por</th><th>Situação</th><th className={styles.right}><span className="sr-only">Ações</span></th></tr></thead>
               <tbody>
                 {groups.map(([key, rows]) => (
                   <Fragment key={key}>
-                    <tr><td colSpan={8} style={{ padding: 0, height: "auto" }}><div className={styles.dayg}><b>{view === "dia" ? formatDayGroup(key, today) : formatMonth(key)}</b><span>{count(rows.length)} · {formatCents(sum(rows))}</span></div></td></tr>
+                    <tr><td colSpan={9} style={{ padding: 0, height: "auto" }}><div className={styles.dayg}><b>{view === "dia" ? formatDayGroup(key, today) : formatMonth(key)}</b><span>{count(rows.length)} · {formatCents(sum(rows))}</span></div></td></tr>
                     {rows.map((item) => {
                       const tag = situation(item, today);
                       return (
                         <tr key={item.id} aria-busy={busy === item.id}>
+                          <td className={styles.pickCell}>{payable(item, tag) ? (
+                            <label className={styles.pick}><input type="checkbox" aria-label={`Selecionar ${item.brokerName}, ${item.clientName}`} checked={picked.has(item.id)} disabled={paying}
+                              onChange={(event) => setPicked((current) => { const next = new Set(current); if (event.target.checked) next.add(item.id); else next.delete(item.id); return next; })} /></label>
+                          ) : null}</td>
                           <td><div className={styles.who}><b>{item.brokerName}</b>{item.brokerCode ? <span className={styles.num}>Cód. {item.brokerCode}</span> : null}</div></td>
                           <td>{item.clientName}</td>
                           <td>{KIND_LABEL[item.kind]}</td>
@@ -241,6 +295,7 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                               <Menu.Portal>
                                 <Menu.Positioner className="arc-venancor" data-skin="diretor" side="bottom" align="end" sideOffset={6} collisionPadding={12} style={{ zIndex: 60 }}>
                                   <Menu.Popup className={styles.menu} style={{ position: "static", width: 260, textAlign: "left" }} aria-label="Ações do pagamento">
+                                    {payable(item, tag) ? <Menu.Item className={styles.mi} onClick={() => void markPaid([item.id], today)}>Marcar como pago<span>Pago hoje, sem conferência</span></Menu.Item> : null}
                                     {tag.fix && item.status === "approved" ? (
                                       <Menu.Item className={styles.mi} onClick={() => {
                                         if (tag.fix === "date") { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); } else void run(item, "erp");

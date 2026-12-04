@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCents, type ErpActionResult } from "../contracts";
-import { bringScheduleAction } from "../commission-actions";
+import { bringScheduleAction, purgeInstallmentAction } from "../commission-actions";
+import { PurgeButton } from "./purge-button";
 import { ENTRY_STATUS_LABELS } from "../shared";
 import type { getCommissionOverview } from "../commissions";
 import { ErpCell, ErpList, ErpNote, ErpPager, ErpPanel, ErpStatus, type ErpColumn, type ErpTone } from "../ui/erp-kit";
@@ -31,7 +33,7 @@ function entryLabel(status: string) {
 
 /** A sale's pending installments can be brought to the ERP once, while nothing of it is in the ERP yet. */
 function canBringRow(data: Overview, row: CommissionRow) {
-  return data.canBring && row.saleStatus === "active" && row.legacyStatus === "pending" && !row.entry;
+  return data.canBring && row.saleStatus === "active" && row.legacyStatus === "pending" && !row.entry && !row.paidByRequest;
 }
 
 function BringScheduleForm({ saleId }: { saleId: string }) {
@@ -45,6 +47,7 @@ function BringScheduleForm({ saleId }: { saleId: string }) {
 }
 
 function CommissionPanel({ data, row, onClose }: { data: Overview; row: CommissionRow | null; onClose: () => void }) {
+  const router = useRouter();
   return <ErpPanel open={row !== null} onOpenChange={(open) => { if (!open) onClose(); }} title={row ? row.clientName : "Parcela"}
     description={row ? `${row.monthNumber}ª parcela · ${formatCompetence(row.referenceMonth, "long")}` : undefined}>
     {row ? <>
@@ -65,8 +68,11 @@ function CommissionPanel({ data, row, onClose }: { data: Overview; row: Commissi
         ]} />
         {row.divergenceLabel ? <ErpNote>Divergência: {row.divergenceLabel}</ErpNote> : null}
         <div><Button variant="outline" render={<Link href={`/financeiro/lancamentos/${row.entry.id}`} />}>Abrir lançamento</Button></div>
-      </> : <ErpNote>Esta parcela ainda não foi conferida no ERP. Sem conferência não há valor pago registrado.</ErpNote>}
+      </> : row.paidByRequest ? <ErpNote>A comissão desta venda saiu pela solicitação {row.paidByRequest.reference}. O cronograma não paga de novo; acompanhe pelo lançamento da solicitação.</ErpNote>
+        : <ErpNote>Esta parcela ainda não foi conferida no ERP. Sem conferência não há valor pago registrado.</ErpNote>}
       {canBringRow(data, row) ? <BringScheduleForm key={row.saleId} saleId={row.saleId} /> : null}
+      {data.canPurge ? <PurgeButton key={`purge-${row.id}`} label="Apagar parcela" warning={row.entry ? "A parcela sai do cronograma da venda junto com o lançamento dela no ERP." : "A parcela sai do cronograma da venda."}
+        run={() => purgeInstallmentAction(row.id)} onDone={() => { onClose(); router.refresh(); }} /> : null}
     </> : null}
   </ErpPanel>;
 }
@@ -88,9 +94,10 @@ export function CommissionsList({ data }: { data: Overview }) {
     { id: "conference", label: "Conferência", render: (row) => row.entry
       ? <span className="flex flex-wrap items-center gap-1"><ErpStatus tone={row.divergence ? "danger" : ENTRY_TONE[row.entry.status] ?? "neutral"}>
         {row.divergence ? "Divergência" : entryLabel(row.entry.status)}</ErpStatus></span>
+      : row.paidByRequest ? <ErpStatus tone={ENTRY_TONE[row.paidByRequest.status] ?? "neutral"}>Pela solicitação</ErpStatus>
       : <ErpStatus>Não conferida</ErpStatus> },
     { id: "paid", label: "Pago ao corretor", numeric: true,
-      render: (row) => row.entry ? <ErpCell title={formatCents(row.paidCents)} sub={row.offsetCents ? `+ ${formatCents(row.offsetCents)} compensado` : undefined} /> : "Sem registro" },
+      render: (row) => row.entry ? <ErpCell title={formatCents(row.paidCents)} sub={row.offsetCents ? `+ ${formatCents(row.offsetCents)} compensado` : undefined} /> : row.paidByRequest ? <ErpCell title="Na solicitação" sub={row.paidByRequest.reference} /> : "Sem registro" },
   ];
   return <>
     <ErpList title={data.agency ? "Parcelas de comissão" : "Minhas parcelas"} count={data.total} countLabel={["parcela", "parcelas"]} columns={columns}

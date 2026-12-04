@@ -4,10 +4,11 @@ import { fileKeyFor, RequestError } from "@/features/erp/requests/service";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { downloadR2Object } from "@/shared/storage/r2-storage";
 
-/** Proposta ou comprovante de uma solicitação; o acesso é o mesmo da solicitação (canViewRequest). */
+/** Proposta, comprovante ou boleto de uma solicitação; o acesso é o mesmo da solicitação (canViewRequest). */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const which = request.nextUrl.searchParams.get("tipo") === "comprovante" ? "comprovante" : "proposta";
+  const tipo = request.nextUrl.searchParams.get("tipo");
+  const which = tipo === "comprovante" ? "comprovante" : tipo === "boleto" ? "boleto" : "proposta";
   try {
     const context = await getRequiredTenantContext();
     const file = await fileKeyFor({ tenantId: context.tenantId, userId: context.userId, role: context.role, jobTitle: context.jobTitle, branchId: context.branchId, branchIds: context.branchIds }, id, which);

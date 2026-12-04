@@ -28,6 +28,10 @@ import {
   statusAfterResubmit,
   statusAfterSubmit,
   transition,
+  advanceRangeCategory,
+  advanceRangeError,
+  parseAdvanceRange,
+  type AdvancePlan,
   type RequestData,
   type RequestDecision,
   type RequestKind,
@@ -39,7 +43,7 @@ import { readRequestDocuments, RequestReadError } from "./extract";
 import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntry, syncPaymentsFromErp, type RequestEntryStatus } from "./finance-entry";
 import { dbCauseOf, entryFailureText } from "./entry-failure";
 import { approveOwnRequestEntry, type OwnApproval } from "@/features/erp/finance";
-import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck, type RulesVerdict } from "./rules-check";
+import { checkRequestRules, commissionInstallments, matchCommissionRule, type CommissionRuleFact, type RequestRulesCheck, type RulesVerdict } from "./rules-check";
 import { firstReviewRule, type ReviewFacts, type ReviewRule } from "@/features/erp/rules/review-rules";
 import { getReviewRules } from "@/features/erp/rules/review-rules-server";
 import { matchLead, type LeadCandidate } from "./lead-match";
@@ -47,6 +51,7 @@ import { REQUEST_LEAD_SOURCE } from "./request-lead-sql";
 import { companyNet as computeCompanyNet, type CompanyNet } from "@/features/erp/rules/company-fees";
 import { getCompanyFees } from "@/features/erp/rules/company-fees-server";
 import { loadPeople, notifyRequest } from "./notify";
+import { readRequestBoleto, saveRequestBoleto } from "./boleto";
 
 // O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): cada PDF sobe num pedido próprio, até 9 MB.
 const MAX_FILE_BYTES = 9 * 1024 * 1024;
@@ -145,10 +150,11 @@ async function addEvent(tx: Pick<ReturnType<typeof getDatabase>, "insert">, inpu
 }
 
 /** Etapa 2 (telas 02 e 03): guarda os PDFs, a Sasá lê e procura o lead. Devolve o rascunho para revisão. */
-export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: StoredPdf; proof: StoredPdf }) {
+export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: StoredPdf; proof: StoredPdf; boleto?: StoredPdf | null }) {
   if (!canCreateRequests(viewer)) throw new RequestError("Só corretores pedem comissão ou adiantamento.");
   const proposal = ownPdf(viewer, input.proposal, "a proposta");
   const proof = ownPdf(viewer, input.proof, "o comprovante de pagamento");
+  const boleto = input.boleto ? ownPdf(viewer, input.boleto, "o boleto") : null;
   const db = getDatabase();
   const leads = await brokerLeads(viewer.tenantId, viewer.userId);
   if (input.leadId && !leads.some((lead) => lead.id === input.leadId)) throw new RequestError("Esse lead não está com você.");
@@ -179,6 +185,8 @@ export async function createDraft(viewer: Viewer, input: { kind: RequestKind; le
     extracted: data,
     amountCents: data ? requestAmountCents(data) : 0,
   });
+  // O boleto é opcional; antes da migração 0253 ele fica de fora e o resto segue.
+  if (boleto) await saveRequestBoleto(viewer.tenantId, id, boleto).catch((error) => console.error("[erp-requests] boleto não foi guardado", error));
   return { id, readError };
 }
 
@@ -281,6 +289,14 @@ export async function decideRequest(
     if (!canDecide(viewer, scopeOf(locked))) throw new RequestError("Esta solicitação não está com você.");
     const result = transition(locked.status, stage, decision);
     if (!result.ok) throw new RequestError(result.error);
+    // Adiantamento e comissão: o supervisor diz quais parcelas cobre (04/12/2026), a partir da próxima ainda não pedida.
+    let advanceScope: string | null = null;
+    if (decision.type === "approve" && stage === "supervisor") {
+      const plan = await advancePlanFor(locked);
+      const problem = advanceRangeError(plan, decision.advanceRange, locked.kind);
+      if (problem) throw new RequestError(problem);
+      advanceScope = advanceRangeCategory(decision.advanceRange!);
+    }
     next = result.status;
     const due = decision.type === "approve" ? decision.paymentDueDate ?? locked.paymentDueDate : decision.type === "request_authorization" ? decision.paymentDueDate ?? locked.paymentDueDate : locked.paymentDueDate;
     const returning = decision.type === "return" || decision.type === "refuse";
@@ -299,7 +315,7 @@ export async function decideRequest(
       actorId: viewer.userId,
       stage: stage!,
       action: ACTION_OF[decision.type],
-      category: returning ? decision.category : null,
+      category: returning ? decision.category : advanceScope,
       reason: returning || decision.type === "request_authorization" ? decision.reason.trim() : null,
       paymentDueDate: next === "approved" ? due ?? null : null,
     });
@@ -574,6 +590,12 @@ export type RequestDetail = {
   submittedAt: string | null;
   proposalName: string | null;
   proofName: string | null;
+  /** Adiantamento: próxima parcela livre e total de parcelas, para o supervisor escolher (04/12/2026). */
+  advancePlan?: AdvancePlan | null;
+  /** Só o diretor apaga de vez (04/12/2026). */
+  canPurge?: boolean;
+  /** Boleto que o corretor mandou junto (opcional); null sem boleto ou antes da migração 0253. */
+  boletoName?: string | null;
   returnedCategory: string | null;
   returnedReason: string | null;
   returnedStage: string | null;
@@ -623,6 +645,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     console.error("[erp-requests] cálculo do líquido falhou", error);
     return null;
   }) : null;
+  const boleto = await readRequestBoleto(viewer.tenantId, row.id).catch(() => null);
   const [lead] = row.leadId ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, row.leadId), eq(schema.leads.tenantId, viewer.tenantId))).limit(1) : [];
   return {
     id: row.id,
@@ -645,6 +668,9 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     submittedAt: row.submittedAt?.toISOString() ?? null,
     proposalName: row.proposalName,
     proofName: row.proofName,
+    boletoName: boleto?.name ?? null,
+    advancePlan: await advancePlanFor(row).catch(() => null),
+    canPurge: viewer.role === "director" && viewer.jobTitle !== "plantao",
     returnedCategory: row.returnedCategory,
     returnedReason: row.returnedReason,
     returnedStage: row.returnedStage,
@@ -720,6 +746,38 @@ export async function retryRequestEntry(viewer: Viewer, id: string, registerSale
   const result = await settleRequestEntry(viewer, row, plan);
   if (!result.entryId) throw new RequestError(result.error ?? "Não consegui criar o lançamento agora.");
   return { ...result, saleError: row.saleId ? null : saleError };
+}
+
+/**
+ * Marcar como pago (04/12/2026): um ou vários pagamentos de uma vez, sem conferência. Sem lançamento aprovado, cria e
+ * aprova antes (as regras de conferência obrigatória continuam valendo). Cada um segue sozinho: um que falha não
+ * derruba os outros, e o motivo volta para a linha.
+ */
+export async function markRequestsPaid(viewer: Viewer, input: { ids: readonly string[]; paidOn: string }, registerSale?: RequestSaleRegistrar) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro marca como pago.");
+  const { financialTransaction, markEntryPaidInTransaction } = await import("@/features/erp/finance");
+  const paid: string[] = [];
+  const failed: Array<{ id: string; error: string }> = [];
+  for (const id of new Set(input.ids)) {
+    try {
+      const row = await loadRow(viewer, id);
+      if (row.status === "paid") throw new RequestError("Já está pago.");
+      if (row.status !== "approved") throw new RequestError("Ainda não foi aprovada pelo financeiro.");
+      let entry = await findRequestEntry(viewer.tenantId, row.id);
+      if (!entry || entry.status === "submitted") {
+        const created = await retryRequestEntry(viewer, row.id, registerSale);
+        if (!created.approved) throw new RequestError(created.review ? `O lançamento foi para a conferência da Adm: ${created.review}` : created.error ?? "O lançamento não foi aprovado.");
+        entry = await findRequestEntry(viewer.tenantId, row.id);
+      }
+      if (!entry) throw new RequestError("Não achei o lançamento desta solicitação.");
+      await financialTransaction("erp_approve_finance", (tx, auth) => markEntryPaidInTransaction(tx, auth, { entryId: entry!.entryId, paidOn: input.paidOn }));
+      paid.push(id);
+    } catch (error) {
+      failed.push({ id, error: error instanceof Error && error.message ? error.message : "Não consegui marcar como pago." });
+    }
+  }
+  if (paid.length) await syncPaymentsFromErp(viewer.tenantId).catch((error) => console.error("[erp-requests] baixa não voltou para a solicitação", error));
+  return { paid, failed };
 }
 
 /** Eventos do lançamento no histórico da solicitação (o corretor não vê). */
@@ -945,6 +1003,28 @@ async function commissionRuleFacts(tenantId: string): Promise<CommissionRuleFact
   }));
 }
 
+/**
+ * Parcelas do adiantamento (04/12/2026): o total vem da regra de comissão da operadora ou plano; a próxima parcela
+ * livre olha os adiantamentos anteriores do mesmo corretor para o mesmo cliente que o supervisor já aprovou.
+ */
+async function advancePlanFor(row: Row): Promise<AdvancePlan> {
+  const data = dataOf(row);
+  const rule = data ? matchCommissionRule(await commissionRuleFacts(row.tenantId), data.carrierName, data.planName) : null;
+  const installments = rule ? commissionInstallments(rule, data?.monthlyValue ?? null) : [];
+  const total = rule ? (installments.length || rule.percentages.filter((pct) => pct > 0).length || null) : null;
+  if (!row.leadId && !row.clientName.trim()) return { next: 1, total, installmentsCents: installments };
+  const table = schema.commissionRequests;
+  const events = schema.commissionRequestEvents;
+  const prior = await getDatabase().select({ category: events.category }).from(events)
+    .innerJoin(table, eq(table.id, events.requestId))
+    .where(and(eq(table.tenantId, row.tenantId), eq(table.brokerId, row.brokerId), eq(table.kind, row.kind), ne(table.id, row.id),
+      inArray(table.status, ["finance_review", "manager_review", "approved", "paid"]),
+      row.leadId ? eq(table.leadId, row.leadId) : and(isNull(table.leadId), eq(table.clientName, row.clientName)),
+      eq(events.stage, "supervisor"), eq(events.action, "approved")));
+  const covered = prior.reduce((max, item) => Math.max(max, parseAdvanceRange(item.category, total)?.to ?? 0), 0);
+  return { next: covered + 1, total, installmentsCents: installments };
+}
+
 async function rulesCheckFor(tenantId: string, kind: RequestKind, data: RequestData, bond: "interno" | "externo" | null) {
   const [advanceRules, commissionRules] = await Promise.all([getAdvanceRules(tenantId), commissionRuleFacts(tenantId)]);
   return checkRequestRules({ kind, data, bond, advanceRules, commissionRules });
@@ -958,8 +1038,13 @@ export async function getDraft(viewer: Viewer, id: string) {
 }
 
 /** Chave do arquivo para o download (rota de arquivos checa o acesso aqui). */
-export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" | "comprovante") {
+export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" | "comprovante" | "boleto") {
   const row = await loadRow(viewer, id);
+  if (which === "boleto") {
+    const boleto = await readRequestBoleto(viewer.tenantId, row.id);
+    if (!boleto) throw new RequestError("Arquivo não encontrado.");
+    return boleto;
+  }
   const key = which === "proposta" ? row.proposalKey : row.proofKey;
   const name = which === "proposta" ? row.proposalName : row.proofName;
   if (!key) throw new RequestError("Arquivo não encontrado.");

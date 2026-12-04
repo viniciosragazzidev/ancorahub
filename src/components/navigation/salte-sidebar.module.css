@@ -98,10 +98,10 @@
 .it[aria-current="page"] svg { color: var(--foreground); }
 /* Clique tomado (02/12/2026): o item fica selecionado na hora, antes da rota chegar (NavigationFeedback). */
 .it[data-nav-pending] { background: var(--surface-muted, #f8f8f9); color: var(--foreground); font-weight: 500; }
-/* Contagem da área num selo discreto (cinza), nunca laranja. */
+/* Contagem da aba no mesmo selo azul do trilho (04/12/2026, pedido do diretor), nunca laranja. */
 .ct {
   margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9999px; display: inline-grid; place-items: center;
-  background: var(--surface-muted, #f8f8f9); color: var(--text-secondary) !important; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums;
+  background: var(--chat-action, oklch(62% 0.2 255)); color: #fff !important; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
 .pf { flex: none; padding: 8px 0; border-top: 1px solid rgb(16 16 40 / 0.05); display: flex; flex-direction: column; gap: 2px; }
 .duty { color: var(--success); }
