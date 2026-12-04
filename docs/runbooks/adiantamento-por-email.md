@@ -35,7 +35,7 @@ A cada 5 minutos, `/api/internal/jobs/advance-email` (Scheduled Task do Coolify)
 
 ## Passo a passo para a TI (Google Workspace)
 
-Quem faz: administrador do Google Workspace de `ancorasaude.com.br`.
+Quem faz: administrador do Google Workspace de `ancorasaude.com.br`. Versão curta para enviar à TI, com a nota de segurança: `ti-liberar-gmail-adiantamentos.md`.
 
 1. **Google Cloud Console** (console.cloud.google.com), num projeto da empresa:
    - APIs e serviços › Biblioteca › ativar **Gmail API**.
