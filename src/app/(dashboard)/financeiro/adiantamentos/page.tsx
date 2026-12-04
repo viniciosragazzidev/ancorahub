@@ -5,6 +5,8 @@ import { FinanceLedger } from "@/features/erp/components/finance-workspace";
 import { OffsetPreparePanel, OffsetsList } from "@/features/erp/components/finance-controls";
 import { ErpPage } from "@/features/erp/ui/erp-page";
 import { AdvanceRulesButton } from "@/features/erp/rules/advance-rules-panel";
+import { CompanyFeesButton } from "@/features/erp/rules/company-fees-panel";
+import { countActiveCompanyFeesForViewer } from "@/features/erp/rules/company-fees-server";
 import { countAdvanceRulesForViewer } from "@/features/erp/rules/advance-rules-server";
 import { ErpHeaderActions, ErpHelp, ErpPrimaryAction, ErpSearch, ErpStat, ErpStats, ErpToolbar, ErpUrlFilter } from "@/features/erp/ui/erp-kit";
 
@@ -24,6 +26,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
     getFinancialEntries({ kind: "advance", q: view === "advances" ? raw.q : undefined, page: view === "advances" ? raw.page : undefined }),
     countAdvanceRulesForViewer(),
   ]);
+  const feesCount = await countActiveCompanyFeesForViewer();
   const selectors = entries.canPrepare ? await getFinanceSelectors() : null;
   const primary = view === "advances"
     ? (entries.canPrepare && selectors ? <ErpPrimaryAction label="Novo adiantamento" /> : null)
@@ -36,6 +39,8 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
       <p>Regras: com a venda ligada, o valor respeita a regra da operadora ou do plano e do vínculo do corretor (total, só a 1ª parcela ou sem adiantamento). Acima do limite, só o diretor libera, escrevendo o motivo.</p>
     </ErpHelp>
     <AdvanceRulesButton initialCount={rulesCount} />
+    {/* Taxas e impostos da empresa (03/12/2026): ao lado das regras, no mesmo padrão de gaveta. */}
+    <CompanyFeesButton initialCount={feesCount} />
     {primary}
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/adiantamentos" breadcrumb="Financeiro" title="Adiantamentos" actions={actions}>

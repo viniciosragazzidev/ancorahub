@@ -13,7 +13,10 @@ import { ErpPanel } from "../ui/erp-kit";
 import { useErpSkin } from "../ui/skin-context";
 import s from "./rules.module.css";
 
-export function ErpRulesButton({ title, description, count, children, onOpen }: {
+export function ErpRulesButton({ label: text = "Regras", countNoun = ["regra", "regras"], title, description, count, children, onOpen }: {
+  /** Texto do botão (padrão "Regras"; "Taxas e impostos" desde 03/12/2026). */
+  label?: string;
+  countNoun?: [string, string];
   title: string;
   description?: string;
   /** Quantas regras ativas a área tem (aparece no botão). */
@@ -25,7 +28,7 @@ export function ErpRulesButton({ title, description, count, children, onOpen }: 
   const skin = useErpSkin();
   const [open, setOpen] = useState(false);
   const show = () => { setOpen(true); onOpen?.(); };
-  const label = <span className={s.trigger}>Regras{count ? <span className={s.count} aria-label={`${count} ${count === 1 ? "regra" : "regras"}`}>{count}</span> : null}</span>;
+  const label = <span className={s.trigger}>{text}{count ? <span className={s.count} aria-label={`${count} ${count === 1 ? countNoun[0] : countNoun[1]}`}>{count}</span> : null}</span>;
   const trigger = skin === "lite"
     ? <button type="button" className={page.button} onClick={show}>{label}</button>
     : <Button type="button" variant="outline" onClick={show}>{label}</Button>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -315,6 +315,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         ) : null}
         {scope !== "supervisor" && decidable ? <DueDateField value={dueDate} onChange={setDueDate} hint={scope === "finance" ? "O corretor e o supervisor recebem essa data." : null} /> : null}
         <RulesGroup rules={detail.rules} />
+        {scope !== "supervisor" ? <CompanyNetGroup net={detail.companyNet} /> : null}
         <ProposalGroup detail={detail} />
         {scope === "supervisor" ? <ClientGroup detail={detail} /> : null}
         <BrokerGroup detail={detail} />
@@ -387,6 +388,35 @@ function SaleGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => vo
           Tentar de novo
         </LiteActionButton>
       )}
+    </div>
+  );
+}
+
+/**
+ * Quanto fica com a empresa (03/12/2026, pedido do diretor): comissão da operadora menos as taxas e impostos
+ * cadastrados (Adiantamentos, Taxas e impostos) e o pagamento ao corretor. O que falta para o cálculo fica no "!".
+ */
+function CompanyNetGroup({ net }: { net: RequestDetail["companyNet"] }) {
+  if (!net) return null;
+  const minus = (cents: number | null) => (cents == null ? "Sem base" : `− ${formatCents(cents)}`);
+  return (
+    <div className={styles.grp}>
+      <p className={cx("gt", "gtPend")}>
+        Quanto fica com a empresa
+        <PendingsButton
+          subject="o cálculo"
+          items={net.missing.map((text) => ({ ...splitPending(text), action: { label: "Ver as taxas", href: "/financeiro/adiantamentos" } }))}
+        />
+      </p>
+      <dl className={styles.facts}>
+        <dt>Comissão da operadora</dt><dd className={styles.num}>{net.grossCents == null ? "Em aberto" : formatCents(net.grossCents)}</dd>
+        {net.lines.map((line) => (
+          <Fragment key={line.id}><dt title={line.label}>{line.name}</dt><dd className={styles.num}>{minus(line.cents)}</dd></Fragment>
+        ))}
+        <dt>Pagamento ao corretor</dt><dd className={styles.num}>{minus(net.brokerPaymentCents)}</dd>
+        <dt><b style={{ fontWeight: 500 }}>Fica com a empresa</b></dt><dd className={styles.num}><b style={{ fontWeight: 500 }}>{net.netCents == null ? "Em aberto" : formatCents(net.netCents)}</b></dd>
+      </dl>
+      {!net.lines.length ? <span className={styles.hint}>Nenhuma taxa cadastrada. Cadastre em Adiantamentos, Taxas e impostos.</span> : null}
     </div>
   );
 }

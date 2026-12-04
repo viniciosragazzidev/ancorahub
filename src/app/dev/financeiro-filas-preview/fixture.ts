@@ -28,7 +28,7 @@ export const FINANCE_DETAIL: RequestDetail = {
   id: "r1", kind: "advance", status: "finance_review", extractedOnly: false, clientName: "Silgo Transportes Ltda.", leadId: "lead-1", leadName: "Silgo Transportes", leadLink: null,
   brokerId: "b-r1", branchId: "u1", brokerName: "Viviani Silva de Oliveira", brokerCode: "C-001", brokerBond: "interno", supervisorName: "Ana Supervisora", amountCents: 420000,
   paymentDueDate: null, submittedAt: "2026-12-01T18:22:00.000Z", proposalName: "proposta-silgo.pdf", proofName: "comprovante-silgo.pdf", returnedCategory: null, returnedReason: null,
-  returnedStage: null, authorizerRole: null, saleId: null, saleError: null, salePending: null, version: 2, canDecide: true, erpEntry: null,
+  returnedStage: null, authorizerRole: null, saleId: null, saleError: null, salePending: null, companyNet: { grossCents: 120000, lines: [{ id: "f1", name: "ISS", label: "5% sobre comissão da operadora", base: "comissao_operadora", cents: 6000 }, { id: "f2", name: "PIS e COFINS", label: "3,65% sobre comissão da operadora", base: "comissao_operadora", cents: 4380 }], feesCents: 10380, brokerPaymentCents: 45000, netCents: 64620, missing: [] }, version: 2, canDecide: true, erpEntry: null,
   rules: { verdict: "pode", title: "Dentro da regra de adiantamento", lines: [{ tone: "ok", text: "Amil PME paga até 100% da primeira mensalidade." }] },
   data: {
     holderName: "Carlos Silgo", companyName: "Silgo Transportes Ltda.", planType: "pme", carrierName: "Amil", planName: "S380 QC", monthlyValue: 4200, coverageStartDate: "2026-12-10",

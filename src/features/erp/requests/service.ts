@@ -40,6 +40,8 @@ import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntr
 import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck } from "./rules-check";
 import { matchLead, type LeadCandidate } from "./lead-match";
 import { REQUEST_LEAD_SOURCE } from "./request-lead-sql";
+import { companyNet as computeCompanyNet, type CompanyNet } from "@/features/erp/rules/company-fees";
+import { getCompanyFees } from "@/features/erp/rules/company-fees-server";
 import { loadPeople, notifyRequest } from "./notify";
 
 // O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): cada PDF sobe num pedido próprio, até 9 MB.
@@ -544,6 +546,8 @@ export type RequestDetail = {
   canDecide: boolean;
   /** Lançamento no livro do ERP (só o financeiro vê); null quando não existe ou quem vê não é do financeiro. */
   erpEntry: RequestEntryStatus;
+  /** Quanto fica com a empresa depois das taxas e do corretor (só para quem decide pagamento). */
+  companyNet: CompanyNet | null;
   /** Conferência com as regras de adiantamento e comissão do Comercial; null sem dados lidos. */
   rules: RequestRulesCheck | null;
   events: Array<{ action: string; stage: string; actorName: string; at: string; category: string | null; reason: string | null; paymentDueDate: string | null }>;
@@ -573,6 +577,10 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     return null;
   }) : null;
   const erpEntry = isFinance(viewer) && (row.status === "approved" || row.status === "paid") ? await findRequestEntry(viewer.tenantId, row.id).catch(() => null) : null;
+  const companyNet = isFinance(viewer) || authorizerRolesOf(viewer).length ? await companyNetFor(row, data).catch((error) => {
+    console.error("[erp-requests] cálculo do líquido falhou", error);
+    return null;
+  }) : null;
   const [lead] = row.leadId ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, row.leadId), eq(schema.leads.tenantId, viewer.tenantId))).limit(1) : [];
   return {
     id: row.id,
@@ -606,8 +614,34 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     canDecide: canDecide(viewer, scopeOf(row)),
     rules,
     erpEntry,
+    companyNet,
     events: events.map((event) => ({ ...event, at: event.at.toISOString() })),
   };
+}
+
+/**
+ * Taxas e impostos (03/12/2026): bruto = comissão que a operadora paga pela venda (cronograma da venda), menos as taxas
+ * da empresa e o pagamento ao corretor. Sem venda ou sem cronograma, o bruto fica em aberto e o que falta é dito.
+ */
+async function companyNetFor(row: Row, data: RequestData | null): Promise<CompanyNet> {
+  const db = getDatabase();
+  const [fees, schedule] = await Promise.all([
+    getCompanyFees(row.tenantId),
+    row.saleId
+      ? db.select({ total: sql<string | null>`sum(${schema.commissionSchedule.amount})`, count: sql<number>`count(*)::int` }).from(schema.commissionSchedule)
+        .where(and(eq(schema.commissionSchedule.tenantId, row.tenantId), eq(schema.commissionSchedule.saleId, row.saleId)))
+      : Promise.resolve([] as Array<{ total: string | null; count: number }>),
+  ]);
+  const scheduled = schedule[0];
+  const gross = scheduled && Number(scheduled.count) > 0 && scheduled.total != null ? Math.round(Number(scheduled.total) * 100) : null;
+  const net = computeCompanyNet({
+    carrierCommissionCents: gross,
+    saleValueCents: data?.monthlyValue ? Math.round(data.monthlyValue * 100) : null,
+    brokerPaymentCents: Number(row.amountCents),
+    carrier: { id: null, name: data?.carrierName ?? null },
+  }, fees);
+  if (gross == null && !row.saleId) net.missing[0] = "Comissão da operadora em aberto: a venda ainda não foi registrada.";
+  return net;
 }
 
 function entryRow(row: Row) {
