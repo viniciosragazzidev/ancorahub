@@ -7,6 +7,7 @@ import { getRosterBrokerAccountFilter, pendingBrokerPlanningEnabled } from "./ro
 import { exclusiveScheduleIdsForManager } from "./manager-unit-scope-server";
 import { isTypeUsableByUnit } from "./manager-unit-scope";
 import { isDutyPhotoSettingReady, loadSchedulePhotoRequirements, loadUnitPhotoDefaults } from "./duty-photo-setting";
+import { loadDutyAutoApproveOff } from "./duty-auto-approve-setting";
 import { presencePhotoChoiceFromStored, resolvePresencePhotoRequired, type UnitPresencePhotoDefault } from "./duty-presence-domain";
 import { inContextUnit } from "@/shared/auth/unit-scope";
 
@@ -281,10 +282,11 @@ export async function getDutyRosterSnapshot(context: TenantContext) {
   }
   // "Exigir foto na confirmação" (25/11): o valor que vale (escolha ou padrão da modalidade) e se a escolha já pode ser gravada.
   // Padrão da unidade (25/11): plantão > unidade > modalidade. Só as unidades que esta pessoa vê.
-  const [photoBySchedule, photoSettingReady, allUnitPhotoDefaults] = await Promise.all([
+  const [photoBySchedule, photoSettingReady, allUnitPhotoDefaults, autoApproveOff] = await Promise.all([
     loadSchedulePhotoRequirements(context.tenantId, schedules.map((schedule) => schedule.id)),
     isDutyPhotoSettingReady(),
     loadUnitPhotoDefaults(context.tenantId),
+    loadDutyAutoApproveOff(context.tenantId),
   ]);
   const unitPhotoDefaults: Record<string, UnitPresencePhotoDefault> = Object.fromEntries(branchIds.flatMap((id) => {
     const value = allUnitPhotoDefaults.get(id);
@@ -295,6 +297,8 @@ export async function getDutyRosterSnapshot(context: TenantContext) {
     presencePhotoRequired: resolvePresencePhotoRequired(schedule.attendanceMode, photoBySchedule.get(schedule.id), schedule.branchId ? unitPhotoDefaults[schedule.branchId] : null),
     /** A escolha gravada no próprio plantão: "default" segue a unidade. */
     presencePhotoChoice: presencePhotoChoiceFromStored(photoBySchedule.get(schedule.id)),
+    /** "Auto aprovar" (04/12): ligado por padrão; quem confirma presença já fica aprovado. */
+    presenceAutoApprove: !autoApproveOff.has(schedule.id),
     branchName: schedule.branchName ?? "Todas as unidades",
     linkedQueues: linkedQueuesBySchedule.get(schedule.id) ?? [],
     linkedQueueId: linkedQueuesBySchedule.get(schedule.id)?.[0]?.id ?? null,

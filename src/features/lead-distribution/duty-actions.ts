@@ -16,6 +16,13 @@ import { wakeLeadsAwaitingEligibleBroker } from "./jobs";
 import { getBrokerDayHistory, type BrokerDayHistory } from "./broker-day-history";
 import { dutyAttendanceOverrideProblem, dutyLeadsCutSettingKey, getRelevantDutyWindow, parseDutyLeadsCustomSince, parseDutyLeadsSince, parseUnitPresencePhotoDefault, presencePhotoChoiceToStore, presencePhotoRequiredToStore } from "./duty-presence-domain";
 import { loadSchedulePhotoRequirement, saveSchedulePhotoRequirement, saveUnitPhotoDefault } from "./duty-photo-setting";
+import { isDutyAutoApprove, saveDutyAutoApprove } from "./duty-auto-approve-setting";
+
+/** "Auto aprovar" (04/12): só grava quando o formulário traz o campo; ausente (formulário antigo) não mexe. */
+function readAutoApprove(formData: FormData): boolean | null {
+  if (!formData.has("presenceAutoApprove")) return null;
+  return formData.get("presenceAutoApprove") !== "false";
+}
 import { getDutyScheduleProfile } from "./duty-schedule-profile-queries";
 import { brokerOccurrenceAssignmentBounds, getDutyWindowOnDate } from "./duty-presence-domain";
 import { assignLeadToBroker } from "./service";
@@ -410,6 +417,8 @@ export async function createDutyScheduleAction(_previous: DutyActionState, formD
       const photo = parsed.data.presencePhotoChoice ? presencePhotoChoiceToStore(parsed.data.presencePhotoChoice) : presencePhotoRequiredToStore(parsed.data.attendanceMode, parsed.data.presencePhotoRequired);
       if (photo != null && !(await saveSchedulePhotoRequirement(tx, { tenantId: context.tenantId, scheduleIds, value: photo }))) sharedWarnings.add(PHOTO_SETTING_PENDING);
     });
+    const autoApprove = readAutoApprove(formData);
+    if (autoApprove === false) await saveDutyAutoApprove({ tenantId: context.tenantId, scheduleIds, enabled: false });
     revalidateDutyWorkspace();
     return { success: true, scheduleId: scheduleIds[0], scheduleIds, message: [...sharedWarnings].join(" ") || (ownBranchId ? `${scheduleIds.length} plantão(ões) criado(s) para a sua unidade.` : `${scheduleIds.length} plantão(ões) criado(s) para todas as unidades.`) };
   } catch (error) {
@@ -547,6 +556,8 @@ export async function updateDutyScheduleAction(_previous: DutyActionState, formD
       const unifiedInterval = parseUnifiedInterval(formData);
       if (receivingQueueIds?.length && unifiedInterval !== null) await unifyQueueOfferInterval(tx, context, receivingQueueIds, unifiedInterval);
     });
+    const autoApprove = readAutoApprove(formData);
+    if (autoApprove !== null) await saveDutyAutoApprove({ tenantId: context.tenantId, scheduleIds: [schedule.id], enabled: autoApprove });
     revalidateDutyWorkspace();
     return { success: true, scheduleId: schedule.id, message: [...sharedWarnings].join(" ") || "Plantão atualizado." };
   } catch (error) {
@@ -595,6 +606,7 @@ export async function duplicateDutyScheduleAction(_previous: DutyActionState, fo
         id: randomUUID(), userId: context.userId, entidade: "unit_duty_schedule", entidadeId: cloneId, acao: "duty_schedule.duplicated",
       });
     });
+    if (!(await isDutyAutoApprove(context.tenantId, schedule.id))) await saveDutyAutoApprove({ tenantId: context.tenantId, scheduleIds: [cloneId], enabled: false });
     revalidateDutyWorkspace();
     return { success: true, scheduleId: cloneId };
   } catch (error) {

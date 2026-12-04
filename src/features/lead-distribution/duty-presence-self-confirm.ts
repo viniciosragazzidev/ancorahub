@@ -43,7 +43,7 @@ export async function saveOwnDutyPresenceAnswer(tx: DatabaseExecutor, input: {
     // but never an absence or a confirmation already validated by another actor.
     setWhere: and(
       ne(schema.dutyPresenceConfirmations.status, "absent"),
-      input.answer.status === "pending"
+      input.answer.status === "pending" || input.answer.confirmedBy
         ? or(ne(schema.dutyPresenceConfirmations.status, "confirmed"), isNull(schema.dutyPresenceConfirmations.confirmedBy))
         : ne(schema.dutyPresenceConfirmations.status, "confirmed"),
     ),
