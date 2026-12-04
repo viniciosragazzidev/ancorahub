@@ -30,6 +30,8 @@ const EDGE = 8;
 export function LiteMenu({ label, items, triggerClassName }: { label: string; items: LiteMenuItem[]; /** Classe extra do botão (desenho 1:1 de um artifact). */ triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
+  // Dentro de um painel (drawer/dialog modal) a lista vai para o próprio painel: fora dele ficaria atrás do fundo escuro.
+  const [dialogHost, setDialogHost] = useState<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const menuId = useId();
@@ -79,8 +81,13 @@ export function LiteMenu({ label, items, triggerClassName }: { label: string; it
     const below = rect.bottom + GAP;
     const fitsBelow = below + height <= window.innerHeight - EDGE;
     const top = fitsBelow ? below : Math.max(EDGE, rect.top - GAP - height);
-    setPosition({ top, right: Math.max(EDGE, window.innerWidth - rect.right) });
-  }, [open]);
+    const right = Math.max(EDGE, window.innerWidth - rect.right);
+    // Painel com transform vira a referência do "fixed": mede onde a lista caiu e desconta a diferença.
+    list.style.top = `${top}px`;
+    list.style.right = `${right}px`;
+    const placed = list.getBoundingClientRect();
+    setPosition({ top: top - (placed.top - top), right: right - (window.innerWidth - placed.right - right) });
+  }, [open, dialogHost]);
 
   const list = (
     <div {...scope} className={`${scope.className ?? ""} ${styles.menuLayer}`}>
@@ -131,11 +138,15 @@ export function LiteMenu({ label, items, triggerClassName }: { label: string; it
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setDialogHost((triggerRef.current?.closest('[role="dialog"]') as HTMLElement | null) ?? null);
+          setPosition(null);
+          setOpen((value) => !value);
+        }}
       >
         <MoreHorizontal aria-hidden="true" size={18} />
       </button>
-      {open ? (portalTarget ? createPortal(list, portalTarget) : list) : null}
+      {open ? (dialogHost ? createPortal(list, dialogHost) : portalTarget ? createPortal(list, portalTarget) : list) : null}
     </div>
   );
 }
