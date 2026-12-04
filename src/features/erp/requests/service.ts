@@ -28,6 +28,10 @@ import {
   statusAfterResubmit,
   statusAfterSubmit,
   transition,
+  advanceRangeCategory,
+  advanceRangeError,
+  parseAdvanceRange,
+  type AdvancePlan,
   type RequestData,
   type RequestDecision,
   type RequestKind,
@@ -39,7 +43,7 @@ import { readRequestDocuments, RequestReadError } from "./extract";
 import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntry, syncPaymentsFromErp, type RequestEntryStatus } from "./finance-entry";
 import { dbCauseOf, entryFailureText } from "./entry-failure";
 import { approveOwnRequestEntry, type OwnApproval } from "@/features/erp/finance";
-import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck, type RulesVerdict } from "./rules-check";
+import { checkRequestRules, commissionInstallments, matchCommissionRule, type CommissionRuleFact, type RequestRulesCheck, type RulesVerdict } from "./rules-check";
 import { firstReviewRule, type ReviewFacts, type ReviewRule } from "@/features/erp/rules/review-rules";
 import { getReviewRules } from "@/features/erp/rules/review-rules-server";
 import { matchLead, type LeadCandidate } from "./lead-match";
@@ -285,9 +289,14 @@ export async function decideRequest(
     if (!canDecide(viewer, scopeOf(locked))) throw new RequestError("Esta solicitação não está com você.");
     const result = transition(locked.status, stage, decision);
     if (!result.ok) throw new RequestError(result.error);
-    // Adiantamento: o supervisor diz se é da 1ª parcela ou total (04/12/2026); fica no histórico da aprovação.
-    const advanceScope = decision.type === "approve" && stage === "supervisor" && locked.kind === "advance" ? decision.advanceScope ?? null : null;
-    if (decision.type === "approve" && stage === "supervisor" && locked.kind === "advance" && !advanceScope) throw new RequestError("Escolha se o adiantamento é só da 1ª parcela ou total.");
+    // Adiantamento: o supervisor diz quais parcelas ele cobre (04/12/2026), a partir da próxima ainda não adiantada.
+    let advanceScope: string | null = null;
+    if (decision.type === "approve" && stage === "supervisor" && locked.kind === "advance") {
+      const plan = await advancePlanFor(locked);
+      const problem = advanceRangeError(plan, decision.advanceRange);
+      if (problem) throw new RequestError(problem);
+      advanceScope = advanceRangeCategory(decision.advanceRange!);
+    }
     next = result.status;
     const due = decision.type === "approve" ? decision.paymentDueDate ?? locked.paymentDueDate : decision.type === "request_authorization" ? decision.paymentDueDate ?? locked.paymentDueDate : locked.paymentDueDate;
     const returning = decision.type === "return" || decision.type === "refuse";
@@ -581,6 +590,8 @@ export type RequestDetail = {
   submittedAt: string | null;
   proposalName: string | null;
   proofName: string | null;
+  /** Adiantamento: próxima parcela livre e total de parcelas, para o supervisor escolher (04/12/2026). */
+  advancePlan?: AdvancePlan | null;
   /** Boleto que o corretor mandou junto (opcional); null sem boleto ou antes da migração 0253. */
   boletoName?: string | null;
   returnedCategory: string | null;
@@ -656,6 +667,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     proposalName: row.proposalName,
     proofName: row.proofName,
     boletoName: boleto?.name ?? null,
+    advancePlan: row.kind === "advance" ? await advancePlanFor(row).catch(() => null) : null,
     returnedCategory: row.returnedCategory,
     returnedReason: row.returnedReason,
     returnedStage: row.returnedStage,
@@ -954,6 +966,28 @@ async function commissionRuleFacts(tenantId: string): Promise<CommissionRuleFact
     ...row,
     percentages: Array.isArray(row.percentages) ? (row.percentages as unknown[]).map(Number).filter(Number.isFinite) : [100],
   }));
+}
+
+/**
+ * Parcelas do adiantamento (04/12/2026): o total vem da regra de comissão da operadora ou plano; a próxima parcela
+ * livre olha os adiantamentos anteriores do mesmo corretor para o mesmo cliente que o supervisor já aprovou.
+ */
+async function advancePlanFor(row: Row): Promise<AdvancePlan> {
+  const data = dataOf(row);
+  const rule = data ? matchCommissionRule(await commissionRuleFacts(row.tenantId), data.carrierName, data.planName) : null;
+  const installments = rule ? commissionInstallments(rule, data?.monthlyValue ?? null) : [];
+  const total = rule ? (installments.length || rule.percentages.filter((pct) => pct > 0).length || null) : null;
+  if (!row.leadId && !row.clientName.trim()) return { next: 1, total, installmentsCents: installments };
+  const table = schema.commissionRequests;
+  const events = schema.commissionRequestEvents;
+  const prior = await getDatabase().select({ category: events.category }).from(events)
+    .innerJoin(table, eq(table.id, events.requestId))
+    .where(and(eq(table.tenantId, row.tenantId), eq(table.brokerId, row.brokerId), eq(table.kind, "advance"), ne(table.id, row.id),
+      inArray(table.status, ["finance_review", "manager_review", "approved", "paid"]),
+      row.leadId ? eq(table.leadId, row.leadId) : and(isNull(table.leadId), eq(table.clientName, row.clientName)),
+      eq(events.stage, "supervisor"), eq(events.action, "approved")));
+  const covered = prior.reduce((max, item) => Math.max(max, parseAdvanceRange(item.category, total)?.to ?? 0), 0);
+  return { next: covered + 1, total, installmentsCents: installments };
 }
 
 async function rulesCheckFor(tenantId: string, kind: RequestKind, data: RequestData, bond: "interno" | "externo" | null) {

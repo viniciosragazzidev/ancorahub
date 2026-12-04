@@ -88,13 +88,59 @@ export function statusAfterResubmit(returnedStage: string | null, hasSupervisor:
   return statusAfterSubmit(hasSupervisor);
 }
 
-/** Supervisor, no adiantamento (04/12/2026): o adiantamento é da 1ª parcela ou da comissão toda. */
-export const ADVANCE_SCOPES = ["primeira", "total"] as const;
-export type AdvanceScope = (typeof ADVANCE_SCOPES)[number];
-export const ADVANCE_SCOPE_LABEL: Record<AdvanceScope, string> = { primeira: "Só a 1ª parcela", total: "Total" };
+/**
+ * Supervisor, no adiantamento (04/12/2026): quais parcelas da comissão o adiantamento cobre. Sempre começa na próxima
+ * parcela ainda não adiantada daquele cliente (1ª; depois 2ª...) e vai até, no máximo, a última parcela da regra.
+ */
+export type AdvanceRange = { from: number; to: number };
+/** O que o supervisor pode escolher: a próxima parcela livre e o total de parcelas (null quando não há regra de comissão). */
+export type AdvancePlan = { next: number; total: number | null; installmentsCents: number[] };
+
+const RANGE_CATEGORY = /^parcelas:(\d{1,2})-(\d{1,2})$/;
+
+export function advanceRangeCategory(range: AdvanceRange) {
+  return `parcelas:${range.from}-${range.to}`;
+}
+
+/** Lê a escolha guardada na aprovação do supervisor. "primeira" e "total" são do primeiro formato (mesmo dia). */
+export function parseAdvanceRange(category: string | null | undefined, total: number | null = null): AdvanceRange | null {
+  if (!category) return null;
+  if (category === "primeira") return { from: 1, to: 1 };
+  if (category === "total") return { from: 1, to: total ?? 99 };
+  const match = RANGE_CATEGORY.exec(category);
+  if (!match) return null;
+  const from = Number(match[1]);
+  const to = Number(match[2]);
+  return from >= 1 && to >= from ? { from, to } : null;
+}
+
+export function advanceRangeLabel(range: AdvanceRange, total: number | null = null) {
+  const all = total !== null && range.from === 1 && range.to >= total;
+  if (range.to >= 99) return "Todas as parcelas";
+  const text = range.from === range.to ? `${range.from}ª parcela` : range.to === range.from + 1 ? `${range.from}ª e ${range.to}ª parcelas` : `${range.from}ª a ${range.to}ª parcelas`;
+  return all && range.from !== range.to ? `${text} (todas)` : text;
+}
+
+/** Opções da escolha: da próxima parcela livre até a última. Sem regra de comissão, só a próxima. */
+export function advanceRangeOptions(plan: AdvancePlan): AdvanceRange[] {
+  const last = plan.total ?? plan.next;
+  const options: AdvanceRange[] = [];
+  for (let to = plan.next; to <= last; to += 1) options.push({ from: plan.next, to });
+  return options;
+}
+
+/** Por que a escolha não vale; null quando vale. */
+export function advanceRangeError(plan: AdvancePlan, range: AdvanceRange | null | undefined): string | null {
+  if (plan.total !== null && plan.next > plan.total) return `As ${plan.total} parcelas deste cliente já foram adiantadas.`;
+  if (!range) return "Escolha quais parcelas o adiantamento cobre.";
+  if (range.from !== plan.next) return `O adiantamento começa na ${plan.next}ª parcela: as anteriores já foram adiantadas.`;
+  if (range.to < range.from) return "Confira as parcelas escolhidas.";
+  if (plan.total === null ? range.to !== range.from : range.to > plan.total) return plan.total === null ? "Sem regra de comissão para esta operadora: escolha uma parcela por vez." : `Esta venda tem ${plan.total} parcelas.`;
+  return null;
+}
 
 export type RequestDecision =
-  | { type: "approve"; paymentDueDate?: string; advanceScope?: AdvanceScope }
+  | { type: "approve"; paymentDueDate?: string; advanceRange?: AdvanceRange }
   | { type: "return"; category: ReturnCategory; reason: string }
   | { type: "request_authorization"; authorizer: AuthorizerRole; reason: string; paymentDueDate?: string }
   | { type: "refuse"; category: ReturnCategory; reason: string };

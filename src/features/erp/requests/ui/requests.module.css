@@ -93,6 +93,8 @@
 .seg{display:inline-flex;padding:4px;border-radius:9999px;background:var(--surface-muted);gap:4px}
 .sg{min-height:36px;padding:0 16px;border-radius:9999px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:var(--text-secondary);cursor:pointer}
 .sgOn{background:var(--surface);color:var(--accent);box-shadow:0 1px 2px var(--border)}
+/* Escolha das parcelas do adiantamento: as opções quebram linha (04/12/2026). */
+.segWrap{display:flex;flex-wrap:wrap;border-radius:1.5rem}
 .note{font-size:12px;color:var(--text-muted);text-align:center}
 .inline{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--surface-muted);font-size:14px;color:var(--foreground)}
 .inline svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--text-secondary)}

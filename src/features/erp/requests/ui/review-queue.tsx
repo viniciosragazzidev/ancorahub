@@ -8,14 +8,17 @@ import { LiteActionButton } from "@/components/lite/controls";
 
 import { decideRequestAction, retryRequestEntryAction } from "../actions";
 import {
-  ADVANCE_SCOPE_LABEL,
-  ADVANCE_SCOPES,
+  advanceRangeError,
+  advanceRangeLabel,
+  advanceRangeOptions,
+  parseAdvanceRange,
   AUTHORIZER_LABEL,
   BROKER_STATUS_LABEL,
   BROKER_STATUS_TONE,
   KIND_LABEL,
   RETURN_CATEGORIES,
-  type AdvanceScope,
+  type AdvancePlan,
+  type AdvanceRange,
   type AuthorizerRole,
   type RequestStatus,
   type ReturnCategory,
@@ -258,7 +261,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
   const [mode, setMode] = useState<PanelMode>("detail");
   const [menu, setMenu] = useState(false);
   const [dueDate, setDueDate] = useState(detail.paymentDueDate ?? addBusinessDays(todayIso(), 5));
-  const [advanceScope, setAdvanceScope] = useState<AdvanceScope | null>(null);
+  const [advanceRange, setAdvanceRange] = useState<AdvanceRange | null>(null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -298,6 +301,8 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
 
   const supervisorApproval = detail.events.find((event) => event.stage === "supervisor" && event.action === "approved");
   const authorization = detail.events.find((event) => event.action === "authorization_requested");
+  const chosenRange = detail.kind === "advance" ? parseAdvanceRange(supervisorApproval?.category, detail.advancePlan?.total ?? null) : null;
+  const advanceChoice = chosenRange ? advanceRangeLabel(chosenRange, detail.advancePlan?.total ?? null) : null;
   const decidable = detail.canDecide;
   return (
     <Panel label={title} onScrim={onClose}>
@@ -324,7 +329,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
           <div className={styles.inline}><IconInfo /><span><b style={{ fontWeight: 500 }}>{authorization.actorName}, do financeiro:</b> {lowerFirst(authorization.reason ?? "")}</span></div>
         ) : null}
         {scope !== "supervisor" && decidable ? <DueDateField value={dueDate} onChange={setDueDate} hint={scope === "finance" ? "O corretor e o supervisor recebem essa data." : null} /> : null}
-        {scope === "supervisor" && decidable && detail.kind === "advance" ? <AdvanceScopeField value={advanceScope} onChange={setAdvanceScope} /> : null}
+        {scope === "supervisor" && decidable && detail.kind === "advance" && detail.advancePlan ? <AdvanceRangeField plan={detail.advancePlan} value={advanceRange} onChange={setAdvanceRange} /> : null}
         <RulesGroup rules={detail.rules} />
         {scope !== "supervisor" ? <CompanyNetGroup net={detail.companyNet} /> : null}
         <ProposalGroup detail={detail} />
@@ -333,10 +338,10 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         {scope === "supervisor" ? <ClientGroup detail={detail} /> : null}
         <BrokerGroup detail={detail} />
         {scope === "finance" ? (
-          <div className={styles.grp}><p className={styles.gt}>Supervisor</p><dl className={styles.facts}><dt>Aprovou</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd>{supervisorApproval?.category && supervisorApproval.category in ADVANCE_SCOPE_LABEL ? <><dt>Adiantamento</dt><dd>{ADVANCE_SCOPE_LABEL[supervisorApproval.category as AdvanceScope]}</dd></> : null}</dl></div>
+          <div className={styles.grp}><p className={styles.gt}>Supervisor</p><dl className={styles.facts}><dt>Aprovou</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd>{advanceChoice ? <><dt>Adiantamento</dt><dd>{advanceChoice}</dd></> : null}</dl></div>
         ) : null}
         {scope === "manager" ? (
-          <div className={styles.grp}><p className={styles.gt}>Quem já aprovou</p><dl className={styles.facts}><dt>Supervisor</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd>{supervisorApproval?.category && supervisorApproval.category in ADVANCE_SCOPE_LABEL ? <><dt>Adiantamento</dt><dd>{ADVANCE_SCOPE_LABEL[supervisorApproval.category as AdvanceScope]}</dd></> : null}</dl></div>
+          <div className={styles.grp}><p className={styles.gt}>Quem já aprovou</p><dl className={styles.facts}><dt>Supervisor</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd>{advanceChoice ? <><dt>Adiantamento</dt><dd>{advanceChoice}</dd></> : null}</dl></div>
         ) : null}
         {scope === "finance" ? <ClientGroup detail={detail} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <SaleGroup detail={detail} onDone={() => router.refresh()} /> : null}
@@ -349,8 +354,9 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
             busyLabel={scope === "manager" ? "Autorizando…" : "Aprovando…"}
             doneLabel={scope === "supervisor" ? "Aprovada, foi ao financeiro" : scope === "manager" ? "Autorizada, aviso enviado" : "Aprovada, aviso enviado"}
             onAction={() => {
-              if (scope === "supervisor" && detail.kind === "advance" && !advanceScope) return Promise.resolve({ ok: false as const, message: "Escolha se o adiantamento é só da 1ª parcela ou total." });
-              return decide({ type: "approve", ...(scope === "supervisor" ? (detail.kind === "advance" ? { advanceScope } : {}) : { paymentDueDate: dueDate }) });
+              const problem = scope === "supervisor" && detail.kind === "advance" && detail.advancePlan ? advanceRangeError(detail.advancePlan, advanceRange) : null;
+              if (problem) return Promise.resolve({ ok: false as const, message: problem });
+              return decide({ type: "approve", ...(scope === "supervisor" ? (detail.kind === "advance" && advanceRange ? { advanceRange } : {}) : { paymentDueDate: dueDate }) });
             }}
             keeps="A solicitação continua pendente."
             errorFallback={scope === "manager" ? "Não consegui autorizar agora." : "Não consegui aprovar agora."}
@@ -554,17 +560,25 @@ function lockedSentence(detail: RequestDetail) {
   return `${BROKER_STATUS_LABEL[detail.status]}.`;
 }
 
-/** Supervisor no adiantamento (04/12/2026): a aprovação vale só para a 1ª parcela ou para a comissão toda. */
-function AdvanceScopeField({ value, onChange }: { value: AdvanceScope | null; onChange: (value: AdvanceScope) => void }) {
+/** Supervisor no adiantamento (04/12/2026): quais parcelas ele cobre, da próxima ainda não adiantada até a última. */
+function AdvanceRangeField({ plan, value, onChange }: { plan: AdvancePlan; value: AdvanceRange | null; onChange: (value: AdvanceRange) => void }) {
+  const options = advanceRangeOptions(plan);
+  const done = plan.total !== null && plan.next > plan.total;
+  const hint = done ? `As ${plan.total} parcelas deste cliente já foram adiantadas.`
+    : plan.total === null ? "Sem regra de comissão para esta operadora: uma parcela por vez."
+    : `${plan.total} ${plan.total === 1 ? "parcela" : "parcelas"} na regra${plan.next > 1 ? `; até a ${plan.next - 1}ª já foi adiantada` : ""}.`;
   return (
     <div className={styles.field}>
-      <span className={styles.lab} id="advance-scope">O adiantamento é de</span>
-      <div className={styles.seg} role="radiogroup" aria-labelledby="advance-scope">
-        {ADVANCE_SCOPES.map((option) => (
-          <button key={option} type="button" className={cx("sg", value === option && "sgOn")} role="radio" aria-checked={value === option} onClick={() => onChange(option)}>{ADVANCE_SCOPE_LABEL[option]}</button>
-        ))}
-      </div>
-      <span className={styles.hint}>{value ? "O financeiro vê a sua escolha." : "Escolha antes de aprovar."}</span>
+      <span className={styles.lab} id="advance-range">O adiantamento cobre</span>
+      {done ? null : (
+        <div className={cx("seg", "segWrap")} role="radiogroup" aria-labelledby="advance-range">
+          {options.map((option) => {
+            const on = value?.from === option.from && value?.to === option.to;
+            return <button key={option.to} type="button" className={cx("sg", on && "sgOn")} role="radio" aria-checked={on} onClick={() => onChange(option)}>{advanceRangeLabel(option, plan.total)}</button>;
+          })}
+        </div>
+      )}
+      <span className={styles.hint}>{hint}</span>
     </div>
   );
 }
