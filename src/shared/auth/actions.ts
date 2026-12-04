@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDatabase, schema } from "@/shared/db";
 import { getAuth } from "@/shared/auth";
 import { headers } from "next/headers";
@@ -137,7 +137,8 @@ async function loadUserDisplayInfo(sessionUser: { id: string; name: string }, op
     })
     .from(schema.tenantMemberships)
     .leftJoin(schema.customRoles, eq(schema.tenantMemberships.customRoleId, schema.customRoles.id))
-    .where(eq(schema.tenantMemberships.userId, sessionUser.id))
+    // Só o vínculo ativo (04/12/2026): quem tem um vínculo antigo inativo em outra empresa via o menu e o cargo dele.
+    .where(and(eq(schema.tenantMemberships.userId, sessionUser.id), eq(schema.tenantMemberships.status, "active")))
     .limit(1);
 
   let role = membership?.role ?? null;
