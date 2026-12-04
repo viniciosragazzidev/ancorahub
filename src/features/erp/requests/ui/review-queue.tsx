@@ -96,6 +96,7 @@ export function ReviewQueue({
   authorizers = [],
   error,
   embedded = false,
+  slot = null,
 }: {
   scope: QueueScope;
   items: RequestListItem[];
@@ -104,6 +105,8 @@ export function ReviewQueue({
   error: string | null;
   /** Dentro de outra tela (aba "Autorização" de Comissões e Adiantamentos, 04/12/2026): sem título próprio. */
   embedded?: boolean;
+  /** Bloco extra entre o resumo e a lista (e-mails sem corretor, 04/12/2026). */
+  slot?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -164,6 +167,7 @@ export function ReviewQueue({
           {strip.map(([label, value]) => <div key={label} className={styles.st}><p className={styles.sl}>{label}</p><p className={styles.sv}>{value}</p></div>)}
         </section>
       ) : null}
+      {slot}
       <section className={styles.card} style={{ flex: 1 }}>
         <div className={styles.cardHead}>
           <div className={styles.tabs} role="tablist">
@@ -239,7 +243,7 @@ function QueueTable({ scope, items, selectedId, onOpen }: { scope: QueueScope; i
         {items.map((item) => {
           const tag = situation(scope, item);
           return row(item, <>
-            <td><div className={styles.who}><b>{item.clientName}</b><span>{item.clientDetail}</span></div></td>
+            <td><div className={styles.who}><b>{item.clientName}</b><span>{item.clientDetail}</span><EmailBadge item={item} /></div></td>
             <td>{broker(item)}</td>
             <td>{KIND_LABEL[item.kind]}</td>
             <td>{item.carrierPlan}</td>
@@ -250,6 +254,30 @@ function QueueTable({ scope, items, selectedId, onOpen }: { scope: QueueScope; i
         })}
       </tbody>
     </table>
+  );
+}
+
+/** Origem "Por e-mail" (04/12/2026): o selo na linha; "Precisa revisar" quando a leitura deixou algo de fora. */
+function EmailBadge({ item }: { item: RequestListItem }) {
+  if (!item.emailOrigin) return null;
+  return <span className={cx("bd", item.emailOrigin.review ? "t-warn" : "t-neu")} style={{ alignSelf: "flex-start", marginTop: 4 }}>{item.emailOrigin.review ? "Por e-mail · Precisa revisar" : "Por e-mail"}</span>;
+}
+
+/** No painel: de quem veio, o link para a mensagem e o que precisa revisar, um motivo por linha. */
+function EmailOriginNote({ detail }: { detail: RequestDetail }) {
+  const origin = detail.emailOrigin;
+  if (!origin) return null;
+  const reasons = origin.review?.split("\n").filter(Boolean) ?? [];
+  return (
+    <div className={cx("inline", reasons.length > 0 && "warn")}>
+      {reasons.length ? <IconAlert /> : <IconInfo />}
+      <div>
+        <span>Veio por e-mail{origin.from ? ` de ${origin.from}` : ""}. </span>
+        <a className={styles.link} style={{ minHeight: 0 }} href={origin.link} target="_blank" rel="noreferrer">Abrir o e-mail</a>
+        {reasons.length ? <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
+        {origin.replied ? <p className={styles.sub} style={{ margin: "6px 0 0" }}>A decisão já foi respondida no e-mail.</p> : null}
+      </div>
+    </div>
   );
 }
 
@@ -326,6 +354,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
       </div>
       <div className={cx("pb", "pbScroll")}>
         {!decidable ? <div className={styles.inline}><IconInfo /><span>{lockedSentence(detail)}</span></div> : null}
+        <EmailOriginNote detail={detail} />
         {scope === "manager" && authorization ? (
           <div className={styles.inline}><IconInfo /><span><b style={{ fontWeight: 500 }}>{authorization.actorName}, do financeiro:</b> {lowerFirst(authorization.reason ?? "")}</span></div>
         ) : null}

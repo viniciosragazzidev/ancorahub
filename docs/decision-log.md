@@ -2166,3 +2166,14 @@ A pedido do Vinicios, o supervisor pode emitir o link antes de conhecer os dados
 ## 2026-12-03 - Identidade natalina sazonal
 
 A versão natalina conserva o rosto, uniforme e âncora do Capitão aprovados. Splash, banner e carregamentos usam as novas poses por referências versionadas.
+
+## 2026-12-04 - Adiantamento por e-mail
+
+Pedido do diretor; respostas do usuário em 04/12/2026. Os pedidos que chegam em `adiantamentos@ancorasaude.com.br` viram solicitações de adiantamento sozinhos.
+
+- **Aprovação:** o e-mail do supervisor ou da Adm vale como aprovação do supervisor. Com a faixa de parcelas no texto ("total", "1ª parcela", "1 a 3"), a solicitação entra direto em "Com o financeiro", com o evento de aprovação do supervisor em nome de quem mandou (ou do supervisor do corretor). Sem a faixa, vai ao supervisor no sistema.
+- **Caixa:** tudo o que chega na Entrada de adiantamentos@ (sem marcador). Respostas numa conversa já importada são ignoradas.
+- **Nunca descartar:** faltou anexo, leitura ou dado, entra com "Precisa revisar" e o motivo. Sem corretor achado, fica em "E-mails sem corretor" na fila do Financeiro, que escolhe o corretor.
+- **Resposta:** quando o financeiro (ou quem autoriza) aprova, recusa ou devolve, o sistema responde na mesma conversa, com a previsão de pagamento ou o motivo.
+- **Controle:** `feature_advance_email_import` (super-admin) liga, escolhe a empresa, a caixa, a busca e a resposta. Auditoria em `erp_events` (`erp.request.email_imported`, `erp.request.email_replied`).
+- **Google Workspace:** quem administra é a TI (não o usuário); o passo a passo está em `docs/runbooks/adiantamento-por-email.md`.

@@ -10,6 +10,9 @@ import { erpAction } from "../action-result";
 import type { ErpActionResult } from "../contracts";
 import { purgeCommissionRequest } from "../purge";
 
+import { isFinance } from "./access";
+import { importEmailWithBroker } from "./email-import/run";
+
 import { requestFailure, requestViewer as viewer } from "./errors";
 import { decideRequest, markRequestsPaid, retryRequestEntry, submitRequest, updatePayment } from "./service";
 
@@ -106,5 +109,19 @@ export async function markRequestsPaidAction(input: { ids: string[]; paidOn: str
     return { ok: true, ...result };
   } catch (error) {
     return failure(error, "Não consegui marcar como pago agora.");
+  }
+}
+
+/** Adiantamento por e-mail (04/12/2026): o financeiro escolhe o corretor de um e-mail que ficou sem corretor. */
+export async function importEmailWithBrokerAction(input: { importId: string; brokerId: string }): Promise<RequestActionResult<{ result: string }>> {
+  try {
+    const parsed = z.object({ importId: z.string().min(1).max(80), brokerId: z.string().min(1).max(80) }).parse(input);
+    const current = await viewer();
+    if (!isFinance(current)) return { ok: false, error: "Só o financeiro cria solicitação a partir do e-mail." };
+    const result = await importEmailWithBroker({ tenantId: current.tenantId, importId: parsed.importId, brokerId: parsed.brokerId, actorId: current.userId });
+    refresh();
+    return { ok: true, result };
+  } catch (error) {
+    return failure(error, "Não consegui criar a solicitação agora. O e-mail continua na lista.");
   }
 }

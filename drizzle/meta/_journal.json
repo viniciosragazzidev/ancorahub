@@ -1331,6 +1331,13 @@
                         "when":  1796700000000,
                         "tag":  "0255_erp_self_approval",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  192,
+                        "version":  "7",
+                        "when":  1796800000000,
+                        "tag":  "0256_advance_email_imports",
+                        "breakpoints":  true
                     }
                 ]
 }
