@@ -20,6 +20,7 @@ import {
 import { formatCents, formatDate, formatDayMonth, formatDueDate, formatWhen, formatWhenLower, initials, todayIso } from "../format";
 import type { RequestDetail, RequestListItem } from "../service";
 import { IconAlert, IconCalendar, IconCheck, IconClose, IconDots, IconDown, IconFile, IconInfo, IconNext, IconSearch } from "./icons";
+import { PendingsButton, splitPending } from "./pendings";
 import styles from "./requests.module.css";
 
 const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).map((name) => styles[name as string] ?? name).join(" ");
@@ -358,11 +359,15 @@ const ENTRY_STATUS: Record<string, string> = { submitted: "Aguardando conferênc
 function SaleGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
   return (
     <div className={styles.grp}>
-      <p className={styles.gt}>Venda</p>
-      {detail.saleId ? (
-        <dl className={styles.facts}><dt>Situação</dt><dd>Registrada, cliente do corretor</dd></dl>
-      ) : null}
-      {detail.salePending ? <div className={cx("inline", "warn")}><IconAlert /><span>{detail.salePending}</span></div> : null}
+      {/* Pendências no "!" (03/12/2026): o mesmo flutuante da linha de Pagamentos, sem caixa no meio do painel. */}
+      <p className={cx("gt", "gtPend")}>
+        Venda
+        <PendingsButton
+          subject="a venda"
+          items={detail.salePending ? [{ ...splitPending(detail.salePending), ...(detail.saleId && detail.leadId ? { action: { label: "Abrir o cliente", href: `/leads/${detail.leadId}` } } : {}) }] : []}
+        />
+      </p>
+      <dl className={styles.facts}><dt>Situação</dt><dd>{detail.saleId ? "Registrada, cliente do corretor" : "Não registrada"}</dd></dl>
       {detail.saleId ? (
         detail.leadId ? <Link className={styles.btn} href={`/leads/${detail.leadId}`} style={{ textDecoration: "none" }}>Abrir o cliente</Link> : null
       ) : (
@@ -391,7 +396,10 @@ function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () =
   const entry = detail.erpEntry;
   return (
     <div className={styles.grp}>
-      <p className={styles.gt}>Lançamento</p>
+      <p className={cx("gt", "gtPend")}>
+        Lançamento
+        <PendingsButton subject="o lançamento" items={entry ? [] : [{ what: "O lançamento ainda não foi criado.", who: "O financeiro cria por aqui. A solicitação continua aprovada." }]} />
+      </p>
       {entry ? (
         <>
         <dl className={styles.facts}>
@@ -402,7 +410,7 @@ function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () =
         </>
       ) : (
         <>
-          <div className={cx("inline", "warn")}><IconAlert /><span>O lançamento ainda não foi criado. A solicitação continua aprovada.</span></div>
+          <dl className={styles.facts}><dt>Situação</dt><dd>Não criado</dd></dl>
           <LiteActionButton
             busyLabel="Criando…"
             doneLabel="Lançamento criado"

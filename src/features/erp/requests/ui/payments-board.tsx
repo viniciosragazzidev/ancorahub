@@ -10,6 +10,7 @@ import { KIND_LABEL } from "../contracts";
 import { formatCents, formatDayGroup, formatMonth, shiftMonth, todayIso } from "../format";
 import type { RequestListItem } from "../service";
 import { IconBack, IconDots, IconDownload, IconNext } from "./icons";
+import { PendingsButton, splitPending, type Pending } from "./pendings";
 import styles from "./requests.module.css";
 
 const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).map((name) => styles[name as string] ?? name).join(" ");
@@ -66,6 +67,7 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
   const [reportMenu, setReportMenu] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const dateInput = useRef<HTMLInputElement>(null);
   const [rescheduling, setRescheduling] = useState<RequestListItem | null>(null);
 
@@ -114,10 +116,33 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     setNotice(null);
     const result = action === "erp" ? await retryRequestEntryAction({ id: item.id }) : await updatePaymentAction({ id: item.id, action, paymentDueDate });
     setBusy(null);
-    if (!result.ok) return setNotice({ text: `${result.error} O pagamento continua como estava.`, bad: true });
+    // Falha não vira aviso grande (03/12/2026): fica no "!" da linha, com o motivo e o próximo passo.
+    if (!result.ok) return setRowErrors((current) => ({ ...current, [item.id]: `${result.error} O pagamento continua como estava.` }));
+    setRowErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
     const warning = "warning" in result ? result.warning : null;
-    setNotice({ text: action === "erp" ? (warning ? `${item.brokerName}: lançamento em dia. ${warning}` : `${item.brokerName}: venda e lançamento em dia.`) : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
+    setNotice({ text: action === "erp" ? (warning ? `${item.brokerName}: lançamento em dia. A venda ficou pendente no "!" da linha.` : `${item.brokerName}: venda e lançamento em dia.`) : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
     router.refresh();
+  }
+
+  /** O que falta em cada linha, com quem resolve e a ação: mora no "!" ao lado do selo. */
+  function pendingsOf(item: RequestListItem, tag: Situation): Pending[] {
+    const list: Pending[] = [];
+    const openDate = () => { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); };
+    const busyRow = busy === item.id;
+    const rowError = rowErrors[item.id];
+    if (rowError) list.push({ ...splitPending(rowError), action: { label: "Tentar de novo", onClick: () => void run(item, "erp"), busy: busyRow } });
+    if (tag.fix && item.status === "approved" && !(rowError && tag.fix === "entry")) {
+      list.push({ what: `${tag.label}.`, who: tag.next, action: { label: FIX_LABEL[tag.fix][0], onClick: tag.fix === "date" ? openDate : () => void run(item, "erp"), busy: busyRow } });
+    } else if (!tag.fix && tag.tone === "bad") {
+      list.push({ what: `${tag.label}.`, who: tag.next, ...(item.erp ? { action: { label: "Abrir o lançamento", href: `/financeiro/lancamentos/${item.erp.entryId}` } } : {}) });
+    }
+    if (item.salePending) {
+      const action = !item.saleLinked
+        ? (tag.fix === "entry" ? undefined : { label: "Tentar de novo", onClick: () => void run(item, "erp"), busy: busyRow })
+        : item.leadId ? { label: "Abrir o cliente", href: `/leads/${item.leadId}` } : undefined;
+      list.push({ ...splitPending(item.salePending), ...(action ? { action } : {}) });
+    }
+    return list;
   }
 
   const strip: Array<[string, number, number]> = [
@@ -181,11 +206,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                           <td className={cx("right", "num")}>{formatCents(item.amountCents)}</td>
                           <td>{item.approvedBy ?? ""}</td>
                           <td>
-                            <div className={styles.sit} title={tag.why}>
+                            <div className={styles.sit} title={tag.next}>
                               <span className={cx("bd", `t-${tag.tone}`)}>{busy === item.id ? "Salvando…" : tag.label}</span>
-                              <span className={styles.sitNext}>{tag.next}</span>
-                              {/* Venda da solicitação (03/12/2026): o que falta não trava o pagamento, fica dito aqui com quem resolve. */}
-                              {item.salePending ? <span className={styles.sitNext}>{item.salePending}</span> : null}
+                              <PendingsButton items={pendingsOf(item, tag)} subject={item.brokerName} />
                             </div>
                           </td>
                           <td className={styles.right}>
@@ -199,9 +222,6 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                                       <Menu.Item className={styles.mi} onClick={() => {
                                         if (tag.fix === "date") { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); } else void run(item, "erp");
                                       }}>{FIX_LABEL[tag.fix][0]}<span>{tag.why ?? FIX_LABEL[tag.fix][1]}</span></Menu.Item>
-                                    ) : null}
-                                    {!item.saleLinked && tag.fix !== "entry" ? (
-                                      <Menu.Item className={styles.mi} onClick={() => void run(item, "erp")}>Tentar de novo a venda<span>O titular vira cliente do corretor</span></Menu.Item>
                                     ) : null}
                                     {item.erp ? <Menu.Item className={styles.mi} render={<Link href={`/financeiro/lancamentos/${item.erp.entryId}`} style={{ textDecoration: "none" }} />}>Abrir o lançamento<span>Conferência, repasse e baixa</span></Menu.Item> : null}
                                     {item.status === "approved" && tag.fix !== "date" && (!item.erp || item.erp.stage === "conferencia") ? <Menu.Item className={styles.mi} onClick={() => { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</Menu.Item> : null}

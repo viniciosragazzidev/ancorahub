@@ -20,7 +20,7 @@ const ROWS: Row[] = [
 export const FINANCE_ITEMS: RequestListItem[] = ROWS.map(([id, kind, status, brokerName, clientName, carrierPlan, amountCents, submittedAt, paymentDueDate, erp]) => ({
   id, kind, status, clientName, clientDetail: "", brokerId: `b-${id}`, brokerName, brokerCode: `C-${id.slice(1).padStart(3, "0")}`, supervisorName: "Ana Supervisora", carrierPlan, amountCents, submittedAt,
   paymentDueDate, paidAt: status === "paid" ? "2026-11-28T15:00:00.000Z" : null, authorizerRole: status === "manager_review" ? "commercial_manager" : null,
-  returnedCategory: null, returnedReason: null, returnedStage: null, approvedBy: "Ana Supervisora", erp: erp ? { entryId: `e-${id}`, stage: erp } : null, saleLinked: id !== "r10", saleError: id === "r10" ? "Venda não registrada: falta a vigência na proposta. O corretor completa no lead." : null, salePending: id === "r10" ? "Venda não registrada: falta a vigência na proposta. O corretor completa no lead." : null,
+  returnedCategory: null, returnedReason: null, returnedStage: null, approvedBy: "Ana Supervisora", erp: erp ? { entryId: `e-${id}`, stage: erp } : null, saleLinked: id !== "r10", saleError: id === "r10" ? "Venda não registrada: falta a vigência na proposta. O corretor completa no lead." : null, salePending: id === "r10" ? "Venda não registrada: falta a vigência na proposta. O corretor completa no lead." : null, leadId: id === "r10" ? null : `lead-${id}`,
   lastDecisionBy: "Ana Supervisora", lastDecisionAt: "2026-12-02T12:00:00.000Z", lastReason: status === "manager_review" ? "Valor acima da regra de adiantamento." : null,
 }));
 

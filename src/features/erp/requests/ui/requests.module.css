@@ -214,5 +214,18 @@
 .ctaFill{width:100%}
 
 /* Pagamentos (03/12/2026): situação com o próximo passo e quem faz. */
-.sit{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.sitNext{font-size:12px;color:var(--text-muted);white-space:nowrap}
+.sit{display:flex;align-items:center;gap:2px;white-space:nowrap}
+/* Pendências (03/12/2026): "!" laranja ao lado do selo abre o flutuante; a linha fica numa altura só. */
+.warnDot{width:44px;height:44px;margin:-10px 0;flex:none;border:0;border-radius:9999px;background:transparent;display:grid;place-items:center;color:var(--warning);cursor:pointer}
+.warnDot svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.warnDot:hover{background:var(--surface-muted)}
+.warnDot:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.gtPend{justify-content:flex-start;align-items:center;gap:2px}
+.pendTitle{margin:0;padding:8px 14px 4px;font-size:14px;font-weight:500;color:var(--foreground)}
+.pendList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.pend{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:16px;white-space:normal}
+.pend b{font-size:14px;font-weight:500;color:var(--foreground)}
+.pend span{font-size:12px;color:var(--text-muted)}
+.pendAct{margin-top:6px;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:9999px;border:1px solid var(--border);background:var(--surface);font:inherit;font-size:14px;font-weight:500;color:var(--foreground);text-decoration:none;cursor:pointer}
+.pendAct:hover{background:var(--surface-muted)}
+.pendAct:disabled{cursor:default;color:var(--text-muted)}

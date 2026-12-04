@@ -387,6 +387,8 @@ export type RequestListItem = {
   saleError: string | null;
   /** O que falta na venda (registro ou idades), com quem resolve. Null quando nada falta. */
   salePending: string | null;
+  /** Lead do cliente, para a pendência abrir direto nele. */
+  leadId: string | null;
   lastDecisionBy: string | null;
   lastDecisionAt: string | null;
   lastReason: string | null;
@@ -502,6 +504,7 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
       saleLinked: Boolean(row.saleId),
       saleError: row.saleError,
       salePending: salePendingOf(row),
+      leadId: row.leadId,
       lastDecisionBy: last?.name ?? null,
       lastDecisionAt: last?.at.toISOString() ?? null,
       lastReason: scope === "manager" ? authorization?.reason ?? null : last?.reason ?? null,
