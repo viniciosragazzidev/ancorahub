@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canApproveOwnRequestEntry } from "../contracts";
+import { canActAlone } from "../contracts";
 import { describeReviewConditions, firstReviewRule, parseReviewRules, reviewRuleInputSchema, reviewRuleMatches, type ReviewFacts, type ReviewRule } from "./review-rules";
 
 const facts = (over: Partial<ReviewFacts> = {}): ReviewFacts => ({
@@ -51,11 +51,27 @@ describe("conferência obrigatória da Adm", () => {
   });
 
   it("aprova sozinho: Financeiro, Gerente Financeiro e diretor; Plantão, suporte e gestor não", () => {
-    expect(canApproveOwnRequestEntry({ role: "manager", jobTitle: "finance" })).toBe(true);
-    expect(canApproveOwnRequestEntry({ role: "director", jobTitle: "finance_manager" })).toBe(true);
-    expect(canApproveOwnRequestEntry({ role: "director", jobTitle: "director" })).toBe(true);
-    expect(canApproveOwnRequestEntry({ role: "director", jobTitle: "plantao" })).toBe(false);
-    expect(canApproveOwnRequestEntry({ role: "director", jobTitle: "director", viewAs: { adminUserId: "x" } })).toBe(false);
-    expect(canApproveOwnRequestEntry({ role: "manager", jobTitle: "manager" })).toBe(false);
+    expect(canActAlone({ role: "manager", jobTitle: "finance" })).toBe(true);
+    expect(canActAlone({ role: "director", jobTitle: "finance_manager" })).toBe(true);
+    expect(canActAlone({ role: "director", jobTitle: "director" })).toBe(true);
+    expect(canActAlone({ role: "director", jobTitle: "plantao" })).toBe(false);
+    expect(canActAlone({ role: "director", jobTitle: "director", viewAs: { adminUserId: "x" } })).toBe(false);
+    expect(canActAlone({ role: "manager", jobTitle: "manager" })).toBe(false);
+  });
+});
+
+import { assertIndependentReview, commissionSourceConflict } from "../contracts";
+
+describe("Financeiro libera sozinho (04/12/2026)", () => {
+  it("duas pessoas só para quem não é do financeiro", () => {
+    expect(() => assertIndependentReview("u1", "u1", { role: "manager", jobTitle: "finance" })).not.toThrow();
+    expect(() => assertIndependentReview("u1", "u1", { role: "manager", jobTitle: "admin_manager" })).toThrow();
+    expect(() => assertIndependentReview("u1", "u1")).toThrow();
+  });
+
+  it("a mesma venda não paga a comissão pela solicitação e pelo cronograma", () => {
+    expect(commissionSourceConflict({ reference: "cronograma:1", fromSchedule: true }, [{ reference: "SOL-AB12CD34", fromSchedule: false }])).toMatch(/SOL-AB12CD34/);
+    expect(commissionSourceConflict({ reference: "SOL-AB12CD34", fromSchedule: false }, [{ reference: "cronograma:1", fromSchedule: true }])).toMatch(/cronograma/);
+    expect(commissionSourceConflict({ reference: "cronograma:2", fromSchedule: true }, [{ reference: "cronograma:1", fromSchedule: true }])).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, sql } from "drizz
 import { z } from "zod";
 import { getDatabase, schema } from "@/shared/db";
 import { auditErp, canSeeAgencyBooks, erpScopeSql, getErpEffectiveAccess, requireErpAccess, type ErpDatabase } from "./access";
-import { assertIndependentReview, assertNotBeneficiary, ErpError } from "./contracts";
+import { assertIndependentReview, assertNotBeneficiary, canActAlone, ErpError } from "./contracts";
 import { notInOpenPayoutSql, openBalanceSql } from "./balances";
 import { deterministicUuid } from "./commission-core";
 import { activePayoutFor, assertOpenPeriods, entryMovements, financialTransaction, likePattern } from "./finance";
@@ -120,7 +120,7 @@ export async function reviewPayout(raw: unknown) {
     if (payout.version !== input.expectedVersion) throw new ErpError("O repasse mudou. Atualize e confira novamente.");
     if (input.decision === "approve") {
       if (payout.status !== "prepared") throw new ErpError("Somente um repasse aguardando aprovação pode ser aprovado.");
-      assertIndependentReview(auth.context.userId, payout.preparedBy);
+      assertIndependentReview(auth.context.userId, payout.preparedBy, auth.context);
       assertNotBeneficiary(auth.context.userId, payout.beneficiaryId);
       await assertOpenPeriods(tx, auth.context.tenantId, [payout.competence, ...await itemCompetences(tx, auth.context.tenantId, payout.id)]);
       await assertItemsUnchanged(tx, auth.context.tenantId, payout.id);
@@ -146,7 +146,7 @@ export async function registerPayoutPayment(raw: unknown) {
     if (payout.status === "paying" && payout.paidBy) return payout.id;
     if (payout.version !== input.expectedVersion) throw new ErpError("O repasse mudou. Atualize e confira novamente.");
     if (payout.status !== "approved") throw new ErpError("Registre o pagamento somente de um repasse aprovado.");
-    if (payout.approvedBy === auth.context.userId) throw new ErpError("Quem aprovou o repasse não registra o pagamento. Peça a outra pessoa autorizada.");
+    if (payout.approvedBy === auth.context.userId && !canActAlone(auth.context)) throw new ErpError("Quem aprovou o repasse não registra o pagamento. Peça a outra pessoa autorizada.");
     assertNotBeneficiary(auth.context.userId, payout.beneficiaryId);
     await assertOpenPeriods(tx, auth.context.tenantId, [payout.competence, input.occurredOn, ...await itemCompetences(tx, auth.context.tenantId, payout.id)]);
     const evidence = await scopedEvidence(tx, auth, input.evidenceDocumentId, { entryId: "payout" });
@@ -184,7 +184,7 @@ export async function confirmPayoutPayment(raw: unknown) {
     const payout = await scopedPayout(tx, auth, input.id, true);
     if (payout.version !== input.expectedVersion) throw new ErpError("O repasse mudou. Atualize e confira novamente.");
     if (payout.status !== "paying" || !payout.paidBy || !payout.occurredOn || !payout.evidenceDocumentId) throw new ErpError("Não há pagamento registrado para conferir.");
-    assertIndependentReview(auth.context.userId, payout.paidBy);
+    assertIndependentReview(auth.context.userId, payout.paidBy, auth.context);
     if (input.decision === "confirm") assertNotBeneficiary(auth.context.userId, payout.beneficiaryId);
     await assertOpenPeriods(tx, auth.context.tenantId, [payout.competence, payout.occurredOn, ...await itemCompetences(tx, auth.context.tenantId, payout.id)]);
     const movements = await tx.select().from(schema.erpSettlements).where(and(eq(schema.erpSettlements.tenantId, auth.context.tenantId), eq(schema.erpSettlements.payoutId, payout.id), eq(schema.erpSettlements.status, "pending"))).for("update");
@@ -275,10 +275,10 @@ export async function getPayout(id: string) {
   return { id: payout.id, status: payout.status, version: payout.version, competence: payout.competence, beneficiaryName: beneficiary?.name ?? "Sem nome", grossCents: payout.grossCents, netCents: payout.netCents,
     occurredOn: payout.occurredOn, reason: agency ? payout.reason : null, receiptNumber: payout.receiptNumber, agency, documents, reversedCents: reversed,
     items: items.map((item) => ({ entryId: item.entryId, reference: item.entry.reference, description: item.entry.description, amountCents: item.entry.amountCents, balanceCents: item.balanceCents })),
-    canApprove: editable && access.capabilities.has("erp_approve_finance") && payout.status === "prepared" && payout.preparedBy !== auth.context.userId,
+    canApprove: editable && access.capabilities.has("erp_approve_finance") && payout.status === "prepared" && (canActAlone(auth.context) || payout.preparedBy !== auth.context.userId),
     canCancel: editable && access.capabilities.has("erp_prepare_finance") && ["prepared", "approved"].includes(payout.status),
     canRegisterPayment: editable && access.capabilities.has("erp_prepare_finance") && payout.status === "approved",
-    canConfirmPayment: editable && access.capabilities.has("erp_approve_finance") && payout.status === "paying" && payout.paidBy !== auth.context.userId };
+    canConfirmPayment: editable && access.capabilities.has("erp_approve_finance") && payout.status === "paying" && (canActAlone(auth.context) || payout.paidBy !== auth.context.userId) };
 }
 
 /** Receipt: authenticated, audited, own-only for personal profiles. Not a bank proof or invoice. */

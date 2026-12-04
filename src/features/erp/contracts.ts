@@ -106,19 +106,38 @@ export const settlementInputSchema = z.object({
   occurredOn: dateSchema, evidenceDocumentId: evidenceSchema, reason: z.string().trim().min(3).max(300),
 }).strict();
 
-export function assertIndependentReview(actorId: string, preparedBy: string) {
+export function assertIndependentReview(actorId: string, preparedBy: string, actor?: ActorProfile) {
+  // 04/12/2026: Financeiro, Gerente Financeiro e diretor agem sozinhos (canActAlone); o resto segue com duas pessoas.
+  if (actor && canActAlone(actor)) return;
   if (actorId === preparedBy) throw new ErpError("A aprovação precisa ser feita por outra pessoa autorizada.");
 }
+export type ActorProfile = { role: string; jobTitle?: string | null; viewAs?: unknown };
 /**
- * Exceção às duas pessoas (03/12/2026, decisão do diretor, registrada no DESIGN.md): no lançamento que nasce de uma
- * solicitação aprovada, o Financeiro, o Gerente Financeiro e o diretor criam e aprovam sozinhos. Continua valendo:
- * quem recebe não aprova, a evidência é obrigatória, nada é pago duas vezes e a auditoria diz quem aprovou.
- * Regra de conferência obrigatória que bata tira essa exceção (ver rules/review-rules.ts).
+ * Exceção às duas pessoas (03/12 e 04/12/2026, decisão do diretor, registrada no DESIGN.md): o Financeiro, o Gerente
+ * Financeiro e o diretor criam, aprovam, pagam e confirmam sozinhos (lançamentos, baixas e repasses). Continua valendo:
+ * quem recebe não aprova nem paga, comprovante na baixa, nada é pago duas vezes e a auditoria diz quem fez.
+ * Regra de conferência obrigatória que bata tira essa exceção do Financeiro (ver rules/review-rules.ts).
+ * O fechamento de período continua com duas pessoas.
  */
-export function canApproveOwnRequestEntry(context: { role: string; jobTitle?: string | null; viewAs?: unknown }) {
+export function canActAlone(context: ActorProfile) {
   if (context.viewAs) return false;
   if (context.jobTitle === "finance" || context.jobTitle === "finance_manager") return true;
   return context.role === "director" && context.jobTitle !== "plantao";
+}
+/**
+ * A mesma venda não paga a comissão do corretor duas vezes (04/12/2026): ou pela solicitação (referência "SOL-…"),
+ * ou pelas parcelas do cronograma (Comissões). Devolve o motivo do bloqueio, ou null.
+ */
+export function commissionSourceConflict(next: { reference: string; fromSchedule: boolean }, others: ReadonlyArray<{ reference: string; fromSchedule: boolean }>): string | null {
+  const fromRequest = (item: { reference: string }) => item.reference.startsWith("SOL-");
+  if (next.fromSchedule) {
+    const request = others.find(fromRequest);
+    if (request) return `A comissão desta venda já está no pagamento da solicitação ${request.reference}. A parcela do cronograma não entra, para não pagar duas vezes.`;
+  }
+  if (fromRequest(next) && others.some((item) => item.fromSchedule)) {
+    return "A comissão desta venda já está nas parcelas do cronograma, em Comissões. A solicitação não cria outro pagamento, para não pagar duas vezes.";
+  }
+  return null;
 }
 /** Nobody approves, pays or confirms money addressed to themselves. */
 export function assertNotBeneficiary(actorId: string, beneficiaryId: string | null | undefined) {

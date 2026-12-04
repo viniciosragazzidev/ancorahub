@@ -7,6 +7,11 @@ export function isBuiltInFinance(context: Pick<TenantContext, "role" | "jobTitle
   return context.role === "manager" && context.jobTitle === "finance" && !context.customRoleId;
 }
 
+/** Cargo embutido Adm (04/12/2026): confere o financeiro da empresa toda (aprova o que pede a Adm). */
+export function isBuiltInAdm(context: Pick<TenantContext, "role" | "jobTitle" | "customRoleId">) {
+  return context.role === "manager" && context.jobTitle === "admin_manager" && !context.customRoleId;
+}
+
 /** Role ceiling intersected with the trusted cargo boundary; client filters never widen it. */
 export function resolveErpScope(input: {
   context: TenantContext; financial: boolean; supervisedIds: readonly string[];
@@ -35,7 +40,7 @@ export function resolveErpScope(input: {
   }
   // Cargo embutido Financeiro (03/12/2026): o financeiro da empresa responde pela empresa toda nos livros financeiros,
   // sem depender de cargo personalizado delegado. Cargo personalizado continua com o escopo que ele define.
-  if (input.financial && isBuiltInFinance(context)) return { mode: "tenant" };
+  if (input.financial && (isBuiltInFinance(context) || isBuiltInAdm(context))) return { mode: "tenant" };
   if (context.role === "manager") {
     if (!context.branchId || (!cargo.tenantWide && !cargo.unitIds.includes(context.branchId))) return { mode: "none" };
     return { mode: "units", unitIds: [context.branchId] };

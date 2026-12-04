@@ -16,7 +16,7 @@ import type { PermissionKey } from "@/shared/auth/permissions";
 import type { TenantContext } from "@/shared/auth/types";
 import { requiresMemberBranch } from "@/features/custom-roles/member-scope";
 import { ERP_AUDIENCES, ERP_IMPLEMENTED_MODULES, ERP_MODULES, ErpError, erpModuleKeySchema, type ErpModuleKey } from "./contracts";
-import { isBuiltInFinance, resolveErpScope, type ErpScope } from "./scope";
+import { isBuiltInAdm, isBuiltInFinance, resolveErpScope, type ErpScope } from "./scope";
 
 export type ErpTransaction = Parameters<Parameters<ReturnType<typeof getDatabase>["transaction"]>[0]>[0];
 export type ErpDatabase = ReturnType<typeof getDatabase> | ErpTransaction;
@@ -144,5 +144,5 @@ export async function auditErp(db: ErpDatabase, input: { tenantId: string; actor
 export function canSeeAgencyBooks(context: Awaited<ReturnType<typeof getRequiredTenantContext>>) {
   // DEC-185: the Gestor role alone does not open the agency books; it needs the finance function with a delegated cargo.
   // 03/12/2026: o cargo embutido Financeiro já é o financeiro da empresa e vale como delegado para ela.
-  return context.role === "director" || isBuiltInFinance(context) || (context.jobTitle === "finance" && !!context.customRoleId && ["branch", "tenant"].includes(context.customRoleScope ?? ""));
+  return context.role === "director" || isBuiltInFinance(context) || isBuiltInAdm(context) || (context.jobTitle === "finance" && !!context.customRoleId && ["branch", "tenant"].includes(context.customRoleScope ?? ""));
 }
