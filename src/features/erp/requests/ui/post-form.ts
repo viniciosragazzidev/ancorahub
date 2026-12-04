@@ -14,7 +14,7 @@ async function post<T>(url: string, body: BodyInit, headers?: HeadersInit, offli
 export type StoredPdf = { key: string; name: string };
 
 /** Sobe um PDF por pedido (o proxy guarda só 10 MB por pedido; as ações de servidor, só 1 MB). */
-export function uploadRequestPdf(which: "proposal" | "proof", file: File) {
+export function uploadRequestPdf(which: "proposal" | "proof" | "boleto", file: File) {
   const form = new FormData();
   form.set("which", which);
   form.set("file", file);

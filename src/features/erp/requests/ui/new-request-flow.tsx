@@ -35,10 +35,12 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
   const [kind, setKind] = useState<RequestKind>("advance");
   const [proposal, setProposal] = useState<File | null>(null);
   const [proof, setProof] = useState<File | null>(null);
+  const [boleto, setBoleto] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const proposalInput = useRef<HTMLInputElement>(null);
   const proofInput = useRef<HTMLInputElement>(null);
+  const boletoInput = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -48,12 +50,13 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
   const chosen = leads.find((lead) => lead.id === leadId) ?? null;
   const firstName = chosen?.name.split(/\s+/)[0] ?? null;
 
-  function pick(which: "proposal" | "proof", file: File | undefined) {
+  function pick(which: "proposal" | "proof" | "boleto", file: File | undefined) {
     if (!file) return;
     if (file.type !== "application/pdf") return setFileError("Envie só PDF.");
     if (file.size > MAX_PDF_BYTES) return setFileError("O PDF passa de 9 MB.");
     setFileError(null);
     if (which === "proposal") setProposal(file);
+    else if (which === "boleto") setBoleto(file);
     else setProof(file);
   }
 
@@ -66,6 +69,7 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
     if (fromLead && leadId) form.set("leadId", leadId);
     form.set("proposal", proposal);
     form.set("proof", proof);
+    if (boleto) form.set("boleto", boleto);
     const result = lab ? await lab.read(form) : await createOnServer();
     if (!result.ok) {
       setSendError(result.error);
@@ -78,14 +82,16 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
 
   /** Cada PDF sobe num pedido próprio (o proxy guarda só 10 MB por pedido); depois a Sasá lê. */
   async function createOnServer() {
-    const [storedProposal, storedProof] = await Promise.all([uploadRequestPdf("proposal", proposal!), uploadRequestPdf("proof", proof!)]);
+    const [storedProposal, storedProof, storedBoleto] = await Promise.all([uploadRequestPdf("proposal", proposal!), uploadRequestPdf("proof", proof!), boleto ? uploadRequestPdf("boleto", boleto) : Promise.resolve(null)]);
     if (!storedProposal.ok) return storedProposal;
     if (!storedProof.ok) return storedProof;
+    if (storedBoleto && !storedBoleto.ok) return storedBoleto;
     return postRequestJson<{ id: string; readError: string | null }>("/api/solicitacoes", {
       kind,
       leadId: fromLead && leadId ? leadId : null,
       proposal: { key: storedProposal.key, name: storedProposal.name },
       proof: { key: storedProof.key, name: storedProof.name },
+      boleto: storedBoleto ? { key: storedBoleto.key, name: storedBoleto.name } : null,
     });
   }
 
@@ -152,7 +158,7 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
         <>
           <section className={styles.mb}>
             <div>
-              <h1 className={styles.q}>Suba a proposta e o comprovante</h1>
+              <h1 className={styles.q}>Suba a proposta, o comprovante e o boleto</h1>
               <p className={styles.qs}>Só PDF, até 9 MB cada.</p>
             </div>
             <div className={styles.field}>
@@ -164,8 +170,10 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
             </div>
             <DropRow label="Proposta" file={proposal} onPick={() => proposalInput.current?.click()} />
             <DropRow label="Comprovante de pagamento" file={proof} onPick={() => proofInput.current?.click()} />
+            <DropRow label="Boleto" hint="Opcional. Toque para escolher o PDF" file={boleto} onPick={() => boletoInput.current?.click()} />
             <input ref={proposalInput} type="file" accept="application/pdf" hidden onChange={(event) => { pick("proposal", event.target.files?.[0]); event.target.value = ""; }} />
             <input ref={proofInput} type="file" accept="application/pdf" hidden onChange={(event) => { pick("proof", event.target.files?.[0]); event.target.value = ""; }} />
+            <input ref={boletoInput} type="file" accept="application/pdf" hidden onChange={(event) => { pick("boleto", event.target.files?.[0]); event.target.value = ""; }} />
             {fileError ? <p className={styles.note} role="alert">{fileError}</p> : null}
             {sendError ? <div className={cx("inline", "bad")} role="alert"><IconAlert /><span>{sendError}</span></div> : null}
           </section>
@@ -206,7 +214,7 @@ export function NewRequestFlow({ leads, initialLeadId }: { leads: NewRequestLead
   );
 }
 
-function DropRow({ label, file, onPick }: { label: string; file: File | null; onPick: () => void }) {
+function DropRow({ label, hint = "Toque para escolher o PDF", file, onPick }: { label: string; hint?: string; file: File | null; onPick: () => void }) {
   if (file) {
     return (
       <div className={cx("drop", "dropOk")}>
@@ -219,7 +227,7 @@ function DropRow({ label, file, onPick }: { label: string; file: File | null; on
   return (
     <button type="button" className={styles.drop} onClick={onPick}>
       <span className={styles.fi}><IconUpload /></span>
-      <span className={styles.who}><b>{label}</b><span>Toque para escolher o PDF</span></span>
+      <span className={styles.who}><b>{label}</b><span>{hint}</span></span>
     </button>
   );
 }

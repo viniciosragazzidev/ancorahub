@@ -1310,6 +1310,13 @@
                         "when":  1796400000000,
                         "tag":  "0252_commission_requests",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  189,
+                        "version":  "7",
+                        "when":  1796500000000,
+                        "tag":  "0253_commission_request_boleto",
+                        "breakpoints":  true
                     }
                 ]
 }

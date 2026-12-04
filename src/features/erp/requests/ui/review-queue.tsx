@@ -323,6 +323,8 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         <RulesGroup rules={detail.rules} />
         {scope !== "supervisor" ? <CompanyNetGroup net={detail.companyNet} /> : null}
         <ProposalGroup detail={detail} />
+        {/* 04/12/2026: quem libera (financeiro, diretor, Adm) também vê os PDFs que o corretor mandou. */}
+        <FilesGroup detail={detail} />
         {scope === "supervisor" ? <ClientGroup detail={detail} /> : null}
         <BrokerGroup detail={detail} />
         {scope === "finance" ? (
@@ -334,7 +336,6 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
         {scope === "finance" ? <ClientGroup detail={detail} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <SaleGroup detail={detail} onDone={() => router.refresh()} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <ErpEntryGroup detail={detail} onDone={() => router.refresh()} /> : null}
-        {scope === "supervisor" ? <FilesGroup detail={detail} /> : null}
       </div>
       {decidable ? (
         <div className={styles.pf}>
@@ -637,6 +638,7 @@ function FilesGroup({ detail }: { detail: RequestDetail }) {
       <div className={styles.files}>
         <a className={styles.file} href={href("proposta")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Proposta</b><span>{detail.proposalName ?? "proposta.pdf"}</span></span><IconNext /></a>
         <a className={styles.file} href={href("comprovante")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Comprovante de pagamento</b><span>{detail.proofName ?? "comprovante.pdf"}</span></span><IconNext /></a>
+        {detail.boletoName ? <a className={styles.file} href={href("boleto")} target="_blank" rel="noreferrer"><span className={styles.fi}><IconFile /></span><span className={styles.who}><b>Boleto</b><span>{detail.boletoName}</span></span><IconNext /></a> : null}
       </div>
     </div>
   );

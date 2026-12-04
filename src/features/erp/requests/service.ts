@@ -47,6 +47,7 @@ import { REQUEST_LEAD_SOURCE } from "./request-lead-sql";
 import { companyNet as computeCompanyNet, type CompanyNet } from "@/features/erp/rules/company-fees";
 import { getCompanyFees } from "@/features/erp/rules/company-fees-server";
 import { loadPeople, notifyRequest } from "./notify";
+import { readRequestBoleto, saveRequestBoleto } from "./boleto";
 
 // O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): cada PDF sobe num pedido próprio, até 9 MB.
 const MAX_FILE_BYTES = 9 * 1024 * 1024;
@@ -145,10 +146,11 @@ async function addEvent(tx: Pick<ReturnType<typeof getDatabase>, "insert">, inpu
 }
 
 /** Etapa 2 (telas 02 e 03): guarda os PDFs, a Sasá lê e procura o lead. Devolve o rascunho para revisão. */
-export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: StoredPdf; proof: StoredPdf }) {
+export async function createDraft(viewer: Viewer, input: { kind: RequestKind; leadId: string | null; proposal: StoredPdf; proof: StoredPdf; boleto?: StoredPdf | null }) {
   if (!canCreateRequests(viewer)) throw new RequestError("Só corretores pedem comissão ou adiantamento.");
   const proposal = ownPdf(viewer, input.proposal, "a proposta");
   const proof = ownPdf(viewer, input.proof, "o comprovante de pagamento");
+  const boleto = input.boleto ? ownPdf(viewer, input.boleto, "o boleto") : null;
   const db = getDatabase();
   const leads = await brokerLeads(viewer.tenantId, viewer.userId);
   if (input.leadId && !leads.some((lead) => lead.id === input.leadId)) throw new RequestError("Esse lead não está com você.");
@@ -179,6 +181,8 @@ export async function createDraft(viewer: Viewer, input: { kind: RequestKind; le
     extracted: data,
     amountCents: data ? requestAmountCents(data) : 0,
   });
+  // O boleto é opcional; antes da migração 0253 ele fica de fora e o resto segue.
+  if (boleto) await saveRequestBoleto(viewer.tenantId, id, boleto).catch((error) => console.error("[erp-requests] boleto não foi guardado", error));
   return { id, readError };
 }
 
@@ -574,6 +578,8 @@ export type RequestDetail = {
   submittedAt: string | null;
   proposalName: string | null;
   proofName: string | null;
+  /** Boleto que o corretor mandou junto (opcional); null sem boleto ou antes da migração 0253. */
+  boletoName?: string | null;
   returnedCategory: string | null;
   returnedReason: string | null;
   returnedStage: string | null;
@@ -623,6 +629,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     console.error("[erp-requests] cálculo do líquido falhou", error);
     return null;
   }) : null;
+  const boleto = await readRequestBoleto(viewer.tenantId, row.id).catch(() => null);
   const [lead] = row.leadId ? await db.select({ nome: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, row.leadId), eq(schema.leads.tenantId, viewer.tenantId))).limit(1) : [];
   return {
     id: row.id,
@@ -645,6 +652,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     submittedAt: row.submittedAt?.toISOString() ?? null,
     proposalName: row.proposalName,
     proofName: row.proofName,
+    boletoName: boleto?.name ?? null,
     returnedCategory: row.returnedCategory,
     returnedReason: row.returnedReason,
     returnedStage: row.returnedStage,
@@ -958,8 +966,13 @@ export async function getDraft(viewer: Viewer, id: string) {
 }
 
 /** Chave do arquivo para o download (rota de arquivos checa o acesso aqui). */
-export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" | "comprovante") {
+export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" | "comprovante" | "boleto") {
   const row = await loadRow(viewer, id);
+  if (which === "boleto") {
+    const boleto = await readRequestBoleto(viewer.tenantId, row.id);
+    if (!boleto) throw new RequestError("Arquivo não encontrado.");
+    return boleto;
+  }
   const key = which === "proposta" ? row.proposalKey : row.proofKey;
   const name = which === "proposta" ? row.proposalName : row.proofName;
   if (!key) throw new RequestError("Arquivo não encontrado.");
