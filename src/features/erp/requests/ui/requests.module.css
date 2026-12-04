@@ -172,6 +172,7 @@
 .drop{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 .cta[aria-disabled="true"]{cursor:default}
 .desk{width:100%;height:auto;min-height:100%;padding:24px 32px 32px;overflow:visible}
+.desk.embed{padding:0;background:transparent;min-height:0}
 .tableWrap{overflow-x:auto}
 .rowBtn{cursor:pointer}
 .panelFixed{position:fixed;z-index:60}

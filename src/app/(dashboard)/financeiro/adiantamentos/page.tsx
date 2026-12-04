@@ -4,6 +4,8 @@ import { formatCents } from "@/features/erp/contracts";
 import { FinanceLedger } from "@/features/erp/components/finance-workspace";
 import { OffsetPreparePanel, OffsetsList } from "@/features/erp/components/finance-controls";
 import { ErpPage } from "@/features/erp/ui/erp-page";
+import { AUTHORIZATION_TAB, AuthorizationTabs, authorizationTabState } from "@/features/erp/requests/ui/authorization-tab";
+import { QueuePage } from "@/features/erp/requests/ui/queue-page";
 import { AdvanceRulesButton } from "@/features/erp/rules/advance-rules-panel";
 import { CompanyFeesButton } from "@/features/erp/rules/company-fees-panel";
 import { ReviewRulesButton } from "@/features/erp/rules/review-rules-panel";
@@ -17,11 +19,17 @@ const VIEW_OPTIONS = [
   { value: "offsets", label: "Compensações" },
 ];
 
-type Search = { view?: string; q?: string; page?: string };
+type Search = { view?: string; q?: string; page?: string; secao?: string; id?: string };
 
 /** One list per view (advances or offsets), each paginated by URL; one primary CTA per view in the header. */
 export default async function AdvancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const raw = await searchParams;
+  const authorization = await authorizationTabState("advance");
+  // Aba "Autorização" (04/12/2026): os pedidos de autorização de adiantamento moram aqui, não numa rota à parte.
+  if (authorization.show && raw.secao === AUTHORIZATION_TAB) return <ErpPage pathname="/financeiro/adiantamentos" breadcrumb="Financeiro" title="Adiantamentos">
+    <AuthorizationTabs base="/financeiro/adiantamentos" mainLabel="Adiantamentos" active={AUTHORIZATION_TAB} count={authorization.count} />
+    <QueuePage scope="manager" kind="advance" selectedId={raw.id ?? null} embedded />
+  </ErpPage>;
   const view = raw.view === "offsets" ? "offsets" : "advances";
   const [offsets, entries, rulesCount] = await Promise.all([
     getOffsets({ page: view === "offsets" ? raw.page : undefined }),
@@ -48,6 +56,7 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
     {primary}
   </ErpHeaderActions>;
   return <ErpPage pathname="/financeiro/adiantamentos" breadcrumb="Financeiro" title="Adiantamentos" actions={actions}>
+    {authorization.show ? <AuthorizationTabs base="/financeiro/adiantamentos" mainLabel="Adiantamentos" active="main" count={authorization.count} /> : null}
     <ErpStats>
       <ErpStat label="Concedido" value={formatCents(entries.summary.approvedCents)} sublabel="adiantamentos aprovados" />
       <ErpStat label="Pago" value={formatCents(entries.summary.settledCents)} sublabel="liquidações confirmadas" />

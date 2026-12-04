@@ -177,7 +177,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       // Filas das solicitações (03/12/2026): não dependem do módulo do ERP (a página também não), só da permissão de aprovar.
       { id: "solicitacoes", label: "Solicitações", description: "Comissões e adiantamentos pedidos pelos corretores", href: "/financeiro/solicitacoes", permission: "erp_approve_finance", accessPath: "/financeiro" },
       { id: "pagamentos", label: "Pagamentos", description: "Pagamentos aprovados por dia e o relatório do dia", href: "/financeiro/pagamentos", permission: "erp_approve_finance", accessPath: "/financeiro" },
-      { id: "autorizacoes", label: "Autorizações", description: "Solicitações em que o financeiro pediu autorização", href: "/autorizacoes", permission: "erp_approve_finance", roles: ["director"] },
+      // Sem item "Autorizações" para o diretor (04/12/2026): o pedido acende Comissões ou Adiantamentos, na aba Autorização.
       // Gestor (03/12/2026): mantém o menu de hoje e ganha a aprovação de pagamentos da unidade.
       { id: "aprovacao-pagamentos", label: "Aprovação de pagamentos", description: "Pagamentos que o financeiro mandou você autorizar", href: "/autorizacoes", permission: "acessar_dashboard", roles: ["manager"], excludeJobTitles: ["marketing", "finance", "admin_manager"] },
       { id: "adiantamentos", label: "Adiantamentos", description: "Adiantamentos feitos aos corretores", href: "/financeiro/adiantamentos", permission: "erp_view_finance", requires: "erp" },

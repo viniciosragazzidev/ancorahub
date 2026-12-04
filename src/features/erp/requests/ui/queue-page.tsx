@@ -16,7 +16,7 @@ const ALLOWED: Record<QueueScope, (viewer: Parameters<typeof isFinance>[0]) => b
 };
 
 /** Filas do supervisor (telas 07 e 08), do financeiro (09 e 10) e do gerente (11). `?id=` abre o painel. */
-export async function QueuePage({ scope, selectedId, kind = null }: { scope: QueueScope; selectedId: string | null; kind?: RequestKind | null }) {
+export async function QueuePage({ scope, selectedId, kind = null, embedded = false }: { scope: QueueScope; selectedId: string | null; kind?: RequestKind | null; embedded?: boolean }) {
   const context = await getRequiredTenantContext();
   const viewer = { tenantId: context.tenantId, userId: context.userId, role: context.role, jobTitle: context.jobTitle, branchId: context.branchId, branchIds: context.branchIds };
   if (!ALLOWED[scope](viewer)) redirect("/dashboard");
@@ -42,7 +42,7 @@ export async function QueuePage({ scope, selectedId, kind = null }: { scope: Que
   }
   return (
     <div className="arc-venancor">
-      <ReviewQueue scope={scope} items={items} detail={detail} authorizers={authorizers} error={error} />
+      <ReviewQueue scope={scope} items={items} detail={detail} authorizers={authorizers} error={error} embedded={embedded} />
     </div>
   );
 }

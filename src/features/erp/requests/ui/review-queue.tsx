@@ -88,12 +88,15 @@ export function ReviewQueue({
   detail,
   authorizers = [],
   error,
+  embedded = false,
 }: {
   scope: QueueScope;
   items: RequestListItem[];
   detail: RequestDetail | null;
   authorizers?: AuthorizerOption[];
   error: string | null;
+  /** Dentro de outra tela (aba "Autorização" de Comissões e Adiantamentos, 04/12/2026): sem título próprio. */
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -140,12 +143,15 @@ export function ReviewQueue({
         : null;
 
   const copy = COPY[scope];
+  const Root = embedded ? "div" : "main";
   return (
-    <main className={cx("r", "pg", "desk")}>
-      <header className={styles.top}>
-        <div><h1 className={styles.h1}>{copy.title}</h1><p className={styles.sub}>{copy.sub}</p></div>
-        {scope === "finance" ? <div className={styles.acts}><Link className={styles.btn} href="/financeiro/pagamentos">Pagamentos</Link></div> : null}
-      </header>
+    <Root className={cx("r", "pg", "desk", embedded && "embed")}>
+      {embedded ? null : (
+        <header className={styles.top}>
+          <div><h1 className={styles.h1}>{copy.title}</h1><p className={styles.sub}>{copy.sub}</p></div>
+          {scope === "finance" ? <div className={styles.acts}><Link className={styles.btn} href="/financeiro/pagamentos">Pagamentos</Link></div> : null}
+        </header>
+      )}
       {strip ? (
         <section className={styles.strip} aria-label="Resumo">
           {strip.map(([label, value]) => <div key={label} className={styles.st}><p className={styles.sl}>{label}</p><p className={styles.sv}>{value}</p></div>)}
@@ -183,7 +189,7 @@ export function ReviewQueue({
         )}
       </section>
       {detail ? <DecisionPanel key={detail.id + detail.version} scope={scope} detail={detail} authorizers={authorizers} onClose={() => go({ id: null })} /> : null}
-    </main>
+    </Root>
   );
 }
 

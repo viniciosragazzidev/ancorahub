@@ -16,7 +16,7 @@ function failure(error: unknown, fallback: string): { ok: false; error: string }
 }
 
 function refresh() {
-  for (const path of ["/solicitacoes", "/equipe/solicitacoes", "/financeiro/solicitacoes", "/financeiro/pagamentos", "/autorizacoes"]) revalidatePath(path);
+  for (const path of ["/solicitacoes", "/equipe/solicitacoes", "/financeiro/solicitacoes", "/financeiro/pagamentos", "/autorizacoes", "/financeiro/comissoes", "/financeiro/adiantamentos"]) revalidatePath(path);
 }
 
 export async function submitRequestAction(input: { id: string; kind: string; data: RequestData }): Promise<RequestActionResult<{ status: string; supervisorId: string | null }>> {

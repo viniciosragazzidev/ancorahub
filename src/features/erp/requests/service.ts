@@ -526,6 +526,33 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
   });
 }
 
+/**
+ * Autorizações esperando quem vê (04/12/2026): o número no item Comissões e Adiantamentos do menu e na aba
+ * "Autorização" dessas telas. Mesmo recorte da fila do gerente (papel de quem autoriza e, para o gestor, a unidade).
+ */
+export async function pendingAuthorizations(viewer: Viewer): Promise<{ commission: number; advance: number }> {
+  const roles = authorizerRolesOf(viewer);
+  if (!roles.length) return { commission: 0, advance: 0 };
+  const table = schema.commissionRequests;
+  const where: SQL[] = [eq(table.tenantId, viewer.tenantId), eq(table.status, "manager_review"), inArray(table.authorizerRole, roles)];
+  if (viewer.role === "manager" && !roles.includes("admin_manager")) {
+    const units = viewer.branchIds?.length ? [...viewer.branchIds] : viewer.branchId ? [viewer.branchId] : [];
+    if (units.length) where.push(or(isNull(table.branchId), inArray(table.branchId, units))!);
+  }
+  const rows = await getDatabase().select({ kind: table.kind, total: sql<number>`count(*)::int` }).from(table).where(and(...where)).groupBy(table.kind);
+  return {
+    commission: Number(rows.find((row) => row.kind === "commission")?.total ?? 0),
+    advance: Number(rows.find((row) => row.kind === "advance")?.total ?? 0),
+  };
+}
+
+/** Tipo de uma solicitação da empresa (para levar o link antigo de Autorizações à aba certa). */
+export async function requestKindOf(tenantId: string, id: string): Promise<RequestKind | null> {
+  const [row] = await getDatabase().select({ kind: schema.commissionRequests.kind }).from(schema.commissionRequests)
+    .where(and(eq(schema.commissionRequests.tenantId, tenantId), eq(schema.commissionRequests.id, id))).limit(1);
+  return row?.kind ?? null;
+}
+
 export type RequestDetail = {
   id: string;
   kind: RequestKind;

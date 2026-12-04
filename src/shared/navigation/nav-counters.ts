@@ -5,18 +5,22 @@
 import type { NavAreaId } from "./nav-registry";
 
 /** Contadores além dos da própria área: "esperando-resposta" (27/11/2026) mora na área Leads. */
-export type NavCounterId = NavAreaId | "esperando-resposta";
+export type NavCounterId = NavAreaId | "esperando-resposta" | "autorizacao-comissao" | "autorizacao-adiantamento";
 
 export type NavCounts = Partial<Record<NavCounterId, number>>;
 
 /** Que contadores cada área soma no menu. Sem entrada, a área conta só o próprio número. */
 export const NAV_AREA_COUNTERS: Partial<Record<NavAreaId, readonly NavCounterId[]>> = {
   leads: ["leads", "esperando-resposta"],
+  financeiro: ["autorizacao-comissao", "autorizacao-adiantamento"],
 };
 
 /** Número ao lado de uma aba (área:aba): "Sem resposta" (30/11/2026) mostra quem espera agora. */
 export const NAV_TAB_COUNTERS: Partial<Record<string, NavCounterId>> = {
   "leads:sem-resposta": "esperando-resposta",
+  // Autorizações (04/12/2026): o pedido acende o item da própria área (Comissões ou Adiantamentos), sem rota à parte.
+  "financeiro:comissoes": "autorizacao-comissao",
+  "financeiro:adiantamentos": "autorizacao-adiantamento",
 };
 
 /** Visão aberta pelo contador "Esperando resposta" (menu e Ctrl+K). */
@@ -29,6 +33,8 @@ export const NAV_COUNTER_LABELS: Partial<Record<NavCounterId, { one: string; man
   "atendimento-ia": { one: "pergunta da IA esperando a direção", many: "perguntas da IA esperando a direção" },
   "esperando-resposta": { one: "cliente esperando resposta", many: "clientes esperando resposta" },
   "chat-interno": { one: "mensagem não lida no chat", many: "mensagens não lidas no chat" },
+  "autorizacao-comissao": { one: "comissão esperando sua autorização", many: "comissões esperando sua autorização" },
+  "autorizacao-adiantamento": { one: "adiantamento esperando sua autorização", many: "adiantamentos esperando sua autorização" },
 };
 
 /** Número que aparece no menu: nada no zero, "99+" acima de 99. */
