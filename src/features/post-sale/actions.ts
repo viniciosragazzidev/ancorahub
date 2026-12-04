@@ -7,6 +7,7 @@ import { and, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
+import type { TenantContext } from "@/shared/auth/types";
 import { hasPermission } from "@/shared/auth/permissions";
 import { getDatabase, schema } from "@/shared/db";
 import { getSystemSetting } from "@/features/system-settings/queries";
@@ -26,6 +27,7 @@ import { canEnsureLeadHolder } from "./register-sale-access";
 import { hasEffectiveRouteAccess } from "@/features/custom-roles/service";
 import { lockSaleEvidence, saleEvidenceIssue, saleEvidenceIssueMessage } from "./sale-document-validation";
 import { lockLeadAndFindActiveSale } from "@/features/leads/lead-sale-lock";
+import { requestLeadAwaitingSale } from "@/features/erp/requests/request-lead-sql";
 import { isContextUnit, inContextUnit } from "@/shared/auth/unit-scope";
 
 const registerSaleInput = z.object({
@@ -73,10 +75,15 @@ function subtractDays(dateStr: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+async function loadLeadForSale(db: ReturnType<typeof getDatabase>, tenantId: string, leadId: string) {
+  const [lead] = await db.select({ id: schema.leads.id, tenantId: schema.leads.tenantId, branchId: schema.leads.branchId, corretorId: schema.leads.corretorId, planId: schema.leads.planId, nome: schema.leads.nome, telefone: schema.leads.telefone, email: schema.leads.email, status: schema.leads.status, qualificationDetails: schema.leads.qualificationDetails, formData: schema.leads.formData }).from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId), isNull(schema.leads.deletedAt))).limit(1);
+  return lead ?? null;
+}
+
 async function assertLeadScope(leadId: string) {
   const context = await getRequiredTenantContext();
   const db = getDatabase();
-  const [lead] = await db.select({ id: schema.leads.id, tenantId: schema.leads.tenantId, branchId: schema.leads.branchId, corretorId: schema.leads.corretorId, planId: schema.leads.planId, nome: schema.leads.nome, telefone: schema.leads.telefone, email: schema.leads.email, status: schema.leads.status, qualificationDetails: schema.leads.qualificationDetails, formData: schema.leads.formData }).from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, context.tenantId), isNull(schema.leads.deletedAt))).limit(1);
+  const lead = await loadLeadForSale(db, context.tenantId, leadId);
   if (!lead) throw new Error("Lead não encontrado.");
   if (context.role === "broker" && lead.corretorId !== context.userId) throw new Error("Você só pode operar seus próprios leads.");
   if (context.role === "manager" && !isContextUnit(context, lead.branchId)) throw new Error("Este lead não pertence à sua unidade.");
@@ -329,6 +336,42 @@ export async function registerConversationSaleAction(rawInput: ConversationSaleI
   }
 }
 
+export type RequestSaleResult = { saleId: string | null; leadId: string | null; error: string | null };
+
+/**
+ * Venda da solicitação aprovada (decisão do diretor, 03/12/2026). Só na aprovação final, por quem aprova: o titular
+ * vira cliente do corretor (lead já convertido, fora da fila) e a venda sai com os dados do contrato.
+ * Idempotente: venda já guardada ou já registrada para esta solicitação é reaproveitada, nunca duplicada.
+ */
+export async function registerApprovedRequestSaleAction(requestId: string): Promise<RequestSaleResult> {
+  const { requestViewer, requestFailure } = await import("@/features/erp/requests/errors");
+  const { prepareRequestSale } = await import("@/features/erp/requests/service");
+  let leadId: string | null = null;
+  try {
+    const viewer = await requestViewer();
+    const plan = await prepareRequestSale(viewer, z.string().min(1).parse(requestId));
+    leadId = plan.leadId;
+    if (plan.kind === "done") return { saleId: plan.saleId, leadId, error: null };
+    if (plan.kind === "missing") return { saleId: null, leadId, error: plan.error };
+    const result = await registerSale({
+      leadId: plan.leadId,
+      policyNumber: plan.policyNumber,
+      coverageStartDate: plan.coverageStartDate,
+      contractTermMonths: 12,
+      paymentMethod: "boleto",
+      renewalType: "nova_contratacao",
+      renewalContactPreference: "whatsapp",
+      approvedValue: plan.monthlyValue,
+      confirmationDocumentId: null,
+    }, { planId: null, leadPlanId: null, ages: plan.ages, notes: plan.notes, people: plan.people, contract: null, holderConfirmed: false, holderCnpj: plan.cnpj }, { tenantId: viewer.tenantId, userId: viewer.userId, role: viewer.role });
+    if ("saleId" in result && result.saleId) return { saleId: result.saleId, leadId, error: null };
+    return { saleId: null, leadId, error: "error" in result && result.error ? result.error : "Não consegui registrar a venda." };
+  } catch (error) {
+    if (error instanceof SaleAlreadyRegisteredError) return { saleId: null, leadId, error: error.message };
+    return { saleId: null, leadId, error: requestFailure(error, "Não consegui registrar a venda agora.") };
+  }
+}
+
 type SaleTx = Parameters<Parameters<ReturnType<typeof getDatabase>["transaction"]>[0]>[0];
 
 function sameName(a: string, b: string) {
@@ -349,7 +392,8 @@ async function applyConversationSaleToLead(tx: SaleTx, input: {
   await tx.update(schema.leads).set({
     ...(input.holderCnpj ? { formData: sql`coalesce(${schema.leads.formData}, '{}'::jsonb) || ${JSON.stringify({ cnpj: input.holderCnpj })}::jsonb` } : {}),
     ...(input.planId ? { planId: input.planId } : {}),
-    livesCount: input.ages.length,
+    // PME sem as vidas na proposta (solicitação, 03/12/2026): o número de vidas fica para o corretor completar.
+    ...(input.ages.length ? { livesCount: input.ages.length } : {}),
     monthlyValue: input.approvedValue.toFixed(2),
     updatedAt: input.now,
   }).where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId)));
@@ -441,13 +485,27 @@ type SaleCoreInput = Omit<z.output<typeof registerSaleInput>, "policyNumber" | "
  */
 type ConversationSale = { planId: string | null; leadPlanId: string | null; ages: number[]; notes: string; people: ConversationPerson[]; contract: z.output<typeof contractFileInput> | null; holderConfirmed?: boolean; holderCnpj?: string | null };
 
-async function registerSale(input: SaleCoreInput, conversation: ConversationSale | null = null): Promise<RegisterSaleResult> {
-  const { context, db, lead } = await assertLeadScope(input.leadId);
-  if (!hasPermission(context.role, "alterar_status_lead")) return { error: "Você não pode registrar vendas." };
+/**
+ * Venda de uma solicitação aprovada (03/12/2026): quem aprova (financeiro, gerente) registra em nome do corretor.
+ * A permissão já foi conferida na solicitação; o lead dela nasce convertido e a venda completa o registro.
+ */
+type RequestSaleActor = { tenantId: string; userId: string; role: TenantContext["role"] };
+
+async function registerSale(input: SaleCoreInput, conversation: ConversationSale | null = null, fromRequest: RequestSaleActor | null = null): Promise<RegisterSaleResult> {
+  const scoped = fromRequest
+    ? { context: fromRequest, db: getDatabase(), lead: await loadLeadForSale(getDatabase(), fromRequest.tenantId, input.leadId) }
+    : await assertLeadScope(input.leadId);
+  const { context, db, lead } = scoped;
+  if (!lead) return { error: "Lead não encontrado." };
+  if (!fromRequest && !hasPermission(context.role, "alterar_status_lead")) return { error: "Você não pode registrar vendas." };
   if (!lead.corretorId && context.role === "broker") return { error: "O lead precisa ter um corretor responsável." };
   // Convertido pela IA (venda detectada, 10/11) e ainda sem venda registrada: o corretor completa o registro.
   const completingAiSale = aiSaleRegistrationPending(lead.status, lead.qualificationDetails);
-  const initialBlock = saleRegistrationBlockedReason({ status: lead.status, aiRegistrationPending: completingAiSale, hasActiveSale: false });
+  // Lead da solicitação já convertido e sem venda: a venda completa o registro sem mudar a etapa (pela aprovação ou
+  // pelo corretor no lead, quando faltou dado da proposta).
+  const requestLead = Boolean(fromRequest) || requestLeadAwaitingSale(lead.status, lead.formData);
+  const completingRequest = requestLead && lead.status === "converted";
+  const initialBlock = saleRegistrationBlockedReason({ status: lead.status, aiRegistrationPending: completingAiSale || completingRequest, hasActiveSale: false });
   if (initialBlock === "already_registered") return { error: "A venda deste lead já foi registrada." };
   if (initialBlock === "lost") return { error: "Este lead está perdido. Reabra o lead antes de registrar a venda." };
   if (input.expirationDate && input.expirationDate <= input.coverageStartDate) return { error: "O vencimento precisa ser depois do início da vigência." };
@@ -516,7 +574,8 @@ async function registerSale(input: SaleCoreInput, conversation: ConversationSale
     const lockedAiSale = Boolean(locked) && aiSaleRegistrationPending(locked!.status, locked!.qualificationDetails);
     const activeSale = saleSlot.activeSaleId ? { id: saleSlot.activeSaleId } : null;
     if (!locked) throw new SaleAlreadyRegisteredError("A venda deste lead já foi registrada.");
-    const block = saleRegistrationBlockedReason({ status: locked.status, aiRegistrationPending: lockedAiSale, hasActiveSale: Boolean(activeSale) });
+    const lockedRequest = requestLead && locked.status === "converted";
+    const block = saleRegistrationBlockedReason({ status: locked.status, aiRegistrationPending: lockedAiSale || lockedRequest, hasActiveSale: Boolean(activeSale) });
     if (block === "lost") throw new SaleAlreadyRegisteredError("Este lead está perdido. Reabra o lead antes de registrar a venda.");
     if (block === "already_registered") throw new SaleAlreadyRegisteredError(activeSale ? "Este lead já tem uma venda ativa registrada." : "A venda deste lead já foi registrada.");
     if (!conversation) {
@@ -532,7 +591,7 @@ async function registerSale(input: SaleCoreInput, conversation: ConversationSale
       conversationDocumentId = await applyConversationSaleToLead(tx, { tenantId: context.tenantId, userId: context.userId, leadId: lead.id, leadName: lead.nome, planId: conversation.leadPlanId ?? resolvedPlanId, approvedValue: input.approvedValue, ages: conversation.ages, people: conversation.people, contract: conversation.contract, coverageStartDate: input.coverageStartDate, now, holderConfirmed: conversation.holderConfirmed, holderCnpj: conversation.holderCnpj });
     }
     // Já convertido pela IA: a etapa não muda de novo e o desfecho já foi avisado na conversão.
-    soldFrom = lockedAiSale ? null : { status: locked.status, stageEnteredAt: locked.stageEnteredAt ?? null };
+    soldFrom = lockedAiSale || lockedRequest ? null : { status: locked.status, stageEnteredAt: locked.stageEnteredAt ?? null };
 
     const [existingClient] = await tx.select({ id: schema.clients.id, branchId: schema.clients.branchId, corretorId: schema.clients.corretorId }).from(schema.clients)
       .where(and(eq(schema.clients.leadId, lead.id), eq(schema.clients.tenantId, context.tenantId))).limit(1);
@@ -622,7 +681,7 @@ async function registerSale(input: SaleCoreInput, conversation: ConversationSale
         updatedAt: now,
         version: sql`${schema.leads.version} + 1`,
       }).where(and(eq(schema.leads.id, lead.id), eq(schema.leads.tenantId, context.tenantId)));
-    } else {
+    } else if (!lockedRequest) {
       await tx.update(schema.leads).set({ status: "converted", stageEnteredAt: now, updatedAt: now, version: sql`${schema.leads.version} + 1` }).where(and(eq(schema.leads.id, lead.id), eq(schema.leads.tenantId, context.tenantId)));
       // Histórico de etapas (05/11): a venda registrada fecha o funil do lead.
       await recordStageChangeForLead(tx, { tenantId: context.tenantId, leadId: lead.id, fromStatus: locked.status, toStatus: "converted", changedAt: now, actorType: stageActorType({ role: context.role }), actorUserId: context.userId, reason: "Venda registrada", previousStageEnteredAt: locked.stageEnteredAt ?? null });

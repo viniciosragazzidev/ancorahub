@@ -23,6 +23,7 @@ import {
   requestAmountCents,
   requestDataSchema,
   returnCategoryLabel,
+  salePendingOf,
   stageOf,
   statusAfterResubmit,
   statusAfterSubmit,
@@ -38,6 +39,7 @@ import { readRequestDocuments, RequestReadError } from "./extract";
 import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntry, syncPaymentsFromErp, type RequestEntryStatus } from "./finance-entry";
 import { checkRequestRules, type CommissionRuleFact, type RequestRulesCheck } from "./rules-check";
 import { matchLead, type LeadCandidate } from "./lead-match";
+import { REQUEST_LEAD_SOURCE } from "./request-lead-sql";
 import { loadPeople, notifyRequest } from "./notify";
 
 // O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): cada PDF sobe num pedido próprio, até 9 MB.
@@ -174,7 +176,7 @@ export async function createDraft(viewer: Viewer, input: { kind: RequestKind; le
   return { id, readError };
 }
 
-/** Tela 04: o corretor confere e envia. Sem lead, cria o cliente como lead dele. */
+/** Tela 04: o corretor confere e envia. Sem lead, nada é criado agora: o cliente nasce na aprovação final (03/12/2026). */
 export async function submitRequest(viewer: Viewer, input: { id: string; kind: RequestKind; data: RequestData }) {
   const data = requestDataSchema.parse(input.data);
   const missing = missingForSubmit(data);
@@ -187,7 +189,7 @@ export async function submitRequest(viewer: Viewer, input: { id: string; kind: R
   const supervisorId = membership.supervisorId && membership.supervisorId !== viewer.userId ? membership.supervisorId : null;
   const status = statusAfterSubmit(Boolean(supervisorId));
   const name = clientDisplayName(data);
-  let leadId = row.leadId;
+  const leadId = row.leadId;
   let branchId = membership.branchId;
   await db.transaction(async (tx) => {
     if (leadId) {
@@ -195,28 +197,6 @@ export async function submitRequest(viewer: Viewer, input: { id: string; kind: R
         .where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, viewer.tenantId), eq(schema.leads.corretorId, viewer.userId))).limit(1);
       if (!lead) throw new RequestError("Esse lead não está mais com você.");
       branchId = lead.branchId ?? branchId;
-    } else {
-      leadId = randomUUID();
-      const phone = data.phones[0] ?? "";
-      await tx.insert(schema.leads).values({
-        id: leadId,
-        tenantId: viewer.tenantId,
-        branchId,
-        corretorId: viewer.userId,
-        nome: name,
-        telefone: phone,
-        email: data.emails[0] ?? null,
-        origem: "manual",
-        tipo: data.planType === "pme" || data.planType === "empresarial" ? "PJ" : "PF",
-        status: "under_analysis",
-        distributionStatus: "assigned",
-        assignmentSource: "automatic",
-        distributionUpdatedAt: new Date(),
-        assignedAt: new Date(),
-        consentimentoLgpd: true,
-        formData: { origem: "solicitacao_comissao" },
-      });
-      await tx.insert(schema.leadInteractions).values({ id: randomUUID(), leadId, userId: viewer.userId, tipo: "note", conteudo: "Cliente criado pela Nova Solicitação, com os dados da proposta." });
     }
     const updated = await tx.update(schema.commissionRequests).set({
       kind: input.kind,
@@ -264,13 +244,16 @@ export async function resubmitRequest(viewer: Viewer, input: { id: string; proof
 
 const ACTION_OF: Record<RequestDecision["type"], string> = { approve: "approved", return: "returned", request_authorization: "authorization_requested", refuse: "refused" };
 
+/** Registra a venda da solicitação aprovada; devolve a venda, o lead (criado ou reaproveitado) e o que faltou. */
+export type RequestSaleRegistrar = (row: Row) => Promise<{ saleId: string | null; leadId?: string | null; error: string | null }>;
+
 export type DecisionOutcome = { status: RequestStatus; saleRegistered: boolean; saleError: string | null; entryError: string | null; alreadyDecided?: { by: string; at: string } };
 
 /** Telas 07 a 11: supervisor, financeiro e gerente decidem a etapa atual. Trava a linha: dois decidindo, vale o primeiro. */
 export async function decideRequest(
   viewer: Viewer,
   input: { id: string; decision: RequestDecision },
-  registerSale: (row: Row) => Promise<{ saleId: string | null; error: string | null }>,
+  registerSale: RequestSaleRegistrar,
 ): Promise<DecisionOutcome> {
   const db = getDatabase();
   const decision = input.decision;
@@ -319,13 +302,11 @@ export async function decideRequest(
   if (!finalRow || !next) throw new RequestError("Não consegui decidir agora.");
   let saleRegistered = false;
   let saleError: string | null = null;
-  // Venda só na aprovação final (decisão de 03/12/2026).
+  // Venda só na aprovação final (decisão de 03/12/2026): sem lead, o titular vira cliente do corretor agora.
   if (next === "approved" && !finalRow.saleId) {
-    const sale = await registerSale(finalRow).catch((error) => ({ saleId: null, error: error instanceof Error ? error.message : "Não consegui registrar a venda." }));
+    const sale = await applyRequestSale(finalRow, registerSale);
     saleRegistered = Boolean(sale.saleId);
     saleError = sale.error;
-    await db.update(schema.commissionRequests).set({ saleId: sale.saleId, saleError: sale.error, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, finalRow.id));
-    finalRow.saleId = sale.saleId;
   }
   // Aprovada: entra no livro do ERP como lançamento a conferir, com o comprovante como evidência.
   let entryError: string | null = null;
@@ -404,6 +385,8 @@ export type RequestListItem = {
   /** Venda ligada na aprovação final; sem ela, o motivo que o registro da venda devolveu. */
   saleLinked: boolean;
   saleError: string | null;
+  /** O que falta na venda (registro ou idades), com quem resolve. Null quando nada falta. */
+  salePending: string | null;
   lastDecisionBy: string | null;
   lastDecisionAt: string | null;
   lastReason: string | null;
@@ -518,6 +501,7 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
       erp: link ? { entryId: link.entryId, stage: erpStage(link) } : null,
       saleLinked: Boolean(row.saleId),
       saleError: row.saleError,
+      salePending: salePendingOf(row),
       lastDecisionBy: last?.name ?? null,
       lastDecisionAt: last?.at.toISOString() ?? null,
       lastReason: scope === "manager" ? authorization?.reason ?? null : last?.reason ?? null,
@@ -552,6 +536,7 @@ export type RequestDetail = {
   authorizerRole: string | null;
   saleId: string | null;
   saleError: string | null;
+  salePending: string | null;
   version: number;
   canDecide: boolean;
   /** Lançamento no livro do ERP (só o financeiro vê); null quando não existe ou quem vê não é do financeiro. */
@@ -613,6 +598,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
     authorizerRole: row.authorizerRole,
     saleId: row.saleId,
     saleError: row.saleError,
+    salePending: salePendingOf(row),
     version: row.version,
     canDecide: canDecide(viewer, scopeOf(row)),
     rules,
@@ -625,23 +611,143 @@ function entryRow(row: Row) {
   return { id: row.id, tenantId: row.tenantId, kind: row.kind, saleId: row.saleId, brokerId: row.brokerId, clientName: row.clientName, amountCents: Number(row.amountCents), paymentDueDate: row.paymentDueDate, proofKey: row.proofKey, proofName: row.proofName };
 }
 
+/** Roda o registro da venda e guarda na solicitação a venda, o lead e o que faltou. Nunca lança: a venda não trava o pagamento. */
+async function applyRequestSale(row: Row, registerSale: RequestSaleRegistrar) {
+  const sale = await registerSale(row).catch((error) => ({ saleId: null, leadId: null, error: error instanceof Error ? error.message : "Não consegui registrar a venda." }));
+  const leadId = sale.leadId ?? row.leadId;
+  await getDatabase().update(schema.commissionRequests)
+    .set({ saleId: sale.saleId, saleError: sale.saleId ? null : sale.error, leadId, updatedAt: new Date() })
+    .where(eq(schema.commissionRequests.id, row.id));
+  row.saleId = sale.saleId;
+  row.leadId = leadId;
+  return sale;
+}
+
 /**
- * Financeiro cria o lançamento que a aprovação não conseguiu criar (ex.: aprovadas antes de 03/12/2026 sem venda).
- * A venda é opcional: se houver lead, tenta registrar antes, mas sem ela o lançamento sai do mesmo jeito.
- * Idempotente: o lançamento é único por solicitação, nada é pago duas vezes.
+ * "Tentar de novo" do financeiro: registra a venda que faltou (cria o cliente se a solicitação não tinha lead) e o
+ * lançamento que a aprovação não conseguiu criar. Venda e lançamento são independentes: um não trava o outro.
+ * Idempotente: venda e lançamento são únicos por solicitação, nada é registrado nem pago duas vezes.
  */
-export async function retryRequestEntry(viewer: Viewer, id: string, registerSale?: (row: Row) => Promise<{ saleId: string | null; error: string | null }>) {
-  if (!isFinance(viewer)) throw new RequestError("Só o financeiro cria o lançamento.");
+export async function retryRequestEntry(viewer: Viewer, id: string, registerSale?: RequestSaleRegistrar) {
+  if (!isFinance(viewer)) throw new RequestError("Só o financeiro tenta de novo.");
   const row = await loadRow(viewer, id);
   if (row.status !== "approved" && row.status !== "paid") throw new RequestError("A solicitação ainda não foi aprovada.");
-  if (!row.saleId && row.leadId && registerSale) {
-    const sale = await registerSale(row).catch((error) => ({ saleId: null, error: error instanceof Error ? error.message : "Não consegui registrar a venda." }));
-    await getDatabase().update(schema.commissionRequests).set({ saleId: sale.saleId, saleError: sale.error, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, row.id));
-    row.saleId = sale.saleId;
-  }
+  let saleError: string | null = null;
+  if (!row.saleId && registerSale) saleError = (await applyRequestSale(row, registerSale)).error;
   const result = await prepareRequestEntry(entryRow(row));
   if (!result.entryId) throw new RequestError(result.error ?? "Não consegui criar o lançamento agora.");
-  return result;
+  return { ...result, saleError: row.saleId ? null : saleError };
+}
+
+export type RequestSalePlan =
+  | { kind: "done"; leadId: string; saleId: string }
+  | { kind: "missing"; leadId: string; error: string }
+  | {
+    kind: "register";
+    leadId: string;
+    monthlyValue: number;
+    coverageStartDate: string;
+    policyNumber: string | null;
+    cnpj: string | null;
+    ages: number[];
+    people: { name: string | null; age: number | null; birthDate: string | null; cpf: string | null; relationship: "titular" | "outro" }[];
+    notes: string;
+  };
+
+/** Quem aprova a etapa final registra a venda: financeiro, gerente financeiro, gerente comercial ou diretor. */
+function canRegisterRequestSale(viewer: Viewer) {
+  return isFinance(viewer) || authorizerRolesOf(viewer).length > 0;
+}
+
+/**
+ * Prepara a venda da solicitação aprovada (03/12/2026). Garante o cliente: o lead marcado, ou um do corretor com o
+ * mesmo CPF ou telefone, ou um novo já convertido, com origem "solicitação" e fora da fila. Dado que falta para a
+ * venda (mensalidade, vigência) vira pendência com quem resolve; idades que faltam não travam.
+ */
+export async function prepareRequestSale(viewer: Viewer, id: string): Promise<RequestSalePlan> {
+  if (!canRegisterRequestSale(viewer)) throw new RequestError("Só quem aprova a solicitação registra a venda.");
+  const row = await loadRow(viewer, id);
+  if (row.status !== "approved" && row.status !== "paid") throw new RequestError("A venda sai só na aprovação final.");
+  const parsed = requestDataSchema.safeParse(row.reviewed ?? row.extracted);
+  if (!parsed.success) throw new RequestError("Os dados da proposta estão incompletos.");
+  const data = parsed.data;
+  const leadId = await ensureRequestLead(row, data);
+  if (row.saleId) return { kind: "done", leadId, saleId: row.saleId };
+  // Venda que já saiu desta solicitação (ex.: caiu antes de guardar o id): reaproveita, nunca duplica.
+  const [sale] = await getDatabase().select({ id: schema.sales.id }).from(schema.sales)
+    .where(and(eq(schema.sales.tenantId, row.tenantId), eq(schema.sales.leadId, leadId), eq(schema.sales.status, "active"), gte(schema.sales.createdAt, row.submittedAt ?? row.createdAt)))
+    .limit(1);
+  if (sale) return { kind: "done", leadId, saleId: sale.id };
+  const missing = [!data.monthlyValue ? "a mensalidade" : null, !data.coverageStartDate ? "a vigência" : null].filter(Boolean) as string[];
+  if (missing.length) return { kind: "missing", leadId, error: `Venda não registrada: falta ${missing.join(" e ")} na proposta. O corretor completa no lead.` };
+  const ordered = [...data.people.filter((person) => person.holder), ...data.people.filter((person) => !person.holder)].filter((person) => person.age != null);
+  const ages = ordered.map((person) => person.age!);
+  return {
+    kind: "register",
+    leadId,
+    monthlyValue: data.monthlyValue!,
+    coverageStartDate: data.coverageStartDate!,
+    policyNumber: data.proposalNumber,
+    cnpj: data.cnpj,
+    ages,
+    people: ordered.map((person, index) => ({ name: person.name.trim().length >= 2 ? person.name.trim() : null, age: person.age, birthDate: person.birthDate, cpf: null, relationship: index === 0 ? "titular" : "outro" })),
+    notes: [
+      "Registrada na aprovação da solicitação, com a proposta lida pela Sasá.",
+      ...(data.carrierName ? [`Operadora: ${data.carrierName}${data.planName ? `, plano ${data.planName}` : ""}.`] : []),
+      ages.length ? `Vidas: ${ages.length}.` : "Vidas: a proposta não trouxe as idades.",
+    ].join(" "),
+  };
+}
+
+/**
+ * O cliente da solicitação, criado só aqui (aprovação final). Trava a solicitação: duas aprovações ao mesmo tempo
+ * não criam dois leads. Reaproveita lead do corretor com o mesmo CPF ou telefone.
+ */
+async function ensureRequestLead(row: Row, data: RequestData): Promise<string> {
+  const candidates = await brokerLeads(row.tenantId, row.brokerId);
+  return getDatabase().transaction(async (tx) => {
+    const [locked] = await tx.select({ leadId: schema.commissionRequests.leadId }).from(schema.commissionRequests)
+      .where(eq(schema.commissionRequests.id, row.id)).for("update").limit(1);
+    if (locked?.leadId) {
+      // Lead criado no envio, antes de 03/12/2026: passa a ser da solicitação, fora das métricas de entrada.
+      await tx.update(schema.leads).set({ sourceChannel: REQUEST_LEAD_SOURCE })
+        .where(and(eq(schema.leads.id, locked.leadId), eq(schema.leads.tenantId, row.tenantId), sql`${schema.leads.formData}->>'origem' = 'solicitacao_comissao'`));
+      row.leadId = locked.leadId;
+      return locked.leadId;
+    }
+    const match = matchLead({ cpfs: data.cpfs, phones: data.phones, emails: [], holderName: "", companyName: null }, candidates);
+    let leadId = match?.leadId ?? null;
+    if (!leadId) {
+      leadId = randomUUID();
+      const now = new Date();
+      await tx.insert(schema.leads).values({
+        id: leadId,
+        tenantId: row.tenantId,
+        branchId: row.branchId,
+        corretorId: row.brokerId,
+        nome: clientDisplayName(data),
+        telefone: data.phones[0] ?? "",
+        email: data.emails[0] ?? null,
+        origem: "manual",
+        tipo: data.planType === "pme" || data.planType === "empresarial" ? "PJ" : "PF",
+        // Já convertido e já com o corretor: não entra em fila, distribuição, plantão, cadência nem qualificação.
+        status: "converted",
+        stageEnteredAt: now,
+        qualificationStatus: "ia_disabled",
+        distributionStatus: "assigned",
+        assignmentSource: REQUEST_LEAD_SOURCE,
+        distributionUpdatedAt: now,
+        assignedAt: now,
+        sourceChannel: REQUEST_LEAD_SOURCE,
+        consentimentoLgpd: true,
+        formData: { origem: REQUEST_LEAD_SOURCE, requestId: row.id },
+      });
+      await tx.insert(schema.leadInteractions).values({ id: randomUUID(), leadId, userId: row.brokerId, tipo: "note", conteudo: "Cliente criado na aprovação da solicitação, com os dados da proposta." });
+    }
+    await tx.update(schema.commissionRequests).set({ leadId, updatedAt: new Date() }).where(eq(schema.commissionRequests.id, row.id));
+    row.leadId = leadId;
+    return leadId;
+  });
 }
 
 /** Lançamento do ERP que nasceu de uma solicitação: o caminho de volta para ela (null quando não veio de solicitação). */

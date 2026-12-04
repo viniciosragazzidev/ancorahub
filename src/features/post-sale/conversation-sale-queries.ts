@@ -31,12 +31,12 @@ export async function loadSaleCatalog(context: TenantContext): Promise<SaleCatal
   return mergeSaleCatalog(legacy, available);
 }
 
-export type SaleChatLeadRow = { id: string; nome: string; status: string; monthlyValue: string | null; corretorId: string | null; qualificationDetails: unknown };
+export type SaleChatLeadRow = { id: string; nome: string; status: string; monthlyValue: string | null; corretorId: string | null; qualificationDetails: unknown; formData: unknown };
 
 /** O lead da conversa, só do corretor da sessão. */
 export async function loadSaleChatLead(context: Pick<TenantContext, "tenantId" | "userId" | "role">, leadId: string): Promise<SaleChatLeadRow | null> {
   const [lead] = await getDatabase()
-    .select({ id: schema.leads.id, nome: schema.leads.nome, status: schema.leads.status, monthlyValue: schema.leads.monthlyValue, corretorId: schema.leads.corretorId, qualificationDetails: schema.leads.qualificationDetails })
+    .select({ id: schema.leads.id, nome: schema.leads.nome, status: schema.leads.status, monthlyValue: schema.leads.monthlyValue, corretorId: schema.leads.corretorId, qualificationDetails: schema.leads.qualificationDetails, formData: schema.leads.formData })
     .from(schema.leads)
     .where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, context.tenantId), isNull(schema.leads.deletedAt)))
     .limit(1);

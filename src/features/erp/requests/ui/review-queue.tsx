@@ -324,6 +324,7 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
           <div className={styles.grp}><p className={styles.gt}>Quem já aprovou</p><dl className={styles.facts}><dt>Supervisor</dt><dd>{supervisorApproval ? `${supervisorApproval.actorName}, ${formatWhenLower(supervisorApproval.at)}` : "Corretor sem supervisor"}</dd></dl></div>
         ) : null}
         {scope === "finance" ? <ClientGroup detail={detail} /> : null}
+        {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <SaleGroup detail={detail} onDone={() => router.refresh()} /> : null}
         {scope === "finance" && (detail.status === "approved" || detail.status === "paid") ? <ErpEntryGroup detail={detail} onDone={() => router.refresh()} /> : null}
         {scope === "supervisor" ? <FilesGroup detail={detail} /> : null}
       </div>
@@ -349,6 +350,41 @@ function DecisionPanel({ scope, detail, authorizers, onClose }: { scope: QueueSc
 }
 
 const ENTRY_STATUS: Record<string, string> = { submitted: "Aguardando conferência da Adm ou do diretor", approved: "Pronto para pagar", rejected: "Recusado na conferência" };
+
+/**
+ * A venda da solicitação (03/12/2026): sai na aprovação final, com o titular como cliente do corretor. O que falta
+ * não trava o pagamento; fica dito com quem resolve, e o financeiro tenta de novo pelo mesmo caminho.
+ */
+function SaleGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {
+  return (
+    <div className={styles.grp}>
+      <p className={styles.gt}>Venda</p>
+      {detail.saleId ? (
+        <dl className={styles.facts}><dt>Situação</dt><dd>Registrada, cliente do corretor</dd></dl>
+      ) : null}
+      {detail.salePending ? <div className={cx("inline", "warn")}><IconAlert /><span>{detail.salePending}</span></div> : null}
+      {detail.saleId ? (
+        detail.leadId ? <Link className={styles.btn} href={`/leads/${detail.leadId}`} style={{ textDecoration: "none" }}>Abrir o cliente</Link> : null
+      ) : (
+        <LiteActionButton
+          busyLabel="Registrando…"
+          doneLabel="Venda em dia"
+          onAction={async () => {
+            const result = await retryRequestEntryAction({ id: detail.id });
+            if (!result.ok) return { ok: false as const, message: result.error };
+            return result.warning ? { ok: false as const, message: result.warning } : { ok: true as const };
+          }}
+          keeps="A solicitação continua aprovada."
+          errorFallback="Não consegui registrar a venda agora."
+          buttonClassName={styles.btn}
+          onDone={onDone}
+        >
+          Tentar de novo
+        </LiteActionButton>
+      )}
+    </div>
+  );
+}
 
 /** O lançamento desta solicitação no livro do ERP; sem ele, o financeiro cria por aqui. */
 function ErpEntryGroup({ detail, onDone }: { detail: RequestDetail; onDone: () => void }) {

@@ -154,6 +154,18 @@ export function emptyRequestData(): RequestData {
   return { holderName: "", companyName: null, planType: null, carrierName: null, planName: null, monthlyValue: null, coverageStartDate: null, paidValue: null, paidAt: null, paymentMethod: null, people: [], phones: [], emails: [], cpfs: [], cnpj: null, documentKind: null, proposalNumber: null };
 }
 
+/**
+ * Venda da solicitação aprovada (03/12/2026): o que falta, com quem resolve. Sem venda, o motivo que o registro
+ * devolveu; com venda e sem as idades das vidas, o corretor completa no lead. Null quando nada falta.
+ */
+export function salePendingOf(row: { status: string; saleId: string | null; saleError: string | null; reviewed: unknown; extracted: unknown }): string | null {
+  if (row.status !== "approved" && row.status !== "paid") return null;
+  if (!row.saleId) return row.saleError ?? "Venda ainda não registrada. O financeiro usa Tentar de novo.";
+  const parsed = requestDataSchema.safeParse(row.reviewed ?? row.extracted);
+  if (parsed.success && !parsed.data.people.some((person) => person.age != null)) return "Faltam as idades das vidas. O corretor completa no lead.";
+  return null;
+}
+
 /** Nome que aparece nas tabelas: empresa no PME, titular no resto. */
 export function clientDisplayName(data: Pick<RequestData, "holderName" | "companyName">) {
   return (data.companyName || data.holderName || "Cliente sem nome").trim();

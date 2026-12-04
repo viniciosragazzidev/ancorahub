@@ -7,6 +7,7 @@ import { isBrokerQuickSaleEnabled } from "@/features/broker-workspace/quick-sale
 import { SaleChatBlocked, SaleChatPage } from "@/features/post-sale/components/sale-chat-page";
 import { loadSaleCatalog, loadSaleChatLead } from "@/features/post-sale/conversation-sale-queries";
 import { saleRegistrationBlockedReason } from "@/features/post-sale/sale-registration-v2-core";
+import { requestLeadAwaitingSale } from "@/features/erp/requests/request-lead-sql";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 
@@ -34,7 +35,7 @@ export default async function RegisterSaleConversationPage({ params }: { params:
   }
   const [activeSale] = await getDatabase().select({ id: schema.sales.id }).from(schema.sales)
     .where(and(eq(schema.sales.leadId, lead.id), eq(schema.sales.tenantId, context.tenantId), eq(schema.sales.status, "active"))).limit(1);
-  const block = saleRegistrationBlockedReason({ status: lead.status, aiRegistrationPending: aiSaleRegistrationPending(lead.status, lead.qualificationDetails), hasActiveSale: Boolean(activeSale) });
+  const block = saleRegistrationBlockedReason({ status: lead.status, aiRegistrationPending: aiSaleRegistrationPending(lead.status, lead.qualificationDetails) || requestLeadAwaitingSale(lead.status, lead.formData), hasActiveSale: Boolean(activeSale) });
   if (block === "lost") return <SaleChatBlocked leadId={lead.id} title="Este lead está como perdido." text="Reabra o lead para registrar a venda." />;
   if (block === "already_registered") return <SaleChatBlocked leadId={lead.id} title="A venda deste lead já foi registrada." text="Acompanhe pela tela do lead." />;
 

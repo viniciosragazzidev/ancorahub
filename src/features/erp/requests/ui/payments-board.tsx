@@ -115,7 +115,8 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
     const result = action === "erp" ? await retryRequestEntryAction({ id: item.id }) : await updatePaymentAction({ id: item.id, action, paymentDueDate });
     setBusy(null);
     if (!result.ok) return setNotice({ text: `${result.error} O pagamento continua como estava.`, bad: true });
-    setNotice({ text: action === "erp" ? `${item.brokerName}: lançamento criado. Agora a Adm confere.` : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
+    const warning = "warning" in result ? result.warning : null;
+    setNotice({ text: action === "erp" ? (warning ? `${item.brokerName}: lançamento em dia. ${warning}` : `${item.brokerName}: venda e lançamento em dia.`) : `${item.brokerName}: nova data salva. Aviso enviado.`, bad: false });
     router.refresh();
   }
 
@@ -183,6 +184,8 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                             <div className={styles.sit} title={tag.why}>
                               <span className={cx("bd", `t-${tag.tone}`)}>{busy === item.id ? "Salvando…" : tag.label}</span>
                               <span className={styles.sitNext}>{tag.next}</span>
+                              {/* Venda da solicitação (03/12/2026): o que falta não trava o pagamento, fica dito aqui com quem resolve. */}
+                              {item.salePending ? <span className={styles.sitNext}>{item.salePending}</span> : null}
                             </div>
                           </td>
                           <td className={styles.right}>
@@ -196,6 +199,9 @@ export function PaymentsBoard({ items, month, view, error }: { items: RequestLis
                                       <Menu.Item className={styles.mi} onClick={() => {
                                         if (tag.fix === "date") { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); } else void run(item, "erp");
                                       }}>{FIX_LABEL[tag.fix][0]}<span>{tag.why ?? FIX_LABEL[tag.fix][1]}</span></Menu.Item>
+                                    ) : null}
+                                    {!item.saleLinked && tag.fix !== "entry" ? (
+                                      <Menu.Item className={styles.mi} onClick={() => void run(item, "erp")}>Tentar de novo a venda<span>O titular vira cliente do corretor</span></Menu.Item>
                                     ) : null}
                                     {item.erp ? <Menu.Item className={styles.mi} render={<Link href={`/financeiro/lancamentos/${item.erp.entryId}`} style={{ textDecoration: "none" }} />}>Abrir o lançamento<span>Conferência, repasse e baixa</span></Menu.Item> : null}
                                     {item.status === "approved" && tag.fix !== "date" && (!item.erp || item.erp.stage === "conferencia") ? <Menu.Item className={styles.mi} onClick={() => { setRescheduling(item); window.setTimeout(() => dateInput.current?.showPicker?.(), 0); }}>Mudar a data prevista</Menu.Item> : null}

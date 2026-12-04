@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { registerConversationSaleAction } from "@/features/post-sale/actions";
+import { registerApprovedRequestSaleAction } from "@/features/post-sale/actions";
 
 import { AUTHORIZER_ROLES, REQUEST_KINDS, RETURN_CATEGORY_VALUES, requestDataSchema, type RequestData } from "./contracts";
 import { requestFailure, requestViewer as viewer } from "./errors";
@@ -40,29 +40,12 @@ const decisionInput = z.discriminatedUnion("type", [
   z.object({ type: z.literal("refuse"), category: z.enum(RETURN_CATEGORY_VALUES), reason }),
 ]);
 
-/** Venda só na aprovação final: usa o registro pela conversa, com o contrato lido pela Sasá. */
-async function registerApprovedSale(row: { leadId: string | null; reviewed: unknown; extracted: unknown }) {
-  if (!row.leadId) return { saleId: null, error: "A solicitação não tem lead para registrar a venda." };
-  const data = requestDataSchema.safeParse(row.reviewed ?? row.extracted);
-  if (!data.success) return { saleId: null, error: "Os dados da proposta estão incompletos." };
-  const ages = data.data.people.map((person) => person.age).filter((age): age is number => age != null);
-  if (!ages.length || !data.data.monthlyValue || !data.data.coverageStartDate) return { saleId: null, error: "Faltam idades, mensalidade ou vigência para registrar a venda." };
-  const planType = data.data.planType ?? (ages.length > 1 ? "familiar" : "individual");
-  const result = await registerConversationSaleAction({
-    leadId: row.leadId,
-    planType,
-    ages,
-    carrierId: null,
-    planId: null,
-    carrierName: data.data.carrierName,
-    planName: data.data.planName,
-    approvedValue: data.data.monthlyValue,
-    coverageStartDate: data.data.coverageStartDate,
-    source: "contrato",
-    holderCnpj: data.data.cnpj,
-  });
-  if ("saleId" in result && result.saleId) return { saleId: result.saleId, error: null };
-  return { saleId: null, error: "error" in result ? result.error : "Não consegui registrar a venda." };
+/**
+ * Venda só na aprovação final (03/12/2026): com lead, o mesmo registro de sempre; sem lead, o titular vira cliente
+ * do corretor. Quem aprova registra em nome do corretor; o que faltar vira pendência na linha, sem travar.
+ */
+async function registerApprovedSale(row: { id: string }) {
+  return registerApprovedRequestSaleAction(row.id);
 }
 
 export async function decideRequestAction(input: { id: string; decision: unknown }): Promise<RequestActionResult<{ status: string; saleError: string | null; entryError: string | null }>> {
@@ -77,12 +60,12 @@ export async function decideRequestAction(input: { id: string; decision: unknown
   }
 }
 
-/** Financeiro: cria o lançamento no ERP que a aprovação não conseguiu criar. */
+/** Financeiro, "Tentar de novo": registra a venda que faltou (cria o cliente se precisar) e o lançamento no ERP. */
 export async function retryRequestEntryAction(input: { id: string }): Promise<RequestActionResult<{ warning: string | null }>> {
   try {
     const result = await retryRequestEntry(await viewer(), z.string().min(1).parse(input.id), registerApprovedSale);
     refresh();
-    return { ok: true, warning: result.error };
+    return { ok: true, warning: result.saleError ?? result.error };
   } catch (error) {
     return failure(error, "Não consegui criar o lançamento agora.");
   }

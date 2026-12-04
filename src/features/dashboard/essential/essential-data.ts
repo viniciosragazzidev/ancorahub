@@ -3,6 +3,7 @@ import "server-only";
 import { and, count, eq, gte, inArray, isNull, like, lt, lte, not, notInArray, or, sql } from "drizzle-orm";
 
 import { isTeamListLead } from "@/features/supervisor-workspace/lead-import/team-list-sql";
+import { notRequestLead } from "@/features/erp/requests/request-lead-sql";
 
 import { COLD_LEAD_REQUALIFICATION_OUTBOUND_PREFIX } from "@/features/ai-qualification/cold-lead-requalification-policy";
 import { getSaoPauloDateKey } from "@/features/lead-distribution/dated-duty-roster";
@@ -77,6 +78,8 @@ export async function getEssentialDashboard(
     // Supervisor (01/12/2026): Leads Empresa (anúncio, formulário, distribuição) x Leads Listagens (listas da supervisão).
     filter.source === "listagem" ? isTeamListLead() : filter.source === "empresa" ? not(isTeamListLead()) : undefined,
   );
+  // Cliente criado pela solicitação aprovada (03/12/2026) não é entrada: fica fora das contagens por fila.
+  const entries = and(alive, notRequestLead());
   const today = getSaoPauloDateKey(now);
   // Supervisor (01/12/2026): o plantão é da empresa. "Esperando" conta os leads sem corretor na fila do plantão (o
   // escopo da equipe exige corretor, então dava sempre 0) e "confirmados" conta só os corretores da equipe.
@@ -158,7 +161,7 @@ export async function getEssentialDashboard(
   const [leadGroups, queueNames, coldLeads] = await Promise.all([
     db.select({ queueId: schema.leads.queueId, status: schema.leads.qualificationStatus, leads: count() })
       .from(schema.leads)
-      .where(and(alive, gte(schema.leads.createdAt, queueSince), queueUntil))
+      .where(and(entries, gte(schema.leads.createdAt, queueSince), queueUntil))
       .groupBy(schema.leads.queueId, schema.leads.qualificationStatus),
     db.select({ id: schema.leadQueues.id, name: schema.leadQueues.name, hue: schema.leadQueues.colorHue })
       .from(schema.leadQueues)
@@ -175,7 +178,7 @@ export async function getEssentialDashboard(
         ),
         notInArray(schema.whatsappOutboundMessages.status, NOT_AN_ATTEMPT),
       ))
-      .where(and(alive, gte(schema.leads.createdAt, queueSince), queueUntil, eq(schema.leads.qualificationStatus, "cold")))
+      .where(and(entries, gte(schema.leads.createdAt, queueSince), queueUntil, eq(schema.leads.qualificationStatus, "cold")))
       .groupBy(schema.leads.id, schema.leads.queueId),
   ]);
   const names = new Map(queueNames.map((row) => [row.id, row]));
@@ -238,6 +241,8 @@ export async function getEssentialDashboard(
 // Agrupa pela posição da coluna (27/11/2026): a faixa leva parâmetro (\$1 no SELECT, \$5 no GROUP BY) e o Postgres
 // não reconhece como a mesma expressão; a consulta falhava e o painel mostrava Distribuídos e Vendas zerados.
 async function loadPulse(alive: ReturnType<typeof and>, since: Date, until: Date, period: OverviewPeriod, custom: boolean, now: Date): Promise<DashboardPulse> {
+  // Entradas e distribuídos sem o cliente da solicitação aprovada; vendas continuam com ele.
+  const entries = and(alive, notRequestLead());
   const db = getDatabase();
   const span = Math.max(60_000, until.getTime() - since.getTime());
   const step = span / PULSE_BUCKETS / 1000;
@@ -255,7 +260,7 @@ async function loadPulse(alive: ReturnType<typeof and>, since: Date, until: Date
       qualified: sql<number>`count(*) filter (where ${schema.leads.qualificationStatus} in ('hot', 'warm'))::int`,
     })
       .from(schema.leads)
-      .where(and(alive, gte(schema.leads.createdAt, since), lt(schema.leads.createdAt, until)))
+      .where(and(entries, gte(schema.leads.createdAt, since), lt(schema.leads.createdAt, until)))
       .groupBy(sql`1`),
     db.select({
       bucket: assignedBucket,
@@ -263,7 +268,7 @@ async function loadPulse(alive: ReturnType<typeof and>, since: Date, until: Date
       minutes: sql<number>`coalesce(sum(extract(epoch from (${schema.leads.assignedAt} - ${schema.leads.createdAt})) / 60), 0)::float`,
     })
       .from(schema.leads)
-      .where(and(alive, sql`${schema.leads.corretorId} is not null`, gte(schema.leads.assignedAt, since), lt(schema.leads.assignedAt, until)))
+      .where(and(entries, sql`${schema.leads.corretorId} is not null`, gte(schema.leads.assignedAt, since), lt(schema.leads.assignedAt, until)))
       .groupBy(sql`1`),
     db.select({
       bucket: saleBucket,
@@ -276,11 +281,11 @@ async function loadPulse(alive: ReturnType<typeof and>, since: Date, until: Date
       .groupBy(sql`1`),
     custom ? Promise.resolve([]) : db.select({ value: count() })
       .from(schema.leads)
-      .where(and(alive, gte(schema.leads.createdAt, previousSince), lt(schema.leads.createdAt, since))),
+      .where(and(entries, gte(schema.leads.createdAt, previousSince), lt(schema.leads.createdAt, since))),
     db.select({ hour: localHour, channel: channelSql, total: sql<number>`count(*)::int` })
       .from(schema.leads)
       .where(and(
-        alive,
+        entries,
         gte(schema.leads.createdAt, period === "today" && !custom ? businessTurnStart(now, 0) : since),
         lt(schema.leads.createdAt, until),
         sql`${localHour} between ${PULSE_FIRST_HOUR} and ${PULSE_LAST_HOUR}`,

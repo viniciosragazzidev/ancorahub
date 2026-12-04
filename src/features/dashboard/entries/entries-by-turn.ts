@@ -6,6 +6,7 @@ import { leadQualityWindow, type LeadQualityPeriod } from "@/features/reports/me
 import { resolveReportDataScope } from "@/features/reports/metrics/metric-scope";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
+import { notRequestLead } from "@/features/erp/requests/request-lead-sql";
 
 import { businessDaysBack, businessTurnStart } from "../essential/business-window";
 import type { OverviewPeriod } from "../overview-filter";
@@ -67,6 +68,8 @@ export async function getEntriesByTurn(
       eq(schema.leads.tenantId, context.tenantId),
       isNull(schema.leads.deletedAt),
       scope.leadScope,
+      // Cliente criado pela solicitação aprovada não é entrada (03/12/2026).
+      notRequestLead(),
       filter.queueId ? eq(schema.leads.queueId, filter.queueId) : undefined,
       gte(schema.leads.createdAt, since),
       lt(schema.leads.createdAt, until),
