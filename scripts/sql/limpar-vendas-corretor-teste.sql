@@ -12,29 +12,37 @@
 --   3. Se as contagens do fim estiverem certas, troque o ROLLBACK final por COMMIT e rode de novo.
 -- Precisa de um usuário dono das tabelas (o mesmo das migrações), porque desliga as travas do ERP só dentro da transação.
 
--- ============================== PRÉVIA ==============================
-SELECT u.id, u.name, u.email FROM "user" u WHERE u.name ILIKE 'Corretor Teste';
+-- Há 3 usuários "Corretor Teste" (04/12/2026). Os ids abaixo são os limpos. Para poupar um, tire o id da PRÉVIA e da LIMPEZA e troque o 3 da trava.
+--   e7ee925b-133d-4a39-a525-548a639e1f72  corretor@teste.com
+--   628f57da-7d80-4de2-a233-a9b3eb832ee9  corretor@ancorasaude.com.br
+--   teste-corretor                        corretor.teste@ancorahub.test
 
-SELECT
-  (SELECT count(*) FROM sales s JOIN "user" u ON u.id = s.broker_id WHERE u.name ILIKE 'Corretor Teste') AS vendas,
-  (SELECT count(*) FROM commission_requests r JOIN "user" u ON u.id = r.broker_id WHERE u.name ILIKE 'Corretor Teste') AS solicitacoes,
+-- ============================== PRÉVIA ==============================
+-- Uma linha por corretor, para ver de quem é cada venda e solicitação.
+SELECT u.id, u.email,
+  (SELECT count(*) FROM sales s WHERE s.broker_id = u.id) AS vendas,
+  (SELECT count(*) FROM commission_requests r WHERE r.broker_id = u.id) AS solicitacoes,
   (SELECT count(*) FROM erp_financial_entries e
-     WHERE e.beneficiary_id IN (SELECT id FROM "user" WHERE name ILIKE 'Corretor Teste')
-        OR e.sale_id IN (SELECT s.id FROM sales s JOIN "user" u ON u.id = s.broker_id WHERE u.name ILIKE 'Corretor Teste')) AS lancamentos_erp,
-  (SELECT count(*) FROM erp_payouts p WHERE p.beneficiary_id IN (SELECT id FROM "user" WHERE name ILIKE 'Corretor Teste')) AS repasses;
+     WHERE e.beneficiary_id = u.id OR e.sale_id IN (SELECT s.id FROM sales s WHERE s.broker_id = u.id)) AS lancamentos_erp,
+  (SELECT count(*) FROM erp_payouts p WHERE p.beneficiary_id = u.id) AS repasses
+FROM "user" u
+WHERE u.id IN ('e7ee925b-133d-4a39-a525-548a639e1f72', '628f57da-7d80-4de2-a233-a9b3eb832ee9', 'teste-corretor');
 
 -- ============================== LIMPEZA ==============================
 BEGIN;
 
--- Exatamente um corretor com esse nome; senão para tudo.
+CREATE TEMP TABLE alvo_corretor ON COMMIT DROP AS
+  SELECT id FROM "user"
+  WHERE id IN ('e7ee925b-133d-4a39-a525-548a639e1f72', '628f57da-7d80-4de2-a233-a9b3eb832ee9', 'teste-corretor')
+    AND name ILIKE 'Corretor Teste';
+
+-- Trava: só segue se todo id da lista existe e se chama "Corretor Teste" (evita apagar um corretor de verdade).
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM "user" WHERE name ILIKE 'Corretor Teste') <> 1 THEN
-    RAISE EXCEPTION 'Esperava exatamente 1 usuário "Corretor Teste". Ajuste o filtro antes de seguir.';
+  IF (SELECT count(*) FROM alvo_corretor) <> 3 THEN
+    RAISE EXCEPTION 'Algum id da lista não é um "Corretor Teste". Confira a lista antes de seguir.';
   END IF;
 END $$;
-
-CREATE TEMP TABLE alvo_corretor ON COMMIT DROP AS SELECT id FROM "user" WHERE name ILIKE 'Corretor Teste';
 CREATE TEMP TABLE alvo_vendas ON COMMIT DROP AS SELECT s.id FROM sales s WHERE s.broker_id IN (SELECT id FROM alvo_corretor);
 CREATE TEMP TABLE alvo_lancamentos ON COMMIT DROP AS
   SELECT e.id FROM erp_financial_entries e
