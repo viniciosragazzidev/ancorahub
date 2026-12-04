@@ -32,6 +32,7 @@ import {
   advanceRangeError,
   parseAdvanceRange,
   type AdvancePlan,
+  type AdvanceRange,
   type RequestData,
   type RequestDecision,
   type RequestKind,
@@ -52,6 +53,9 @@ import { companyNet as computeCompanyNet, type CompanyNet } from "@/features/erp
 import { getCompanyFees } from "@/features/erp/rules/company-fees-server";
 import { loadPeople, notifyRequest } from "./notify";
 import { readRequestBoleto, saveRequestBoleto } from "./boleto";
+import { replyToEmailOrigin } from "./email-import/reply";
+import { importForRequest, importsForRequests } from "./email-import/store";
+import { emailOriginOf, type EmailOrigin } from "./email-import/origin";
 
 // O proxy guarda só 10 MB do corpo por pedido (proxyClientMaxBodySize): cada PDF sobe num pedido próprio, até 9 MB.
 const MAX_FILE_BYTES = 9 * 1024 * 1024;
@@ -188,6 +192,98 @@ export async function createDraft(viewer: Viewer, input: { kind: RequestKind; le
   // O boleto é opcional; antes da migração 0253 ele fica de fora e o resto segue.
   if (boleto) await saveRequestBoleto(viewer.tenantId, id, boleto).catch((error) => console.error("[erp-requests] boleto não foi guardado", error));
   return { id, readError };
+}
+
+/** Faixa pedida no e-mail ("total", "1ª parcela", "1 a 3") traduzida para a escolha do supervisor. */
+export type EmailAdvanceRange = { type: "total" } | { type: "first" } | { type: "installments"; from: number; to: number };
+
+export type EmailRequestInput = {
+  tenantId: string;
+  brokerId: string;
+  /** Quem mandou o e-mail, se for da empresa; senão o supervisor do corretor; senão o usuário do sistema. */
+  approverId: string;
+  approverLabel: string;
+  proposal: StoredPdf | null;
+  proof: StoredPdf | null;
+  boleto: StoredPdf | null;
+  range: EmailAdvanceRange | null;
+  /** O que o importador já viu faltar (anexo ausente, ilegível). */
+  review: string[];
+};
+
+/**
+ * Adiantamento por e-mail (04/12/2026): o mesmo caminho do corretor (leitura dos PDFs, lead, boleto, eventos e
+ * avisos), sem a tela. O e-mail do supervisor ou da Adm vale como aprovação do supervisor (decisão do usuário,
+ * 04/12/2026): com a faixa de parcelas no texto, entra direto em "Com o financeiro". Sem a faixa, vai ao supervisor
+ * no sistema. O que faltar volta em `review` ("Precisa revisar"), nunca é descartado.
+ */
+export async function createRequestFromEmail(input: EmailRequestInput): Promise<{ id: string; status: RequestStatus; review: string[] }> {
+  const db = getDatabase();
+  const review = [...input.review];
+  const leads = await brokerLeads(input.tenantId, input.brokerId);
+  let data: RequestData | null = null;
+  if (input.proposal && input.proof) {
+    try {
+      const [proposalBytes, proofBytes] = await Promise.all([pdfBytes(input.proposal.key), pdfBytes(input.proof.key)]);
+      data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: input.tenantId, userId: input.brokerId });
+    } catch (error) {
+      review.push(error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.");
+    }
+  }
+  if (data) {
+    const missing = missingForSubmit(data);
+    if (missing.length) review.push(`Faltou ler ${missing.join(", ")}.`);
+  }
+  const match = data ? matchLead(data, leads) : null;
+  const membership = await membershipOf(input.tenantId, input.brokerId);
+  const supervisorId = membership.supervisorId && membership.supervisorId !== input.brokerId ? membership.supervisorId : null;
+  let branchId = membership.branchId;
+  if (match?.leadId) {
+    const [lead] = await db.select({ branchId: schema.leads.branchId }).from(schema.leads).where(and(eq(schema.leads.id, match.leadId), eq(schema.leads.tenantId, input.tenantId))).limit(1);
+    branchId = lead?.branchId ?? branchId;
+  }
+  const id = randomUUID();
+  const now = new Date();
+  const base = {
+    id,
+    tenantId: input.tenantId,
+    brokerId: input.brokerId,
+    kind: "advance" as const,
+    supervisorId,
+    branchId,
+    leadId: match?.leadId ?? null,
+    leadLink: match ? "ai_matched" : "new_client",
+    clientName: data ? clientDisplayName(data) : "",
+    proposalKey: input.proposal?.key ?? null,
+    proposalName: input.proposal?.name ?? null,
+    proofKey: input.proof?.key ?? null,
+    proofName: input.proof?.name ?? null,
+    extracted: data,
+    reviewed: data,
+    amountCents: data ? requestAmountCents(data) : 0,
+    submittedAt: now,
+  };
+  // Faixa: a partir da próxima parcela livre do cliente, como na tela do supervisor.
+  const plan = await advancePlanFor({ ...base, status: "draft" } as Row);
+  const range: AdvanceRange | null = !input.range ? null
+    : input.range.type === "first" ? { from: plan.next, to: plan.next }
+      : input.range.type === "total" ? { from: plan.next, to: plan.total ?? 99 }
+        : { from: input.range.from, to: input.range.to };
+  const rangeProblem = range ? advanceRangeError(plan, range, "advance") : null;
+  if (!input.range) review.push("O e-mail não diz quais parcelas adiantar: o supervisor escolhe no sistema.");
+  else if (rangeProblem) review.push(rangeProblem);
+  const approved = Boolean(range && !rangeProblem);
+  // Sem a faixa, a aprovação do supervisor não está completa: ele decide no sistema (ou o financeiro, sem supervisor).
+  const status: RequestStatus = approved ? "finance_review" : statusAfterSubmit(Boolean(supervisorId));
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.commissionRequests).values({ ...base, status });
+    await addEvent(tx, { tenantId: input.tenantId, requestId: id, actorId: input.approverId, stage: "broker", action: "submitted", reason: `Por e-mail de ${input.approverLabel}` });
+    if (approved) await addEvent(tx, { tenantId: input.tenantId, requestId: id, actorId: input.approverId, stage: "supervisor", action: "approved", category: advanceRangeCategory(range!), reason: `Aprovado por e-mail (${input.approverLabel})` });
+  });
+  if (input.boleto) await saveRequestBoleto(input.tenantId, id, input.boleto).catch((error) => console.error("[erp-requests] boleto do e-mail não foi guardado", error));
+  await notifyRequest({ event: approved ? "supervisor_approved" : "submitted", tenantId: input.tenantId, requestId: id, status, kind: "advance", clientName: base.clientName, brokerId: input.brokerId, supervisorId, branchId, leadId: base.leadId })
+    .catch((error) => console.error("[erp-requests] aviso falhou", error));
+  return { id, status, review };
 }
 
 /** Tela 04: o corretor confere e envia. Sem lead, nada é criado agora: o cliente nasce na aprovação final (03/12/2026). */
@@ -349,6 +445,18 @@ export async function decideRequest(
     category: finalRow.returnedCategory,
     reason: finalRow.returnedReason,
   }).catch((error) => console.error("[erp-requests] aviso falhou", error));
+  // Pedido que veio por e-mail: a resposta sai na mesma conversa (aprovação com a previsão, recusa ou devolução com o motivo).
+  if (next === "approved" || decision.type === "refuse" || decision.type === "return") {
+    await replyToEmailOrigin({
+      tenantId: viewer.tenantId,
+      requestId: finalRow.id,
+      actorId: viewer.userId,
+      brokerId: finalRow.brokerId,
+      decision: next === "approved"
+        ? { type: "approved", paymentDueDate: finalRow.paymentDueDate, clientName: finalRow.clientName }
+        : { type: decision.type === "refuse" ? "refused" : "returned", reason: finalRow.returnedReason ?? "", clientName: finalRow.clientName },
+    }).catch((error) => console.error("[erp-requests] resposta do e-mail falhou", error));
+  }
   return { status: next, saleRegistered, saleError, entryError };
 }
 
@@ -402,6 +510,8 @@ export type RequestListItem = {
   returnedReason: string | null;
   returnedStage: string | null;
   approvedBy: string | null;
+  /** Veio por e-mail (04/12/2026): link da mensagem e o que precisa revisar. Null quando o corretor pediu pelo app. */
+  emailOrigin: EmailOrigin | null;
   /** Onde a solicitação está no livro do ERP (só financeiro e pagamentos). */
   erp: { entryId: string; stage: "conferencia" | "aprovado" | "repasse" | "quitado" | "recusado" } | null;
   /** Venda ligada na aprovação final; sem ela, o motivo que o registro da venda devolveu. */
@@ -500,6 +610,7 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
     ? await entriesForRequests(viewer.tenantId, rows.map((item) => item.row.id)).catch(() => new Map<string, never>())
     : new Map();
   const reviewRules = scope === "finance" || scope === "payments" ? await getReviewRules(viewer.tenantId).catch(() => [] as ReviewRule[]) : [];
+  const fromEmail = await importsForRequests(viewer.tenantId, rows.map((item) => item.row.id)).catch(() => new Map());
   return rows.map(({ row, brokerName, brokerCode, supervisorName }) => {
     const link = entries.get(row.id);
     const data = dataOf(row);
@@ -528,6 +639,7 @@ export async function listRequests(viewer: Viewer, scope: ListScope, filter: { s
       returnedReason: row.returnedReason,
       returnedStage: row.returnedStage,
       approvedBy: row.status === "approved" || row.status === "paid" ? approval?.name ?? null : null,
+      emailOrigin: emailOriginOf(fromEmail.get(row.id)),
       erp: link ? { entryId: link.entryId, stage: erpStage(link) } : null,
       saleLinked: Boolean(row.saleId),
       saleError: row.saleError,
@@ -615,6 +727,8 @@ export type RequestDetail = {
   erpReview: string | null;
   erpReviewRule: string | null;
   events: Array<{ action: string; stage: string; actorName: string; at: string; category: string | null; reason: string | null; paymentDueDate: string | null }>;
+  /** Veio por e-mail (04/12/2026). */
+  emailOrigin: EmailOrigin | null;
 };
 
 export async function getRequestDetail(viewer: Viewer, id: string): Promise<RequestDetail> {
@@ -688,6 +802,7 @@ export async function getRequestDetail(viewer: Viewer, id: string): Promise<Requ
       ? firstReviewRule(await getReviewRules(viewer.tenantId).catch(() => [] as ReviewRule[]), reviewFactsOf(row, data, rules?.verdict ?? null))?.name ?? null
       : null,
     events: events.filter((event) => isFinance(viewer) || authorizerRolesOf(viewer).length > 0 || !isEntryEvent(event.action)).map((event) => ({ ...event, at: event.at.toISOString() })),
+    emailOrigin: emailOriginOf(await importForRequest(viewer.tenantId, row.id).catch(() => null)),
   };
 }
 

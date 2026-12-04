@@ -35,6 +35,8 @@ export const JOB_SCHEDULE = {
   "negotiation-snapshot": { path: "/api/internal/jobs/negotiation-snapshot", cron: "55 2 * * *", label: "Foto diária do fechamento" },
   // 06:30 UTC = 03:30 em São Paulo: apaga o que foi dito ao Sasá há mais de 90 dias (D5).
   "sasa-cleanup": { path: "/api/internal/jobs/sasa-cleanup", cron: "30 6 * * *", label: "Limpeza do Sasá" },
+  // Adiantamento por e-mail (04/12/2026): lê adiantamentos@ e cria as solicitações.
+  "advance-email": { path: "/api/internal/jobs/advance-email", cron: "*/5 * * * *", label: "Adiantamento por e-mail" },
 } as const;
 
 export type JobKey = keyof typeof JOB_SCHEDULE;
