@@ -11,6 +11,7 @@ import { channelLeadIntakeKey, parseChannelLeadIntake } from "./channel-lead-int
 import {
   channelWatchKey,
   decideChannelWatch,
+  isChannelWatchRecipient,
   parseChannelWatchMemory,
   recoveredAlertText,
   silenceAlertText,
@@ -42,7 +43,9 @@ async function queueNameOf(tenantId: string, channelId: string) {
 /** Aviso no app (com push) e no WhatsApp da empresa para cada diretor. Idempotente pela chave da queda. */
 async function notifyDirectors(input: { tenantId: string; key: string; title: string; message: string; whatsapp: string }) {
   const { enqueueMetaTextMessage } = await import("./outbound-service");
-  for (const director of await directorsOf(input.tenantId)) {
+  // Só o diretor escolhido (07/12): os outros diretores não recebem.
+  const recipients = (await directorsOf(input.tenantId)).filter((director) => isChannelWatchRecipient(director.phone));
+  for (const director of recipients) {
     const created = await publishNotification({
       capability: CAPABILITY,
       tenantId: input.tenantId,
