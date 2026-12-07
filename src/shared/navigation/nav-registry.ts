@@ -250,6 +250,8 @@ export const NAV_AREAS: readonly NavArea[] = [
       // 26/11/2026: o que a IA não soube responder ao lead espera a resposta da direção aqui (contador no menu).
       // 26/11: o gestor de unidade também responde (só os leads da unidade); ensinar a IA segue só do diretor.
       { id: "perguntas-direcao", label: "Perguntas para a direção", description: "O que a IA não soube responder ao lead, para você responder e ensinar", href: "/ia/perguntas", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance", "finance_manager"] },
+      // 07/12/2026: treinamento ativo. Diretor e gestor dizem se a IA acertou nas mudanças de etapa.
+      { id: "treinar-ia", label: "Treinar a IA", description: "Diga se a IA acertou nas mudanças de etapa", href: "/ia/treinar", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance", "finance_manager"] },
       { id: "comportamento", label: "Prompt e comportamento", description: "O prompt e o jeito de a IA conversar", href: "/qualificacao", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },
       { id: "permissoes", label: "Permissões", description: "O que a IA pode fazer sem perguntar", href: "/qualificacao?tab=agent_triggers", permission: "acessar_qualificacao_ia", inPlace: true, aliases: { tab: ["mcp_governance"] }, hub: true },
       { id: "follow-up", label: "Follow-up", description: "Quando a IA volta a chamar quem parou de responder", href: "/qualificacao?tab=followup_rules", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },

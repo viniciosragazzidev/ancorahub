@@ -11,7 +11,9 @@ import { isContextUnit } from "@/shared/auth/unit-scope";
 import { getDatabase, schema } from "@/shared/db";
 import { parseAiFeedbackInput } from "./feedback-core";
 import { recordAiFeedback } from "./feedback-store";
+import { canReviewAi } from "./training-core";
 import { aiReviewCases } from "./training-store";
+import { loadConversationReview, type ConversationReview } from "./training-screen";
 
 const resolveSchema = z.object({
   caseId: z.string().uuid(),
@@ -35,12 +37,20 @@ export async function resolveReviewCaseAction(input: unknown): Promise<ResolveRe
   if (!parsed.success) return { ok: false, reason: "Dados inválidos para revisar." };
   try {
     const context = await getRequiredTenantContext();
-    if (context.role !== "director" && context.role !== "manager") return { ok: false, reason: "Só diretor ou gestor revisa a IA." };
+    if (!canReviewAi(context.role, context.jobTitle)) return { ok: false, reason: "Só diretor ou gestor revisa a IA." };
     const db = getDatabase();
     const [reviewCase] = await db.select().from(aiReviewCases)
       .where(and(eq(aiReviewCases.id, parsed.data.caseId), eq(aiReviewCases.tenantId, context.tenantId))).limit(1);
     if (!reviewCase) return { ok: false, reason: "Caso não encontrado." };
-    if (reviewCase.status !== "pending") return { ok: false, reason: "Este caso já foi revisado." };
+    if (reviewCase.status !== "pending") {
+      const [who] = reviewCase.resolvedBy
+        ? await db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, reviewCase.resolvedBy)).limit(1)
+        : [];
+      const at = reviewCase.resolvedAt
+        ? new Intl.DateTimeFormat("pt-BR", { hour: "numeric", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(reviewCase.resolvedAt).replace(":", "h")
+        : null;
+      return { ok: false, reason: who?.name && at ? `Este caso já foi revisado por ${who.name.split(" ")[0]} às ${at}.` : "Este caso já foi revisado." };
+    }
     const [lead] = await db.select({ id: schema.leads.id, status: schema.leads.status, version: schema.leads.version, branchId: schema.leads.branchId })
       .from(schema.leads).where(and(eq(schema.leads.id, reviewCase.leadId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
     if (!lead) return { ok: false, reason: "Lead não encontrado." };
@@ -95,12 +105,33 @@ export async function resolveReviewCaseAction(input: unknown): Promise<ResolveRe
       correctStatus,
     });
 
-    revalidatePath("/configuracoes");
+    revalidatePath("/ia/treinar");
+    revalidatePath("/ia");
     revalidatePath(`/leads/${lead.id}`);
     return { ok: true, message: wrong ? (reverted ? "Anotado e o lead voltou de etapa." : "Anotado. A IA vai aprender com este caso.") : "Anotado como acerto." };
   } catch (error) {
     console.error("[ai-review] revisão falhou", error);
     const message = error instanceof Error && error.message.startsWith("CONFLICT") ? "O lead mudou de etapa enquanto você revisava. Atualize a tela." : "Não consegui salvar a revisão agora.";
     return { ok: false, reason: message };
+  }
+}
+
+export type ConversationReviewResult = ({ ok: true } & ConversationReview) | { ok: false; reason: string };
+
+/**
+ * Botão "Treinar a IA" da conversa (07/12/2026): a última decisão da IA sobre o lead. Ao abrir a conversa só consulta
+ * (`open` falso: o ponto e o aviso); ao abrir a revisão (`open`), a mudança que ninguém revisou vira caso.
+ */
+export async function loadConversationReviewAction(leadId: unknown, options?: { open?: boolean }): Promise<ConversationReviewResult> {
+  const parsed = z.string().min(1).max(80).safeParse(leadId);
+  if (!parsed.success) return { ok: false, reason: "Lead inválido." };
+  try {
+    const context = await getRequiredTenantContext();
+    const result = await loadConversationReview(context, parsed.data, { create: options?.open === true });
+    if ("error" in result) return { ok: false, reason: result.error };
+    return { ok: true, ...result };
+  } catch (error) {
+    console.error("[ai-review] revisão da conversa falhou", error);
+    return { ok: false, reason: "Não consegui carregar a decisão da IA agora." };
   }
 }

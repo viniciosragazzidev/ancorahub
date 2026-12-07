@@ -23,7 +23,7 @@ describe("hub Atendimento IA", () => {
     expect(sections[0]!.rows.map((row) => row.id)).toEqual(["leads-qualificacao", "perguntas-direcao", "alertas", "execucoes", "recuperacao", "turbo", "simulador", "conectividade"]);
     expect(sections[0]!.rows.find((row) => row.id === "alertas")?.href).toBe("/ia/alertas");
     expect(sections[1]!.rows.map((row) => row.label)).toEqual(["Prompt e comportamento", "Permissões", "Follow-up", "Fluxo de atendimento", "Fluxos de WhatsApp"]);
-    expect(sections[2]!.rows.map((row) => row.label)).toEqual(["Situações", "Mensagens", "Materiais das operadoras"]);
+    expect(sections[2]!.rows.map((row) => row.label)).toEqual(["Treinar a IA", "Situações", "Mensagens", "Materiais das operadoras"]);
     for (const row of sections.flatMap((section) => section.rows)) expect(row.description).not.toContain("—");
   });
 

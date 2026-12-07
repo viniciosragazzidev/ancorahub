@@ -10,12 +10,19 @@ export const HIGH_STAKES_TARGETS: ReadonlySet<string> = new Set(["documentation_
 /** Fração das mudanças comuns que vai para auditoria, para achar erro mesmo quando a IA estava segura. */
 export const ROUTINE_AUDIT_RATE = 0.05;
 
-export type ReviewTrigger = "high_stakes_move" | "second_opinion_disagreed" | "routine_audit";
+/** Quem revisa a IA: diretor (empresa) e gestor de unidade (os leads dele). Marketing e financeiro não. */
+export function canReviewAi(role: string, jobTitle?: string | null) {
+  if (role === "director") return true;
+  return role === "manager" && !(jobTitle === "marketing" || jobTitle === "finance");
+}
+
+export type ReviewTrigger = "high_stakes_move" | "second_opinion_disagreed" | "routine_audit" | "conversation_request";
 
 export const REVIEW_TRIGGER_LABEL: Record<ReviewTrigger, string> = {
   high_stakes_move: "A IA moveu para fechamento ou venda",
   second_opinion_disagreed: "As duas leituras da IA discordaram",
   routine_audit: "Conferência por amostra",
+  conversation_request: "Aberto pela conversa",
 };
 
 /** Por que esta análise vai para revisão, ou null. A ordem é a da importância. */

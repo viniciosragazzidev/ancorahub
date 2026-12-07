@@ -11,6 +11,7 @@ import { ComercialPage } from "@/features/comercial-lite/comercial-kit";
 import cm from "@/features/comercial-lite/comercial-1a1.module.css";
 import { cn } from "@/lib/utils";
 import { getUserDisplayInfo } from "@/shared/auth/actions";
+import { countPendingReviewCases } from "@/features/conversation-intelligence/training-store";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
 import { AiHubView } from "./_components/ai-hub-view";
@@ -38,13 +39,14 @@ export default async function AiAreaPage() {
   // Gestor (papel manager) só abre /ia/perguntas na área da IA (26/11); o layout não roda de novo entre abas.
   if (context.role === "manager") redirect("/access-denied");
   const now = new Date();
-  const [settings, alerts, activeQualifications, runs, user, questions] = await Promise.all([
+  const [settings, alerts, activeQualifications, runs, user, questions, pendingReviews] = await Promise.all([
     safely("settings", () => getQualificationTenantSettings(context.tenantId)),
     safely("alerts", () => getQualificationAlerts(context.tenantId, now)),
     safely("active_qualifications", () => countActiveQualifications(context.tenantId)),
     safely("runs", () => getAiRunsSummary(context.tenantId, now)),
     safely("user", () => getUserDisplayInfo()),
     safely("direction_questions", () => listDirectionQuestions(context)),
+    safely("pending_reviews", () => countPendingReviewCases(context.tenantId)),
   ]);
   const active = alerts ? alerts.filter((alert) => alert.status === "active") : null;
   const activeAlerts = active ? active.length : null;
@@ -53,7 +55,7 @@ export default async function AiAreaPage() {
   const openQuestions = questions?.ready ? questions.rows.filter((row) => row.status === "open").length : null;
   const enabled = settings ? Boolean(settings.enabled) : null;
   const summary = buildAiHubSummary({ enabled, activeQualifications, activeAlerts, failures24h, criticalAlerts, runs24h: runs ? runs.total : null });
-  const hubSections = buildAiHubSections(user, { activeAlerts, activeQualifications, failures24h, openQuestions });
+  const hubSections = buildAiHubSections(user, { activeAlerts, activeQualifications, failures24h, openQuestions, pendingReviews });
   const pageSummary = [
     enabled === null ? null : enabled ? "IA ligada" : "IA pausada",
     activeQualifications === null ? null : `${activeQualifications.toLocaleString("pt-BR")} ${activeQualifications === 1 ? "lead" : "leads"} em qualificação agora`,

@@ -28,6 +28,14 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  AiMoveReviewNote,
+  ConversationReviewPanel,
+  ConversationReviewSheet,
+  ConversationTrainButton,
+  useConversationReview,
+  type ConversationReviewState,
+} from "@/features/conversation-intelligence/components/conversation-review";
 import { ContextNote } from "@/components/ui/context-note";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,7 +106,7 @@ import {
 } from "@/components/huge-icons";
 import { EmptyState } from "@/components/empty-state";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
-import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal, Keyboard as KeyboardIcon, Menu, Hourglass, Timer, MessageSquare, Headset, Tag, ArrowRight } from "lucide-react";
+import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal, Keyboard as KeyboardIcon, Menu, Hourglass, Timer, MessageSquare, Headset, Tag, ArrowRight, GraduationCap } from "lucide-react";
 import { AvatarStack, IconTile, LivePill, ResizeHandle, RowChevron, SegmentedIndicator, StatusDot, useSlidingUnderline, VivoStrip, type StatusTone, type VivoStatItem } from "@/components/lite/vivo";
 import { brokersInConversationNow, medianResponseMs, splitDuration, waitingSince } from "./conversation-pulse";
 import { startAutoSaleFromConversationAction } from "@/features/auto-sale/actions";
@@ -482,11 +490,20 @@ export function ConversationsWorkspace({
   const searchRef = useRef<HTMLInputElement>(null);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Treinar a IA na conversa (07/12/2026): painel no lugar do perfil (computador) ou gaveta (celular).
+  const [trainOpen, setTrainOpen] = useState(false);
+  const [trainSheetOpen, setTrainSheetOpen] = useState(false);
   const reduceMotion = useReducedMotion();
 
   const selected = conversations.find((conversation) => conversation.id === selectedId) ?? null;
   // Sem conversa aberta, a coluna do perfil ficaria vazia: ela só aparece com uma conversa selecionada (20/11).
-  const profileVisible = profileOpen && Boolean(selected);
+  const conversationReview = useConversationReview(selected?.id ?? null, directorSkinEnabled && (role === "director" || role === "manager"));
+  const profileVisible = (profileOpen || trainOpen) && Boolean(selected);
+  const openTrain = () => {
+    void conversationReview.openReview();
+    if (typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches) setTrainOpen(true);
+    else setTrainSheetOpen(true);
+  };
   const messagesWithHistory = useMemo(
     () => conversations.filter((conversation) => (conversation.messageCount ?? conversation.messages.length) > 0).length,
     [conversations],
@@ -980,9 +997,15 @@ export function ConversationsWorkspace({
                 client={selected}
                 onBack={returnToList}
                 onOpenProfile={() => setProfileSheetOpen(true)}
-                onToggleProfile={() => setProfileOpen((open) => !open)}
+                onToggleProfile={() => {
+                  if (trainOpen) { setTrainOpen(false); setProfileOpen(true); }
+                  else setProfileOpen((open) => !open);
+                }}
+                review={conversationReview}
+                trainOpen={trainOpen}
+                onTrain={() => (trainOpen ? setTrainOpen(false) : openTrain())}
                 onUpdateConversation={handleUpdateConversation}
-                profileOpen={profileOpen}
+                profileOpen={profileOpen && !trainOpen}
                 userId={userId}
                 tenantId={tenantId}
                 role={role}
@@ -998,7 +1021,7 @@ export function ConversationsWorkspace({
               {/* O servidor só manda o histórico completo da conversa da URL (?leadId=). Até ele
                   chegar, a lista tem só a prévia: mostra o carregamento em vez de meia conversa. */}
               {selected.id === initialLeadId ? (
-                directorSkinEnabled ? <WwHistory client={selected} /> : <ConversationHistory client={selected} directorSkinEnabled={directorSkinEnabled} />
+                directorSkinEnabled ? <WwHistory client={selected} reviewNote={conversationReview.note ? { ...conversationReview.note, onReview: openTrain } : null} /> : <ConversationHistory client={selected} directorSkinEnabled={directorSkinEnabled} />
               ) : (
                 <ConversationHistoryLoading key={selected.id} onRetry={() => updateSelectedLeadInUrl(selected.id)} />
               )}
@@ -1052,7 +1075,9 @@ export function ConversationsWorkspace({
             !profileVisible && (directorSkinEnabled ? "min-[1280px]:hidden" : "lg:hidden"),
           )}
         >
-          {selected && profileOpen ? (
+          {selected && trainOpen ? (
+            <ConversationReviewPanel review={conversationReview} onClose={() => setTrainOpen(false)} />
+          ) : selected && profileOpen ? (
             <motion.div
               key={selected.id}
               initial={directorSkinEnabled || reduceMotion ? false : { opacity: 0, x: 12 }}
@@ -1089,6 +1114,7 @@ export function ConversationsWorkspace({
         </SheetContent>
       </Sheet>
       {directorSkinEnabled ? <ConversationShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} /> : null}
+      {conversationReview.allowed ? <ConversationReviewSheet review={conversationReview} open={trainSheetOpen} onOpenChange={setTrainSheetOpen} /> : null}
     </section>
   );
 }
@@ -1143,7 +1169,13 @@ function ConversationHeader({
   userId,
   tenantId,
   role,
+  review,
+  trainOpen = false,
+  onTrain,
 }: {
+  review?: ConversationReviewState;
+  trainOpen?: boolean;
+  onTrain?: () => void;
   client: ConversationItem;
   onBack: () => void;
   onOpenProfile: () => void;
@@ -1418,6 +1450,20 @@ function ConversationHeader({
           </DropdownMenuItem>
         ) : null}
 
+        {/* TREINAR A IA (07/12/2026): a última decisão da IA nesta conversa */}
+        {review?.allowed && onTrain ? (
+          <DropdownMenuItem
+            onClick={onTrain}
+            className="flex items-start gap-2.5 text-xs font-medium px-2.5 py-2 cursor-pointer rounded-[var(--radius-card)] focus:bg-muted"
+          >
+            <GraduationCap className="size-4 shrink-0 mt-0.5" />
+            <div className="flex flex-col">
+              <span className="font-semibold text-foreground">Treinar a IA</span>
+              <span className="text-[10px] text-muted-foreground">{review.waiting ? "1 decisão para revisar" : "Ver a última decisão da IA"}</span>
+            </div>
+          </DropdownMenuItem>
+        ) : null}
+
         {/* ASSUMIR E PAUSAR AUTOMAÇÃO */}
         {client.aiConversation?.id && (
           <DropdownMenuItem
@@ -1608,6 +1654,7 @@ function ConversationHeader({
           </span>
         </button>
         <a className={ww.iconbtn} href={`tel:${client.telefone.replace(/\D/g, "")}`} aria-label="Ligar para cliente" title="Ligar"><Phone /></a>
+        {review && onTrain ? <ConversationTrainButton review={review} pressed={trainOpen} onClick={onTrain} className={cn(ww.iconbtn, ww.wideOnly)} /> : null}
         <button type="button" className={cn(ww.iconbtn, ww.wideOnly)} aria-label="Perfil do atendimento" aria-pressed={profileOpen} onClick={toggleProfile} title="Perfil do atendimento">
           {profileOpen ? <PanelRightClose /> : <PanelRightOpen />}
         </button>
@@ -3309,7 +3356,7 @@ function wwAuthor(message: ConversationMessage, client: ConversationItem) {
   return brokerDisplayName(client.corretorNome) ?? "Equipe";
 }
 
-function WwHistory({ client }: { client: ConversationItem }) {
+function WwHistory({ client, reviewNote }: { client: ConversationItem; reviewNote?: { label: string; at: string; onReview: () => void } | null }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [fullscreenMedia, setFullscreenMedia] = useState<MediaBubbleData | null>(null);
   const sorted = useMemo(() => [...client.messages].sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime()), [client.messages]);
@@ -3321,10 +3368,12 @@ function WwHistory({ client }: { client: ConversationItem }) {
 
   let lastDay = "";
   let lastSide = "";
+  const noteAt = reviewNote ? Date.parse(reviewNote.at) : NaN;
+  const noteIndex = Number.isFinite(noteAt) ? sorted.findIndex((message) => Date.parse(message.sentAt) > noteAt) : -1;
   return (
     <div ref={viewportRef} className={cn(ww.ww, ww.wall, "min-h-0 flex-1 overflow-y-auto")}>
       <div className={ww.thread}>
-        {sorted.map((message) => {
+        {sorted.map((message, index) => <Fragment key={`w-${message.id}`}>{reviewNote && index === noteIndex ? <AiMoveReviewNote label={reviewNote.label} onReview={reviewNote.onReview} /> : null}{((message) => {
           const day = formatDateDivider(message.sentAt);
           const dayNode = day !== lastDay ? <span key={`d-${message.id}`} className={ww.sysnote}>{day}</span> : null;
           lastDay = day;
@@ -3376,7 +3425,8 @@ function WwHistory({ client }: { client: ConversationItem }) {
               </div>
             </Fragment>
           );
-        })}
+        })(message)}</Fragment>)}
+        {reviewNote && noteIndex === -1 ? <AiMoveReviewNote label={reviewNote.label} onReview={reviewNote.onReview} /> : null}
       </div>
       {fullscreenMedia ? <MediaLightbox media={fullscreenMedia} onClose={() => setFullscreenMedia(null)} /> : null}
     </div>
