@@ -13,7 +13,6 @@ import {
   decideChannelWatch,
   isChannelWatchRecipient,
   parseChannelWatchMemory,
-  recoveredAlertText,
   silenceAlertText,
 } from "./channel-watch-core";
 import { META_CLOUD_PROVIDER } from "./types";
@@ -74,7 +73,8 @@ async function notifyDirectors(input: { tenantId: string; key: string; title: st
 
 /**
  * Vigia dos números da Meta (oficial e aplicativo): sem evento por 3 h no horário comercial (8 h à noite), avisa a
- * direção uma vez; quando volta a chegar evento, avisa que voltou e como recuperar quem escreveu no intervalo.
+ * direção uma vez por queda. Desde 07/12 a volta não manda mensagem (era repetitivo): a tela de Integrações mostra o
+ * estado, e uma nova mensagem só sai se o número voltar e cair de novo.
  */
 export async function runChannelWatch(now: Date = new Date()): Promise<ChannelWatchSummary> {
   if (!(await isNotificationCapabilityEnabled(CAPABILITY))) return { active: false, watched: 0, alerted: 0, recovered: 0 };
@@ -108,10 +108,8 @@ export async function runChannelWatch(now: Date = new Date()): Promise<ChannelWa
       await notifyDirectors({ tenantId: channel.tenantId, key: `channel-silent:${channel.id}:${lastEventAt.toISOString()}`, ...text });
       summary.alerted += 1;
     } else if (decision === "recovered" && memory) {
-      const silentSince = memory.silentSince ? new Date(memory.silentSince) : null;
-      const text = recoveredAlertText({ phone, queueName, silentSince, baseUrl });
+      // Voltou: sem mensagem (07/12, pedido do diretor). Só limpa a memória, para a próxima queda avisar de novo.
       await setSystemSetting(key, "");
-      await notifyDirectors({ tenantId: channel.tenantId, key: `channel-back:${channel.id}:${memory.alertedAt}`, ...text });
       summary.recovered += 1;
     }
   }
