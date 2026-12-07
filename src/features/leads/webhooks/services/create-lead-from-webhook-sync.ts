@@ -17,7 +17,8 @@ import { hashNormalizedWebhookPayload, normalizeLeadEmail, normalizeLeadName, no
 import { notifyLeadArrived } from "@/features/notifications/send-push-helper";
 import { buildDeclinedLeadReleaseUpdate } from "@/features/leads/decline-policy";
 import { enqueueLeadEffect, enqueueLeadEffectTx } from "./lead-effect-outbox";
-import { isStaleOwnerOnReentry, parseStagnantDays } from "./reentry-stale-owner";
+import { decideReentryPath, isStaleOwnerOnReentry, parseStagnantDays, type ReentryPath } from "./reentry-stale-owner";
+import { META_CTWA_ENTRY } from "@/features/communication-channels/meta-ctwa-referral";
 import { resolveLeadWebhookIdempotency } from "./resolve-lead-webhook-idempotency";
 import { resolveWebhookBranch, WebhookBranchNotFoundError } from "./resolve-webhook-branch";
 
@@ -153,6 +154,7 @@ export async function createLeadFromWebhookSync(input: CreateLeadFromWebhookSync
       .select({
         id: schema.leads.id, status: schema.leads.status, telefone: schema.leads.telefone, sourceMetadata: schema.leads.sourceMetadata,
         corretorId: schema.leads.corretorId, queueId: schema.leads.queueId, qualificationState: schema.leads.qualificationState,
+        qualificationStatus: schema.leads.qualificationStatus,
         sourceChannel: schema.leads.sourceChannel, sourceCampaign: schema.leads.sourceCampaign, metaCampaignId: schema.leads.metaCampaignId,
         sourceAd: schema.leads.sourceAd, sourceForm: schema.leads.sourceForm, metaAdId: schema.leads.metaAdId, metaAdSetId: schema.leads.metaAdSetId,
         metaFormId: schema.leads.metaFormId, metaPageId: schema.leads.metaPageId, capturedAt: schema.leads.capturedAt,
@@ -189,8 +191,18 @@ export async function createLeadFromWebhookSync(input: CreateLeadFromWebhookSync
       const staleOwnerId = existingLead.corretorId && isStaleOwnerOnReentry(existingLead, now, parseStagnantDays(tenantSla?.stagnantDays))
         ? existingLead.corretorId
         : null;
+      const reentry = decideReentryPath({
+        fromWhatsAppMessage: input.leadSource?.metadata?.entry === META_CTWA_ENTRY,
+        skipAi,
+        corretorId: existingLead.corretorId,
+        staleOwner: Boolean(staleOwnerId),
+        status: existingLead.status,
+        qualificationStatus: existingLead.qualificationStatus,
+        qualificationState: existingLead.qualificationState,
+      });
+      // Baixa aptidão que volta: qualifica de novo na fila em que já estava (07/12/2026).
       const moveToQueue = Boolean(queueId) && queueId !== existingLead.queueId && (!existingLead.corretorId || Boolean(staleOwnerId))
-        && !["converted", "lost"].includes(existingLead.status ?? "");
+        && !["converted", "lost"].includes(existingLead.status ?? "") && reentry !== "requalify_same_queue";
       const redistribute = moveToQueue || Boolean(staleOwnerId);
       await tx
         .update(schema.leads)
@@ -226,10 +238,14 @@ export async function createLeadFromWebhookSync(input: CreateLeadFromWebhookSync
 
       const newCampaign = input.leadSource?.campaign ?? null;
       // The public form always leaves a note: its answers just changed on the lead.
-      if (input.leadSource && (redistribute || input.leadSource.channel === "formulario" || (newCampaign && newCampaign !== existingLead.metaCampaignId))) {
+      if (input.leadSource && (redistribute || reentry !== "default" || input.leadSource.channel === "formulario" || (newCampaign && newCampaign !== existingLead.metaCampaignId))) {
         const [newQueue] = queueId ? await tx.select({ name: schema.leadQueues.name }).from(schema.leadQueues).where(eq(schema.leadQueues.id, queueId)).limit(1) : [];
         const campaignLabel = typeof newMetadata?.campaignName === "string" ? newMetadata.campaignName : newCampaign;
-        const where = staleOwnerId
+        const where = reentry === "requalify_same_queue"
+          ? " Como era de baixa aptidão e não tinha corretor, continua na mesma fila e entra na qualificação de novo."
+          : reentry === "post_sale_check"
+          ? " O lead continua com o corretor, e o pós-venda vai perguntar ao cliente se ele já entrou em contato."
+          : staleOwnerId
           ? ` O corretor estava sem avançar o lead há mais de ${parseStagnantDays(tenantSla?.stagnantDays)} dias, então ele voltou para a fila${moveToQueue ? ` "${newQueue?.name ?? "da campanha"}"` : ""} e será distribuído de novo.`
           : moveToQueue
           ? ` O lead foi movido para a fila "${newQueue?.name ?? "da campanha"}", porque ainda não tinha corretor.`
@@ -259,7 +275,7 @@ export async function createLeadFromWebhookSync(input: CreateLeadFromWebhookSync
       }
 
       await tx.update(schema.webhookDeliveries).set({ status: "processed", leadId: existingLead.id, processedAt: now }).where(eq(schema.webhookDeliveries.id, deliveryId));
-      return { duplicate: true as const, leadId: existingLead.id };
+      return { duplicate: true as const, leadId: existingLead.id, reentry };
     }
 
     await tx.insert(schema.leads).values({
@@ -309,7 +325,10 @@ export async function createLeadFromWebhookSync(input: CreateLeadFromWebhookSync
   });
 
   if ("conflict" in committed) return { success: false, code: "IDEMPOTENCY_CONFLICT" };
-  if (committed.duplicate) return { success: true, leadId: committed.leadId, duplicate: true };
+  if (committed.duplicate) {
+    if ("reentry" in committed && committed.reentry) await runReentryFollowUp(tenantId, committed.leadId, committed.reentry);
+    return { success: true, leadId: committed.leadId, duplicate: true };
+  }
 
   void notifyLeadArrived(leadId, tenantId, branchId, normalizedName, `lead-arrived:${leadId}`).catch((err) => console.error("[createLeadFromWebhookSync] notifyLeadArrived error:", err));
 
@@ -339,4 +358,25 @@ export async function createLeadFromWebhookSync(input: CreateLeadFromWebhookSync
     await legacyIntake();
   }
   return { success: true, leadId, duplicate: false };
+}
+
+/**
+ * Depois de gravar o lead repetido (07/12/2026): a pergunta do pós-venda ou a nova qualificação. Uma falha aqui
+ * nunca derruba o recebimento; o motivo fica numa nota no lead.
+ */
+async function runReentryFollowUp(tenantId: string, leadId: string, reentry: ReentryPath) {
+  if (reentry === "default") return;
+  try {
+    const result = reentry === "post_sale_check"
+      ? await (await import("@/features/post-sale-audit/auto-sweep")).askBrokerContactOnReentry({ tenantId, leadId })
+      : await (await import("@/features/ai-qualification/cold-lead-requalification")).requalifyColdLeadOnReentry({ tenantId, leadId });
+    if (result.started) return;
+    const what = reentry === "post_sale_check" ? "A pergunta do pós-venda não saiu" : "A nova qualificação não começou";
+    await getDatabase().insert(schema.leadInteractions).values({
+      id: randomUUID(), leadId, userId: await (await import("@/shared/tenant/system-user")).resolveSystemUserId(tenantId), tipo: "note",
+      conteudo: `📝 ${what}: ${result.reason}`,
+    });
+  } catch (error) {
+    console.error("[createLeadFromWebhookSync] reentry_follow_up_failed", { tenantId, leadId, reentry, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" });
+  }
 }
