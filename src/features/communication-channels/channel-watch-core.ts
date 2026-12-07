@@ -95,3 +95,14 @@ export function recoveredAlertText(input: { phone: string; queueName: string | n
   const whatsapp = base ? `${message}\n\n${base}/integrations/whatsapp` : message;
   return { title, message, whatsapp };
 }
+
+/**
+ * Quem recebe o aviso de número sem sinal (07/12/2026, pedido do diretor): só o diretor com este telefone, não todos
+ * os diretores. Confere pelos últimos dígitos, com ou sem 55 e nono dígito como cadastrado.
+ */
+export const CHANNEL_WATCH_RECIPIENT_PHONE = "21959307782";
+
+export function isChannelWatchRecipient(phone: string | null | undefined) {
+  const digits = String(phone ?? "").replace(/\D/g, "");
+  return digits.length >= 10 && digits.endsWith(CHANNEL_WATCH_RECIPIENT_PHONE);
+}
