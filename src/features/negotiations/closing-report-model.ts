@@ -286,13 +286,13 @@ export function exitRateLabel(summary: Pick<ClosingReportSummary, "leftClosing" 
   return summary.leftClosing ? `${Math.round((summary.closedFromClosing / summary.leftClosing) * 100)}%` : "Sem saídas";
 }
 
-/** Ordem da tabela e do PDF: fechamento primeiro (mais antigo na etapa no topo), depois convertidos (mais recente no topo). */
+/** Ordem da tabela e do PDF: fechamento primeiro, depois convertidos, os dois com o mais recente no topo. */
 export function sortClosingReportRows(rows: readonly ClosingReportRow[]) {
   return [...rows].sort((left, right) => {
     if (left.situation !== right.situation) return left.situation === "closing" ? -1 : 1;
     const a = left.since?.getTime() ?? 0;
     const b = right.since?.getTime() ?? 0;
-    return left.situation === "closing" ? a - b : b - a;
+    return b - a;
   });
 }
 

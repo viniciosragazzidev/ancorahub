@@ -85,14 +85,14 @@ describe("resumo e ordem", () => {
     expect(exitRateLabel({ leftClosing: 0, closedFromClosing: 0 })).toBe("Sem saídas");
   });
 
-  it("fechamento antes, mais antigo no topo; convertidos depois, mais recente no topo", () => {
+  it("fechamento antes e convertidos depois, os dois com o mais recente no topo", () => {
     const sorted = sortClosingReportRows([
       row({ id: "c1", situation: "converted", since: new Date("2026-11-10") }),
       row({ id: "f2", since: new Date("2026-11-28") }),
       row({ id: "c2", situation: "converted", since: new Date("2026-11-29") }),
       row({ id: "f1", since: new Date("2026-11-20") }),
     ]);
-    expect(sorted.map((item) => item.id)).toEqual(["f1", "f2", "c2", "c1"]);
+    expect(sorted.map((item) => item.id)).toEqual(["f2", "f1", "c2", "c1"]);
   });
 });
 
