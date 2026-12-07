@@ -28,6 +28,10 @@ describe("busca de páginas do menu", () => {
     expect(searchNavPages("distribuicao filas", director).map((page) => page.id)).toEqual(["distribuicao:filas"]);
   });
 
+  it("acha os avisos da equipe na página do WhatsApp", () => {
+    expect(searchNavPages("avisos", director).map((page) => page.href)).toContain("/integrations/whatsapp");
+  });
+
   it("não mostra o que o usuário não enxerga no menu", () => {
     const broker: NavAccessUser = { ...director, roleKey: "broker" };
     expect(searchNavPages("filas", broker)).toEqual([]);
