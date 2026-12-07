@@ -5,9 +5,11 @@
  * lateral: ícone e título numa linha, frase curta, blocos curtos e o botão em largura cheia. Sem cartão dentro de
  * cartão. Mesmas ações do cartão antigo (analisar, aceitar ou recusar a sugestão, desfazer a mudança da IA).
  */
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { LiteActionButton } from "@/components/lite/controls";
+import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
+import { AI_FEEDBACK_REASONS } from "@/features/conversation-intelligence/feedback-core";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
 import {
   acceptAiSuggestedTransitionAction,
@@ -44,6 +46,10 @@ export function AiInsightLite({ leadId, assessment, policyResult, lastAnalyzedAt
 }) {
   const router = useRouter();
   const done = () => router.refresh();
+  // Treinamento ativo (07/12): o motivo da correção ensina a IA. Opcional, para não travar quem tem pressa.
+  const [undoReason, setUndoReason] = useState("");
+  const [rejectReason, setRejectReason] = useState("");
+  const reasonOptions = AI_FEEDBACK_REASONS.map((reason) => ({ value: reason.value, label: reason.label }));
 
   const head = (
     <div className={styles.head}>
@@ -113,8 +119,9 @@ export function AiInsightLite({ leadId, assessment, policyResult, lastAnalyzedAt
         <div className={styles.callout}>
           <p className={styles.calloutTitle}>A IA moveu de {statusLabel(autoMove.fromStatus)} para {statusLabel(autoMove.toStatus)}</p>
           <p className={styles.meta}>Confiança de {(autoMove.confidence * 100).toFixed(0)}%{assessment.statusReason ? ` · ${assessment.statusReason}` : ""}</p>
+          {canManage ? <LiteSelect label="Por que a IA errou?" value={undoReason} options={reasonOptions} onChange={setUndoReason} placeholder="Escolha o motivo (opcional)" searchPlaceholder="Buscar motivo" /> : null}
           {canManage ? (
-            <LiteActionButton size="sm" tone="secondary" className={styles.full} busyLabel="Desfazendo…" doneLabel="Mudança desfeita" keeps="O lead continua na etapa atual." onAction={async () => outcome(await undoAiMoveAction(leadId), "Não deu para desfazer.")} onDone={done}>
+            <LiteActionButton size="sm" tone="secondary" className={styles.full} busyLabel="Desfazendo…" doneLabel="Mudança desfeita" keeps="O lead continua na etapa atual." onAction={async () => outcome(await undoAiMoveAction(leadId, { reasonCode: undoReason || undefined }), "Não deu para desfazer.")} onDone={done}>
               Desfazer
             </LiteActionButton>
           ) : null}
@@ -124,9 +131,10 @@ export function AiInsightLite({ leadId, assessment, policyResult, lastAnalyzedAt
         <div className={styles.callout}>
           <p className={styles.calloutTitle}>Sugestão: mover para {targetLabel}</p>
           <p className={styles.meta}>Confiança de {(suggestion.confidence * 100).toFixed(0)}%{assessment.statusReason || suggestion.reason ? ` · ${assessment.statusReason || suggestion.reason}` : ""}</p>
+          {canManage ? <LiteSelect label="Se for recusar, por quê?" value={rejectReason} options={reasonOptions} onChange={setRejectReason} placeholder="Escolha o motivo (opcional)" searchPlaceholder="Buscar motivo" /> : null}
           {canManage ? (
             <div className={styles.row}>
-              <LiteActionButton size="sm" tone="secondary" busyLabel="Recusando…" doneLabel="Recusada" keeps="O lead continua na etapa atual." onAction={async () => outcome(await rejectAiSuggestionAction(leadId), "Não deu para recusar.")} onDone={done}>
+              <LiteActionButton size="sm" tone="secondary" busyLabel="Recusando…" doneLabel="Recusada" keeps="O lead continua na etapa atual." onAction={async () => outcome(await rejectAiSuggestionAction(leadId, { reasonCode: rejectReason || undefined }), "Não deu para recusar.")} onDone={done}>
                 Recusar
               </LiteActionButton>
               <LiteActionButton size="sm" busyLabel="Movendo…" doneLabel="Lead movido" keeps="O lead continua na etapa atual." onAction={async () => outcome(await acceptAiSuggestedTransitionAction({ leadId, suggestedStatus: suggestion.targetStatus! }), "Não deu para mover.")} onDone={done}>
