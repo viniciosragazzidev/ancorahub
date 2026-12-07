@@ -3,10 +3,11 @@ import "server-only";
 import { createSign } from "node:crypto";
 
 /**
- * Gmail API sem biblioteca nova (04/12/2026): conta de serviço com delegação no Google Workspace, token pelo
- * JWT assinado com node:crypto e chamadas REST com fetch. Escopos: leitura e envio (a resposta na mesma conversa).
+ * Gmail API sem biblioteca nova (04/12/2026): chamadas REST com fetch. Escopos: leitura e envio (a resposta na mesma
+ * conversa). Acesso pela conta conectada no CRM ("Conectar conta Google", 07/12/2026) ou, como reserva, pela conta de
+ * serviço com delegação no Google Workspace (JWT assinado com node:crypto).
  *
- * Variável `GMAIL_SERVICE_ACCOUNT_JSON`: o JSON da chave da conta de serviço (texto puro ou base64).
+ * Reserva: `GMAIL_SERVICE_ACCOUNT_JSON`, o JSON da chave da conta de serviço (texto puro ou base64).
  * Passo a passo para a TI: docs/runbooks/adiantamento-por-email.md.
  */
 
@@ -71,10 +72,21 @@ export type GmailClient = {
 export type GmailPart = { partId?: string; mimeType?: string; filename?: string; headers?: { name: string; value: string }[]; body?: { size?: number; data?: string; attachmentId?: string }; parts?: GmailPart[] };
 export type GmailMessage = { id: string; threadId: string; internalDate?: string; payload?: GmailPart };
 
-export function gmailClient(mailbox: string, account = readServiceAccount()): GmailClient | null {
-  if (!account) return null;
+/**
+ * Cliente da caixa `mailbox`. Desde 07/12/2026 vale primeiro a conta conectada pelo botão "Conectar conta Google"
+ * (gmail-connection.ts); a conta de serviço com delegação fica como reserva, para quem já tinha configurado.
+ */
+export async function openGmail(mailbox: string): Promise<GmailClient | null> {
+  const { connectedAccessToken } = await import("./gmail-connection");
+  const connected = await connectedAccessToken(mailbox);
+  if (connected) return gmailClient(connected);
+  const account = readServiceAccount();
+  return account ? gmailClient(() => accessToken(account, mailbox)) : null;
+}
+
+function gmailClient(getToken: () => Promise<string>): GmailClient {
   const call = async <T>(path: string, init?: RequestInit): Promise<T> => {
-    const token = await accessToken(account, mailbox);
+    const token = await getToken();
     const response = await fetch(`${API}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init?.headers ?? {}) } });
     if (!response.ok) throw new GmailError(`Gmail respondeu ${response.status} em ${path.split("?")[0]}`, response.status);
     return (await response.json()) as T;

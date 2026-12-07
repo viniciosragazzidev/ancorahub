@@ -9,6 +9,9 @@ import { authorizerOptions, getRequestDetail, isMissingTable, listRequests, Requ
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { emailInboxFor } from "../email-import/run";
 import { EmailInbox, type EmailInboxBroker, type EmailInboxItem } from "./email-inbox";
+import { gmailConnectionViewFor } from "../email-import/gmail-connection";
+import type { GmailConnectionView } from "../email-import/gmail-connection-core";
+import { GmailConnectionCard } from "./gmail-connection-card";
 import { ReviewQueue, type AuthorizerOption, type QueueScope } from "./review-queue";
 
 const ALLOWED: Record<QueueScope, (viewer: Parameters<typeof isFinance>[0]) => boolean> = {
@@ -28,9 +31,14 @@ export async function QueuePage({ scope, selectedId, kind = null, embedded = fal
   let error: string | null = null;
   // Adiantamento por e-mail (04/12/2026): e-mails que não acharam o corretor esperam o financeiro escolher.
   let inbox: { items: EmailInboxItem[]; brokers: EmailInboxBroker[] } = { items: [], brokers: [] };
+  // Conexão da caixa com a conta Google (07/12/2026): o financeiro conecta por aqui.
+  let gmail: GmailConnectionView | null = null;
   try {
     items = await listRequests(viewer, scope, { kind });
-    if (scope === "finance" && kind !== "commission" && !embedded) inbox = await emailInboxFor(viewer.tenantId).catch(() => inbox);
+    if (scope === "finance" && kind !== "commission" && !embedded) {
+      inbox = await emailInboxFor(viewer.tenantId).catch(() => inbox);
+      gmail = await gmailConnectionViewFor(viewer.tenantId).catch(() => null);
+    }
     if (selectedId) {
       detail = await getRequestDetail(viewer, selectedId).catch((cause) => {
         if (cause instanceof RequestError) return null;
@@ -47,7 +55,7 @@ export async function QueuePage({ scope, selectedId, kind = null, embedded = fal
   }
   return (
     <div className="arc-venancor">
-      <ReviewQueue scope={scope} items={items} detail={detail} authorizers={authorizers} error={error} embedded={embedded} slot={inbox.items.length ? <EmailInbox items={inbox.items} brokers={inbox.brokers} /> : null} />
+      <ReviewQueue scope={scope} items={items} detail={detail} authorizers={authorizers} error={error} embedded={embedded} slot={gmail || inbox.items.length ? <>{gmail ? <GmailConnectionCard view={gmail} /> : null}{inbox.items.length ? <EmailInbox items={inbox.items} brokers={inbox.brokers} /> : null}</> : null} />
     </div>
   );
 }

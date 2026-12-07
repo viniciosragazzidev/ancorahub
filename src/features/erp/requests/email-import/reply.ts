@@ -6,7 +6,7 @@ import { auditErp } from "@/features/erp/access";
 import { getDatabase, schema } from "@/shared/db";
 
 import { emailImportConfig } from "./config";
-import { gmailClient, replyMime } from "./gmail";
+import { openGmail, replyMime } from "./gmail";
 import { emailOf, replyBody, type ReplyDecision } from "./parse";
 import { importForRequest, updateImport } from "./store";
 
@@ -29,7 +29,7 @@ export async function replyToEmailOrigin(input: { tenantId: string; requestId: s
     await updateImport(origin.id, { replyStatus: "off" });
     return { sent: false as const, reason: "reply_off" };
   }
-  const client = gmailClient(origin.mailbox);
+  const client = await openGmail(origin.mailbox);
   if (!client) {
     await updateImport(origin.id, { replyStatus: "no_credentials" });
     return { sent: false as const, reason: "no_credentials" };

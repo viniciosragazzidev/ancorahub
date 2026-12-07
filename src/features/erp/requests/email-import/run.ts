@@ -13,8 +13,9 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 
 import { createRequestFromEmail, RequestError, type StoredPdf } from "../service";
 import { emailImportConfig, type EmailImportConfig } from "./config";
-import { attachmentsOf, bodyParts, gmailClient, headerOf, type GmailClient, type GmailMessage } from "./gmail";
+import { attachmentsOf, bodyParts, headerOf, openGmail, type GmailClient, type GmailMessage } from "./gmail";
 import { emailOf, findBroker, htmlToText, parseEmailRequest, pickDocuments, type AttachmentKind, type ReadAttachment } from "./parse";
+import { advanceMailbox } from "./gmail-connection";
 import { gmailMessageLink } from "./origin";
 import { advanceEmailImports, claimMessage, findImport, isEmailImportReady, pendingImports, updateImport, type EmailImportRow } from "./store";
 
@@ -182,7 +183,8 @@ export async function runAdvanceEmailImport(options: { max?: number; budgetMs?: 
   const config = await emailImportConfig();
   if (!config.enabled || !config.tenantId) return { ...summary, skipped: "disabled" };
   if (!(await isEmailImportReady())) return { ...summary, skipped: "table_missing" };
-  const client = gmailClient(config.mailbox);
+  const mailbox = await advanceMailbox(config);
+  const client = await openGmail(mailbox);
   if (!client) return { ...summary, skipped: "no_credentials" };
   const started = Date.now();
   const budget = options.budgetMs ?? 200_000;
@@ -196,7 +198,7 @@ export async function runAdvanceEmailImport(options: { max?: number; budgetMs?: 
   const pending = list.filter((item) => !known.has(item.id)).reverse().slice(0, options.max ?? 10);
   for (const item of pending) {
     if (Date.now() - started > budget) break;
-    const row = await claimMessage({ tenantId: config.tenantId, gmailMessageId: item.id, mailbox: config.mailbox });
+    const row = await claimMessage({ tenantId: config.tenantId, gmailMessageId: item.id, mailbox });
     if (!row) continue;
     summary.seen += 1;
     try {
@@ -219,7 +221,7 @@ export async function importEmailWithBroker(input: { tenantId: string; importId:
   if (config.tenantId !== input.tenantId) throw new RequestError("O adiantamento por e-mail não está ligado para esta empresa.");
   const row = await findImport(input.tenantId, input.importId);
   if (!row || row.requestId) throw new RequestError("Este e-mail já virou solicitação.");
-  const client = gmailClient(row.mailbox);
+  const client = await openGmail(row.mailbox);
   if (!client) throw new RequestError("A leitura da caixa não está configurada.");
   const [member] = await getDatabase().select({ id: schema.tenantMemberships.userId }).from(schema.tenantMemberships)
     .where(and(eq(schema.tenantMemberships.tenantId, input.tenantId), eq(schema.tenantMemberships.userId, input.brokerId), eq(schema.tenantMemberships.status, "active"))).limit(1);

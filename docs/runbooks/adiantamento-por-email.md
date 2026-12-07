@@ -23,32 +23,28 @@ A cada 5 minutos, `/api/internal/jobs/advance-email` (Scheduled Task do Coolify)
 ## Ativar (nesta ordem)
 
 1. **Banco:** rodar `drizzle/0256_advance_email_imports.sql` no `ancorahub-db`. Sem ela a tarefa responde `skipped: "table_missing"`.
-2. **Google (TI):** criar a conta de serviço e liberar a delegação (abaixo). Guardar o JSON da chave.
-3. **Coolify:** no serviço do CRM, criar a variável `GMAIL_SERVICE_ACCOUNT_JSON` com o JSON da chave (pode ser o texto puro ou em base64) e reimplantar.
+2. **Google (TI):** criar o cliente OAuth do AncoraHub (abaixo). Receber o ID do cliente e a chave secreta.
+3. **Coolify:** no serviço do CRM, criar `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET` e reimplantar. O token da conta conectada é guardado criptografado com `META_WHATSAPP_TOKEN_ENCRYPTION_KEY` (já existe; `GMAIL_TOKEN_ENCRYPTION_KEY` tem preferência se for criada).
 4. **Super-admin:** em Configurações do sistema, editar `feature_advance_email_import`:
    ```json
    {"enabled":true,"tenantId":"<id da empresa Âncora>","mailbox":"adiantamentos@ancorasaude.com.br","reply":true,"query":"in:inbox newer_than:14d -from:me"}
    ```
    `reply:false` desliga só a resposta. `enabled:false` desliga tudo (a tarefa responde `skipped: "disabled"`).
 5. **Coolify:** criar a Scheduled Task `*/5 * * * *` com o comando base de `coolify-scheduled-tasks.md` e o caminho `/api/internal/jobs/advance-email`.
-6. **Teste:** mandar um e-mail real de teste para a caixa (3 PDFs, "antecipar total, corretor: <código>"). Em até 5 minutos ele aparece em Financeiro › Solicitações › "Para analisar", com o selo "Por e-mail". Chamar a rota de novo à mão deve responder `seen: 0` (não duplica).
+6. **Financeiro:** em [Financeiro › Solicitações](https://crm.ancorasaude.cloud/financeiro/solicitacoes), clicar em **Conectar conta Google**, entrar com `adiantamentos@ancorasaude.com.br` e clicar em **Permitir** nas duas permissões. A linha passa a dizer "Caixa de adiantamentos conectada". A conta conectada vale no lugar do `mailbox` da configuração.
+7. **Teste:** mandar um e-mail real de teste para a caixa (3 PDFs, "antecipar total, corretor: <código>"). Em até 5 minutos ele aparece em Financeiro › Solicitações › "Para analisar", com o selo "Por e-mail". Chamar a rota de novo à mão deve responder `seen: 0` (não duplica).
 
-## Passo a passo para a TI (Google Workspace)
+## Passo a passo para a TI (cliente OAuth)
 
-Quem faz: administrador do Google Workspace de `ancorasaude.com.br`. Versão curta para enviar à TI, com a nota de segurança: `ti-liberar-gmail-adiantamentos.md`.
+Quem faz: alguém com acesso ao Google Cloud da organização `ancorasaude.com.br`. Versão para enviar à TI, com a nota de segurança: `ti-liberar-gmail-adiantamentos.md`.
 
-1. **Google Cloud Console** (console.cloud.google.com), num projeto da empresa:
-   - APIs e serviços › Biblioteca › ativar **Gmail API**.
-   - IAM e administrador › Contas de serviço › **Criar conta de serviço** (nome sugerido: `ancorahub-adiantamentos`). Sem papéis no projeto.
-   - Na conta criada: Chaves › Adicionar chave › JSON. Baixar e entregar o arquivo por canal seguro (não por e-mail aberto).
-   - Anotar o **ID do cliente** (número em "Detalhes" da conta de serviço).
-2. **Admin Console** (admin.google.com) › Segurança › Controles de acesso e de dados › Controles de API › **Gerenciar delegação em todo o domínio** › Adicionar novo:
-   - ID do cliente: o número anotado.
-   - Escopos (exatamente estes dois, separados por vírgula):
-     `https://www.googleapis.com/auth/gmail.readonly,https://www.googleapis.com/auth/gmail.send`
-3. A caixa `adiantamentos@ancorasaude.com.br` precisa ser um usuário do Workspace (não só um grupo/alias). Se for grupo, criar o usuário ou indicar a caixa que recebe de fato e ajustar `mailbox` no passo 4.
+1. **Google Cloud Console**, num projeto da organização: ativar a **Gmail API**.
+2. **Google Auth Platform**: branding `AncoraHub`, público **Interno** (só contas da empresa; sem revisão do Google e sem expirar em 7 dias).
+3. **Clientes › Criar cliente › Aplicativo da Web**, com o URI de redirecionamento `https://crm.ancorasaude.cloud/api/integrations/google/gmail/callback`.
 
-A delegação pode levar alguns minutos para valer. Erro `unauthorized_client` na resposta da tarefa = a delegação ainda não está ativa ou os escopos não batem.
+Se o Google cortar o acesso (senha trocada, acesso removido na conta), a tarefa marca a conexão como cortada e a linha em Financeiro › Solicitações pede **Reconectar**. Os e-mails continuam na caixa e são lidos depois da reconexão.
+
+**Reserva (versão de 04/12):** se `GMAIL_SERVICE_ACCOUNT_JSON` estiver configurada e nenhuma conta estiver conectada pelo botão, a tarefa usa a conta de serviço com delegação, como antes. Com a conta conectada, a delegação pode ser apagada no Admin Console.
 
 ## Conferir
 
@@ -56,6 +52,7 @@ A delegação pode levar alguns minutos para valer. Erro `unauthorized_client` n
 - `advance_email_imports`: uma linha por mensagem; `status` = `imported`, `needs_review`, `ignored` ou `failed` (3 tentativas; depois vai para "E-mails sem corretor").
 - `erp_events`: `erp.request.email_imported` e `erp.request.email_replied`.
 - `reply_status` na linha: `approved`, `refused`, `returned`, `off`, `no_credentials` ou `failed`.
+- Conexão: chave `advance_email_gmail_connection` em `system_settings` (e-mail, quem conectou, quando, `status` `active` ou `revoked`; o token vai criptografado).
 
 ## Rollback
 

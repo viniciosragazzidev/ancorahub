@@ -12,6 +12,7 @@ import { purgeCommissionRequest } from "../purge";
 
 import { isFinance } from "./access";
 import { importEmailWithBroker } from "./email-import/run";
+import { disconnectGmail } from "./email-import/gmail-connection";
 
 import { requestFailure, requestViewer as viewer } from "./errors";
 import { decideRequest, markRequestsPaid, retryRequestEntry, submitRequest, updatePayment } from "./service";
@@ -123,5 +124,18 @@ export async function importEmailWithBrokerAction(input: { importId: string; bro
     return { ok: true, result };
   } catch (error) {
     return failure(error, "Não consegui criar a solicitação agora. O e-mail continua na lista.");
+  }
+}
+
+/** Desconecta a conta Google da caixa de adiantamentos (07/12/2026): revoga no Google e apaga o token guardado. */
+export async function disconnectGmailAction(): Promise<RequestActionResult> {
+  try {
+    const current = await viewer();
+    if (!isFinance(current)) return { ok: false, error: "Só o financeiro ou a diretoria desconecta a caixa de e-mail." };
+    await disconnectGmail(current.tenantId);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return failure(error, "Não consegui desconectar agora. A conta continua conectada.");
   }
 }

@@ -1,62 +1,58 @@
-# Manual rápido para a TI: liberar o AncoraHub na caixa adiantamentos@
+# Manual rápido para a TI: liberar o botão "Conectar conta Google" do AncoraHub
 
 Objetivo: o AncoraHub precisa ler os e-mails que chegam em `adiantamentos@ancorasaude.com.br` e responder na
-mesma conversa. Tempo estimado: 10 minutos. Precisa ser feito por um administrador do Google Workspace.
+mesma conversa. Desde 07/12/2026 isso é feito como nos outros apps: o financeiro clica em **Conectar conta Google**,
+entra com a conta da caixa e clica em **Permitir**. A TI só cria, uma vez, o cliente OAuth do AncoraHub.
+Tempo estimado: 10 minutos. Precisa de alguém com acesso ao Google Cloud da empresa.
 
-## Passo 1: criar a conta de serviço (Google Cloud Console)
+## Passo 1: projeto e Gmail API (Google Cloud Console)
 
-1. Abra https://console.cloud.google.com e escolha (ou crie) um projeto da empresa, por exemplo `ancorahub`.
+1. Abra https://console.cloud.google.com e escolha (ou crie) um projeto **da organização ancorasaude.com.br**,
+   por exemplo `ancorahub`. O projeto precisa estar dentro da organização do Workspace (passo 2).
 2. Menu **APIs e serviços › Biblioteca**: procure **Gmail API** e clique em **Ativar**.
-3. Menu **IAM e administrador › Contas de serviço › Criar conta de serviço**.
-   - Nome: `ancorahub-adiantamentos`.
-   - Papéis no projeto: **nenhum** (pule essa etapa).
-4. Abra a conta criada e anote o **ID exclusivo** (um número comprido, na aba Detalhes).
-5. Aba **Chaves › Adicionar chave › Criar nova chave › JSON**. O arquivo baixa sozinho.
-6. Entregue esse arquivo ao responsável pelo AncoraHub por um canal seguro (gerenciador de senhas ou arquivo
-   compartilhado com acesso restrito). Não mande por e-mail comum nem por WhatsApp. Depois apague a cópia local.
 
-## Passo 2: liberar a delegação (Admin Console)
+## Passo 2: tela de permissão (Google Auth Platform)
 
-1. Abra https://admin.google.com.
-2. **Segurança › Controles de acesso e de dados › Controles de API › Gerenciar delegação em todo o domínio**.
-3. **Adicionar novo**:
-   - ID do cliente: o número anotado no passo 1.4.
-   - Escopos OAuth (copie exatamente, com a vírgula):
+1. Menu **Google Auth Platform** (ou "Tela de consentimento OAuth").
+2. **Branding**: nome do app `AncoraHub`, e-mail de suporte da empresa.
+3. **Público**: escolha **Interno**. Assim só contas `@ancorasaude.com.br` podem conectar, o Google não exige
+   revisão do app e a conexão não expira sozinha.
+
+## Passo 3: cliente OAuth
+
+1. **Google Auth Platform › Clientes › Criar cliente**.
+   - Tipo: **Aplicativo da Web**. Nome: `AncoraHub CRM`.
+   - URIs de redirecionamento autorizados (exatamente):
      ```
-     https://www.googleapis.com/auth/gmail.readonly,https://www.googleapis.com/auth/gmail.send
+     https://crm.ancorasaude.cloud/api/integrations/google/gmail/callback
      ```
-4. **Autorizar**. Pode levar alguns minutos para valer.
+2. Copie o **ID do cliente** e a **Chave secreta do cliente**. Entregue ao responsável pelo AncoraHub por canal
+   seguro (gerenciador de senhas). Não mande por e-mail comum nem por WhatsApp.
 
-## Passo 3: conferir a caixa
-
-`adiantamentos@ancorasaude.com.br` precisa ser um **usuário** do Workspace (com caixa própria). Se hoje for um
-grupo ou um alias, avise: o AncoraHub precisa saber qual usuário recebe esses e-mails de fato.
-
-Pronto. Avise o responsável pelo AncoraHub, que coloca a chave no servidor e liga a leitura.
+Pronto. O responsável coloca os dois valores no servidor e o financeiro conecta a caixa pela tela.
 
 ---
 
 ## É seguro? O que o AncoraHub pode e não pode fazer
 
-**Pode, e só isto:**
-- Ler os e-mails da caixa configurada (`gmail.readonly`).
+**Pode, e só isto, e só na conta que alguém conectar e autorizar na tela do Google:**
+- Ler os e-mails dessa caixa (`gmail.readonly`).
 - Enviar e-mail por ela (`gmail.send`), usado só para responder "aprovado, previsão de pagamento dd/mm" ou
   "recusado, motivo" na mesma conversa do pedido.
 
 **Não pode:**
-- Apagar, mover, marcar ou alterar e-mails (o acesso é de leitura; envio não dá poder de mexer na caixa).
+- Ler ou enviar e-mail de nenhuma outra caixa. Diferente da conta de serviço com delegação, o cliente OAuth não
+  dá acesso ao domínio: cada caixa só é lida se o dono dela entrar e clicar em Permitir.
+- Apagar, mover, marcar ou alterar e-mails.
 - Ver Drive, Agenda, Contatos ou qualquer outro serviço do Google.
-- Mudar senhas, usuários, grupos ou configurações do Workspace (a conta de serviço não tem nenhum papel de administrador).
 
-**Ponto de atenção, dito com clareza:** a delegação do Google vale para o domínio inteiro, ou seja, tecnicamente a
-chave permitiria ler e enviar e-mail de qualquer usuário da `ancorasaude.com.br`. O Google não tem como travar
-isso em uma única caixa. As proteções são:
-- O AncoraHub só usa a caixa configurada (`adiantamentos@`), e cada leitura e resposta fica registrada na auditoria do sistema.
-- A chave fica guardada só como variável protegida no servidor do AncoraHub (Coolify), fora do código e fora do navegador.
-- Os escopos são os mínimos para a tarefa (ler e enviar), sem "modificar" nem acesso total ao Gmail.
+**Onde fica o acesso:** o AncoraHub guarda só o token de acesso da conta conectada, criptografado no banco. O ID e a
+chave secreta do cliente ficam como variáveis protegidas no servidor (Coolify), fora do código e do navegador.
 
 **Para desligar a qualquer momento (efeito imediato):**
-- Admin Console › Delegação em todo o domínio › apagar a linha do ID do cliente; ou
-- Cloud Console › Contas de serviço › `ancorahub-adiantamentos` › Chaves › excluir a chave (ou desativar a conta).
+- No AncoraHub: Financeiro › Solicitações › **Desconectar**; ou
+- Na conta `adiantamentos@`: https://myaccount.google.com/permissions › AncoraHub › Remover acesso; ou
+- Admin Console › Segurança › Controles de API › Acesso de apps de terceiros › bloquear o AncoraHub.
 
-Recomendação: revisar essa delegação a cada 6 meses e trocar a chave se alguém com acesso a ela sair da empresa.
+Se uma conta de serviço com delegação já tinha sido criada para isso (versão de 04/12), ela não é mais necessária:
+pode apagar a linha em Admin Console › Delegação em todo o domínio e excluir a chave da conta de serviço.
