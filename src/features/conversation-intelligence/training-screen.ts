@@ -171,7 +171,7 @@ export type ConversationReview =
   | { state: "unavailable" }
   | { state: "none" }
   /** A IA mudou a etapa e ninguém revisou, mas o caso só nasce quando alguém abre a revisão. */
-  | { state: "fresh"; move: { targetLabel: string; at: string } }
+  | { state: "fresh"; move: { targetLabel: string; at: string; backLabel: string | null } }
   | { state: "pending" | "reviewed"; review: ReviewCaseView };
 
 async function loadCase(where: ReturnType<typeof and>, order: "updated" | "resolved") {
@@ -205,7 +205,7 @@ export async function loadConversationReview(context: TenantContext, leadId: str
       const move = details.aiLastAutoMove as AiAutoMove | undefined;
       const movedAt = move?.at ? Date.parse(move.at) : NaN;
       const fresh = move?.toStatus && !move.undoneAt && Number.isFinite(movedAt) && (!resolved?.row.resolvedAt || movedAt > resolved.row.resolvedAt.getTime());
-      if (fresh && !options.create) return { state: "fresh", move: { targetLabel: label(move!.toStatus) ?? move!.toStatus, at: new Date(movedAt).toISOString() } };
+      if (fresh && !options.create) return { state: "fresh", move: { targetLabel: label(move!.toStatus) ?? move!.toStatus, at: new Date(movedAt).toISOString(), backLabel: lead.status === move!.toStatus ? null : label(lead.status) ?? lead.status } };
       if (fresh) {
         const intelligence = (details.aiIntelligence ?? {}) as { statusReason?: unknown; evidence?: unknown; conversationStage?: unknown; summary?: unknown };
         const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);

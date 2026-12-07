@@ -49,9 +49,9 @@ export function useConversationReview(leadId: string | null, enabled: boolean) {
   const waiting = Boolean(entry && entry.ok === true && (entry.state === "fresh" || entry.state === "pending"));
   const note = entry && entry.ok === true
     ? entry.state === "fresh"
-      ? { label: entry.move.targetLabel, at: entry.move.at }
+      ? { label: entry.move.targetLabel, at: entry.move.at, backLabel: entry.move.backLabel }
       : entry.state === "pending" && entry.review.autoMoved && entry.review.targetLabel
-        ? { label: entry.review.targetLabel, at: entry.review.decidedAt }
+        ? { label: entry.review.targetLabel, at: entry.review.decidedAt, backLabel: entry.review.leadStatus === entry.review.targetStatus ? null : entry.review.leadStatusLabel }
         : null
     : null;
   return { entry, allowed, waiting, note, openReview, markSaved };
@@ -74,11 +74,11 @@ export function ConversationTrainButton({ review, pressed, onClick, className }:
   );
 }
 
-/** Aviso no meio das mensagens, no ponto em que a IA mudou a etapa. */
-export function AiMoveReviewNote({ label, onReview }: { label: string; onReview: () => void }) {
+/** Aviso no meio das mensagens, no ponto em que a IA mudou a etapa. Se o lead já saiu de lá, diz para onde voltou. */
+export function AiMoveReviewNote({ label, backLabel, onReview }: { label: string; backLabel?: string | null; onReview: () => void }) {
   return (
     <span className={t.reviewNote} role="note">
-      A IA moveu para {label}
+      {backLabel ? `A IA moveu para ${label}, depois voltou para ${backLabel}` : `A IA moveu para ${label}`}
       <button type="button" className={t.reviewNoteBtn} onClick={onReview}>Revisar</button>
     </span>
   );

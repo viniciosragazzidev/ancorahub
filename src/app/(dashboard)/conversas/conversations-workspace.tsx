@@ -3356,7 +3356,7 @@ function wwAuthor(message: ConversationMessage, client: ConversationItem) {
   return brokerDisplayName(client.corretorNome) ?? "Equipe";
 }
 
-function WwHistory({ client, reviewNote }: { client: ConversationItem; reviewNote?: { label: string; at: string; onReview: () => void } | null }) {
+function WwHistory({ client, reviewNote }: { client: ConversationItem; reviewNote?: { label: string; at: string; backLabel?: string | null; onReview: () => void } | null }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [fullscreenMedia, setFullscreenMedia] = useState<MediaBubbleData | null>(null);
   const sorted = useMemo(() => [...client.messages].sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime()), [client.messages]);
@@ -3373,7 +3373,7 @@ function WwHistory({ client, reviewNote }: { client: ConversationItem; reviewNot
   return (
     <div ref={viewportRef} className={cn(ww.ww, ww.wall, "min-h-0 flex-1 overflow-y-auto")}>
       <div className={ww.thread}>
-        {sorted.map((message, index) => <Fragment key={`w-${message.id}`}>{reviewNote && index === noteIndex ? <AiMoveReviewNote label={reviewNote.label} onReview={reviewNote.onReview} /> : null}{((message) => {
+        {sorted.map((message, index) => <Fragment key={`w-${message.id}`}>{reviewNote && index === noteIndex ? <AiMoveReviewNote label={reviewNote.label} backLabel={reviewNote.backLabel} onReview={reviewNote.onReview} /> : null}{((message) => {
           const day = formatDateDivider(message.sentAt);
           const dayNode = day !== lastDay ? <span key={`d-${message.id}`} className={ww.sysnote}>{day}</span> : null;
           lastDay = day;
@@ -3426,7 +3426,7 @@ function WwHistory({ client, reviewNote }: { client: ConversationItem; reviewNot
             </Fragment>
           );
         })(message)}</Fragment>)}
-        {reviewNote && noteIndex === -1 ? <AiMoveReviewNote label={reviewNote.label} onReview={reviewNote.onReview} /> : null}
+        {reviewNote && noteIndex === -1 ? <AiMoveReviewNote label={reviewNote.label} backLabel={reviewNote.backLabel} onReview={reviewNote.onReview} /> : null}
       </div>
       {fullscreenMedia ? <MediaLightbox media={fullscreenMedia} onClose={() => setFullscreenMedia(null)} /> : null}
     </div>
