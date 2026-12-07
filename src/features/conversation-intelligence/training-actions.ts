@@ -61,7 +61,9 @@ export async function resolveReviewCaseAction(input: unknown): Promise<ResolveRe
     const correctStatus = wrong && parsed.data.correctStatus && LEAD_STATUS_LABELS[parsed.data.correctStatus] ? parsed.data.correctStatus : null;
 
     let reverted = false;
-    if (wrong && parsed.data.revertLead && reviewCase.autoMoved && reviewCase.aiTargetStatus && lead.status === reviewCase.aiTargetStatus) {
+    // A etapa certa vale mesmo se o lead já saiu de onde a IA deixou (ex.: a reavaliação devolveu para a etapa errada).
+    const atAiTarget = reviewCase.autoMoved && Boolean(reviewCase.aiTargetStatus) && lead.status === reviewCase.aiTargetStatus;
+    if (wrong && parsed.data.revertLead && (correctStatus || atAiTarget)) {
       const back = correctStatus ?? reviewCase.aiFromStatus;
       if (back && back !== lead.status) {
         const label = (status: string) => LEAD_STATUS_LABELS[status] ?? status;
@@ -70,7 +72,7 @@ export async function resolveReviewCaseAction(input: unknown): Promise<ResolveRe
           expectedStatus: lead.status,
           skipTransitionCheck: true,
           auditAction: `ai_review.reverted:${lead.status}->${back}`,
-          interactionContent: `Revisão da IA: a mudança estava errada. ${label(lead.status)} → ${label(back)}.`,
+          interactionContent: `Revisão da IA: a etapa certa é ${label(back)}. ${label(lead.status)} → ${label(back)}.`,
           interactionMetadata: { source: "AI_REVIEW_REVERTED", fromStatus: lead.status, toStatus: back, reviewedBy: context.userId },
         });
         reverted = true;
@@ -108,7 +110,7 @@ export async function resolveReviewCaseAction(input: unknown): Promise<ResolveRe
     revalidatePath("/ia/treinar");
     revalidatePath("/ia");
     revalidatePath(`/leads/${lead.id}`);
-    return { ok: true, message: wrong ? (reverted ? "Anotado e o lead voltou de etapa." : "Anotado. A IA vai aprender com este caso.") : "Anotado como acerto." };
+    return { ok: true, message: wrong ? (reverted ? "Anotado e o lead mudou para a etapa certa." : "Anotado. A IA vai aprender com este caso.") : "Anotado como acerto." };
   } catch (error) {
     console.error("[ai-review] revisão falhou", error);
     const message = error instanceof Error && error.message.startsWith("CONFLICT") ? "O lead mudou de etapa enquanto você revisava. Atualize a tela." : "Não consegui salvar a revisão agora.";

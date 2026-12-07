@@ -34,6 +34,8 @@ export type ReviewCaseView = {
   secondOpinion: { agree: boolean; reason: string } | null;
   leadStatus: string;
   leadStatusLabel: string;
+  /** Quando o lead entrou na etapa em que está (marca a correção na conversa). */
+  leadStageAt: string | null;
   /** Errado ainda pode voltar o lead: a IA moveu sozinha e ele continua onde ela pôs. */
   canRevert: boolean;
   decidedAt: string;
@@ -71,13 +73,14 @@ function caseSelection() {
     row: aiReviewCases,
     leadName: schema.leads.nome,
     leadStatus: schema.leads.status,
+    leadStageAt: schema.leads.stageEnteredAt,
     branchId: schema.leads.branchId,
     branchName: schema.branches.name,
     brokerName: schema.user.name,
   };
 }
 
-type JoinedRow = { row: ReviewCaseRow; leadName: string; leadStatus: string; branchId: string | null; branchName: string | null; brokerName: string | null };
+type JoinedRow = { row: ReviewCaseRow; leadName: string; leadStatus: string; leadStageAt: Date | null; branchId: string | null; branchName: string | null; brokerName: string | null };
 
 function toView(joined: JoinedRow, resolvers: Map<string, string>): ReviewCaseView {
   const { row } = joined;
@@ -101,6 +104,7 @@ function toView(joined: JoinedRow, resolvers: Map<string, string>): ReviewCaseVi
     secondOpinion: opinion && typeof opinion.agree === "boolean" ? { agree: opinion.agree, reason: typeof opinion.reason === "string" ? opinion.reason : "" } : null,
     leadStatus: joined.leadStatus,
     leadStatusLabel: label(joined.leadStatus) ?? joined.leadStatus,
+    leadStageAt: joined.leadStageAt ? joined.leadStageAt.toISOString() : null,
     canRevert: row.autoMoved && Boolean(row.aiTargetStatus) && joined.leadStatus === row.aiTargetStatus,
     decidedAt: row.updatedAt.toISOString(),
     status: row.status === "resolved" ? "resolved" : "pending",
@@ -171,7 +175,7 @@ export type ConversationReview =
   | { state: "unavailable" }
   | { state: "none" }
   /** A IA mudou a etapa e ninguém revisou, mas o caso só nasce quando alguém abre a revisão. */
-  | { state: "fresh"; move: { targetLabel: string; at: string; backLabel: string | null } }
+  | { state: "fresh"; move: { targetLabel: string; at: string; backLabel: string | null; backAt: string | null } }
   | { state: "pending" | "reviewed"; review: ReviewCaseView };
 
 async function loadCase(where: ReturnType<typeof and>, order: "updated" | "resolved") {
@@ -192,7 +196,7 @@ async function loadCase(where: ReturnType<typeof and>, order: "updated" | "resol
 export async function loadConversationReview(context: TenantContext, leadId: string, options: { create: boolean }): Promise<ConversationReview | { error: string }> {
   if (!canReviewAi(context.role, context.jobTitle)) return { error: "Só diretor ou gestor revisa a IA." };
   const db = getDatabase();
-  const [lead] = await db.select({ id: schema.leads.id, status: schema.leads.status, branchId: schema.leads.branchId, details: schema.leads.qualificationDetails })
+  const [lead] = await db.select({ id: schema.leads.id, status: schema.leads.status, stageAt: schema.leads.stageEnteredAt, branchId: schema.leads.branchId, details: schema.leads.qualificationDetails })
     .from(schema.leads).where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
   if (!lead) return { error: "Lead não encontrado." };
   if (context.role === "manager" && !isContextUnit(context, lead.branchId)) return { error: "Este lead não é da sua unidade." };
@@ -205,7 +209,7 @@ export async function loadConversationReview(context: TenantContext, leadId: str
       const move = details.aiLastAutoMove as AiAutoMove | undefined;
       const movedAt = move?.at ? Date.parse(move.at) : NaN;
       const fresh = move?.toStatus && !move.undoneAt && Number.isFinite(movedAt) && (!resolved?.row.resolvedAt || movedAt > resolved.row.resolvedAt.getTime());
-      if (fresh && !options.create) return { state: "fresh", move: { targetLabel: label(move!.toStatus) ?? move!.toStatus, at: new Date(movedAt).toISOString(), backLabel: lead.status === move!.toStatus ? null : label(lead.status) ?? lead.status } };
+      if (fresh && !options.create) return { state: "fresh", move: { targetLabel: label(move!.toStatus) ?? move!.toStatus, at: new Date(movedAt).toISOString(), backLabel: lead.status === move!.toStatus ? null : label(lead.status) ?? lead.status, backAt: lead.status === move!.toStatus || !lead.stageAt ? null : lead.stageAt.toISOString() } };
       if (fresh) {
         const intelligence = (details.aiIntelligence ?? {}) as { statusReason?: unknown; evidence?: unknown; conversationStage?: unknown; summary?: unknown };
         const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);

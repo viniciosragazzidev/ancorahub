@@ -123,7 +123,7 @@ export function ReviewForm({ review, onSaved, onSkip, footerLink }: {
   const [revert, setRevert] = useState(true);
   const [note, setNote] = useState("");
   const backTo = LEAD_STATUS_LABELS[correctStatus] ?? review.fromLabel ?? "a etapa certa";
-  const showRevert = verdict === "wrong" && review.canRevert && correctStatus !== review.leadStatus;
+  const showRevert = verdict === "wrong" && Boolean(correctStatus) && correctStatus !== review.leadStatus;
 
   async function save() {
     if (!verdict) return { ok: false as const, reason: "Marque Certo ou Errado." };
@@ -136,7 +136,7 @@ export function ReviewForm({ review, onSaved, onSkip, footerLink }: {
       revertLead: showRevert && revert,
     });
     if (!result.ok) return { ok: false as const, reason: result.reason };
-    const reverted = result.message.includes("voltou");
+    const reverted = result.message.includes("etapa certa");
     onSaved({
       message: result.message,
       review: {
@@ -173,10 +173,10 @@ export function ReviewForm({ review, onSaved, onSkip, footerLink }: {
               {showRevert ? (
                 <button type="button" role="switch" aria-checked={revert} className={t.switchRow} onClick={() => setRevert((value) => !value)}>
                   <span className={t.switch} aria-hidden="true" />
-                  Voltar o lead para {backTo}
+                  {review.canRevert ? "Voltar" : "Mover"} o lead para {backTo}
                 </button>
-              ) : review.autoMoved && !review.canRevert ? (
-                <p className={t.muted}>O lead já está em {review.leadStatusLabel}, então não volta de etapa por aqui. A revisão conta para o treino.</p>
+              ) : correctStatus && correctStatus === review.leadStatus ? (
+                <p className={t.muted}>O lead já está em {review.leadStatusLabel}. A revisão conta para o treino.</p>
               ) : null}
               <label className={t.field}>
                 <span>Observação <span className={t.optional}>opcional</span></span>
