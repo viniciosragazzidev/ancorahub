@@ -90,6 +90,10 @@ export async function createTeamUser(rawInput: unknown) {
   if (input.brokerCode && (input.role !== "broker" || input.jobTitle !== "broker")) {
     throw new Error("O código do corretor só pode ser informado para membros com cargo de corretor.");
   }
+  // 07/12/2026: quem cria o acesso de um corretor (diretor, gestor ou supervisor) informa o código dele.
+  if (input.jobTitle === "broker" && !input.brokerCode) {
+    throw new Error("Informe o código do corretor.");
+  }
 
   const [branch] = await db
     .select()

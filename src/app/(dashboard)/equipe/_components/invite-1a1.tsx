@@ -86,6 +86,7 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
   // Vínculo do corretor (02/12/2026): interno ou externo, escolhido já no convite.
   const [bond, setBond] = useState("");
   const [bondError, setBondError] = useState(false);
+  const [codeError, setCodeError] = useState(false);
   const [role, setRole] = useState("broker");
   const [customRoleId, setCustomRoleId] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -135,6 +136,10 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
     if (jobTitle === "broker" && !bond) {
       setBondError(true);
       return { ok: false as const, error: "Escolha se o corretor é interno ou externo.", retryable: false };
+    }
+    if (jobTitle === "broker" && !String(new FormData(form).get("brokerCode") ?? "").trim()) {
+      setCodeError(true);
+      return { ok: false as const, error: "Informe o código do corretor.", retryable: false };
     }
     const data = new FormData(form);
     const result = await createTeamUserAction({ success: false }, data);
@@ -266,9 +271,9 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
                 ) : null}
                 {jobTitle === "broker" ? (
                   <label className={x.field}>
-                    <span className={x.label}>Código do corretor (opcional)</span>
-                    <input className={x.input} name="brokerCode" autoComplete="off" placeholder="Ex.: COR-001" />
-                    <span className={x.fieldHint}>Se ficar vazio, o sistema gera um código.</span>
+                    <span className={x.label}>Código do corretor</span>
+                    <input className={x.input} name="brokerCode" autoComplete="off" placeholder="Ex.: COR-001" required aria-invalid={codeError || undefined} onChange={() => setCodeError(false)} />
+                    {codeError ? <span className={x.error} role="alert">Informe o código do corretor.</span> : <span className={x.fieldHint}>Único nesta corretora.</span>}
                   </label>
                 ) : null}
               </div>
