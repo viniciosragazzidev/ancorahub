@@ -14,7 +14,7 @@ export const AI_FEEDBACK_REASONS = [
 
 export type AiFeedbackReason = (typeof AI_FEEDBACK_REASONS)[number]["value"];
 /** undone: desfez a mudança automática · rejected: recusou a sugestão · accepted: aceitou a sugestão. */
-export type AiFeedbackDecision = "undone" | "rejected" | "accepted";
+export type AiFeedbackDecision = "undone" | "rejected" | "accepted" | "reviewed_right" | "reviewed_wrong";
 
 const REASON_VALUES = new Set<string>(AI_FEEDBACK_REASONS.map((reason) => reason.value));
 

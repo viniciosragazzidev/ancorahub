@@ -18,6 +18,8 @@ export const aiClassificationFeedback = pgTable("ai_classification_feedback", {
   decision: text("decision").notNull(),
   reasonCode: text("reason_code"),
   reasonNote: text("reason_note"),
+  /** Etapa certa dita na revisão (migração 0259). */
+  correctStatus: text("correct_status"),
   aiFromStatus: text("ai_from_status"),
   aiTargetStatus: text("ai_target_status"),
   aiConfidence: real("ai_confidence"),
@@ -48,6 +50,7 @@ export async function recordAiFeedback(input: {
   details: Record<string, any>;
   reasonCode: AiFeedbackReason | null;
   note: string | null;
+  correctStatus?: string | null;
 }) {
   try {
     const snapshot = aiDecisionSnapshot(input.details, input.kind);
@@ -58,6 +61,7 @@ export async function recordAiFeedback(input: {
       decision: input.decision,
       reasonCode: input.reasonCode,
       reasonNote: input.note,
+      ...(input.correctStatus ? { correctStatus: input.correctStatus } : {}),
       aiFromStatus: snapshot.aiFromStatus,
       aiTargetStatus: snapshot.aiTargetStatus,
       aiConfidence: snapshot.aiConfidence,

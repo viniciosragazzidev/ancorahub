@@ -1,0 +1,106 @@
+"use server";
+
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { changeLeadStatus } from "@/features/leads/change-lead-status";
+import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
+import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
+import { isContextUnit } from "@/shared/auth/unit-scope";
+import { getDatabase, schema } from "@/shared/db";
+import { parseAiFeedbackInput } from "./feedback-core";
+import { recordAiFeedback } from "./feedback-store";
+import { aiReviewCases } from "./training-store";
+
+const resolveSchema = z.object({
+  caseId: z.string().uuid(),
+  verdict: z.enum(["right", "wrong"]),
+  correctStatus: z.string().max(40).optional(),
+  reasonCode: z.string().max(40).optional(),
+  note: z.string().max(400).optional(),
+  /** Errado e o lead ainda está onde a IA pôs: voltar para a etapa certa (ou a de antes). */
+  revertLead: z.boolean().optional(),
+});
+
+export type ResolveReviewResult = { ok: true; message: string } | { ok: false; reason: string };
+
+/**
+ * "Treinar a IA" (07/12/2026): diretor ou gestor diz se a IA acertou. Vira exemplo na próxima leitura
+ * (ai_classification_feedback) e, se pedir, o lead volta para a etapa certa. Devolve o motivo em vez de
+ * lançar erro: em produção o Next esconde a mensagem.
+ */
+export async function resolveReviewCaseAction(input: unknown): Promise<ResolveReviewResult> {
+  const parsed = resolveSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "Dados inválidos para revisar." };
+  try {
+    const context = await getRequiredTenantContext();
+    if (context.role !== "director" && context.role !== "manager") return { ok: false, reason: "Só diretor ou gestor revisa a IA." };
+    const db = getDatabase();
+    const [reviewCase] = await db.select().from(aiReviewCases)
+      .where(and(eq(aiReviewCases.id, parsed.data.caseId), eq(aiReviewCases.tenantId, context.tenantId))).limit(1);
+    if (!reviewCase) return { ok: false, reason: "Caso não encontrado." };
+    if (reviewCase.status !== "pending") return { ok: false, reason: "Este caso já foi revisado." };
+    const [lead] = await db.select({ id: schema.leads.id, status: schema.leads.status, version: schema.leads.version, branchId: schema.leads.branchId })
+      .from(schema.leads).where(and(eq(schema.leads.id, reviewCase.leadId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
+    if (!lead) return { ok: false, reason: "Lead não encontrado." };
+    if (context.role === "manager" && !isContextUnit(context, lead.branchId)) return { ok: false, reason: "Este lead não é da sua unidade." };
+
+    const wrong = parsed.data.verdict === "wrong";
+    const reason = parseAiFeedbackInput({ reasonCode: parsed.data.reasonCode, note: parsed.data.note });
+    const correctStatus = wrong && parsed.data.correctStatus && LEAD_STATUS_LABELS[parsed.data.correctStatus] ? parsed.data.correctStatus : null;
+
+    let reverted = false;
+    if (wrong && parsed.data.revertLead && reviewCase.autoMoved && reviewCase.aiTargetStatus && lead.status === reviewCase.aiTargetStatus) {
+      const back = correctStatus ?? reviewCase.aiFromStatus;
+      if (back && back !== lead.status) {
+        const label = (status: string) => LEAD_STATUS_LABELS[status] ?? status;
+        await changeLeadStatus({ leadId: lead.id, newStatus: back, expectedVersion: lead.version }, context, {
+          actorUserId: context.userId,
+          expectedStatus: lead.status,
+          skipTransitionCheck: true,
+          auditAction: `ai_review.reverted:${lead.status}->${back}`,
+          interactionContent: `Revisão da IA: a mudança estava errada. ${label(lead.status)} → ${label(back)}.`,
+          interactionMetadata: { source: "AI_REVIEW_REVERTED", fromStatus: lead.status, toStatus: back, reviewedBy: context.userId },
+        });
+        reverted = true;
+      }
+    }
+
+    const now = new Date();
+    await db.update(aiReviewCases).set({
+      status: "resolved",
+      verdict: parsed.data.verdict,
+      correctStatus,
+      reasonCode: reason.reasonCode,
+      reasonNote: reason.note,
+      resolvedBy: context.userId,
+      resolvedAt: now,
+      updatedAt: now,
+    }).where(eq(aiReviewCases.id, reviewCase.id));
+
+    await recordAiFeedback({
+      tenantId: context.tenantId,
+      leadId: lead.id,
+      userId: context.userId,
+      decision: wrong ? "reviewed_wrong" : "reviewed_right",
+      kind: "move",
+      details: {
+        aiIntelligence: { statusReason: reviewCase.aiReason, evidence: reviewCase.aiEvidence, conversationStage: reviewCase.aiStage, summary: reviewCase.aiSummary },
+        aiLastAutoMove: { fromStatus: reviewCase.aiFromStatus, toStatus: reviewCase.aiTargetStatus, confidence: reviewCase.aiConfidence },
+        aiSecondOpinion: reviewCase.secondOpinion,
+      },
+      reasonCode: reason.reasonCode,
+      note: reason.note,
+      correctStatus,
+    });
+
+    revalidatePath("/configuracoes");
+    revalidatePath(`/leads/${lead.id}`);
+    return { ok: true, message: wrong ? (reverted ? "Anotado e o lead voltou de etapa." : "Anotado. A IA vai aprender com este caso.") : "Anotado como acerto." };
+  } catch (error) {
+    console.error("[ai-review] revisão falhou", error);
+    const message = error instanceof Error && error.message.startsWith("CONFLICT") ? "O lead mudou de etapa enquanto você revisava. Atualize a tela." : "Não consegui salvar a revisão agora.";
+    return { ok: false, reason: message };
+  }
+}
