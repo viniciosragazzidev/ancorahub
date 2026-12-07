@@ -52,7 +52,13 @@ function describeMove(review: ReviewCaseView) {
   const from = review.fromLabel ?? "a etapa anterior";
   const to = review.targetLabel ?? "outra etapa";
   const sure = percent(review.confidence);
-  return `${review.autoMoved ? "Moveu sozinha de" : "Sugeriu mover de"} ${from} para ${to}${sure ? `, com ${sure} de certeza` : ""}.`;
+  return `${review.autoMoved ? "Moveu sozinha de" : "Sugeriu mover de"} ${from} para ${to}${sure ? `, com ${sure} de certeza` : ""}.${afterMove(review)}`;
+}
+
+/** A mudança da IA pode ter sido desfeita depois (reavaliação da venda, corretor): diz onde o lead está hoje. */
+export function afterMove(review: Pick<ReviewCaseView, "autoMoved" | "targetStatus" | "fromStatus" | "leadStatus" | "leadStatusLabel">) {
+  if (!review.autoMoved || !review.targetStatus || review.leadStatus === review.targetStatus) return "";
+  return review.leadStatus === review.fromStatus ? ` Depois o lead voltou para ${review.leadStatusLabel}.` : ` Hoje o lead está em ${review.leadStatusLabel}.`;
 }
 
 function clock(iso: string) {
