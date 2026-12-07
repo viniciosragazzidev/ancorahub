@@ -80,7 +80,6 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
     gte(schema.leads.createdAt, from),
     lt(schema.leads.createdAt, to),
     or(sql`${schema.leads.metaCampaignId} is not null`, sql`${schema.leads.sourceCampaign} ~ '^[0-9]{6,}$'`),
-    filters.queueId ? eq(schema.leads.queueId, filters.queueId) : undefined,
   );
 
   const from = startOfDay(period.from);
@@ -103,12 +102,16 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
       motivoPerda: schema.leads.motivoPerda,
       monthlyValue: schema.leads.monthlyValue,
     }).from(schema.leads).where(leadWhere(from, to)),
-    db.select({ metaCampaignId: schema.leads.metaCampaignId, sourceCampaign: schema.leads.sourceCampaign })
+    db.select({ id: schema.leads.id, queueId: schema.leads.queueId, metaCampaignId: schema.leads.metaCampaignId, sourceCampaign: schema.leads.sourceCampaign })
       .from(schema.leads).where(leadWhere(startOfDay(period.previousFrom), endOfDayExclusive(period.previousTo))),
   ]);
 
   // Fila de entrada e motivo da troca, pelo histórico de distribuição (02/12/2026).
   const queueHistory = await readQueueHistory(tenantId, leadRows.map((row) => row.id));
+  // Filtro de fila (07/12/2026): sempre pela primeira fila de origem do lead, a mesma da coluna "Fila de entrada";
+  // sem histórico, a fila atual. Antes o filtro usava a fila atual e o lead transferido aparecia em outra fila.
+  const entryQueue = (row: { id: string; queueId: string | null }, history: Map<string, { entry: string | null }>) => history.get(row.id)?.entry ?? row.queueId;
+  const previousHistory = filters.queueId ? await readQueueHistory(tenantId, previousRows.map((row) => row.id)) : null;
 
   const convertedIds = leadRows.filter((row) => row.status === "converted").map((row) => row.id);
   const saleRows = convertedIds.length
@@ -123,13 +126,14 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
   for (const row of leadRows) {
     const campaignId = campaignOf(row);
     if (!campaignId || !inAccount(campaignId)) continue;
+    if (filters.queueId && entryQueue(row, queueHistory) !== filters.queueId) continue;
     const lossReason = row.motivoPerda ? MOTIVO_PERDA_LABELS[row.motivoPerda as MotivoPerda] ?? row.motivoPerda : row.lossCategory;
     leads.push({
       id: row.id,
       createdAt: row.createdAt,
       campaignId,
       adId: row.metaAdId,
-      queueId: queueHistory.get(row.id)?.entry ?? row.queueId,
+      queueId: entryQueue(row, queueHistory),
       corretorId: row.corretorId,
       status: row.status,
       qualificationStatus: row.qualificationStatus,
@@ -146,6 +150,7 @@ export async function getMarketingPerformance(tenantId: string, period: Period, 
   }
   const previousLeads = previousRows.filter((row) => {
     const campaignId = campaignOf(row);
+    if (previousHistory && entryQueue(row, previousHistory) !== filters.queueId) return false;
     return Boolean(campaignId && inAccount(campaignId));
   }).length;
 
