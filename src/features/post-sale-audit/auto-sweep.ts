@@ -621,3 +621,117 @@ export async function previewAutoRulesToday(context: TenantContext, now = new Da
   for (const rule of rules) rule.wouldSend = quotas.get(rule.key) ?? 0;
   return { ready: true, sendDay, withinHours: within, tenantUsed: usage.total, tenantLimit, rules };
 }
+
+/** Quem volta pelo formulário pode ser perguntado de novo depois disso (a régua usa 30 dias). */
+const REENTRY_COOLDOWN_DAYS = 7;
+
+export type ReentryPostSaleResult = { started: true; surveyId: string } | { started: false; reason: string };
+
+/**
+ * Lead com corretor que manda outro formulário (07/12/2026): o pós-venda pergunta ao cliente se o corretor entrou
+ * em contato. É a mesma abertura da R1 ("Checagem de atendimento"), pelo número da conversa (modelo
+ * pos_venda_apresentacao na Meta, texto no WAHA), então a resposta segue o fluxo da R1 e a troca de corretor
+ * continua atrás da chave da empresa. Vale com a régua automática desligada, mas respeita as proteções dela:
+ * opt-out, conversa de pós-venda recente, conversa em andamento com o corretor e retorno combinado.
+ * Conta no limite do dia da R1.
+ */
+export async function askBrokerContactOnReentry(input: { tenantId: string; leadId: string; now?: Date }): Promise<ReentryPostSaleResult> {
+  const now = input.now ?? new Date();
+  const { tenantId, leadId } = input;
+  if (await getFeatureFlag(FEATURE_FLAGS.POST_SALE_AUDIT).catch(() => "false") !== "true") return { started: false, reason: "o pós-venda está desligado pelo administrador." };
+  const db = getDatabase();
+  const [lead] = await db.select({ assignedAt: schema.leads.assignedAt }).from(schema.leads)
+    .where(and(eq(schema.leads.id, leadId), eq(schema.leads.tenantId, tenantId))).limit(1);
+  if (!lead) return { started: false, reason: "lead não encontrado." };
+
+  const since = new Date(now.getTime() - AUTO_RULE_PROMISE_DAYS * 86_400_000);
+  const [messages, followUp, advances] = await Promise.all([
+    db.select({ direction: schema.whatsappMessages.direction, senderRole: schema.whatsappMessages.senderRole, sentAt: schema.whatsappMessages.sentAt, body: schema.whatsappMessages.body })
+      .from(schema.whatsappMessages)
+      .where(and(eq(schema.whatsappMessages.tenantId, tenantId), eq(schema.whatsappMessages.leadId, leadId), inArray(schema.whatsappMessages.direction, ["incoming", "inbound", "outgoing", "outbound"]), gte(schema.whatsappMessages.sentAt, since), lte(schema.whatsappMessages.sentAt, now))),
+    db.select({ dueAt: sql<Date | null>`max(${schema.leadTasks.dueAt})` })
+      .from(schema.leadTasks)
+      .where(and(eq(schema.leadTasks.tenantId, tenantId), eq(schema.leadTasks.leadId, leadId), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt))),
+    db.select({ toStatus: schema.leadStageHistory.toStatus, changedAt: schema.leadStageHistory.changedAt })
+      .from(schema.leadStageHistory)
+      .where(and(eq(schema.leadStageHistory.tenantId, tenantId), eq(schema.leadStageHistory.leadId, leadId), notInArray(schema.leadStageHistory.toStatus, ["new", "distributed", "in_contact"]))),
+  ]);
+  if (stageAdvancedSince(advances.map((row) => ({ toStatus: row.toStatus, changedAt: new Date(row.changedAt) })), lead.assignedAt ? new Date(lead.assignedAt) : null)) {
+    return { started: false, reason: AUTO_RULE_SKIP_LABELS.advanced_stage.toLowerCase() };
+  }
+  const conversation = autoRuleConversationSkip({
+    messages: messages.filter((message) => message.sentAt).map((message) => ({ direction: message.direction, senderRole: message.senderRole, sentAt: new Date(message.sentAt), body: message.body })),
+    openFollowUpAt: followUp[0]?.dueAt ? new Date(followUp[0].dueAt) : null,
+    now,
+  });
+  if (conversation) return { started: false, reason: AUTO_RULE_SKIP_LABELS[conversation].toLowerCase() };
+
+  const systemUserId = await resolveSystemUserId(tenantId);
+  const preview = await resolvePostSaleAudience(tenantWideContext(tenantId, systemUserId), { kind: "leadIds", leadIds: [leadId] }, now, { cooldownDays: REENTRY_COOLDOWN_DAYS, failedOpeningGraceDays: AUTO_RULE_LIMITS.failedOpeningGraceDays });
+  const recipient = preview.recipients[0];
+  if (!recipient) {
+    const excluded = (Object.entries(preview.excluded) as Array<[PostSaleExclusionReason, number]>).find(([, count]) => count > 0)?.[0];
+    return { started: false, reason: excluded ? POST_SALE_EXCLUSION_LABELS[excluded].toLowerCase() : "o lead não pode receber o pós-venda agora." };
+  }
+
+  const { sendAt, sendDay } = autoRuleSchedule(now);
+  const [tenant] = await db.select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, tenantId)).limit(1);
+  const [config] = await db.select({ assistantName: schema.aiQualificationConfigs.assistantName }).from(schema.aiQualificationConfigs).where(eq(schema.aiQualificationConfigs.tenantId, tenantId)).limit(1);
+  const [broker] = await db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, recipient.brokerId)).limit(1);
+  const companyName = tenant?.name?.trim() || "nossa equipe";
+  const assistantName = config?.assistantName?.trim() || "equipe de qualidade";
+  const brokerName = broker?.name?.trim() ? firstName(broker.name) : "nosso corretor";
+  const opening = renderPostSaleOpeningMessage(POST_SALE_WAHA_OPENING_DEFAULT, { nome: firstName(recipient.name), assistente: assistantName, empresa: companyName, corretor: brokerName });
+  const variables = [firstName(recipient.name), companyName, brokerName];
+  const campaignId = await ensureAutoCampaign(tenantId, "R1", sendDay, systemUserId, now);
+  const surveyId = autoRuleSurveyId(tenantId, leadId, "R1", now);
+  const [inserted] = await db.insert(schema.postSaleSurveys).values({
+    id: surveyId,
+    tenantId,
+    campaignId,
+    leadId,
+    brokerId: recipient.brokerId,
+    phone: recipient.phone,
+    status: "queued",
+    step: 0,
+    answers: { auto: { rule: "R1", milestone: AUTO_RULE_DEFINITIONS.R1.milestone, milestoneAt: now.toISOString(), sendDay, opening, variables, trigger: "reentry" } },
+    channelType: recipient.channelType,
+    channelRef: recipient.channelRef,
+    ruleKey: "R1",
+    createdAt: now,
+  }).onConflictDoNothing().returning({ id: schema.postSaleSurveys.id });
+  if (!inserted) return { started: false, reason: "a pergunta já foi enviada para este formulário." };
+
+  const idempotencyKey = `post-sale:${campaignId}:${leadId}`;
+  try {
+    const outbound = recipient.channelType === "waha"
+      ? await enqueuePostSaleSurveyWahaMessage({ tenantId, leadId, wahaNumberId: recipient.channelRef, destinationPhone: recipient.phone, body: opening, requestedBy: systemUserId, idempotencyKey, scheduledAt: sendAt })
+      : await enqueueMetaTemplateMessage({ tenantId, channelId: recipient.channelRef, recipientType: "lead", recipientId: leadId, destinationPhone: recipient.phone, purpose: "postSaleSurvey", variables, requestedBy: systemUserId, idempotencyKey, scheduledAt: sendAt, requireApprovedMetaTemplate: true, templateName: POST_SALE_META_TEMPLATE.name, strictSourceChannel: true });
+    const failed = ["failed", "cancelled", "expired"].includes(outbound.status);
+    await db.update(schema.postSaleSurveys).set({
+      outboundId: outbound.id,
+      ...(failed ? { status: "failed", skipReason: "falha ao enfileirar o canal de origem" } : outbound.status === "skipped" ? { status: "skipped", skipReason: "número de origem indisponível" } : {}),
+    }).where(and(eq(schema.postSaleSurveys.id, surveyId), eq(schema.postSaleSurveys.tenantId, tenantId)));
+    if (failed || outbound.status === "skipped") return { started: false, reason: "o número da conversa não aceitou o envio." };
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "";
+    const reason = code === "FIRST_CONTACT_TEMPLATE_UNAVAILABLE" ? "template de pós-venda ainda não aprovado" : "número de origem indisponível";
+    await db.update(schema.postSaleSurveys).set({ status: "skipped", skipReason: reason })
+      .where(and(eq(schema.postSaleSurveys.id, surveyId), eq(schema.postSaleSurveys.tenantId, tenantId), isNull(schema.postSaleSurveys.outboundId)));
+    return { started: false, reason: `${reason}.` };
+  }
+
+  await db.update(schema.postSaleCampaigns).set({
+    totals: sql`jsonb_set(coalesce(${schema.postSaleCampaigns.totals}, '{}'::jsonb), '{queued}', to_jsonb(coalesce((${schema.postSaleCampaigns.totals}->>'queued')::int, 0) + 1))`,
+  }).where(and(eq(schema.postSaleCampaigns.id, campaignId), eq(schema.postSaleCampaigns.tenantId, tenantId)));
+  await db.insert(schema.auditLogs).values({
+    id: randomUUID(),
+    userId: systemUserId,
+    entidade: "lead",
+    entidadeId: leadId,
+    acao: "post_sale.reentry.started",
+    metadata: { surveyId, campaignId, ruleKey: "R1", sendDay, channelType: recipient.channelType, scheduled: Boolean(sendAt) },
+    createdAt: now,
+  });
+  return { started: true, surveyId };
+}

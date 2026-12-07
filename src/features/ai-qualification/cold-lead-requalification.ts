@@ -423,6 +423,84 @@ export async function requalifyColdLeadsManually(context: TenantContext, input: 
   return { sent, skipped, fallback: viaFallback };
 }
 
+/** Dois formulários seguidos (clique duplo, reenvio da Meta) não mandam dois convites. */
+const REENTRY_MIN_INTERVAL_MINUTES = 30;
+
+export type ReentryRequalificationResult = { started: true } | { started: false; reason: string };
+
+/**
+ * Lead de baixa aptidão, nunca distribuído, que manda outro formulário (07/12/2026): entra na qualificação de
+ * novo, na fila em que já estava. Sai o mesmo convite da requalificação (modelo de lembrete, com o número reserva
+ * quando o da conversa não tem o modelo); a resposta do cliente retoma a qualificação pela IA
+ * (handleColdLeadInbound). Diferente da tela do diretor, vale fora do dia de operação e sem a regra da empresa:
+ * foi o cliente que voltou.
+ */
+export async function requalifyColdLeadOnReentry(input: { tenantId: string; leadId: string; now?: Date }): Promise<ReentryRequalificationResult> {
+  const now = input.now ?? new Date();
+  const db = getDatabase();
+  const [lead] = await db.select({
+    id: schema.leads.id,
+    nome: schema.leads.nome,
+    telefone: schema.leads.telefone,
+    queueId: schema.leads.queueId,
+    createdAt: schema.leads.createdAt,
+    qualificationStatus: schema.leads.qualificationStatus,
+    qualificationState: schema.leads.qualificationState,
+    qualificationCompletedAt: schema.leads.qualificationCompletedAt,
+    corretorId: schema.leads.corretorId,
+    status: schema.leads.status,
+    distributionStatus: schema.leads.distributionStatus,
+    distributionRemovedAt: schema.leads.distributionRemovedAt,
+    archivedAt: schema.leads.archivedAt,
+    deletedAt: schema.leads.deletedAt,
+  }).from(schema.leads).where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId))).limit(1);
+  if (!lead || !isEligibleColdLeadForManualRequalification(lead)) return { started: false, reason: "o lead não está mais de baixa aptidão sem corretor." };
+  if (!lead.telefone) return { started: false, reason: "o lead não tem telefone." };
+  if (await getFeatureFlag(FEATURE_FLAGS.COLD_LEAD_REACTIVATION) !== "true") return { started: false, reason: "a retomada de lead frio está desligada pelo administrador." };
+  if (isLeadHeldByCallAncora(input.tenantId, lead.id)) return { started: false, reason: "o lead está numa ligação do Call Âncora agora." };
+  const [conversation] = await db.select({ status: schema.aiConversations.status, optOutAt: schema.aiConversations.optOutAt, wrongNumberAt: schema.aiConversations.wrongNumberAt })
+    .from(schema.aiConversations)
+    .where(and(eq(schema.aiConversations.tenantId, input.tenantId), eq(schema.aiConversations.leadId, lead.id)))
+    .orderBy(desc(schema.aiConversations.updatedAt)).limit(1);
+  if (conversation?.optOutAt) return { started: false, reason: "o cliente pediu para não receber mensagens." };
+  if (conversation?.wrongNumberAt) return { started: false, reason: "o número foi marcado como errado." };
+  if (["WAITING_HUMAN", "HUMAN_ACTIVE"].includes(conversation?.status ?? "")) return { started: false, reason: "o atendimento está com uma pessoa da equipe." };
+  const history = (await readOutboundHistory(input.tenantId, [lead.id])).filter((row) => !["cancelled", "expired", "skipped"].includes(row.status));
+  if (history.some((row) => ["queued", "pending", "processing"].includes(row.status))) return { started: false, reason: "já há um convite de requalificação aguardando envio." };
+  const latest = history.sort((a, b) => (b.sentAt ?? b.createdAt).getTime() - (a.sentAt ?? a.createdAt).getTime())[0];
+  if (isRequalificationInCooldown(latest?.sentAt ?? latest?.createdAt ?? null, now, REENTRY_MIN_INTERVAL_MINUTES)) return { started: false, reason: "o convite de requalificação saiu há menos de 30 minutos." };
+
+  const systemUserId = await resolveSystemUserId(input.tenantId);
+  let queued: Awaited<ReturnType<typeof enqueueRequalification>>;
+  try {
+    queued = await enqueueRequalification({
+      tenantId: input.tenantId,
+      recipientType: "lead",
+      recipientId: lead.id,
+      destinationPhone: lead.telefone,
+      purpose: "leadQualification",
+      variables: [lead.nome || "Cliente", "Assistente Ancora Saude", "Ancora Saude"],
+      requestedBy: systemUserId,
+      idempotencyKey: `${REQUALIFICATION_PREFIX}reentry:${lead.id}:${now.getTime()}`,
+    }, lazyFallback(input.tenantId));
+  } catch (error) {
+    const reason = reasonFromError(error);
+    await recordAudit({ tenantId: input.tenantId, actorUserId: systemUserId, leadId: lead.id, action: "cold_lead_requalification.reentry.skipped", metadata: { reason } });
+    return { started: false, reason };
+  }
+  const delivery = await processMetaOutboundBatch(1, input.tenantId, queued.queued.id).catch(() => null);
+  if (!delivery?.sent) {
+    const [row] = await db.select({ providerErrorCode: schema.whatsappOutboundMessages.providerErrorCode })
+      .from(schema.whatsappOutboundMessages).where(and(eq(schema.whatsappOutboundMessages.id, queued.queued.id), eq(schema.whatsappOutboundMessages.tenantId, input.tenantId))).limit(1);
+    const reason = row?.providerErrorCode ?? "a Meta não confirmou o envio.";
+    await recordAudit({ tenantId: input.tenantId, actorUserId: systemUserId, leadId: lead.id, action: "cold_lead_requalification.reentry.skipped", metadata: { reason, outboundId: queued.queued.id } });
+    return { started: false, reason };
+  }
+  await persistSentMessage(input.tenantId, lead.id, queued.queued.id);
+  await recordAudit({ tenantId: input.tenantId, actorUserId: systemUserId, leadId: lead.id, action: "cold_lead_requalification.reentry.sent", metadata: { outboundId: queued.queued.id, fallbackChannelId: queued.via?.id ?? null } });
+  return { started: true };
+}
+
 export type ColdLeadRequalificationSweepResult = { tenantsChecked: number; candidates: number; queued: number; sent: number; skipped: number; locked: number };
 
 export async function runColdLeadRequalificationSweep(tenantIdFilter?: string, now = new Date()): Promise<ColdLeadRequalificationSweepResult> {
