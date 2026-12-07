@@ -134,7 +134,7 @@ function toIso(value: Date | string | null | undefined) {
   return asDate(value)?.toISOString() ?? null;
 }
 
-function parseAiDetails(value: unknown, lastAnalyzedAt: unknown) {
+export function parseAiDetails(value: unknown, lastAnalyzedAt: unknown) {
   const raw = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const strings = (item: unknown) => Array.isArray(item) ? item.filter((entry): entry is string => typeof entry === "string") : [];
   return {

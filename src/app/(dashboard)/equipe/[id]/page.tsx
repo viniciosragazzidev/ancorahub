@@ -45,6 +45,8 @@ import { getPostSaleBrokerSummaryAction } from "@/features/post-sale-audit/actio
 import { PostSaleEvaluationCard } from "@/features/post-sale-audit/components/post-sale-evaluation-card";
 import { getBrokerRunningDutiesForViewer } from "@/features/broker-workspace/team-member-duty-now";
 import { contextUnitIds } from "@/shared/auth/unit-scope";
+import { BrokerPortfolioView, BrokerProfileTabsBar } from "@/features/broker-portfolio/broker-portfolio-view";
+import { getBrokerPortfolio } from "@/features/broker-portfolio/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -88,13 +90,13 @@ export default async function TeamMemberProfilePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ janela?: string | string[] }>;
+  searchParams: Promise<{ janela?: string | string[]; aba?: string | string[]; periodo?: string | string[] }>;
 }) {
   const context = await getRequiredTenantContext();
   // Supervisor sees the profile of their own team's brokers (team checked in getTeamMemberProfile).
   if (context.role !== "director" && context.role !== "manager" && !(context.role === "supervisor" && context.supervisorTeamScope)) redirect("/access-denied");
   const { id } = await params;
-  const { janela } = await searchParams;
+  const { janela, aba, periodo } = await searchParams;
   const window = normalizeBrokerPerformanceWindow(janela);
   const profile = await getTeamMemberProfile(id);
   // Supervisor com o perfil ligado que abre corretor de fora da equipe: mensagem clara em vez de "acesso negado".
@@ -113,6 +115,33 @@ export default async function TeamMemberProfilePage({
   const audience = await getLiteAudience(context);
   const managerLite = context.role === "manager" && audience === "manager";
   if (managerLite && profile.member.role !== "broker") redirect("/not-found");
+  const supervisorAudience = context.role === "supervisor" && audience === "supervisor";
+  // Carteira do corretor (07/12/2026): a aba padrão do corretor no Lite; o perfil de antes fica em ?aba=perfil.
+  const isBrokerProfile = profile.member.role === "broker";
+  if (isBrokerProfile && aba !== "perfil" && (managerLite || supervisorAudience || await isDirectorLitePageOnServer(context, "/equipe/[id]"))) {
+    const period = periodo === "90" ? "90" : periodo === "tudo" ? "all" : "30";
+    const [portfolio, supervisorName] = await Promise.all([
+      getBrokerPortfolio(context, profile.member.userId, period),
+      getSupervisorName(context, profile.member.supervisorId ?? null).catch(() => null),
+    ]);
+    if (portfolio) {
+      const base = `/equipe/${encodeURIComponent(profile.member.userId)}`;
+      const teamConversation = managerLite || supervisorAudience;
+      return (
+        <div className="arc-venancor">
+          <BrokerPortfolioView
+            broker={{ id: profile.member.userId, name: profile.member.name ?? profile.member.email, code: profile.member.brokerCode ?? null, branchName: profile.member.branchName ?? null, supervisorName }}
+            data={portfolio}
+            profileHref={`${base}?aba=perfil`}
+            conversationsHref={`/relacionamento?brokerId=${encodeURIComponent(profile.member.userId)}`}
+            conversationMode={teamConversation ? "team" : "inbox"}
+            canCheck={!context.viewAs}
+          />
+        </div>
+      );
+    }
+  }
+  const profileTabs = isBrokerProfile ? <BrokerProfileTabsBar brokerId={profile.member.userId} /> : null;
   if (managerLite) {
     // Meta do mês do corretor: só com a gestão de equipes ligada. O gestor vê, não edita a meta do corretor.
     const monthGoalRow = (await isTeamManagementEnabled()) ? await getBrokerMonthGoal({ context, brokerId: profile.member.userId, now: new Date() }).catch(() => null) : null;
@@ -130,7 +159,7 @@ export default async function TeamMemberProfilePage({
     const newLeads = profile.recentLeads.filter((lead) => lead.status === "new" || lead.status === "distributed").length;
     const activeStatuses = new Set(["new", "distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"]);
     const active = profile.member.membershipStatus === "active" && profile.member.userStatus === "active";
-    return <SupervisorBrokerProfile
+    return <>{profileTabs}<SupervisorBrokerProfile
       member={{ userId: profile.member.userId, name: profile.member.name, image: profile.member.image, branchName: profile.member.branchName, availabilityStatus: profile.member.availabilityStatus, email: profile.member.email, phone: profile.member.brokerPhone, brokerCode: profile.member.brokerCode, statusLabel: active ? "Ativo" : "Desativado" }}
       metrics={{ portfolio: profile.metrics.leads.total, inService: profile.metrics.leads.active, withoutFirstContact: profile.metrics.leads.withoutFirstContact, sales: profile.metrics.sales.total, overdueTasks: profile.metrics.tasks.overdue, qualified: profile.metrics.leads.qualified, lost: profile.metrics.leads.lost }}
       recentLeads={profile.recentLeads.filter((lead) => activeStatuses.has(lead.status)).slice(0, 8).map((lead) => ({ id: lead.id, name: lead.name, status: lead.status, queueName: lead.queueName, assignedAt: lead.assignedAt?.toISOString() ?? null, createdAt: lead.createdAt.toISOString() }))}
@@ -149,7 +178,7 @@ export default async function TeamMemberProfilePage({
       managementActions={<div className="flex flex-wrap items-center gap-2"><LiteBrokerProfileActions userId={profile.member.userId} name={profile.member.name} email={profile.member.email} phone={profile.member.brokerPhone ?? ""} cpf={profile.member.brokerCpf ?? ""} brokerCode={profile.member.brokerCode ?? ""} active={active} canResetPassword />{canExportLeads ? <BrokerLeadsExportButton brokerId={profile.member.userId} compact /> : null}</div>}
       showSupervisorActions={false}
       monthGoal={monthGoalRow ? { brokerId: profile.member.userId, period: monthGoalRow.period, goal: monthGoalRow.goal, canEdit: false } : undefined}
-    />;
+    /></>;
   }
   const supervisorLite = context.role === "supervisor" && audience === "supervisor";
   if (supervisorLite) {
@@ -177,7 +206,7 @@ export default async function TeamMemberProfilePage({
     const liveAvailability = duty ? duty.paused ? "paused" : duty.presence === "confirmed" ? "on_duty" : "offline" : profile.member.availabilityStatus;
     const activeStatuses = new Set(["distributed", "in_contact", "contacted", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "awaiting_reply"]);
     return (
-      <SupervisorBrokerProfile
+      <>{profileTabs}<SupervisorBrokerProfile
         member={{
           userId: profile.member.userId,
           name: profile.member.name,
@@ -234,7 +263,7 @@ export default async function TeamMemberProfilePage({
         showSupervisorActions
         listing={listing}
         monthGoal={monthGoalRow ? { brokerId: profile.member.userId, period: monthGoalRow.period, goal: monthGoalRow.goal, canEdit: true } : undefined}
-      />
+      /></>
     );
   }
 
@@ -299,6 +328,7 @@ export default async function TeamMemberProfilePage({
       : null;
     return (
       <>
+        {profileTabs}
         {/* Perfil 1:1 (28/11/2026): moldura própria (título, resumo e ações), sem a faixa de topo antiga. */}
         <MemberProfileLite
           supervisor={supervisor}
