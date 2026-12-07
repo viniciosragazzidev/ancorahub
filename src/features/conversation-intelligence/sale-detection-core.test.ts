@@ -459,3 +459,32 @@ describe("transmissão só como fato dito pelo corretor", () => {
     expect(evidenceProves("Cliente: a proposta foi transmitida", "customer")).toBeNull();
   });
 });
+
+describe("pagamento do plano atual não é venda (07/12)", () => {
+  it("cliente pergunta o valor e conta que pagou o boleto do plano atual ontem", () => {
+    const messages = [
+      { sender: "customer" as const, text: "Boa tarde, quanto fica um plano pra mim e minha esposa?" },
+      { sender: "broker" as const, text: "Boa tarde! Vocês já têm plano hoje?" },
+      { sender: "customer" as const, text: "Tenho um plano sim, mas tá caro" },
+      { sender: "customer" as const, text: "Paguei o boleto ontem, veio 980" },
+    ];
+    const validated = validateSaleEvidence(["Cliente: Paguei o boleto ontem, veio 980"], messages);
+    expect(saleEvidenceProven(validated)).toBe(false);
+  });
+
+  it("pagamento sem o corretor ter tratado do pagamento da proposta não prova venda", () => {
+    const messages = [
+      { sender: "broker" as const, text: "Segue a cotação do plano para 2 vidas" },
+      { sender: "customer" as const, text: "Obrigado, já paguei o boleto deste mês" },
+    ];
+    expect(saleEvidenceProven(validateSaleEvidence(["Cliente: já paguei o boleto deste mês"], messages))).toBe(false);
+  });
+
+  it("pagamento depois de o corretor mandar o boleto da adesão continua provando venda", () => {
+    const messages = [
+      { sender: "broker" as const, text: "Segue o boleto da adesão, vence hoje" },
+      { sender: "customer" as const, text: "Pronto, paguei agora" },
+    ];
+    expect(saleEvidenceProven(validateSaleEvidence(["Cliente: Pronto, paguei agora"], messages))).toBe(true);
+  });
+});

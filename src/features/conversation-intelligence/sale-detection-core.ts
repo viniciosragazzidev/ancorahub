@@ -420,12 +420,40 @@ export function validateSaleEvidence(evidence: readonly string[], messages: read
 
     const quoteTokens = quote.split(" ").filter(Boolean);
     if (quote.length < 8 || quoteTokens.length < 2) continue;
-    const match = candidates.find((message) => message.normalized.includes(quote))
-      ?? (quoteTokens.length >= 3 ? candidates.find((message) => tokenOverlap(quoteTokens, message.tokens) >= 0.8) : undefined);
-    if (!match) continue;
-    validated.push({ quote: raw.trim(), sender: match.sender, proves: evidenceProves(quote, match.sender) });
+    let matchIndex = candidates.findIndex((message) => message.normalized.includes(quote));
+    if (matchIndex < 0 && quoteTokens.length >= 3) matchIndex = candidates.findIndex((message) => tokenOverlap(quoteTokens, message.tokens) >= 0.8);
+    if (matchIndex < 0) continue;
+    const match = candidates[matchIndex]!;
+    let proves = evidenceProves(quote, match.sender);
+    // 07/12: "paguei o boleto ontem" sem citar o plano na mesma frase. O pagamento do cliente só prova
+    // quando a conversa em volta não fala do plano atual e o corretor já tinha tratado do pagamento da proposta.
+    if (proves === "payment" && match.sender === "customer" && !customerPaymentBelongsToSale(candidates, matchIndex)) proves = null;
+    validated.push({ quote: raw.trim(), sender: match.sender, proves });
   }
   return validated;
+}
+
+/**
+ * Pagamento dito pelo cliente é desta venda? (07/12) Não é quando as mensagens perto dele (3 antes, 2 depois)
+ * falam do plano atual ou antigo, e só é quando o corretor tratou antes do pagamento da proposta
+ * (boleto, pix, adesão, comprovante). Cliente que conta ter pago o plano atual e pede preço não vira venda.
+ */
+/** Fala do plano que o cliente já tem (sem nome de operadora: o corretor pode estar vendendo a mesma). */
+const CURRENT_PLAN_CONTEXT = /\b(plano (antigo|anterior|atual|velho|de antes|de hoje|que (eu )?(tenho|tinha|pago|pagava))|meu plano (atual|de hoje|antigo|velho)|seu plano (atual|de hoje|antigo)|o plano que (eu )?(tenho|pago|pagava)|ja tenho (um )?plano|tenho (um )?plano|outra operadora|outra corretora|carta de permanencia)\b/;
+
+const NEW_SALE_PAYMENT = /\b(adesao|proposta|primeira mensalidade|1a mensalidade|plano novo|novo plano)\b/;
+
+export function customerPaymentBelongsToSale(messages: readonly { sender: "customer" | "broker"; normalized: string }[], index: number) {
+  for (let near = Math.max(0, index - 3); near <= Math.min(messages.length - 1, index + 2); near += 1) {
+    if (CURRENT_PLAN_CONTEXT.test(messages[near]!.normalized)) return false;
+  }
+  // A própria fala nomeia a venda nova: "paguei a adesão", "paguei o boleto da proposta".
+  if (NEW_SALE_PAYMENT.test(messages[index]!.normalized)) return true;
+  for (let previous = index - 1; previous >= 0; previous -= 1) {
+    const message = messages[previous]!;
+    if (message.sender === "broker" && PAYMENT_TOPIC.test(message.normalized)) return true;
+  }
+  return false;
 }
 
 /** Para converter (ou sugerir), ao menos um trecho real de pagamento, proposta transmitida ou entrevista aprovada. */

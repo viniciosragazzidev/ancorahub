@@ -13,6 +13,8 @@ import { getDatabase, schema } from "@/shared/db";
 import { analyzeLeadConversation } from "./analyzer";
 import { canUndoAiMove, type AiAutoMove } from "./ai-move";
 import { AI_STAGE_MODES, setAiStageMode } from "./stage-mode";
+import { parseAiFeedbackInput } from "./feedback-core";
+import { recordAiFeedback } from "./feedback-store";
 import { isContextUnit } from "@/shared/auth/unit-scope";
 
 const leadIdSchema = z.string().uuid();
@@ -103,6 +105,8 @@ export async function acceptAiSuggestedTransitionAction(input: { leadId: string;
         interactionMetadata: { source: "USER_ACCEPTED_AI_SUGGESTION", fromStatus: lead.status, toStatus: target, acceptedBy: context.userId },
       },
     );
+    // Treinamento ativo (07/12): aceitar também ensina (exemplo de acerto).
+    await recordAiFeedback({ tenantId: context.tenantId, leadId: lead.id, userId: context.userId, decision: "accepted", kind: "suggestion", details, reasonCode: null, note: null });
     await saveAiDetails(lead.id, {
       ...details,
       aiPolicyResult: { ...(details.aiPolicyResult ?? {}), action: "ACCEPTED_BY_USER", acceptedAt: new Date().toISOString(), acceptedBy: context.userId },
@@ -117,7 +121,7 @@ export async function acceptAiSuggestedTransitionAction(input: { leadId: string;
 }
 
 /** "Recusar": hides the suggestion until the next analysis suggests something again. */
-export async function rejectAiSuggestionAction(leadId: string) {
+export async function rejectAiSuggestionAction(leadId: string, feedback?: { reasonCode?: string; note?: string }) {
   if (!leadIdSchema.safeParse(leadId).success) return { success: false, error: "Lead inválido." };
   try {
     const context = await getRequiredTenantContext();
@@ -129,6 +133,8 @@ export async function rejectAiSuggestionAction(leadId: string) {
     if (policy.action !== "SUGGEST") return { success: false, error: "Não há sugestão da IA para recusar." };
 
     const now = new Date();
+    const reason = parseAiFeedbackInput(feedback);
+    await recordAiFeedback({ tenantId: context.tenantId, leadId: lead.id, userId: context.userId, decision: "rejected", kind: "suggestion", details, reasonCode: reason.reasonCode, note: reason.note });
     await saveAiDetails(lead.id, {
       ...details,
       aiPolicyResult: { ...policy, action: "REJECTED_BY_USER", rejectedAt: now.toISOString(), rejectedBy: context.userId },
@@ -151,7 +157,7 @@ export async function rejectAiSuggestionAction(leadId: string) {
 }
 
 /** "Desfazer": puts the lead back where it was before the IA moved it (up to 24h, while it is still there). */
-export async function undoAiMoveAction(leadId: string) {
+export async function undoAiMoveAction(leadId: string, feedback?: { reasonCode?: string; note?: string }) {
   if (!leadIdSchema.safeParse(leadId).success) return { success: false, error: "Lead inválido." };
   try {
     const context = await getRequiredTenantContext();
@@ -178,6 +184,8 @@ export async function undoAiMoveAction(leadId: string) {
         interactionMetadata: { source: "USER_UNDID_AI_MOVE", fromStatus: move!.toStatus, toStatus: move!.fromStatus, undoneBy: context.userId },
       },
     );
+    const reason = parseAiFeedbackInput(feedback);
+    await recordAiFeedback({ tenantId: context.tenantId, leadId: lead.id, userId: context.userId, decision: "undone", kind: "move", details, reasonCode: reason.reasonCode, note: reason.note });
     await saveAiDetails(lead.id, {
       ...details,
       aiLastAutoMove: { ...move, undoneAt: new Date().toISOString(), undoneBy: context.userId },
