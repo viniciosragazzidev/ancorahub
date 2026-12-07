@@ -222,7 +222,7 @@ export function TeamInviteSection({ branches, canInviteManager, canInviteDirecto
                 {jobTitle === "broker" ? (
                   <Field>
                     <FieldLabel htmlFor="user-broker-code">Código do corretor</FieldLabel>
-                    <Input id="user-broker-code" name="brokerCode" placeholder="Ex.: COR-001" autoComplete="off" required disabled={pending} />
+                    <Input id="user-broker-code" name="brokerCode" placeholder="Ex.: 86" inputMode="numeric" pattern="[0-9]{1,5}" autoComplete="off" required disabled={pending} />
                     <p className="text-xs text-muted-foreground">O código deve ser único nesta corretora.</p>
                   </Field>
                 ) : null}

@@ -243,7 +243,7 @@ export function TeamInviteLite({ branches, canInviteManager, canInviteDirector =
           {jobTitle === "broker" ? (
             <label className={form.field}>
               <span className={form.label}>Código do corretor</span>
-              <input className={form.input} name="brokerCode" placeholder="Ex.: COR-001" autoComplete="off" required disabled={pending} />
+              <input className={form.input} name="brokerCode" placeholder="Ex.: 86" inputMode="numeric" pattern="[0-9]{1,5}" autoComplete="off" required disabled={pending} />
               <span className={form.hint}>O código é único nesta corretora.</span>
             </label>
           ) : null}

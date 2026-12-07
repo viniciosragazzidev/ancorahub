@@ -26,8 +26,12 @@ describe("createUserInput", () => {
   });
 
   it("aceita e preserva o código informado para um corretor", () => {
-    expect(createUserInput.parse({ ...validInput, email: "", brokerCode: " COR-001 " }).brokerCode)
-      .toBe("COR-001");
+    expect(createUserInput.parse({ ...validInput, email: "", brokerCode: " 086 " }).brokerCode)
+      .toBe("86");
+    expect(createUserInput.parse({ ...validInput, email: "", brokerCode: "86" }).name).toBe("Pessoa Corretora 86");
+    expect(createUserInput.parse({ ...validInput, name: "Pessoa 12", email: "", brokerCode: "86" }).name).toBe("Pessoa 12");
+    expect(createUserInput.safeParse({ ...validInput, email: "", brokerCode: "COR-001" }).success)
+      .toBe(false);
     expect(createUserInput.safeParse({ ...validInput, email: "", brokerCode: "código inválido" }).success)
       .toBe(false);
   });

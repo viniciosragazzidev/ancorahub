@@ -272,8 +272,8 @@ export function Invite1a1({ branches, canInviteManager, canInviteDirector = fals
                 {jobTitle === "broker" ? (
                   <label className={x.field}>
                     <span className={x.label}>Código do corretor</span>
-                    <input className={x.input} name="brokerCode" autoComplete="off" placeholder="Ex.: COR-001" required aria-invalid={codeError || undefined} onChange={() => setCodeError(false)} />
-                    {codeError ? <span className={x.error} role="alert">Informe o código do corretor.</span> : <span className={x.fieldHint}>Único nesta corretora.</span>}
+                    <input className={x.input} name="brokerCode" autoComplete="off" inputMode="numeric" pattern="[0-9]{1,5}" title="Só números, até 5" placeholder="Ex.: 86" required aria-invalid={codeError || undefined} onChange={() => setCodeError(false)} />
+                    {codeError ? <span className={x.error} role="alert">Informe o código do corretor.</span> : <span className={x.fieldHint}>Só números. Vai para o fim do nome, como em Rafael Souza 86.</span>}
                   </label>
                 ) : null}
               </div>
