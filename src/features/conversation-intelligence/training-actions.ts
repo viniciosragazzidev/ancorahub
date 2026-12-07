@@ -137,3 +137,41 @@ export async function loadConversationReviewAction(leadId: unknown, options?: { 
     return { ok: false, reason: "Não consegui carregar a decisão da IA agora." };
   }
 }
+
+/**
+ * Caso já revisado como Errado em que o lead não está na etapa certa (revisado antes do interruptor existir, ou a
+ * reavaliação devolveu para outra etapa): leva o lead para a etapa que quem revisou escolheu.
+ */
+export async function moveToReviewedStageAction(caseId: string): Promise<ResolveReviewResult> {
+  if (!z.string().uuid().safeParse(caseId).success) return { ok: false, reason: "Caso inválido." };
+  try {
+    const context = await getRequiredTenantContext();
+    if (!canReviewAi(context.role, context.jobTitle)) return { ok: false, reason: "Só diretor ou gestor revisa a IA." };
+    const db = getDatabase();
+    const [reviewCase] = await db.select().from(aiReviewCases)
+      .where(and(eq(aiReviewCases.id, caseId), eq(aiReviewCases.tenantId, context.tenantId))).limit(1);
+    if (!reviewCase) return { ok: false, reason: "Caso não encontrado." };
+    const target = reviewCase.verdict === "wrong" ? reviewCase.correctStatus : null;
+    if (!target || !LEAD_STATUS_LABELS[target]) return { ok: false, reason: "Este caso não tem etapa certa marcada." };
+    const [lead] = await db.select({ id: schema.leads.id, status: schema.leads.status, version: schema.leads.version, branchId: schema.leads.branchId })
+      .from(schema.leads).where(and(eq(schema.leads.id, reviewCase.leadId), eq(schema.leads.tenantId, context.tenantId))).limit(1);
+    if (!lead) return { ok: false, reason: "Lead não encontrado." };
+    if (context.role === "manager" && !isContextUnit(context, lead.branchId)) return { ok: false, reason: "Este lead não é da sua unidade." };
+    const label = (status: string) => LEAD_STATUS_LABELS[status] ?? status;
+    if (lead.status === target) return { ok: true, message: `O lead já está em ${label(target)}.` };
+    await changeLeadStatus({ leadId: lead.id, newStatus: target, expectedVersion: lead.version }, context, {
+      actorUserId: context.userId,
+      expectedStatus: lead.status,
+      skipTransitionCheck: true,
+      auditAction: `ai_review.reverted:${lead.status}->${target}`,
+      interactionContent: `Revisão da IA: a etapa certa é ${label(target)}. ${label(lead.status)} → ${label(target)}.`,
+      interactionMetadata: { source: "AI_REVIEW_REVERTED", fromStatus: lead.status, toStatus: target, reviewedBy: context.userId },
+    });
+    revalidatePath("/ia/treinar");
+    revalidatePath(`/leads/${lead.id}`);
+    return { ok: true, message: `O lead foi para ${label(target)}.` };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    return { ok: false, reason: message.startsWith("CONFLICT") ? "O lead mudou de etapa agora há pouco. Abra de novo e confira." : "Não consegui mover o lead agora." };
+  }
+}

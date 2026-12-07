@@ -10,7 +10,7 @@ import { useState, type ReactNode } from "react";
 import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
 import { AI_FEEDBACK_REASONS } from "../feedback-core";
-import { resolveReviewCaseAction } from "../training-actions";
+import { moveToReviewedStageAction, resolveReviewCaseAction } from "../training-actions";
 import type { ReviewCaseView } from "../training-screen";
 
 import t from "./treinar.module.css";
@@ -203,6 +203,33 @@ export function ReviewForm({ review, onSaved, onSkip, footerLink }: {
         </LiteActionButton>
       </div>
     </>
+  );
+}
+
+/** Revisado como Errado e o lead ainda fora da etapa certa: o botão leva o lead para ela. */
+export function MoveToReviewedStage({ review }: { review: ReviewCaseView }) {
+  const target = review.verdict === "wrong" ? review.correctStatus : null;
+  const [moved, setMoved] = useState(false);
+  if (!target || (target === review.leadStatus && !moved)) return null;
+  const label = LEAD_STATUS_LABELS[target] ?? target;
+  return (
+    <LiteActionButton
+      className={t.push}
+      buttonClassName={t.primary}
+      busyLabel="Movendo"
+      doneLabel="Movido"
+      keeps="O lead continua onde está."
+      errorFallback="Não consegui mover o lead agora."
+      disabled={moved}
+      onAction={async () => {
+        const result = await moveToReviewedStageAction(review.id);
+        if (!result.ok) return { ok: false as const, reason: result.reason };
+        setMoved(true);
+        return { ok: true as const };
+      }}
+    >
+      {`Mover para ${label}`}
+    </LiteActionButton>
   );
 }
 

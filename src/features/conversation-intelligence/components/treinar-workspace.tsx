@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { LiteSelect } from "@/components/lite/controls";
 import { toast } from "@/components/ui/sonner";
 import type { ReviewCaseView, ReviewScreenData } from "../training-screen";
-import { howShort, moveShort, OpenConversationLink, reviewAgo, ReviewedNotice, ReviewFacts, ReviewForm, reviewWhen, verdictText, type SavedReview } from "./review-form";
+import { howShort, moveShort, MoveToReviewedStage, OpenConversationLink, reviewAgo, ReviewedNotice, ReviewFacts, ReviewForm, reviewWhen, verdictText, type SavedReview } from "./review-form";
 import { ReviewSheet } from "./review-sheet";
 
 import t from "./treinar.module.css";
@@ -173,7 +173,7 @@ export function TreinarWorkspace({ data }: { data: ReviewScreenData }) {
                 <ReviewedNotice review={open} />
                 <ReviewFacts review={open} />
               </div>
-              <div className={t.footer}><OpenConversationLink leadId={open.leadId} /></div>
+              <div className={t.footer}><OpenConversationLink leadId={open.leadId} /><MoveToReviewedStage review={open} /></div>
             </>
           )
         ) : null}

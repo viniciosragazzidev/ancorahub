@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { toast } from "@/components/ui/sonner";
 import { loadConversationReviewAction, type ConversationReviewResult } from "../training-actions";
-import { reviewAgo, ReviewedNotice, ReviewFacts, ReviewForm, type SavedReview } from "./review-form";
+import { MoveToReviewedStage, reviewAgo, ReviewedNotice, ReviewFacts, ReviewForm, type SavedReview } from "./review-form";
 import { CloseIcon, ReviewSheet } from "./review-sheet";
 
 import t from "./treinar.module.css";
@@ -145,7 +145,7 @@ function ReviewContent({ review, onSaved }: { review: ConversationReviewState; o
           <ReviewFacts review={entry.review} />
           <ReviewedNotice review={entry.review} />
         </div>
-        <div className={t.footer}><Link href="/ia/treinar" className={t.link}>Ver todos os casos</Link></div>
+        <div className={t.footer}><Link href="/ia/treinar" className={t.link}>Ver todos os casos</Link><MoveToReviewedStage review={entry.review} /></div>
       </>
     );
   }
