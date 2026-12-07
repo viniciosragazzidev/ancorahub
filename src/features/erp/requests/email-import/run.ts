@@ -110,6 +110,11 @@ async function storePdf(tenantId: string, importId: string, file: Downloaded): P
   return { key, name: file.name.slice(0, 180) };
 }
 
+/** Anexo que pode ser proposta, comprovante ou boleto: PDF ou foto. */
+function hasDocumentAttachment(message: GmailMessage) {
+  return attachmentsOf(message).some((file) => file.mimeType === "application/pdf" || file.mimeType.startsWith("image/") || /\.(pdf|jpe?g|png|heic|webp)$/i.test(file.name));
+}
+
 /**
  * Uma mensagem: lê o texto e os anexos, acha o corretor e cria a solicitação pelo serviço de sempre. Sem corretor,
  * a linha fica "Precisa revisar" sem solicitação, e o financeiro escolhe o corretor (`forcedBrokerId`).
@@ -129,8 +134,9 @@ async function processMessage(config: EmailImportConfig, client: GmailClient, ro
     receivedAt: message.internalDate ? new Date(Number(message.internalDate)) : null,
   };
   await updateImport(row.id, headers);
-  // Resposta numa conversa que já virou solicitação ("ok, obrigado"): não é pedido novo.
-  if (!forcedBrokerId && message.threadId) {
+  // Resposta numa conversa que já virou solicitação ("ok, obrigado"): não é pedido novo. Com PDF ou foto anexa é
+  // pedido novo (07/12/2026): o Gmail junta na mesma conversa os e-mails com o mesmo assunto e o mesmo remetente.
+  if (!forcedBrokerId && message.threadId && !hasDocumentAttachment(message)) {
     const [other] = await getDatabase().select({ id: advanceEmailImports.id }).from(advanceEmailImports)
       .where(and(eq(advanceEmailImports.tenantId, tenantId), eq(advanceEmailImports.threadId, message.threadId), ne(advanceEmailImports.id, row.id), sql`${advanceEmailImports.requestId} is not null`)).limit(1);
     if (other) {
