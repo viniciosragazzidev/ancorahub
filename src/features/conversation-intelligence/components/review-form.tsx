@@ -5,6 +5,7 @@
  * Conversa): o que a IA fez, os trechos, a segunda leitura e "A IA acertou?". Usada em /ia/treinar e na conversa.
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
@@ -206,8 +207,12 @@ export function ReviewForm({ review, onSaved, onSkip, footerLink }: {
   );
 }
 
-/** Revisado como Errado e o lead ainda fora da etapa certa: o botão leva o lead para ela. */
-export function MoveToReviewedStage({ review }: { review: ReviewCaseView }) {
+/**
+ * Revisado como Errado e o lead ainda fora da etapa certa: o botão leva o lead para ela. Depois de mover, a tela
+ * recarrega (etapa no topo da conversa) e `onMoved` atualiza o caso aberto.
+ */
+export function MoveToReviewedStage({ review, onMoved }: { review: ReviewCaseView; onMoved?: (status: string) => void }) {
+  const router = useRouter();
   const target = review.verdict === "wrong" ? review.correctStatus : null;
   const [moved, setMoved] = useState(false);
   if (!target || (target === review.leadStatus && !moved)) return null;
@@ -225,6 +230,8 @@ export function MoveToReviewedStage({ review }: { review: ReviewCaseView }) {
         const result = await moveToReviewedStageAction(review.id);
         if (!result.ok) return { ok: false as const, reason: result.reason };
         setMoved(true);
+        onMoved?.(target);
+        router.refresh();
         return { ok: true as const };
       }}
     >

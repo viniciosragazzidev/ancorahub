@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { toast } from "@/components/ui/sonner";
+import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
 import { loadConversationReviewAction, type ConversationReviewResult } from "../training-actions";
 import { MoveToReviewedStage, reviewAgo, ReviewedNotice, ReviewFacts, ReviewForm, type SavedReview } from "./review-form";
 import { CloseIcon, ReviewSheet } from "./review-sheet";
@@ -54,7 +55,16 @@ export function useConversationReview(leadId: string | null, enabled: boolean) {
         ? { label: entry.review.targetLabel, at: entry.review.decidedAt, backLabel: entry.review.leadStatus === entry.review.targetStatus ? null : entry.review.leadStatusLabel, backAt: entry.review.leadStatus === entry.review.targetStatus ? null : entry.review.leadStageAt }
         : null
     : null;
-  return { entry, allowed, waiting, note, openReview, markSaved };
+  /** "Mover para a etapa certa" deu certo: o caso aberto passa a mostrar a etapa nova. */
+  const markMoved = useCallback((status: string) => {
+    if (!leadId) return;
+    setEntries((current) => {
+      const found = current[leadId];
+      if (!found || found.ok !== true || found.state !== "reviewed") return current;
+      return { ...current, [leadId]: { ...found, review: { ...found.review, leadStatus: status, leadStatusLabel: LEAD_STATUS_LABELS[status] ?? status, leadStageAt: new Date().toISOString() } } };
+    });
+  }, [leadId]);
+  return { entry, allowed, waiting, note, openReview, markSaved, markMoved };
 }
 
 export type ConversationReviewState = ReturnType<typeof useConversationReview>;
@@ -145,7 +155,7 @@ function ReviewContent({ review, onSaved }: { review: ConversationReviewState; o
           <ReviewFacts review={entry.review} />
           <ReviewedNotice review={entry.review} />
         </div>
-        <div className={t.footer}><Link href="/ia/treinar" className={t.link}>Ver todos os casos</Link><MoveToReviewedStage review={entry.review} /></div>
+        <div className={t.footer}><Link href="/ia/treinar" className={t.link}>Ver todos os casos</Link><MoveToReviewedStage review={entry.review} onMoved={review.markMoved} /></div>
       </>
     );
   }
