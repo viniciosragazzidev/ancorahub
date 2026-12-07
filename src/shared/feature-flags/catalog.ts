@@ -323,6 +323,12 @@ export const FEATURE_FLAGS = {
     allowedValues: ["true", "false"] as const,
     description: "Libera o modo Autopiloto da Venda Automatizada (a IA envia sozinha, com limites, só planos revisados). O gestor ainda escolhe o modo por negociação. A chave real é feature_auto_sale_autopilot_<tenantId>.",
   },
+  ADVANCE_EMAIL_IMPORT: {
+    key: "feature_advance_email_import",
+    scope: "global",
+    defaultValue: '{"enabled":false,"tenantId":"","mailbox":"adiantamentos@ancorasaude.com.br","reply":true,"query":"in:inbox newer_than:14d -from:me"}',
+    description: "Adiantamento por e-mail: lê a caixa (Gmail, conta de serviço em GMAIL_SERVICE_ACCOUNT_JSON) e cria as solicitações de adiantamento na empresa tenantId. reply responde na mesma conversa quando o financeiro decide. Desligado, a tarefa responde skipped.",
+  },
   AUTO_SALE_GLOBAL: {
     key: "feature_auto_sale_global_enabled",
     scope: "global",
