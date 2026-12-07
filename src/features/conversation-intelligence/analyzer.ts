@@ -27,7 +27,7 @@ import { getAiStageMode } from "./stage-mode";
 import { conversationMessageBody } from "@/features/conversations/message-media-text";
 import { recentlyUndoneAiMove, type AiAutoMove } from "./ai-move";
 import { runSecondOpinion } from "./second-opinion";
-import { SECOND_OPINION_TARGETS, secondOpinionBlocks, type SecondOpinion } from "./second-opinion-core";
+import { stageDefinitionsText, SECOND_OPINION_TARGETS, secondOpinionBlocks, type SecondOpinion } from "./second-opinion-core";
 import { decideReviewTrigger, formatTrainingExamples, pickTrainingExamples } from "./training-core";
 import { enqueueReviewCase, loadTrainingExampleRows } from "./training-store";
 import { applyAiSaleDetection, notifyAiSaleDetected, notifyAiSaleSuggested, validateSaleCompletionForLead } from "./sale-detection";
@@ -243,7 +243,8 @@ Orientações:
 4. Identifique sinais de compra explícitos DO PLANO QUE O CORRETOR ESTÁ VENDENDO (ex: pediu tabela, pediu o boleto ou o contrato da proposta nova, mandou documentos que o corretor pediu para a proposta, confirmou vidas). Contrato, boleto, carteirinha ou pagamento do plano que o cliente JÁ TEM (atual ou antigo, de qualquer operadora) não é sinal de compra: é informação para a cotação.
 5. Declare com clareza quem está com a pendência no momento (BROKER, CUSTOMER, INTERNAL, NONE).
 6. Sugira a próxima melhor ação comercial específica para o corretor avançar e fechar a venda.
-7. Se houver clareza de transição de status no funil, informe em suggestedLeadStatus (valores possíveis: distributed, in_contact, quote_sent, negotiation, documentation_pending, under_analysis, lost) e statusConfidence (0.0 a 1.0).
+7. Se houver clareza de transição de status no funil, informe em suggestedLeadStatus (valores possíveis: distributed, in_contact, quote_sent, negotiation, documentation_pending, under_analysis, lost) e statusConfidence (0.0 a 1.0). O que cada etapa quer dizer neste CRM, use exatamente estas definições:
+${stageDefinitionsText(["distributed", "in_contact", "quote_sent", "negotiation", "documentation_pending", "under_analysis", "lost"])}
 8. Produza um resumo executivo objetivo em português do Brasil sem jargões desnecessários.
 9. Sempre que sugerir um status, explique em statusReason o motivo em uma ou duas frases, e cite em evidence trechos literais das mensagens do cliente que justificam a mudança.
 10. Sugira "lost" somente quando o CLIENTE deixar claro que desistiu, já contratou com outra empresa, não tem interesse ou pediu para não ser mais contatado. Nesse caso preencha lossReasonCode com um destes códigos: ${MOTIVOS_PERDA.join(", ")}. Silêncio do cliente ou mensagens só do corretor NÃO bastam para "lost".
