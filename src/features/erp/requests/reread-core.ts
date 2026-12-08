@@ -5,7 +5,8 @@
 import type { RequestData } from "./contracts";
 
 /** Versão da leitura: sobe quando a regra de leitura muda e as propostas antigas devem ser lidas de novo. */
-export const READ_VERSION = 2;
+// 3 (08/12/2026): campos preenchidos de formulário PDF.
+export const READ_VERSION = 3;
 
 const TEXT_FIELDS = ["companyName", "carrierName", "planName", "paymentMethod", "proposalNumber"] as const;
 const VALUE_FIELDS = ["planType", "monthlyValue", "coverageStartDate", "paidValue", "paidAt", "documentKind", "cnpj"] as const;
