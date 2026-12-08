@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 
@@ -14,6 +14,7 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { createRequestFromEmail, RequestError, type StoredPdf } from "../service";
 import { emailImportConfig, gmailQueryFor, type EmailImportConfig } from "./config";
 import { attachmentsOf, bodyParts, headerOf, openGmail, type GmailClient, type GmailMessage } from "./gmail";
+import { PRE_REGISTRATION_DOMAIN, preRegisterBroker } from "@/features/team/pre-registration";
 import { brokerFromSender, emailOf, findBroker, htmlToText, parseEmailRequest, pickDocuments, type AttachmentKind, type ReadAttachment } from "./parse";
 import { advanceMailbox } from "./gmail-connection";
 import { gmailMessageLink } from "./origin";
@@ -94,11 +95,12 @@ async function downloadAttachments(client: GmailClient, message: GmailMessage, p
 async function activePeople(tenantId: string) {
   const db = getDatabase();
   const rows = await db
-    .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.tenantMemberships.role, supervisorId: schema.tenantMemberships.supervisorId, code: schema.brokerProfiles.internalCode })
+    .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.tenantMemberships.role, supervisorId: schema.tenantMemberships.supervisorId, branchId: schema.tenantMemberships.branchId, code: schema.brokerProfiles.internalCode })
     .from(schema.tenantMemberships)
     .innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
     .leftJoin(schema.brokerProfiles, and(eq(schema.brokerProfiles.userId, schema.tenantMemberships.userId), eq(schema.brokerProfiles.tenantId, schema.tenantMemberships.tenantId)))
-    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.status, "active")));
+    // Cadastro inicial (vínculo inativo, 08/12/2026) também conta: os próximos e-mails com o código caem nele.
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), or(eq(schema.tenantMemberships.status, "active"), like(schema.user.email, `%@${PRE_REGISTRATION_DOMAIN}`))));
   const saved = await db.select({ code: schema.brokerExternalCodes.code, brokerId: schema.brokerExternalCodes.brokerId })
     .from(schema.brokerExternalCodes).where(eq(schema.brokerExternalCodes.tenantId, tenantId));
   return { people: rows.filter((row) => row.name?.trim()), savedCodes: new Map(saved.map((row) => [row.code, row.brokerId])) };
@@ -171,9 +173,20 @@ async function processMessage(config: EmailImportConfig, client: GmailClient, ro
   const { people, savedCodes } = await activePeople(tenantId);
   const brokers = people.filter((person) => person.role === "broker" || person.role === "supervisor" || person.role === "manager").map((person) => ({ id: person.id, name: person.name!, code: person.code }));
   let found = forcedBrokerId ? { brokerId: forcedBrokerId, code: read.brokerCodes[0] ?? null } : findBroker(read, brokers, savedCodes);
-  // Sem corretor pelo código nem pelo nome: o remetente, se for corretor ou supervisor (07/12 e 08/12/2026).
-  const senderBroker = !found.brokerId ? brokerFromSender(from, people) : null;
+  // Sem corretor pelo código nem pelo nome: o remetente corretor é o dono. Supervisor só é dono quando o e-mail não
+  // traz código; com código, vira supervisor do cadastro inicial abaixo (07/12 e 08/12/2026).
+  const senderPerson = !found.brokerId ? brokerFromSender(from, people) : null;
+  const senderBroker = senderPerson && (senderPerson.role === "broker" || !found.code || !BROKER_CODE.test(found.code)) ? senderPerson : null;
   if (senderBroker) found = { brokerId: senderBroker.id, code: found.code };
+  // Código que ninguém tem: cadastro inicial do corretor, e o pedido já entra no nome dele (08/12/2026).
+  if (!found.brokerId && found.code && BROKER_CODE.test(found.code)) {
+    const supervisor = senderPerson?.role === "supervisor" ? senderPerson : null;
+    const preId = await preRegisterBroker({
+      tenantId, code: found.code, name: read.brokerName, supervisorId: supervisor?.id ?? null, branchId: supervisor?.branchId ?? null,
+      actorId: supervisor?.id ?? (await resolveSystemUserId(tenantId)),
+    }).catch((error) => { console.error("[advance-email] cadastro inicial falhou", error); return null; });
+    if (preId) found = { brokerId: preId, code: found.code };
+  }
   if (!found.brokerId) {
     const why = found.code ? `Nenhum corretor com o código ${found.code}.` : read.brokerName ? `Não achei o corretor "${read.brokerName}".` : "O e-mail não diz o código do corretor.";
     await updateImport(row.id, { status: "needs_review", brokerCode: found.code, reviewReason: [why, ...problems].join("\n") });
@@ -230,12 +243,12 @@ export async function runAdvanceEmailImport(options: { max?: number; budgetMs?: 
   const pending = list.filter((item) => !known.has(item.id)).reverse().slice(0, options.max ?? config.maxPerRun);
   // E-mails que ficaram em Para analisar sem corretor, mas o remetente é corretor ou supervisor: viram pedido (08/12/2026).
   const waiting = await pendingImports(config.tenantId).catch(() => []);
-  if (waiting.some((row) => row.fromEmail)) {
+  if (waiting.length) {
     const { people } = await activePeople(config.tenantId);
-    for (const row of waiting.filter((item) => item.status === "needs_review" && item.fromEmail).reverse().slice(0, options.max ?? config.maxPerRun)) {
+    for (const row of waiting.filter((item) => item.status === "needs_review").reverse().slice(0, options.max ?? config.maxPerRun)) {
       if (Date.now() - started > budget) break;
       const owner = brokerFromSender(row.fromEmail, people);
-      if (!owner) continue;
+      if (!owner && !(row.brokerCode && BROKER_CODE.test(row.brokerCode))) continue;
       summary.seen += 1;
       try {
         await updateImport(row.id, { status: "processing" });

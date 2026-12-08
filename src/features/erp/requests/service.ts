@@ -144,7 +144,9 @@ async function membershipOf(tenantId: string, userId: string) {
   const [membership] = await getDatabase()
     .select({ supervisorId: schema.tenantMemberships.supervisorId, branchId: schema.tenantMemberships.branchId })
     .from(schema.tenantMemberships)
-    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.userId, userId), eq(schema.tenantMemberships.status, "active")))
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.userId, userId)))
+    // O ativo primeiro; o cadastro inicial do corretor (vínculo inativo, 08/12/2026) também traz supervisor e unidade.
+    .orderBy(sql`case when ${schema.tenantMemberships.status} = 'active' then 0 else 1 end`)
     .limit(1);
   return membership ?? { supervisorId: null, branchId: null };
 }

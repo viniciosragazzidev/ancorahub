@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isPreRegistrationEmail } from "./pre-registration-core";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { requireCanCreateRole } from "@/shared/auth/team-permissions";
@@ -143,7 +144,19 @@ export async function createTeamUser(rawInput: unknown) {
     .where(eq(schema.user.email, input.email))
     .limit(1) : [];
 
-  let reusableUserId: string | null = null;
+  // Cadastro inicial feito pelo e-mail de adiantamento com este código (08/12/2026): completa esse cadastro em vez de
+  // recusar o código, e o primeiro acesso reaproveita o mesmo usuário, com os contratos que já entraram.
+  const [preRegistered] = input.brokerCode ? await db
+    .select({ id: schema.brokerProfiles.id, userId: schema.brokerProfiles.userId, email: schema.user.email })
+    .from(schema.brokerProfiles)
+    .innerJoin(schema.user, eq(schema.user.id, schema.brokerProfiles.userId))
+    .where(and(eq(schema.brokerProfiles.tenantId, context.tenantId), eq(schema.brokerProfiles.internalCode, input.brokerCode), eq(schema.brokerProfiles.lifecycleStatus, "DRAFT")))
+    .limit(1) : [];
+  const preRegistration = preRegistered?.userId && isPreRegistrationEmail(preRegistered.email) ? { profileId: preRegistered.id, userId: preRegistered.userId } : null;
+  if (preRegistration && !input.email) throw new Error("Informe o e-mail do corretor: os contratos que já chegaram no código dele vão junto.");
+  if (preRegistration && existingUser) throw new Error("Este e-mail já tem acesso no sistema. Use outro e-mail para este corretor.");
+
+  let reusableUserId: string | null = preRegistration?.userId ?? null;
   if (existingUser) {
     const [identity] = await db
       .select({ id: schema.user.id, active: schema.user.active, status: schema.user.status })
@@ -167,7 +180,7 @@ export async function createTeamUser(rawInput: unknown) {
     }
   }
 
-  const brokerProfileId = randomUUID();
+  const brokerProfileId = preRegistration?.profileId ?? randomUUID();
   let inviteToken = "";
   let invitationId = "";
 
@@ -191,7 +204,7 @@ export async function createTeamUser(rawInput: unknown) {
       }
     }
     let internalCode = input.brokerCode ?? null;
-    if (internalCode) {
+    if (internalCode && !preRegistration) {
       const [existingCode] = await tx
         .select({ id: schema.brokerProfiles.id })
         .from(schema.brokerProfiles)
@@ -209,7 +222,16 @@ export async function createTeamUser(rawInput: unknown) {
       internalCode = await generateNextInternalCode(tx, context.tenantId);
     }
 
-    await tx.insert(schema.brokerProfiles).values({
+    if (preRegistration) {
+      await tx.update(schema.brokerProfiles).set({
+        branchId: input.branchId, professionalName: input.name, phone: normalizedPhone, invitedEmail: input.email, cpf: normalizedCpf,
+        lifecycleStatus: "INVITED", managerId: context.userId, invitedAt: new Date(), updatedAt: new Date(),
+      }).where(and(eq(schema.brokerProfiles.id, preRegistration.profileId), eq(schema.brokerProfiles.tenantId, context.tenantId)));
+      // O e-mail real entra no usuário do cadastro inicial: o aceite do convite acha este usuário e o reativa.
+      await tx.update(schema.user).set({ name: input.name, email: input.email ?? undefined, updatedAt: new Date() }).where(eq(schema.user.id, preRegistration.userId));
+      await tx.update(schema.tenantMemberships).set({ branchId: input.branchId, role: "broker", jobTitle: input.jobTitle, updatedAt: new Date() })
+        .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, preRegistration.userId)));
+    } else await tx.insert(schema.brokerProfiles).values({
       id: brokerProfileId,
       tenantId: context.tenantId,
       branchId: input.branchId,
