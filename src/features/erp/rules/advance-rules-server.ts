@@ -7,13 +7,13 @@ import "server-only";
  */
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import { listCarriersForSelect } from "@/features/operator-catalog/queries";
 import { loadSaleCatalog } from "@/features/post-sale/conversation-sale-queries";
 import { getSystemSetting, setSystemSetting } from "@/features/system-settings/queries";
 import type { TenantContext } from "@/shared/auth/types";
 import { getDatabase, schema } from "@/shared/db";
 
 import { requireErpAccess, type ErpDatabase } from "../access";
+import { loadPrivateRuleCatalog, syncImportedCatalog } from "./imported-catalog";
 import { numericToCents } from "../commission-core";
 import {
   avaliarAdiantamento,
@@ -193,10 +193,10 @@ export async function evaluateAdvanceForSale(db: ErpDatabase, tenantId: string, 
  * global liberado + privado). Antes vinha só do antigo, que nenhuma tela cadastra desde 28/08.
  */
 export async function getRuleCatalog(context: TenantContext): Promise<RuleCatalogCarrier[]> {
-  const [catalog, privateCarriers] = await Promise.all([
-    loadSaleCatalog(context),
-    listCarriersForSelect(context.tenantId).catch(() => [] as Array<{ id: string; name: string }>),
-  ]);
+  const catalog = await loadSaleCatalog(context);
+  // Cadastro automático (08/12/2026): o que as propostas importadas trouxeram entra antes de montar a lista.
+  await syncImportedCatalog(context.tenantId, catalog).catch((error) => console.error("[regras] cadastro automático falhou", error instanceof Error ? error.name : "unknown"));
+  const privateCarriers = await loadPrivateRuleCatalog(context.tenantId).catch(() => []);
   return catalogoDasRegras(catalog, privateCarriers);
 }
 

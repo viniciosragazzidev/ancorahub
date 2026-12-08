@@ -231,7 +231,7 @@ export type RuleCatalogCarrier = { id: string; name: string; source: "legacy" | 
  * As operadoras e os planos que as regras oferecem: o catálogo do registro de venda (antigo + global liberado +
  * privado, juntos pelo nome em `mergeSaleCatalog`). Operadora só do catálogo novo vem com id `catalog:<id>`.
  */
-export function catalogoDasRegras(catalog: SaleCatalog, privateCarriers: ReadonlyArray<{ id: string; name: string }> = []): RuleCatalogCarrier[] {
+export function catalogoDasRegras(catalog: SaleCatalog, privateCarriers: ReadonlyArray<{ id: string; name: string; plans?: ReadonlyArray<{ id: string; name: string }> }> = []): RuleCatalogCarrier[] {
   const carriers: RuleCatalogCarrier[] = catalog.carriers.map((carrier) => ({
     id: carrier.id,
     name: carrier.name,
@@ -240,12 +240,21 @@ export function catalogoDasRegras(catalog: SaleCatalog, privateCarriers: Readonl
   }));
   // Operadora privada sem plano ativo (planos importados ficam em rascunho até a Revisão) não vem do catálogo da venda,
   // mas a regra "operadora inteira" vale para ela: entra sem planos, pelo nome, sem repetir.
-  const known = new Set(carriers.map((carrier) => normalizarNome(carrier.name)));
+  // Desde 08/12/2026 os planos em rascunho (cadastrados sozinhos pelas importações) também entram, só nas regras.
   for (const carrier of privateCarriers) {
     const key = normalizarNome(carrier.name);
-    if (!key || known.has(key)) continue;
-    known.add(key);
-    carriers.push({ id: `catalog:${carrier.id}`, name: carrier.name.trim(), source: "catalog", plans: [] });
+    if (!key) continue;
+    let target = carriers.find((item) => normalizarNome(item.name) === key);
+    if (!target) {
+      target = { id: `catalog:${carrier.id}`, name: carrier.name.trim(), source: "catalog", plans: [] };
+      carriers.push(target);
+    }
+    for (const plan of carrier.plans ?? []) {
+      const planKey = normalizarNome(plan.name);
+      if (!planKey || target.plans.some((item) => item.id === plan.id || normalizarNome(item.name) === planKey)) continue;
+      target.plans.push({ id: plan.id, name: plan.name.trim() });
+    }
+    target.plans.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }
   return carriers.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
