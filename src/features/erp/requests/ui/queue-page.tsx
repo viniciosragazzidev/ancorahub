@@ -55,7 +55,7 @@ export async function QueuePage({ scope, selectedId, kind = null, embedded = fal
   }
   return (
     <div className="arc-venancor">
-      <ReviewQueue scope={scope} items={items} detail={detail} authorizers={authorizers} error={error} embedded={embedded} slot={gmail || inbox.items.length ? <>{gmail ? <GmailConnectionCard view={gmail} /> : null}{inbox.items.length ? <EmailInbox items={inbox.items} brokers={inbox.brokers} /> : null}</> : null} />
+      <ReviewQueue scope={scope} items={items} detail={detail} authorizers={authorizers} error={error} embedded={embedded} slot={gmail ? <GmailConnectionCard view={gmail} /> : null} analyzeExtra={inbox.items.length ? <EmailInbox items={inbox.items} brokers={inbox.brokers} /> : null} analyzeExtraCount={inbox.items.length} />
     </div>
   );
 }

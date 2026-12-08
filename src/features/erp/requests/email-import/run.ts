@@ -6,7 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 
 import { auditErp } from "@/features/erp/access";
-import { companyBrokerCode } from "@/features/erp/production-import";
+import { companyBrokerCode, matchProductionByCode } from "@/features/erp/production-import";
 import { getDatabase, schema } from "@/shared/db";
 import { uploadR2Object } from "@/shared/storage/r2-storage";
 import { resolveSystemUserId } from "@/shared/tenant/system-user";
@@ -103,6 +103,22 @@ async function activePeople(tenantId: string) {
   return { people: rows.filter((row) => row.name?.trim()), savedCodes: new Map(saved.map((row) => [row.code, row.brokerId])) };
 }
 
+/** Código de empresa: só números, até 5 dígitos (regra de 07/12/2026). */
+const BROKER_CODE = /^[0-9]{1,5}$/;
+
+/**
+ * Pré-cadastra o código do e-mail no corretor achado (07/12/2026): o próximo e-mail com esse código já acha o corretor.
+ * Nunca duplica: se o código já é de alguém (cadastro lembrado, perfil ou número no nome), não grava.
+ */
+export async function rememberEmailCode(input: { tenantId: string; code: string | null; brokerId: string; actorId: string; brokers: ReadonlyArray<{ id: string; name: string; code: string | null }>; savedCodes: ReadonlyMap<string, string> }): Promise<boolean> {
+  const code = input.code?.trim() ?? "";
+  if (!BROKER_CODE.test(code) || input.savedCodes.has(code) || matchProductionByCode(code, input.brokers, input.savedCodes)) return false;
+  const inserted = await getDatabase().insert(schema.brokerExternalCodes)
+    .values({ tenantId: input.tenantId, code, brokerId: input.brokerId, updatedBy: input.actorId, updatedAt: new Date() })
+    .onConflictDoNothing().returning({ code: schema.brokerExternalCodes.code });
+  return inserted.length > 0;
+}
+
 async function storePdf(tenantId: string, importId: string, file: Downloaded): Promise<StoredPdf> {
   const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-120);
   const key = `solicitacoes/${tenantId}/email/${importId}/${randomUUID()}-${safe}`;
@@ -153,7 +169,10 @@ async function processMessage(config: EmailImportConfig, client: GmailClient, ro
 
   const { people, savedCodes } = await activePeople(tenantId);
   const brokers = people.filter((person) => person.role === "broker" || person.role === "supervisor" || person.role === "manager").map((person) => ({ id: person.id, name: person.name!, code: person.code }));
-  const found = forcedBrokerId ? { brokerId: forcedBrokerId, code: read.brokerCodes[0] ?? null } : findBroker(read, brokers, savedCodes);
+  let found = forcedBrokerId ? { brokerId: forcedBrokerId, code: read.brokerCodes[0] ?? null } : findBroker(read, brokers, savedCodes);
+  // Código que ninguém tem, mas o e-mail vem do próprio corretor: é dele (07/12/2026).
+  const senderBroker = !found.brokerId && found.code && from ? people.find((person) => person.role === "broker" && person.email?.toLowerCase() === from) : null;
+  if (senderBroker) found = { brokerId: senderBroker.id, code: found.code };
   if (!found.brokerId) {
     const why = found.code ? `Nenhum corretor com o código ${found.code}.` : read.brokerName ? `Não achei o corretor "${read.brokerName}".` : "O e-mail não diz o código do corretor.";
     await updateImport(row.id, { status: "needs_review", brokerCode: found.code, reviewReason: [why, ...problems].join("\n") });
@@ -162,6 +181,8 @@ async function processMessage(config: EmailImportConfig, client: GmailClient, ro
   const sender = from ? people.find((person) => person.email?.toLowerCase() === from) : null;
   const broker = people.find((person) => person.id === found.brokerId);
   const approverId = sender?.id ?? broker?.supervisorId ?? (await resolveSystemUserId(tenantId));
+  await rememberEmailCode({ tenantId, code: found.code, brokerId: found.brokerId, actorId: approverId, brokers, savedCodes })
+    .catch((error) => console.error("[advance-email] código não foi lembrado", error));
   const approverLabel = sender?.name?.trim() || from || "e-mail";
   const byIndex = new Map(files.map((file) => [file.index, file]));
   const store = async (kind: AttachmentKind) => {

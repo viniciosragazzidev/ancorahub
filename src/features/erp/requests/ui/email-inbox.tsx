@@ -20,8 +20,8 @@ export type EmailInboxBroker = { id: string; name: string; code: string | null }
 export function EmailInbox({ items, brokers }: { items: EmailInboxItem[]; brokers: EmailInboxBroker[] }) {
   if (!items.length) return null;
   return (
-    <section className={styles.card} aria-label="E-mails sem corretor">
-      <div className={styles.cardHead}><p className={styles.gt} style={{ margin: 0 }}>E-mails sem corretor <span className={styles.n}>{items.length}</span></p></div>
+    <section aria-label="E-mails para analisar sem corretor" style={{ borderBottom: "1px solid var(--border)" }}>
+      <div className={styles.cardHead}><p className={styles.gt} style={{ margin: 0 }}>Para analisar: e-mails sem corretor <span className={styles.n}>{items.length}</span></p></div>
       <ul style={{ listStyle: "none", margin: 0, padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
         {items.map((item) => <EmailInboxRow key={item.id} item={item} brokers={brokers} />)}
       </ul>

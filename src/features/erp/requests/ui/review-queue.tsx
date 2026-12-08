@@ -97,6 +97,8 @@ export function ReviewQueue({
   error,
   embedded = false,
   slot = null,
+  analyzeExtra = null,
+  analyzeExtraCount = 0,
 }: {
   scope: QueueScope;
   items: RequestListItem[];
@@ -107,6 +109,9 @@ export function ReviewQueue({
   embedded?: boolean;
   /** Bloco extra entre o resumo e a lista (e-mails sem corretor, 04/12/2026). */
   slot?: ReactNode;
+  /** E-mails sem corretor entram em "Para analisar" (07/12/2026): ficam no topo dessa aba e somam na contagem. */
+  analyzeExtra?: ReactNode;
+  analyzeExtraCount?: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -117,6 +122,7 @@ export function ReviewQueue({
 
   const counts = useMemo(() => Object.fromEntries(tabs.map((tab) => [tab.id, items.filter((item) => (!tab.statuses || tab.statuses.includes(item.status)) && (!tab.filter || tab.filter(item))).length])), [items, tabs]);
   const tab = tabs.find((item) => item.id === tabId)!;
+  const withExtra = (id: string, value: number) => (id === "analisar" ? value + analyzeExtraCount : value);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     return items
@@ -145,7 +151,7 @@ export function ReviewQueue({
         ]
       : scope === "finance"
         ? [
-            ["Para analisar", String(pending.length)],
+            ["Para analisar", String(pending.length + analyzeExtraCount)],
             ["Valor para analisar", formatCents(pending.reduce((sum, item) => sum + item.amountCents, 0))],
             ["Aguardando gerente", String(counts.gerente ?? 0)],
             ["Com os supervisores", String(counts.supervisores ?? 0)],
@@ -173,7 +179,7 @@ export function ReviewQueue({
           <div className={styles.tabs} role="tablist">
             {tabs.map((item) => (
               <button key={item.id} type="button" role="tab" aria-selected={item.id === tabId} className={cx("tab", item.id === tabId && "tabOn")} onClick={() => go({ aba: item.id, id: null })}>
-                {item.label}{item.count ? <span className={styles.n}> {counts[item.id]}</span> : null}
+                {item.label}{item.count ? <span className={styles.n}> {withExtra(item.id, counts[item.id] ?? 0)}</span> : null}
               </button>
             ))}
           </div>
@@ -186,12 +192,13 @@ export function ReviewQueue({
         </div>
         {error ? (
           <div className={styles.empty}><p className={styles.et}>Não deu para carregar as solicitações</p><p className={styles.es}>{error}</p><button type="button" className={styles.btn} onClick={() => router.refresh()}>Tentar de novo</button></div>
-        ) : visible.length ? (
+        ) : visible.length || (tab.id === "analisar" && analyzeExtraCount && !query) ? (
           <>
-            <div className={styles.tableWrap}>
+            {tab.id === "analisar" ? analyzeExtra : null}
+            {visible.length ? <div className={styles.tableWrap}>
               <QueueTable scope={scope} items={visible} selectedId={detail?.id ?? null} onOpen={(id) => go({ id })} />
-            </div>
-            <div className={styles.foot}><span>{visible.length} {scope === "manager" ? (visible.length === 1 ? "pedido" : "pedidos") : visible.length === 1 ? "solicitação" : "solicitações"}</span><span className={styles.num}>{formatCents(total)} no total</span></div>
+            </div> : null}
+            {visible.length ? <div className={styles.foot}><span>{visible.length} {scope === "manager" ? (visible.length === 1 ? "pedido" : "pedidos") : visible.length === 1 ? "solicitação" : "solicitações"}</span><span className={styles.num}>{formatCents(total)} no total</span></div> : null}
           </>
         ) : (
           <div className={styles.empty}>
