@@ -24,7 +24,6 @@ import { FeedbackToastHandler } from "@/features/leads/components/feedback-toast
 import { InternalChatToastHandler } from "@/features/internal-chat/internal-chat-toast-handler";
 import { isInternalChatReady } from "@/features/internal-chat/readiness";
 import { PasskeyToastHandler } from "@/components/passkey-toast-handler";
-import { RouteOnboardingLoader } from "@/features/onboarding/components/route-onboarding-loader";
 import { BrokerAvailabilityOnboardingLoader } from "@/features/broker-availability/components/broker-availability-onboarding-loader";
 import { CommandPalette } from "@/components/command-palette";
 import { DragScroll } from "@/components/lite/drag-scroll";
@@ -410,8 +409,8 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
       >
         <TenantOnboardingDialogLoader />
         <DirectorWizardLoader />
-        {/* Lite audiences skip route and availability onboarding dialogs. */}
-        {isLightBroker || isLightSupervisor || isLightManager ? null : <RouteOnboardingLoader />}
+        {/* 08/12/2026: a janela "Primeira visita" de cada rota saiu de todas as rotas (pedido do diretor). */}
+        {/* Lite audiences skip the availability onboarding dialog. */}
         {isLightBroker || isLightSupervisor || isLightManager ? null : <BrokerAvailabilityOnboardingLoader />}
         <RealtimeSyncProvider
           tenantId={context.tenantId}
