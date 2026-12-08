@@ -12,7 +12,7 @@ import { uploadR2Object } from "@/shared/storage/r2-storage";
 import { resolveSystemUserId } from "@/shared/tenant/system-user";
 
 import { createRequestFromEmail, RequestError, type StoredPdf } from "../service";
-import { emailImportConfig, type EmailImportConfig } from "./config";
+import { emailImportConfig, gmailQueryFor, type EmailImportConfig } from "./config";
 import { attachmentsOf, bodyParts, headerOf, openGmail, type GmailClient, type GmailMessage } from "./gmail";
 import { emailOf, findBroker, htmlToText, parseEmailRequest, pickDocuments, type AttachmentKind, type ReadAttachment } from "./parse";
 import { advanceMailbox } from "./gmail-connection";
@@ -214,15 +214,16 @@ export async function runAdvanceEmailImport(options: { max?: number; budgetMs?: 
   const client = await openGmail(mailbox);
   if (!client) return { ...summary, skipped: "no_credentials" };
   const started = Date.now();
-  const budget = options.budgetMs ?? 200_000;
-  const list = await client.listMessageIds(config.query, 50);
+  // Limite de leitura (08/12/2026): poucas mensagens e 150 s por rodada, para a rodada caber nos 280 s do Coolify.
+  const budget = options.budgetMs ?? 150_000;
+  const list = await client.listMessageIds(gmailQueryFor(config), 50);
   // Mais antigas primeiro: a fila do financeiro fica na ordem em que os pedidos chegaram.
   const known = list.length
     ? new Set((await getDatabase().select({ id: advanceEmailImports.gmailMessageId, status: advanceEmailImports.status }).from(advanceEmailImports)
       .where(and(eq(advanceEmailImports.tenantId, config.tenantId), inArray(advanceEmailImports.gmailMessageId, list.map((item) => item.id)), inArray(advanceEmailImports.status, ["imported", "needs_review", "ignored"]))))
       .map((item) => item.id))
     : new Set<string>();
-  const pending = list.filter((item) => !known.has(item.id)).reverse().slice(0, options.max ?? 10);
+  const pending = list.filter((item) => !known.has(item.id)).reverse().slice(0, options.max ?? config.maxPerRun);
   for (const item of pending) {
     if (Date.now() - started > budget) break;
     const row = await claimMessage({ tenantId: config.tenantId, gmailMessageId: item.id, mailbox });

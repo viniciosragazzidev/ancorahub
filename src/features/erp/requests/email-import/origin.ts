@@ -7,9 +7,11 @@ export type EmailOrigin = {
   /** Motivos de "Precisa revisar", um por linha; null quando entrou completa. */
   review: string | null;
   replied: boolean;
+  /** Quando o e-mail chegou na caixa (ISO); a fila mostra a data ao lado do selo (08/12/2026). */
+  receivedAt?: string | null;
 };
 
-type ImportLike = { mailbox: string; gmailMessageId: string; fromEmail: string | null; subject: string; reviewReason: string | null; repliedAt: Date | null };
+type ImportLike = { mailbox: string; gmailMessageId: string; fromEmail: string | null; subject: string; reviewReason: string | null; repliedAt: Date | null; receivedAt?: Date | null };
 
 export function gmailMessageLink(mailbox: string, messageId: string) {
   return `https://mail.google.com/mail/u/${encodeURIComponent(mailbox)}/#all/${encodeURIComponent(messageId)}`;
@@ -17,5 +19,5 @@ export function gmailMessageLink(mailbox: string, messageId: string) {
 
 export function emailOriginOf(row: ImportLike | null | undefined): EmailOrigin | null {
   if (!row) return null;
-  return { link: gmailMessageLink(row.mailbox, row.gmailMessageId), from: row.fromEmail, subject: row.subject, review: row.reviewReason?.trim() || null, replied: Boolean(row.repliedAt) };
+  return { link: gmailMessageLink(row.mailbox, row.gmailMessageId), from: row.fromEmail, subject: row.subject, review: row.reviewReason?.trim() || null, replied: Boolean(row.repliedAt), receivedAt: row.receivedAt ? row.receivedAt.toISOString() : null };
 }

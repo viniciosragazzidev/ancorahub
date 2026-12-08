@@ -267,7 +267,7 @@ function QueueTable({ scope, items, selectedId, onOpen }: { scope: QueueScope; i
 /** Origem "Por e-mail" (04/12/2026): o selo na linha; "Precisa revisar" quando a leitura deixou algo de fora. */
 function EmailBadge({ item }: { item: RequestListItem }) {
   if (!item.emailOrigin) return null;
-  return <span className={cx("bd", item.emailOrigin.review ? "t-warn" : "t-neu")} style={{ alignSelf: "flex-start", marginTop: 4 }}>{item.emailOrigin.review ? "Por e-mail · Precisa revisar" : "Por e-mail"}</span>;
+  return <span className={cx("bd", item.emailOrigin.review ? "t-warn" : "t-neu")} style={{ alignSelf: "flex-start", marginTop: 4 }}>{item.emailOrigin.review ? "Por e-mail · Precisa revisar" : "Por e-mail"}{item.emailOrigin.receivedAt ? <span className={styles.num}> · {formatWhen(item.emailOrigin.receivedAt)}</span> : null}</span>;
 }
 
 /** No painel: de quem veio, o link para a mensagem e o que precisa revisar, um motivo por linha. */
