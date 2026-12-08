@@ -171,6 +171,7 @@ export async function createDraft(viewer: Viewer, input: { kind: RequestKind; le
     data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: viewer.tenantId, userId: viewer.userId });
   } catch (error) {
     readError = error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.";
+    if (error instanceof RequestReadError && error.partial) data = error.partial;
   }
   const match = input.leadId ? { leadId: input.leadId, reason: "broker" as const } : data ? matchLead(data, leads) : null;
   const leadLink = input.leadId ? "broker_marked" : match ? "ai_matched" : "new_client";
@@ -230,6 +231,7 @@ export async function createRequestFromEmail(input: EmailRequestInput): Promise<
       data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: input.tenantId, userId: input.brokerId });
     } catch (error) {
       review.push(error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.");
+      if (error instanceof RequestReadError && error.partial) data = error.partial;
     }
   }
   if (data) {

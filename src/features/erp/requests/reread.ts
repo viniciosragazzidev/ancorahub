@@ -5,7 +5,7 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { getDatabase, schema } from "@/shared/db";
 import { downloadR2Object } from "@/shared/storage/r2-storage";
 
-import { requestDataSchema } from "./contracts";
+import { clientDisplayName, requestAmountCents, requestDataSchema } from "./contracts";
 import { readRequestDocuments, RequestReadError } from "./extract";
 import { fillMissing, READ_VERSION } from "./reread-core";
 
@@ -30,6 +30,7 @@ export async function rereadOldRequests(options: { max?: number; budgetMs?: numb
     id: schema.commissionRequests.id, tenantId: schema.commissionRequests.tenantId, brokerId: schema.commissionRequests.brokerId,
     proposalKey: schema.commissionRequests.proposalKey, proofKey: schema.commissionRequests.proofKey,
     extracted: schema.commissionRequests.extracted, reviewed: schema.commissionRequests.reviewed,
+    clientName: schema.commissionRequests.clientName, amountCents: schema.commissionRequests.amountCents,
   }).from(schema.commissionRequests)
     .where(and(isNotNull(schema.commissionRequests.proposalKey), isNotNull(schema.commissionRequests.proofKey), notYet))
     .orderBy(asc(schema.commissionRequests.createdAt))
@@ -39,13 +40,19 @@ export async function rereadOldRequests(options: { max?: number; budgetMs?: numb
     if (Date.now() - started > budget) break;
     try {
       const [proposal, proof] = await Promise.all([bytesOf(row.proposalKey!), bytesOf(row.proofKey!)]);
-      const fresh = await readRequestDocuments({ proposal, proof }, { tenantId: row.tenantId, userId: row.brokerId });
+      const fresh = await readRequestDocuments({ proposal, proof }, { tenantId: row.tenantId, userId: row.brokerId })
+        .catch((error: unknown) => { if (error instanceof RequestReadError && error.partial) return error.partial; throw error; });
       const current = requestDataSchema.safeParse(row.reviewed);
-      const update: { extracted: unknown; reviewed?: unknown; updatedAt: Date } = { extracted: { ...fresh, readVersion: READ_VERSION }, updatedAt: new Date() };
+      const update: { extracted: unknown; reviewed?: unknown; clientName?: string; amountCents?: number; updatedAt: Date } = { extracted: { ...fresh, readVersion: READ_VERSION }, updatedAt: new Date() };
+      let shown = fresh;
       if (current.success) {
         const { data, filled } = fillMissing(current.data, fresh);
+        shown = data;
         if (filled.length) { update.reviewed = data; summary.filled += 1; }
-      }
+      } else summary.filled += 1;
+      // "Cliente sem nome · R$ 0,00" na fila: nome e valor vazios saem da leitura nova.
+      if (!row.clientName.trim() && clientDisplayName(shown)) update.clientName = clientDisplayName(shown);
+      if (!row.amountCents && requestAmountCents(shown)) update.amountCents = requestAmountCents(shown);
       await db.update(schema.commissionRequests).set(update).where(and(eq(schema.commissionRequests.id, row.id), eq(schema.commissionRequests.tenantId, row.tenantId)));
       summary.read += 1;
     } catch (error) {

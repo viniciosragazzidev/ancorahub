@@ -13,8 +13,11 @@ const MAX_TEXT_CHARS = 16_000;
 const MIN_PDF_TEXT_CHARS = 40;
 
 export class RequestReadError extends Error {
-  constructor(message: string) {
+  /** O que deu para ler mesmo assim (08/12/2026): proposta em foto ilegível, comprovante lido. */
+  partial: RequestData | null;
+  constructor(message: string, partial: RequestData | null = null) {
     super(message);
+    this.partial = partial;
     this.name = "RequestReadError";
   }
 }
@@ -36,8 +39,9 @@ export async function readPdfText(bytes: Uint8Array): Promise<string[]> {
       maxTokens: 6000,
     });
     if (scanned.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return [scanned];
-  } catch {
-    // Sem leitura de imagem configurada: cai no aviso abaixo.
+  } catch (error) {
+    // Sem leitura de imagem configurada ou falha do provedor: cai no aviso abaixo, com a causa no log.
+    console.error("[erp-requests] leitura de PDF em imagem falhou", error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : "unknown");
   }
   throw new RequestReadError("O PDF parece ser uma foto sem texto.");
 }
@@ -136,14 +140,19 @@ export type ReadActor = { tenantId: string; userId: string };
 
 /** Lê os dois PDFs e devolve os dados da solicitação. */
 export async function readRequestDocuments(input: { proposal: Uint8Array; proof: Uint8Array }, actor: ReadActor): Promise<RequestData> {
-  let proposalPages: string[];
+  let proposalPages: string[] = [];
+  let proposalUnreadable = false;
   try {
     proposalPages = await readPdfText(input.proposal);
   } catch (error) {
-    if (error instanceof RequestReadError) throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto.");
-    throw error;
+    if (!(error instanceof RequestReadError)) throw error;
+    proposalUnreadable = true;
   }
   const proofText = (await readPdfText(input.proof).catch(() => [] as string[])).join("\n");
+  // Proposta ilegível (foto): o comprovante ainda diz quem pagou, quanto e quando (08/12/2026).
+  if (proposalUnreadable && proofText.replace(/\s/g, "").length < MIN_PDF_TEXT_CHARS) {
+    throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto.");
+  }
   // Só as páginas com dado vão para a IA (proposta de 166 páginas: 15 páginas, 95% menos texto e custo).
   const proposalText = pickProposalPages(proposalPages, MAX_TEXT_CHARS).text;
   // Contatos saem por regra do documento inteiro, sem custo de IA.
@@ -161,12 +170,14 @@ export async function readRequestDocuments(input: { proposal: Uint8Array; proof:
     schema: aiSchema,
     messages: [
       { role: "system", content: `${INSTRUCTION}\nResponda só com um objeto JSON neste JSON Schema:\n${JSON.stringify(toJSONSchema(aiSchema))}` },
-      { role: "user", content: `### PROPOSTA\n${proposalText.slice(0, MAX_TEXT_CHARS)}\n\n### COMPROVANTE\n${proofText.slice(0, 8000) || "(sem texto)"}` },
+      { role: "user", content: `### PROPOSTA\n${proposalText.slice(0, MAX_TEXT_CHARS) || "(não foi possível ler a proposta; use só o comprovante e deixe null o que só a proposta diria)"}\n\n### COMPROVANTE\n${proofText.slice(0, 8000) || "(sem texto)"}` },
     ],
   });
   if (!result.ok) {
     console.error("[erp-requests] leitura falhou", result.reason);
     throw new RequestReadError("Não consegui ler os documentos agora.");
   }
-  return mergeReading(result.value, contacts);
+  const data = mergeReading(result.value, contacts);
+  if (proposalUnreadable) throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto. O comprovante foi lido.", data);
+  return data;
 }
