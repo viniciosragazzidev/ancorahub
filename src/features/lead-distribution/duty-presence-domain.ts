@@ -32,8 +32,11 @@ export function isSecondDutyPresenceInviteDue(input: {
   if (untilStart <= 0 || untilStart > DUTY_PRESENCE_SECOND_INVITE_MINUTES * 60_000) return false;
   return input.now.getTime() - input.firstInviteAt.getTime() >= DUTY_PRESENCE_INVITE_MIN_GAP_MINUTES * 60_000;
 }
-/** Tolerância para confirmar depois do início (06/11: de 20 min para 1 hora, pedido do Vinicios). */
-export const SELF_CONFIRM_TOLERANCE_MINUTES = 60;
+/**
+ * Sem limite de horário para confirmar (08/12/2026, pedido do Vinicios): o corretor confirma a qualquer momento
+ * do plantão e já entra nele. Antes havia tolerância de 1 hora após o início; depois dela só o supervisor liberava.
+ * A mensagem fica para respostas antigas em cache; nenhum caminho devolve "late" agora.
+ */
 export const SELF_CONFIRM_LATE_MESSAGE = "Seu plantão já passou do tempo de tolerância (1 hora após o início). Entre em contato com seu supervisor para ser liberado.";
 
 /** Decide, sem enviar nada, o que o botão "Convite para todos" faria agora. */
@@ -53,18 +56,9 @@ export function summarizeDutyInviteTargets(targets: readonly { phone: string | n
 
 export type SelfDutyConfirmationWindowState = "not_open" | "available" | "late" | "ended";
 
-/**
- * When the 1-hour tolerance starts counting: the shift start, or the moment the
- * broker was put on the plantão when that happened after it had already started
- * (decision of 2026-10-22). `joinedAt` is the roster row's `createdAt`.
- */
-export function selfConfirmToleranceStartsAt(startsAt: Date, joinedAt?: Date | null) {
-  return joinedAt && joinedAt.getTime() > startsAt.getTime() ? joinedAt : startsAt;
-}
-
+/** Abre 1 hora antes do início e fica aberta até o fim do plantão (sem tolerância desde 08/12/2026). */
 export function getSelfDutyConfirmationWindowState(input: { startsAt: Date; endsAt: Date; now: Date; joinedAt?: Date | null }): SelfDutyConfirmationWindowState {
   if (input.now.getTime() < input.startsAt.getTime() - SELF_CONFIRM_OPENS_MINUTES * 60_000) return "not_open";
-  if (input.now.getTime() > selfConfirmToleranceStartsAt(input.startsAt, input.joinedAt).getTime() + SELF_CONFIRM_TOLERANCE_MINUTES * 60_000) return "late";
   if (input.now >= input.endsAt) return "ended";
   return "available";
 }
