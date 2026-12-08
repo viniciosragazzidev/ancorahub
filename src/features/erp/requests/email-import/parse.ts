@@ -45,7 +45,8 @@ export function htmlToText(html: string) {
 /** Números soltos que podem ser código: sem dinheiro, data, hora, CPF, telefone ou parte de número maior. */
 function standaloneCodes(text: string) {
   const out: { code: string; index: number }[] = [];
-  const pattern = /(?<![\d.,/:\-R$])(\d{2,5})(?![\d.,/:\-]\d|\d|\s?%)/g;
+  // "GPS:10577" vale (08/12/2026); "12:44" não, porque o ":" vem depois de número.
+  const pattern = /(?<![\d.,/\-R$])(?<!\d\s?:\s?)(\d{2,5})(?![\d.,/:\-]\d|\d|\s?%)/g;
   for (const match of text.matchAll(pattern)) {
     const before = text.slice(Math.max(0, (match.index ?? 0) - 4), match.index ?? 0);
     if (/R\$\s*$/i.test(before)) continue;

@@ -150,3 +150,16 @@ describe("nome do corretor com a palavra repetida (08/12/2026)", () => {
     expect(parseEmailRequest("Adiantamento", "Corretor: corretor Jonas Andrade Ribeiro\nCliente: Maria").brokerName).toBe("Jonas Andrade Ribeiro");
   });
 });
+
+describe("código colado no rótulo (08/12/2026)", () => {
+  it("lê GPS:10577 como código do corretor", () => {
+    const read = parseEmailRequest("Adiantamento Jonas Andrade Ribeiro", "Bom dia!\nsegue produção do corretor corretor Jonas Andrade Ribeiro\nGPS:10577 e solicitação de antecipação total.\n\nHapvida Pj\natt");
+    expect(read.brokerName).toBe("Jonas Andrade Ribeiro");
+    expect(read.brokerCodes).toEqual(["10577"]);
+    expect(read.range).toEqual({ type: "total" });
+  });
+
+  it("não lê hora como código", () => {
+    expect(parseEmailRequest("Adiantamento", "corretor Maria Souza enviado às 12:44").brokerCodes).toEqual([]);
+  });
+});
