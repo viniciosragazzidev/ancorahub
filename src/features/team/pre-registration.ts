@@ -20,7 +20,9 @@ export { isPreRegistrationEmail, PRE_REGISTRATION_DOMAIN } from "./pre-registrat
  */
 export async function preRegisterBroker(input: { tenantId: string; code: string; name: string | null; supervisorId: string | null; branchId: string | null; actorId: string }): Promise<string | null> {
   const db = getDatabase();
-  const code = input.code.trim();
+  // "0600" no e-mail vira 600 no cadastro, como o código digitado na criação do acesso (07/12/2026).
+  const raw = input.code.trim();
+  const code = /^[0-9]+$/.test(raw) ? String(Number(raw)) : raw;
   const [existing] = await db.select({ userId: schema.brokerProfiles.userId, email: schema.user.email })
     .from(schema.brokerProfiles)
     .leftJoin(schema.user, eq(schema.user.id, schema.brokerProfiles.userId))
@@ -49,7 +51,9 @@ export async function preRegisterBroker(input: { tenantId: string; code: string;
       id: randomUUID(), tenantId: input.tenantId, branchId, userId, internalCode: code, professionalName: name, phone: "",
       lifecycleStatus: "DRAFT", managerId: input.actorId, createdAt: now, updatedAt: now,
     });
-    await tx.insert(schema.brokerExternalCodes).values({ tenantId: input.tenantId, code, brokerId: userId, updatedBy: input.actorId, updatedAt: now }).onConflictDoNothing();
+    for (const saved of new Set([raw, code])) {
+      await tx.insert(schema.brokerExternalCodes).values({ tenantId: input.tenantId, code: saved, brokerId: userId, updatedBy: input.actorId, updatedAt: now }).onConflictDoNothing();
+    }
     await tx.insert(schema.auditLogs).values({ id: randomUUID(), userId: input.actorId, entidade: "user", entidadeId: userId, acao: "pre_cadastrou_corretor_por_email", metadata: { code } });
   });
   return userId;

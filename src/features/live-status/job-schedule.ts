@@ -37,6 +37,8 @@ export const JOB_SCHEDULE = {
   "sasa-cleanup": { path: "/api/internal/jobs/sasa-cleanup", cron: "30 6 * * *", label: "Limpeza do Sasá" },
   // Adiantamento por e-mail (04/12/2026): lê adiantamentos@ e cria as solicitações.
   "advance-email": { path: "/api/internal/jobs/advance-email", cron: "*/5 * * * *", label: "Adiantamento por e-mail" },
+  // Releitura das propostas antigas (08/12/2026): 5 por rodada; sem nada a ler, a rodada não faz nada.
+  "request-reread": { path: "/api/internal/jobs/request-reread", cron: "*/10 * * * *", label: "Releitura das propostas" },
 } as const;
 
 export type JobKey = keyof typeof JOB_SCHEDULE;
