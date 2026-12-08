@@ -60,6 +60,8 @@ function nameAfter(text: string, start: number) {
   const tail = text.slice(start, start + 80).split(/[\n,;()]/)[0] ?? "";
   const words: string[] = [];
   for (const word of tail.trim().split(/\s+/)) {
+    // "Corretor: corretor Jonas Andrade" (08/12/2026): a palavra repetida não é parte do nome.
+    if (!words.length && /^corretor(?:a)?:?$/i.test(word)) continue;
     if (!/^[A-Za-zÀ-ÿ'.]+$/.test(word) || STOP_NAME.test(word)) break;
     if (/^(?:de|da|do|dos|das|e)$/i.test(word) && !words.length) break;
     words.push(word);

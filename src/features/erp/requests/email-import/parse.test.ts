@@ -144,3 +144,9 @@ describe("brokerFromSender", () => {
     expect(brokerFromSender(null, people)).toBeNull();
   });
 });
+
+describe("nome do corretor com a palavra repetida (08/12/2026)", () => {
+  it("tira o \"corretor\" do começo do nome", () => {
+    expect(parseEmailRequest("Adiantamento", "Corretor: corretor Jonas Andrade Ribeiro\nCliente: Maria").brokerName).toBe("Jonas Andrade Ribeiro");
+  });
+});

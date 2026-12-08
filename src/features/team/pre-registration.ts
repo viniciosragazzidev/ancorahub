@@ -2,11 +2,11 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 
-import { PRE_REGISTRATION_DOMAIN, preRegistrationEmail, preRegistrationName } from "./pre-registration-core";
+import { preRegistrationEmail, preRegistrationName } from "./pre-registration-core";
 
 export { isPreRegistrationEmail, PRE_REGISTRATION_DOMAIN } from "./pre-registration-core";
 
@@ -16,7 +16,7 @@ export { isPreRegistrationEmail, PRE_REGISTRATION_DOMAIN } from "./pre-registrat
  * pedidos já entram no nome dele. Quando a gestão criar o acesso com o mesmo código, `create-user` completa este
  * cadastro e o primeiro acesso reaproveita o mesmo usuário: os contratos seguem com ele.
  *
- * Devolve o id do usuário (o mesmo se o código já tem cadastro inicial) ou null quando o código é de outra pessoa.
+ * Devolve o id de quem tem o código (cadastro inicial ou corretor inativo) ou do novo cadastro; null sem filial ativa.
  */
 export async function preRegisterBroker(input: { tenantId: string; code: string; name: string | null; supervisorId: string | null; branchId: string | null; actorId: string }): Promise<string | null> {
   const db = getDatabase();
@@ -28,7 +28,12 @@ export async function preRegisterBroker(input: { tenantId: string; code: string;
     .leftJoin(schema.user, eq(schema.user.id, schema.brokerProfiles.userId))
     .where(and(eq(schema.brokerProfiles.tenantId, input.tenantId), eq(schema.brokerProfiles.internalCode, code)))
     .limit(1);
-  if (existing) return existing.userId && existing.email?.endsWith(`@${PRE_REGISTRATION_DOMAIN}`) ? existing.userId : null;
+  // O código já é de alguém (cadastro inicial ou corretor inativo, 08/12/2026): o pedido é dessa pessoa.
+  if (existing?.userId) return existing.userId;
+  const [saved] = await db.select({ brokerId: schema.brokerExternalCodes.brokerId }).from(schema.brokerExternalCodes)
+    .where(and(eq(schema.brokerExternalCodes.tenantId, input.tenantId), inArray(schema.brokerExternalCodes.code, [...new Set([raw, code])])))
+    .limit(1);
+  if (saved?.brokerId) return saved.brokerId;
 
   let branchId = input.branchId;
   if (!branchId) {

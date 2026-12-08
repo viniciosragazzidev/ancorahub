@@ -245,10 +245,12 @@ export async function runAdvanceEmailImport(options: { max?: number; budgetMs?: 
   const waiting = await pendingImports(config.tenantId).catch(() => []);
   if (waiting.length) {
     const { people } = await activePeople(config.tenantId);
-    for (const row of waiting.filter((item) => item.status === "needs_review").reverse().slice(0, options.max ?? config.maxPerRun)) {
+    // Quem foi tentado há mais tempo vai primeiro: um e-mail que não resolve não trava a fila (08/12/2026).
+    const stuck = waiting
+      .filter((item) => item.status === "needs_review" && (brokerFromSender(item.fromEmail, people) || (item.brokerCode && BROKER_CODE.test(item.brokerCode)) || item.reviewReason?.startsWith("Não achei o corretor")))
+      .sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+    for (const row of stuck.slice(0, options.max ?? config.maxPerRun)) {
       if (Date.now() - started > budget) break;
-      const owner = brokerFromSender(row.fromEmail, people);
-      if (!owner && !(row.brokerCode && BROKER_CODE.test(row.brokerCode))) continue;
       summary.seen += 1;
       try {
         await updateImport(row.id, { status: "processing" });
