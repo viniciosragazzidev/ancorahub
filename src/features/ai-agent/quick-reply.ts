@@ -152,6 +152,20 @@ export function parseSoftDecline(value: string | null | undefined) {
   return parseOptOut(value) && !parseExplicitStop(value);
 }
 
+/**
+ * A refusal that is the whole message (08/12/2026, caso Cleonice: "Não quero mas não" foi lido pelo intérprete
+ * como outra coisa, a IA repetiu a pergunta e o lead foi para corretor). Vale mesmo quando o intérprete discorda.
+ */
+export function parseClearDecline(value: string | null | undefined) {
+  const text = normalizeQuickReplyText(value).replace(/\./g, " ")
+    .replace(/\b(obrigad[oa]|obg|valeu|ok|viu|moco|moca|amigo|amiga)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+  if (/^(nao|n)$/.test(text) && /\bobrigad|\bobg\b|\bvaleu\b/.test(normalizeQuickReplyText(value))) return true;
+  return /^((nao|n) )?(eu )?(nao|n) (quero|desejo|preciso)( (mais|mas|nada|nao|o plano|plano|cotacao|nenhum|nenhuma|isso|agora|no momento))*$/.test(text)
+    || /^(eu )?((nao|n) tenho|sem)( mais)? interesse( (mais|nao|agora|no momento|em plano|nisso))*$/.test(text)
+    || /^desisti( (da cotacao|do plano|disso))?$/.test(text);
+}
+
 export function parseOptOut(value: string | null | undefined) {
   const text = normalizeQuickReplyText(value);
   // "Já tenho CNPJ" answers the PME question, it is not "já tenho plano" (22/10).

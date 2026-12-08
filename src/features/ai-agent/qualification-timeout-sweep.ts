@@ -9,7 +9,8 @@ import { enqueueMetaQualificationConversion } from "@/features/meta-ads/meta-con
 import { transitionConversationState } from "./conversation-state-machine";
 import { resolveQualificationTimeoutRoute } from "./qualification-timeout-routing";
 import type { ConversationMemory } from "./memory";
-import { hasQualificationTimedOut, qualificationTimeoutDistributionStatus, qualificationTimeoutOutcome } from "./qualification-timeout-policy";
+import { hasQualificationTimedOut, qualificationTimeoutDeclined, qualificationTimeoutDistributionStatus, qualificationTimeoutOutcome } from "./qualification-timeout-policy";
+import { terminalReplyLeadDisposition } from "./quick-reply";
 import { readDistributionPolicy } from "@/features/lead-distribution/domain";
 
 export interface QualificationTimeoutSweepResult {
@@ -220,6 +221,37 @@ export async function runQualificationTimeoutSweep(tenantIdFilter?: string): Pro
           )
         )
         .orderBy(schema.whatsappMessages.sentAt);
+
+      // A última fala do cliente foi recusa: encerra como sem interesse, nunca distribui (08/12/2026).
+      if (qualificationTimeoutDeclined(aiConv?.memory as ConversationMemory | null | undefined, conversationMessages)) {
+        await db.transaction(async (tx) => {
+          await tx.update(schema.leads)
+            .set({ ...terminalReplyLeadDisposition(), qualificationCompletedAt: null, distributionUpdatedAt: updateTime, updatedAt: updateTime })
+            .where(and(eq(schema.leads.id, lead.id), eq(schema.leads.tenantId, tenant.id), isNull(schema.leads.corretorId)));
+          await tx.insert(schema.leadInteractions).values({
+            id: randomUUID(),
+            leadId: lead.id,
+            userId: systemUserId,
+            tipo: "system_alert",
+            conteudo: `Tempo limite da qualificação excedido (${timeoutMinutes} min). A última mensagem do cliente foi uma recusa, então o lead foi encerrado como sem interesse e não foi distribuído.`,
+          });
+          await tx.insert(schema.auditLogs).values({ id: randomUUID(), userId: systemUserId, entidade: "lead", entidadeId: lead.id, acao: "qualification.timeout_declined" });
+          if (aiConv?.id) {
+            await tx.update(schema.aiConversations)
+              .set({ optOutAt: updateTime, updatedAt: updateTime })
+              .where(and(eq(schema.aiConversations.id, aiConv.id), eq(schema.aiConversations.tenantId, tenant.id)));
+          }
+        });
+        if (aiConv?.id) {
+          await transitionConversationState({
+            tenantId: tenant.id,
+            conversationId: aiConv.id,
+            newStatus: "CLOSED",
+            reason: "Cliente recusou e a qualificação expirou. IA encerrada sem distribuir.",
+          }).catch(() => undefined);
+        }
+        continue;
+      }
 
       const timeoutOutcome = qualificationTimeoutOutcome(
         aiConv?.memory as ConversationMemory | null | undefined,

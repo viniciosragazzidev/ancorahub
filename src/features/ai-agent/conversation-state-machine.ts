@@ -30,7 +30,7 @@ import { publishNotification } from "@/features/notifications/send-push-helper";
 import { detectLateralSituation, quickReplyTuning } from "@/features/attendance-situations/catalog";
 import { loadTenantSituations } from "@/features/attendance-situations/service";
 import { recordLearningEvent } from "@/features/situation-learning/service";
-import { BROKER_RECRUITMENT_REPLY, BROKER_RECRUITMENT_RULE_KEY, BROKER_RECRUITMENT_TEMPLATE_KEY, loadQuickReplyTemplates, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
+import { BROKER_RECRUITMENT_REPLY, BROKER_RECRUITMENT_RULE_KEY, BROKER_RECRUITMENT_TEMPLATE_KEY, loadQuickReplyTemplates, parseClearDecline, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
 import { detectBrokerRecruitment, moveLeadToBrokerAcquisition } from "@/features/communication-channels/broker-acquisition";
 import { isUnsupportedMessageNotice } from "@/features/communication-channels/meta-unsupported-message";
 import { AFTER_HOURS_HUMAN_REQUEST_TEXT, AFTER_HOURS_QUALIFIED_HANDOFF_TEXT, composeGreeting, DEFAULT_HUMAN_REQUEST_TEXT, DEFAULT_QUALIFIED_HANDOFF_TEXT, effectiveHandoffText, isAfterHoursInSaoPaulo, priceConcernLine, renderConversationVariables, shouldAddPriceConcern, shouldUsePeriodGreeting, summarizeQualification, type QualificationFieldKey } from "@/features/qualification-engine/reply-composer";
@@ -2443,7 +2443,9 @@ async function processInboundAiTurn({
   }
   // "Já tenho Amil" answering "vocês já têm plano hoje?" is information, never a decline (23/10).
   const answeredCurrentPlan = !currentMemory.currentPlan?.value && Boolean(updatedMemory.currentPlan?.value);
-  const isObjection = !answeredCurrentPlan && (interpreterIntent === "objection" || interpreterIntent === "decline" || (softDecline && !aiFallbackResult?.ok));
+  // Recusa que é a mensagem inteira ("Não quero mas não", 08/12/2026) vale mesmo se o intérprete leu outra coisa.
+  const clearDecline = !inboundIsAutomated && parseClearDecline(userMessageBody);
+  const isObjection = !answeredCurrentPlan && (interpreterIntent === "objection" || interpreterIntent === "decline" || clearDecline || (softDecline && !aiFallbackResult?.ok));
   if (isObjection && fieldsExtractedFromCurrentMessage.length === 0 && fallbackAppliedCount === 0) {
     const attempts = updatedMemory.objectionAttempts ?? 0;
     const leadFirstName = lead?.nome && !/^lead\b/i.test(lead.nome.trim()) ? lead.nome.trim().split(/\s+/)[0] : "";
