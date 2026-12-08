@@ -121,7 +121,8 @@ export async function sendWahaRelayMessage(input: {
 
   const fbData = (await fastifyRes.json().catch(() => null)) as { ok?: boolean; messageId?: string; error?: string; message?: string } | null;
   if (!fastifyRes.ok || !fbData?.messageId) {
-    const errorDetail = fbData?.error || fbData?.message || fastifyRes.statusText || "Erro desconhecido";
+    // "Bad Gateway" sozinho não diz nada (08/12/2026): junta o título e o motivo que o serviço mandou.
+    const errorDetail = [fbData?.error, fbData?.message].filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index).join(": ") || fastifyRes.statusText || "Erro desconhecido";
     console.error("[sendWahaRelayMessage] failed:", {
       status: fastifyRes.status,
       errorDetail,
