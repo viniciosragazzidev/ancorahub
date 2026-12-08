@@ -298,7 +298,7 @@ export function SupervisorPainel({ data }: { data: SupervisorPainelData }) {
             <div className={s.vh}><span className={s.tile}>{ic.route}</span><p>Distribuídos</p></div>
             <div className={s.vv}><strong>{strip.distributed.total}</strong><span>{strip.distributed.avgMinutes != null ? `em ${formatMinutes(strip.distributed.avgMinutes)}` : ""}</span></div>
             <Spark bars={strip.distributed.bars} />
-            <p className={s.vn}>tempo médio até o corretor</p>
+            <p className={s.vn}>{strip.distributed.avgMinutes != null ? "tempo médio até o corretor" : strip.distributed.total ? "tempo até o corretor ainda sem medida" : "nenhum lead distribuído hoje"}</p>
           </div>
           <div className={cx(s.vs, s.tAmber)}>
             <div className={s.vh}><span className={s.tile}>{ic.money}</span><p>Vendas</p></div>
