@@ -22,10 +22,58 @@ export class RequestReadError extends Error {
   }
 }
 
+type Piece = { text: string; x: number; y: number };
+
+/** Junta pedaços pela posição: mesma linha (y próximo) da esquerda para a direita, linhas de cima para baixo. */
+export function piecesToText(pieces: Piece[]) {
+  const sorted = pieces.filter((piece) => piece.text.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines: Piece[][] = [];
+  for (const piece of sorted) {
+    const line = lines.at(-1);
+    if (line && Math.abs(line[0].y - piece.y) <= 4) line.push(piece);
+    else lines.push([piece]);
+  }
+  return lines.map((line) => line.sort((a, b) => a.x - b.x).map((piece) => piece.text.trim()).join(" ")).join("\n");
+}
+
+function fieldText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join(", ");
+  if (typeof value !== "string") return "";
+  const text = value.trim();
+  return /^(off|false)$/i.test(text) ? "" : text;
+}
+
+/**
+ * Proposta em formulário PDF (08/12/2026, "helo samoc contrato.pdf"): o que o corretor digitou fica em campos do
+ * formulário, fora do texto da página, e a proposta chegava com R$ 0,00 e sem operadora. Os valores dos campos
+ * entram no texto na posição em que aparecem, ao lado do rótulo ("Valor total geral R$ 1.000,22").
+ */
 async function readPdfPages(bytes: Uint8Array): Promise<string[]> {
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   const { text } = await extractText(pdf, { mergePages: false });
-  return Array.isArray(text) ? text : [text];
+  const pages = Array.isArray(text) ? text : [text];
+  return Promise.all(pages.map(async (pageText, index) => {
+    try {
+      const page = await pdf.getPage(index + 1);
+      const annotations = (await page.getAnnotations()) as Array<{ subtype?: string; fieldType?: string; fieldValue?: unknown; checkBox?: boolean; radioButton?: boolean; buttonValue?: unknown; exportValue?: unknown; rect?: number[] }>;
+      const fields: Piece[] = annotations.flatMap((item) => {
+        if (item.subtype !== "Widget" || !item.rect) return [];
+        let value = fieldText(item.fieldValue);
+        if (item.checkBox || item.radioButton) {
+          const on = value && value === fieldText(item.exportValue ?? item.buttonValue);
+          value = on ? "(X)" : "";
+        }
+        return value ? [{ text: value, x: item.rect[0], y: item.rect[1] + 2 }] : [];
+      });
+      if (!fields.length) return pageText;
+      const content = await page.getTextContent();
+      const printed: Piece[] = content.items.flatMap((item) =>
+        "str" in item && item.str.trim() ? [{ text: item.str, x: item.transform[4], y: item.transform[5] }] : []);
+      return piecesToText([...printed, ...fields]);
+    } catch {
+      return pageText;
+    }
+  }));
 }
 
 /** Texto do PDF por página; PDF escaneado vira uma página só, transcrita pela leitura de imagem. */
