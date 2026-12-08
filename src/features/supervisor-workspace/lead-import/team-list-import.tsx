@@ -15,7 +15,7 @@ import { fireFeedback, fireFeedbackOnce } from "@/lib/feedback/use-feedback";
 
 import { distributeTeamListAction, importTeamListAction, renameTeamListAction, reviewTeamListAction, structureTeamListAction } from "./actions";
 import { LIST_NAME_MAX } from "./list-names";
-import { applyTableAnswer, applyTextAnswer, organizeTable, organizeText, tableRequest, textRequest, textToTable, type Organized, type SourceTable } from "./organize";
+import { applyTableAnswer, applyTextAnswer, organizeTable, organizeText, tableRequest, sheetCellText, textRequest, textToTable, type Organized, type SourceTable } from "./organize";
 import { SUPERVISOR_DISTRIBUTE_PER_BROKER_MAX, SUPERVISOR_IMPORT_CHUNK, SUPERVISOR_IMPORT_MAX, planShares, vcardToLines, type ParsedContact, type TeamListApi } from "./parse-contacts";
 import styles from "./team-list-import.module.css";
 import { IMPORTED_FIRST_CONTACT_HOURS, IMPORTED_FIRST_CONTACT_OPTIONS, firstContactHoursLabel } from "@/features/broker-workspace/imported-first-contact";
@@ -153,8 +153,9 @@ export function TeamListImport({ pending, team, selectedLeadIds = [], onSelectio
         const XLSX = await import("xlsx");
         const workbook = XLSX.read(await picked.arrayBuffer(), { type: "array" });
         const tables = workbook.SheetNames.map((sheetName) => {
-          const raw = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, raw: false, blankrows: false, defval: "" });
-          return { name: sheetName, rows: raw.map((row) => Array.from(row, (value) => String(value ?? "").trim())) };
+          const shown = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, raw: false, blankrows: false, defval: "" });
+          const values = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, raw: true, blankrows: false, defval: "" });
+          return { name: sheetName, rows: shown.map((row, index) => Array.from(row, (value, column) => sheetCellText(value, values[index]?.[column]))) };
         }).filter((table) => table.rows.length);
         if (!tables.length) throw new Error("vazio");
         // Começa pela aba com mais linhas; a supervisora troca se quiser.
