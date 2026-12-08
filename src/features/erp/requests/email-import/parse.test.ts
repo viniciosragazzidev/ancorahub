@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { emailOf, findBroker, htmlToText, kindFromName, kindFromText, parseEmailRequest, parseRange, pickDocuments, replyBody } from "./parse";
+import { brokerFromSender, emailOf, findBroker, htmlToText, kindFromName, kindFromText, parseEmailRequest, parseRange, pickDocuments, replyBody } from "./parse";
 
 describe("parseEmailRequest (e-mails reais de adiantamentos@)", () => {
   it("cadastrar e antecipar total, sulamerica SILGO, CORRETORA ROSANGELA, 1792", () => {
@@ -123,5 +123,24 @@ describe("findBroker", () => {
 
   it("sem corretor: devolve o código lido para o motivo", () => {
     expect(findBroker(parseEmailRequest("antecipar total, corretor 5555", ""), brokers, saved)).toEqual({ brokerId: null, code: "5555" });
+  });
+});
+
+describe("brokerFromSender", () => {
+  const people = [
+    { id: "s1", email: "Adriano.Afonso@ancorasaude.com.br", role: "supervisor" },
+    { id: "b1", email: "rafa@ancorasaude.com.br", role: "broker" },
+    { id: "m1", email: "gestor@ancorasaude.com.br", role: "manager" },
+    { id: "b2", email: "dois@x.com", role: "broker" },
+    { id: "s2", email: "dois@x.com", role: "supervisor" },
+  ];
+  it("acha corretor ou supervisor pelo e-mail, sem diferenciar maiúsculas", () => {
+    expect(brokerFromSender("adriano.afonso@ancorasaude.com.br", people)?.id).toBe("s1");
+    expect(brokerFromSender("rafa@ancorasaude.com.br", people)?.id).toBe("b1");
+  });
+  it("prefere o corretor e ignora gestor e remetente desconhecido", () => {
+    expect(brokerFromSender("dois@x.com", people)?.id).toBe("b2");
+    expect(brokerFromSender("gestor@ancorasaude.com.br", people)).toBeNull();
+    expect(brokerFromSender(null, people)).toBeNull();
   });
 });

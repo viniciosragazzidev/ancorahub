@@ -211,3 +211,14 @@ export function replyBody(decision: ReplyDecision) {
   const verb = decision.type === "refused" ? "foi recusado" : "voltou para ajuste";
   return `Olá,\n\nO adiantamento de ${who} ${verb}.\nMotivo: ${decision.reason.trim()}\n\nMensagem automática do AncoraHub.`;
 }
+
+/**
+ * Achar pelo remetente (08/12/2026): sem corretor pelo código ou pelo nome, quem mandou o e-mail é o dono do pedido
+ * se for corretor ou supervisor ativo da empresa. O corretor vem antes, caso o mesmo e-mail esteja nos dois.
+ */
+export function brokerFromSender<T extends { id: string; email: string | null; role: string }>(from: string | null, people: readonly T[]): T | null {
+  const email = from?.trim().toLowerCase();
+  if (!email) return null;
+  const same = people.filter((person) => person.email?.trim().toLowerCase() === email);
+  return same.find((person) => person.role === "broker") ?? same.find((person) => person.role === "supervisor") ?? null;
+}

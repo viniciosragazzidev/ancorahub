@@ -14,9 +14,10 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { createRequestFromEmail, RequestError, type StoredPdf } from "../service";
 import { emailImportConfig, gmailQueryFor, type EmailImportConfig } from "./config";
 import { attachmentsOf, bodyParts, headerOf, openGmail, type GmailClient, type GmailMessage } from "./gmail";
-import { emailOf, findBroker, htmlToText, parseEmailRequest, pickDocuments, type AttachmentKind, type ReadAttachment } from "./parse";
+import { brokerFromSender, emailOf, findBroker, htmlToText, parseEmailRequest, pickDocuments, type AttachmentKind, type ReadAttachment } from "./parse";
 import { advanceMailbox } from "./gmail-connection";
 import { gmailMessageLink } from "./origin";
+
 import { advanceEmailImports, claimMessage, findImport, isEmailImportReady, pendingImports, updateImport, type EmailImportRow } from "./store";
 
 const MAX_FILE_BYTES = 9 * 1024 * 1024;
@@ -170,8 +171,8 @@ async function processMessage(config: EmailImportConfig, client: GmailClient, ro
   const { people, savedCodes } = await activePeople(tenantId);
   const brokers = people.filter((person) => person.role === "broker" || person.role === "supervisor" || person.role === "manager").map((person) => ({ id: person.id, name: person.name!, code: person.code }));
   let found = forcedBrokerId ? { brokerId: forcedBrokerId, code: read.brokerCodes[0] ?? null } : findBroker(read, brokers, savedCodes);
-  // Código que ninguém tem, mas o e-mail vem do próprio corretor: é dele (07/12/2026).
-  const senderBroker = !found.brokerId && found.code && from ? people.find((person) => person.role === "broker" && person.email?.toLowerCase() === from) : null;
+  // Sem corretor pelo código nem pelo nome: o remetente, se for corretor ou supervisor (07/12 e 08/12/2026).
+  const senderBroker = !found.brokerId ? brokerFromSender(from, people) : null;
   if (senderBroker) found = { brokerId: senderBroker.id, code: found.code };
   if (!found.brokerId) {
     const why = found.code ? `Nenhum corretor com o código ${found.code}.` : read.brokerName ? `Não achei o corretor "${read.brokerName}".` : "O e-mail não diz o código do corretor.";
@@ -181,8 +182,11 @@ async function processMessage(config: EmailImportConfig, client: GmailClient, ro
   const sender = from ? people.find((person) => person.email?.toLowerCase() === from) : null;
   const broker = people.find((person) => person.id === found.brokerId);
   const approverId = sender?.id ?? broker?.supervisorId ?? (await resolveSystemUserId(tenantId));
-  await rememberEmailCode({ tenantId, code: found.code, brokerId: found.brokerId, actorId: approverId, brokers, savedCodes })
-    .catch((error) => console.error("[advance-email] código não foi lembrado", error));
+  // O código só fica no dono quando é corretor: supervisor mandando por alguém não herda o código do outro.
+  if (!senderBroker || senderBroker.role === "broker") {
+    await rememberEmailCode({ tenantId, code: found.code, brokerId: found.brokerId, actorId: approverId, brokers, savedCodes })
+      .catch((error) => console.error("[advance-email] código não foi lembrado", error));
+  }
   const approverLabel = sender?.name?.trim() || from || "e-mail";
   const byIndex = new Map(files.map((file) => [file.index, file]));
   const store = async (kind: AttachmentKind) => {
@@ -224,6 +228,28 @@ export async function runAdvanceEmailImport(options: { max?: number; budgetMs?: 
       .map((item) => item.id))
     : new Set<string>();
   const pending = list.filter((item) => !known.has(item.id)).reverse().slice(0, options.max ?? config.maxPerRun);
+  // E-mails que ficaram em Para analisar sem corretor, mas o remetente é corretor ou supervisor: viram pedido (08/12/2026).
+  const waiting = await pendingImports(config.tenantId).catch(() => []);
+  if (waiting.some((row) => row.fromEmail)) {
+    const { people } = await activePeople(config.tenantId);
+    for (const row of waiting.filter((item) => item.status === "needs_review" && item.fromEmail).reverse().slice(0, options.max ?? config.maxPerRun)) {
+      if (Date.now() - started > budget) break;
+      const owner = brokerFromSender(row.fromEmail, people);
+      if (!owner) continue;
+      summary.seen += 1;
+      try {
+        await updateImport(row.id, { status: "processing" });
+        const result = await processMessage(config, client, row);
+        if (result === "imported") summary.imported += 1;
+        else if (result === "needs_review") summary.needsReview += 1;
+        else summary.ignored += 1;
+      } catch (error) {
+        summary.failed += 1;
+        console.error("[advance-email] e-mail parado falhou", row.id, error);
+        await updateImport(row.id, { status: "needs_review", lastError: error instanceof Error ? error.message.slice(0, 500) : "failed" }).catch(() => undefined);
+      }
+    }
+  }
   for (const item of pending) {
     if (Date.now() - started > budget) break;
     const row = await claimMessage({ tenantId: config.tenantId, gmailMessageId: item.id, mailbox });
