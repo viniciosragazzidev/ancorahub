@@ -1,0 +1,51 @@
+/* Dicas guiadas e Dicas da Sasá: CSS do artifact aprovado em 08/12/2026, 1:1. Nível 0 do FEEDBACK.md (sem som). */
+.layer { position: fixed; top: 0; left: 0; width: 0; height: 0; overflow: visible; background: transparent; z-index: 60; pointer-events: none; font-family: var(--font-inter), Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: var(--foreground); }
+
+.tip { position: fixed; pointer-events: auto; width: 300px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-floating); padding: 14px 16px 12px; display: grid; gap: 6px; animation: guideIn .22s ease-out both; }
+.tip::before { content: ""; position: absolute; width: 12px; height: 12px; background: var(--surface); border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: rotate(45deg); }
+.l::before { left: -7px; top: 18px; }
+.t::before { top: -7px; left: 28px; transform: rotate(135deg); }
+.b::before { bottom: -7px; left: 28px; transform: rotate(-45deg); }
+.tip h3 { margin: 0; font-size: 14px; font-weight: 500; }
+.tip p { margin: 0; font-size: 14px; color: var(--text-secondary); }
+.acts { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.btn { font: inherit; font-size: 14px; min-height: 36px; padding: 0 14px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); color: var(--foreground); cursor: pointer; }
+.link { font: inherit; font-size: 14px; font-weight: 500; color: var(--chat-action); background: none; border: 0; padding: 0 6px; min-height: 36px; cursor: pointer; }
+.count { margin-left: auto; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.btn:focus-visible, .link:focus-visible, .primary:focus-visible, .ghost:focus-visible, .x:focus-visible, .smin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes guideIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Anel no item que a dica explica: o mesmo pulso de 2,4 s do artifact, desenhado com outline para não mexer no ::after nem na sombra do item. */
+:global([data-guide-pulse]) { outline: 2px solid oklch(62% .2 255 / .55); outline-offset: 2px; animation: guidePulse 2.4s ease-in-out infinite; }
+@keyframes guidePulse { 0%, 100% { outline-color: oklch(62% .2 255 / .55); outline-offset: 2px; } 50% { outline-color: oklch(62% .2 255 / .12); outline-offset: 6px; } }
+
+/* Dicas da Sasá */
+.sasa { position: fixed; pointer-events: auto; right: 20px; bottom: 20px; width: 372px; display: flex; gap: 10px; align-items: flex-end; animation: guideIn .22s ease-out both; }
+.sasa > img, .smin > img { width: 44px; height: 44px; border-radius: 50%; flex: none; box-shadow: var(--shadow-raised); background: var(--surface); }
+.sbox { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 16px 16px 16px 4px; box-shadow: var(--shadow-floating); padding: 12px 12px 14px 16px; display: grid; gap: 8px; }
+.shead { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.shead b { font-weight: 500; font-size: 14px; }
+.shead .count { margin-left: auto; }
+.x { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; }
+.x::after { content: ""; position: absolute; inset: -6px; }
+.x svg { width: 16px; height: 16px; }
+.sbox h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.steps { margin: 0; padding-left: 20px; color: var(--text-secondary); display: grid; gap: 4px; }
+.sacts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.primary { font: inherit; font-weight: 500; font-size: 14px; min-height: 40px; padding: 0 16px; border-radius: var(--radius-control); border: 0; background: var(--chat-action); color: #fff; cursor: pointer; }
+.ghost { font: inherit; font-size: 14px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-control); border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.smin { position: fixed; pointer-events: auto; right: 20px; bottom: 20px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 50%; cursor: pointer; }
+.smin .dot { position: absolute; top: 0; right: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--chat-action); box-shadow: 0 0 0 2px var(--surface); }
+.voice { bottom: 88px; }
+
+.still .tip, .still .sasa { animation: none; }
+:global([data-guide-pulse="still"]) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tip, .sasa { animation: none; }
+  :global([data-guide-pulse]) { animation: none; }
+}
+@media (max-width: 767px) {
+  .tip { width: auto; }
+  .sasa { left: 12px; right: 12px; bottom: 88px; width: auto; }
+  .smin { bottom: 88px; right: 12px; }
+}

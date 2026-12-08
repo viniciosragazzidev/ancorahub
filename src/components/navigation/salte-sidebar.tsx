@@ -142,7 +142,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
   };
 
   return (
-    <div className={s.wrap} data-solo={solo ? "" : undefined}>
+    <div className={s.wrap} data-solo={solo ? "" : undefined} data-guide-nav="">
       <nav className={s.rail} aria-label="Áreas">
         <Link href={props.homeHref} className={s.logo} title={props.tenantName} onClick={props.onNavigate}>
           {props.logoUrl
@@ -179,6 +179,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
               key={group.id}
               href={group.areas[0]!.href}
               className={s.ri}
+              data-guide-group={group.id}
               aria-current={current ? "page" : undefined}
               aria-label={label ? `${group.label}, ${label}` : group.label}
               title={group.label}
@@ -304,7 +305,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
                   const tabCounter = NAV_TAB_COUNTERS[`${area.id}:${tab.id}`];
                   const tabCount = tabCounter ? formatNavCount(counts[tabCounter]) : null;
                   return (
-                    <Link key={tab.id} href={tab.href} className={s.it} aria-current={current ? "page" : undefined} title={tab.description} onClick={props.onNavigate}>
+                    <Link key={tab.id} href={tab.href} className={s.it} data-guide-tab={`${area.id}:${tab.id}`} aria-current={current ? "page" : undefined} title={tab.description} onClick={props.onNavigate}>
                       <Icon aria-hidden={true} />
                       <span>{tab.label}</span>
                       {tabCount && tabCounter ? <span className={s.ct} aria-label={describeNavCount(tabCounter, counts[tabCounter]) ?? undefined}>{tabCount}</span> : null}

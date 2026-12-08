@@ -23,12 +23,14 @@ import { AssistHelpButton, AssistLayer } from "@/features/assist/components/assi
 import { CelebrationHost } from "@/features/journey/components/celebration-host";
 import type { ViewAsState } from "@/features/super-admin/components/view-as";
 import { LiteMicroTour } from "@/components/chat/tour/lite-tour";
+import { GuidedTips } from "@/features/guided-tips/guided-tips";
+import { pathOfHref } from "@/features/guided-tips/engine";
 
 import { LightAppHeader } from "./light-app-header";
 import { LightAvailabilityProvider } from "./light-availability-context";
 import { useLightNavigationTracker } from "./light-navigation";
 import { LightMoreSheet } from "./light-more-sheet";
-import { getLightMoreDestinations } from "./light-routes";
+import { getLightMoreDestinations, isLightRouteAllowed } from "./light-routes";
 import { useLightRoute } from "./use-light-route";
 
 /**
@@ -39,6 +41,15 @@ import { useLightRoute } from "./use-light-route";
  * to the chrome pieces (class arc-venancor), never to the screens inside, so
  * the existing Light screens keep their current look until their own phase.
  */
+/** Botão da Dica da Sasá: só para tela liberada ao papel e, se depende de chave (Cotação, Plantões), com a chave ligada. */
+function canOpenLight(href: string, audience: "broker" | "supervisor" | "manager", tools: readonly { href: string }[]) {
+  const path = pathOfHref(href);
+  if (!isLightRouteAllowed(path, audience)) return false;
+  const gated = getLightMoreDestinations({ quoteSimulator: true, dutyCalendar: true, relationshipCenter: true, journey: true, teamRanking: true, teamManagement: true, negotiations: true, callAncora: true }, audience);
+  const isGated = gated.some((item) => pathOfHref(item.href) === path) && !getLightMoreDestinations({}, audience).some((item) => pathOfHref(item.href) === path);
+  return !isGated || tools.some((item) => pathOfHref(item.href) === path);
+}
+
 export function LightChrome({
   children,
   mainRef,
@@ -174,6 +185,8 @@ export function LightChrome({
       {/* Botão do Sasá (fase 3): segurar e falar de qualquer tela; some em conversas, folhas, oferta e celebração. */}
       {audience === "broker" && sasaVoiceEnabled && !viewAs.viewingAs ? <SasaVoiceButton pathname={pathname} chat={Boolean(chat)} /> : null}
       {audience === "broker" ? <Suspense fallback={null}><LiteMicroTour pathname={pathname} /></Suspense> : null}
+      {/* Dicas guiadas e Dicas da Sasá (08/12/2026): sem véu, no máximo 1 no celular. */}
+      {!viewAs.viewingAs ? <GuidedTips role={audience} canOpen={(href) => canOpenLight(href, audience, shell.homeTools)} aboveVoice={audience === "broker" && sasaVoiceEnabled} /> : null}
     </LightAvailabilityProvider>
   );
 
