@@ -209,7 +209,7 @@ describe("bloco 1: plantões acontecendo agora", () => {
     expect(figure(presencial, "esperando")).toBe("0");
     expect(figure(presencial, "distribuídos")).toBe("4");
     expect(within(presencial).getByRole("img", { name: "3 de 3 corretores confirmados" })).toHaveTextContent("3/3");
-    expect(within(presencial).getByText("confirmados")).toBeInTheDocument();
+    expect(within(presencial).getByText("3 de 3 confirmados")).toBeInTheDocument();
     // No celular, o mesmo plantão com o mesmo desenho.
     const phonePme = section("m-plantoes").getByRole("link", { name: /Plantão PME/ });
     expect(figure(phonePme, "esperando")).toBe("6");

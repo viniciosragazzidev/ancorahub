@@ -100,8 +100,8 @@ export function ProgressRing({ done, total, danger, label, size }: { done: numbe
         <circle className={s.ringTrack} cx="22" cy="22" r={r} fill="none" strokeWidth="4" />
         <circle className={s.ringArc} cx="22" cy="22" r={r} fill="none" strokeWidth="4" strokeDasharray={length.toFixed(1)} strokeDashoffset={(length * (1 - fraction)).toFixed(1)} />
       </svg>
-      {/* "214/260" não cabe no anel: a partir de 3 dígitos o centro mostra a porcentagem (o rótulo fica com a fração). */}
-      <b aria-hidden="true">{`${done}/${total}`.length > 5 ? `${Math.round(fraction * 100)}%` : `${done}/${total}`}</b>
+      {/* "12/18" já vaza do anel de 44px (08/12/2026): a partir de 5 caracteres o centro mostra a porcentagem (o rótulo fica com a fração). */}
+      <b aria-hidden="true">{`${done}/${total}`.length > 4 ? `${Math.round(fraction * 100)}%` : `${done}/${total}`}</b>
     </span>
   );
 }

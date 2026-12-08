@@ -322,7 +322,9 @@ export function AppShell({
           ref={canvasRef}
           data-slot="app-scroll-frame"
           data-skin={directorLiteEnabled ? directorLiteRouteOptedOut ? "off" : "diretor" : undefined}
-          className={cn("app-shell-canvas min-h-0 h-app overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable]", directorLiteEnabled && !directorLiteRouteOptedOut && "arc-venancor")}
+          // "Ver como" no celular (08/12/2026): a faixa e a tela dividiam a mesma linha do flex-wrap (a tela tem base 0 e o
+          // menu lateral sai do fluxo no celular), e a tela ficava com largura 0, em branco. Base 100% a joga para a linha de baixo.
+          className={cn("app-shell-canvas min-h-0 h-app overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable]", viewAs.viewingAs && "max-md:basis-full", directorLiteEnabled && !directorLiteRouteOptedOut && "arc-venancor")}
           style={{
             scrollPaddingTop: "var(--header-height)",
             scrollPaddingBottom: "var(--mobile-safe-bottom)",
