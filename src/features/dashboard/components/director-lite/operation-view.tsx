@@ -80,7 +80,8 @@ function DutyRow({ duty, href }: { duty: Duty; href?: string }) {
         <span className={styles.num} data-tone={duty.belowMinimum ? "danger" : undefined}>
           <span>{duty.startsAt} às {duty.endsAt}</span>
           <span> · </span>
-          <span>{duty.belowMinimum ? "abaixo do mínimo" : "confirmados"}</span>
+          <span>{`${n(duty.activeBrokers)} de ${n(duty.brokerCount)} confirmados`}</span>
+          {duty.belowMinimum ? <><span> · </span><span>abaixo do mínimo</span></> : null}
         </span>
       </span>
       <span className={styles.dutyFigures}>

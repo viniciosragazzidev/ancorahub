@@ -1,4 +1,3 @@
-import { SELF_CONFIRM_TOLERANCE_MINUTES } from "./duty-presence-domain";
 
 /**
  * Intervalo de início de plantão (11/11, pedido do Vinicios; exceção estreita à DEC-151).
@@ -7,6 +6,8 @@ import { SELF_CONFIRM_TOLERANCE_MINUTES } from "./duty-presence-domain";
  * primeiros a chegar não levam a fila acumulada antes de os colegas confirmarem. Puro: sem banco.
  */
 export const DUTY_START_INTERVAL_MINUTES = 8;
+/** O intervalo vale na primeira hora da ocorrência (era a antiga tolerância de presença, que saiu em 08/12/2026). */
+export const DUTY_START_INTERVAL_WINDOW_MINUTES = 60;
 export const DUTY_START_INTERVAL_MAX_CONFIRMED = 3;
 /**
  * Teto do começo do plantão (16/11/2026, pedido do Vinicios): com o intervalo ativo, cada corretor recebe no máximo
@@ -29,10 +30,10 @@ export function resolveDutyStartInterval(input: {
   now: Date;
   /** Escalados da ocorrência que já podem receber (presença confirmada). */
   confirmedCount: number;
-  /** Escalados que ainda podem confirmar: sem confirmação, não ausentes e dentro da tolerância. */
+  /** Escalados que ainda podem confirmar: sem confirmação e não ausentes. */
   pendingCount: number;
 }): DutyStartIntervalState {
-  const endsAt = new Date(input.occurrenceStartsAt.getTime() + SELF_CONFIRM_TOLERANCE_MINUTES * 60_000);
+  const endsAt = new Date(input.occurrenceStartsAt.getTime() + DUTY_START_INTERVAL_WINDOW_MINUTES * 60_000);
   if (input.now >= endsAt) return { active: false };
   if (input.pendingCount <= 0) return { active: false };
   if (input.confirmedCount < 1 || input.confirmedCount > DUTY_START_INTERVAL_MAX_CONFIRMED) return { active: false };

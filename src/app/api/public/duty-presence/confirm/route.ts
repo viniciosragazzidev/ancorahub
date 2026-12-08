@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, exists, gt, lte, or, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, schema } from "@/shared/db";
-import { effectiveAttendanceMode, getExtraShiftConfirmationWindowState, getSelfDutyConfirmationWindowState, isExtraShiftRecord, SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES, SELF_CONFIRM_TOLERANCE_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
+import { effectiveAttendanceMode, getExtraShiftConfirmationWindowState, getSelfDutyConfirmationWindowState, isExtraShiftRecord, SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
 import { wakeLeadsAwaitingEligibleBroker } from "@/features/lead-distribution/jobs";
 import { loadDutyPhotoRule } from "@/features/lead-distribution/duty-photo-setting";
 import { PRESENCE_WHATSAPP_REQUIRED_CODE, PRESENCE_WHATSAPP_REQUIRED_MESSAGE } from "@/features/lead-distribution/duty-presence-whatsapp";
@@ -66,13 +66,7 @@ export async function POST(request: NextRequest) {
             eq(schema.unitDutySchedules.status, "active"),
             lte(schema.dutyRosterAssignments.validFrom, now),
             or(isNull(schema.dutyRosterAssignments.validUntil), gt(schema.dutyRosterAssignments.validUntil, now)),
-            // Tolerance counts from the start, or from when the broker joined a plantão already running.
-            // ISO string + cast: a Date in a raw `sql` reaches Postgres as Date.toString() and the
-            // whole confirmation failed (23/10, every broker at 08:50 saw "Não foi possível confirmar agora").
-            // The extra plantão has no tolerance (DEC-152).
-            isExtra
-              ? sql`true`
-              : sql`greatest(${schema.dutyPresenceConfirmations.shiftStartsAt}, ${schema.dutyRosterAssignments.createdAt}) >= ${new Date(now.getTime() - SELF_CONFIRM_TOLERANCE_MINUTES * 60_000).toISOString()}::timestamptz`,
+            // Sem tolerância desde 08/12/2026: confirma a qualquer hora até o fim do plantão.
           ))),
       ))
       .returning({ id: schema.dutyPresenceConfirmations.id, brokerId: schema.dutyPresenceConfirmations.brokerId, tenantId: schema.dutyPresenceConfirmations.tenantId });

@@ -51,6 +51,8 @@ export const MANAGER_ALLOWED_ROUTES: readonly RegExp[] = [
   /^\/tarefas\/ligacoes$/,
   // Perguntas para a direção (26/11): o gestor responde as dos leads da unidade. O resto de /ia segue fechado.
   /^\/ia\/perguntas$/,
+  // Treinar a IA (07/12/2026): o gestor revisa as decisões da IA nos leads das unidades dele.
+  /^\/ia\/treinar$/,
   /^\/notificacoes$/,
   /^\/settings$/,
   /^\/primeiro-acesso(\/.*)?$/,
@@ -72,13 +74,16 @@ export function isManagerRouteAllowed(pathname: string): boolean {
 
 /** Única tela da área da IA (/ia) que o gestor de unidade abre (26/11). */
 export const MANAGER_AI_AREA_PATH = "/ia/perguntas";
+/** Treinar a IA (07/12/2026): a outra tela da área da IA que o gestor abre. */
+export const MANAGER_AI_TRAINING_PATH = "/ia/treinar";
 
 /**
  * Área da IA para quem tem papel manager (gestor, marketing e financeiro, como antes): só Perguntas para a direção.
  * Caminho vazio (sem cabeçalho) fica a cargo da página, que confere de novo.
  */
 export function isManagerAiAreaPathAllowed(pathname: string): boolean {
-  return pathOnly(pathname) === MANAGER_AI_AREA_PATH;
+  const path = pathOnly(pathname);
+  return path === MANAGER_AI_AREA_PATH || path === MANAGER_AI_TRAINING_PATH;
 }
 
 /** Única aba da distribuição que o gestor de unidade abre (28/11): o Resumo, só leitura. */

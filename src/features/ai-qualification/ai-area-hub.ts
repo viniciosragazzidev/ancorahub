@@ -12,6 +12,8 @@ export type AiHubCounts = {
   failures24h?: number | null;
   /** Perguntas para a direção ainda sem resposta (29/11/2026). */
   openQuestions?: number | null;
+  /** Casos da IA esperando revisão em Treinar a IA (07/12/2026). */
+  pendingReviews?: number | null;
 };
 
 export type AiHubSectionId = "configurar" | "ensinar" | "acompanhar";
@@ -57,6 +59,7 @@ const HUB_SECTIONS: ReadonlyArray<{ id: AiHubSectionId; title: string; descripti
     title: "Ensinar",
     description: "O que a IA sabe responder sobre planos, operadoras e situações do dia a dia.",
     entries: [
+      { tabId: "treinar-ia", description: "Diga se a IA acertou nas mudanças de etapa", count: (counts) => (counts.pendingReviews ? `${counts.pendingReviews.toLocaleString("pt-BR")} para revisar` : null) },
       { tabId: "situacoes", description: "Respostas prontas para dúvidas comuns" },
       { tabId: "mensagens", description: "Modelos da Meta, textos livres e respostas da IA" },
       { tabId: "base", description: "Fatos revisados de cada operadora e plano" },

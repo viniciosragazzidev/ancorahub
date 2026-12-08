@@ -24,9 +24,7 @@ import {
   isConfirmationForActiveOccurrence,
   isDutyWindowActive,
   listCompletedDutyWindows,
-  SELF_CONFIRM_LATE_MESSAGE,
   SELF_CONFIRM_OPENS_MINUTES,
-  SELF_CONFIRM_TOLERANCE_MINUTES,
 } from "./duty-presence-domain";
 
 describe("completed duty history", () => {
@@ -53,31 +51,26 @@ describe("completed duty history", () => {
 describe("duty presence occurrence windows", () => {
   const shift = { dayOfWeek: 3, startsAt: "10:00", endsAt: "12:00", timezone: "America/Sao_Paulo" };
 
-  it("permits own confirmation until 1 hour after start and rejects later attempts", () => {
+  it("permits own confirmation at any time until the shift ends (no tolerance since 08/12/2026)", () => {
     const startsAt = new Date("2026-10-21T12:00:00.000Z");
     const endsAt = new Date("2026-10-21T21:00:00.000Z");
     const atMinute = (minute: number) => new Date(startsAt.getTime() + minute * 60_000);
 
-    expect(SELF_CONFIRM_TOLERANCE_MINUTES).toBe(60);
-    expect(SELF_CONFIRM_LATE_MESSAGE).toBe("Seu plantão já passou do tempo de tolerância (1 hora após o início). Entre em contato com seu supervisor para ser liberado.");
-    // Plantão das 9h: confirma até as 10h.
+    // Plantão das 9h às 18h: confirma a qualquer hora até as 18h.
     expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(59) })).toBe("available");
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(60) })).toBe("available");
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(61) })).toBe("late");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(61) })).toBe("available");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(539) })).toBe("available");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(540) })).toBe("ended");
   });
 
-  it("counts the tolerance from when the broker joined a plantão that had already started", () => {
+  it("a broker added to a plantão already running can confirm until it ends", () => {
     const startsAt = new Date("2026-10-21T12:00:00.000Z");
     const endsAt = new Date("2026-10-21T21:00:00.000Z");
     const atMinute = (minute: number) => new Date(startsAt.getTime() + minute * 60_000);
 
-    // Added 2h into the shift: 1 hour from then.
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(150), joinedAt: atMinute(120) })).toBe("available");
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(180), joinedAt: atMinute(120) })).toBe("available");
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(181), joinedAt: atMinute(120) })).toBe("late");
-    // Added before the start: the normal rule.
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(61), joinedAt: atMinute(-600) })).toBe("late");
-    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(61), joinedAt: null })).toBe("late");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(181), joinedAt: atMinute(120) })).toBe("available");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(400), joinedAt: atMinute(-600) })).toBe("available");
+    expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(400), joinedAt: null })).toBe("available");
     // Added close to the end: still ends with the shift.
     expect(getSelfDutyConfirmationWindowState({ startsAt, endsAt, now: atMinute(541), joinedAt: atMinute(535) })).toBe("ended");
   });

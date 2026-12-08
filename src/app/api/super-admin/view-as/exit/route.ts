@@ -10,7 +10,7 @@ import { getDatabase, schema } from "@/shared/db";
 export const dynamic = "force-dynamic";
 
 /** End "Ver como" and go back to the admin's own access. Always clears the cookie. */
-export async function GET(request: Request) {
+export async function GET() {
   const store = await cookies();
   const target = store.get(VIEW_AS_COOKIE)?.value ?? null;
   store.delete(VIEW_AS_COOKIE);
@@ -26,5 +26,7 @@ export async function GET(request: Request) {
       createdAt: new Date(),
     }).catch(() => undefined);
   }
-  return NextResponse.redirect(new URL("/dashboard", request.url));
+  // Endereço relativo (08/12/2026): atrás do proxy do Coolify, request.url é o endereço interno (https://0.0.0.0:3000)
+  // e "Voltar ao meu acesso" levava a uma página que não abre. O navegador resolve "/dashboard" no domínio certo.
+  return new NextResponse(null, { status: 307, headers: { Location: "/dashboard" } });
 }

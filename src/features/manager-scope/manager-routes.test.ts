@@ -63,6 +63,7 @@ describe("rotas do gestor de unidade (10/11, ampliadas em 28/11)", () => {
     expect(isManagerAiAreaPathAllowed("/ia/perguntas")).toBe(true);
     expect(isManagerAiAreaPathAllowed("/ia/perguntas/")).toBe(true);
     expect(isManagerAiAreaPathAllowed("/ia/perguntas?x=1")).toBe(true);
+    expect(isManagerAiAreaPathAllowed("/ia/treinar")).toBe(true);
     for (const path of ["/ia", "/ia/alertas", "/ia/execucoes", "/ia/perguntas/abc"]) expect(isManagerAiAreaPathAllowed(path)).toBe(false);
   });
 
@@ -95,7 +96,7 @@ describe("menu do gestor (10/11, modo de gestão do diretor desde 28/11)", () =>
       ["distribuicao", ["resumo-unidade"]],
       ["comercial", ["vendas", "propostas", "negociacoes", "clientes", "documentos"]],
       ["equipe", ["pessoas", "plantoes-unidade"]],
-      ["atendimento-ia", ["perguntas-direcao"]],
+      ["atendimento-ia", ["perguntas-direcao", "treinar-ia"]],
       ["configuracoes", ["ajustes"]],
     ]);
   });

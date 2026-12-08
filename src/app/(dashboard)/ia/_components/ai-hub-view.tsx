@@ -24,6 +24,7 @@ import {
   Workflow,
   Zap,
   type LucideIcon,
+  GraduationCap,
 } from "lucide-react";
 
 import { IconTile, LivePill, ProgressRing, type VivoTone } from "@/components/lite/vivo";
@@ -47,6 +48,7 @@ const ICONS: Record<string, LucideIcon> = {
   base: BookOpen,
   "leads-qualificacao": Users,
   "perguntas-direcao": MessageCircleQuestion,
+  "treinar-ia": GraduationCap,
   recuperacao: RotateCcw,
   turbo: Zap,
   alertas: BellRing,

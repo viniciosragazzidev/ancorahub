@@ -150,7 +150,7 @@ describe("primeiro contato", () => {
 describe("plantão", () => {
   const start = minutes(-10);
   const end = minutes(170);
-  it("confirmados de escalados e tolerância de 1 hora", () => {
+  it("confirmados de escalados, sem prazo para confirmar (08/12/2026)", () => {
     const status = buildDutyStatus({
       rows: [
         { status: "confirmed", shiftStartsAt: start, shiftEndsAt: end },
@@ -160,12 +160,13 @@ describe("plantão", () => {
       now: NOW, scope: director,
     });
     expect(status).toMatchObject({ valueText: "1 de 2", severity: "atencao" });
-    expect(status.nextEvent).toMatchObject({ at: minutes(50).toISOString(), label: "A tolerância para confirmar acaba" });
+    expect(status.nextEvent).toMatchObject({ at: end.toISOString(), label: "O turno termina" });
   });
-  it("corretor com presença pendente vê o prazo dele", () => {
+  it("corretor com presença pendente pode confirmar até o fim do turno", () => {
     const status = buildDutyStatus({ rows: [{ status: "pending", shiftStartsAt: start, shiftEndsAt: end }], now: NOW, scope: { role: "broker" } });
     expect(status).toMatchObject({ label: "Seu plantão", valueText: "Presença pendente", action: { href: "/plantoes/agora" } });
-    expect(status.nextEvent?.label).toBe("Confirme sua presença; fecha");
+    expect(status.nextEvent?.label).toBe("O turno termina");
+    expect(status.explanation).toBe("Sem a confirmação, nenhum lead chega. Confirme e você já entra no plantão.");
   });
   it("sem turno agora mostra o próximo", () => {
     const status = buildDutyStatus({ rows: [{ status: "pending", shiftStartsAt: minutes(60), shiftEndsAt: minutes(300) }], now: NOW, scope: director });

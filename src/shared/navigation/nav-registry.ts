@@ -218,7 +218,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "plantoes-unidade", label: "Plantões da unidade", description: "Plantões dos corretores da sua unidade", href: "/equipe/plantoes", permission: "convidar_corretor", roles: ["manager"], paths: ["/plantoes/corretor"] },
       // Menu por assunto (30/11/2026): cargos, recuperações de acesso e o WhatsApp de cada pessoa saem de Configurações.
       // O corretor continua achando o próprio WhatsApp em Configurações (mesma página, mesma permissão): Equipe não é área dele.
-      { id: "whatsapp", label: "WhatsApp da equipe", description: "Números de WhatsApp conectados, de cada pessoa da equipe", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais", roles: ["director", "manager"] },
+      { id: "whatsapp", label: "WhatsApp da equipe", description: "Números de WhatsApp conectados e os avisos da equipe para a direção e os corretores", href: "/integrations/whatsapp", permission: "acessar_configuracoes_pessoais", roles: ["director", "manager"] },
       { id: "cargos", label: "Cargos", description: "Cargos e o que cada um pode ver e fazer", href: "/equipe/cargos", permission: "convidar_corretor", roles: ["director"], noCargo: true },
       { id: "recuperacoes", label: "Recuperações de acesso", description: "Pedidos de recuperação de acesso", href: "/equipe/recuperacoes", permission: "convidar_corretor", roles: ["director"], noCargo: true },
       { id: "relacionamento", label: "Relacionamento", description: "Acompanhamento e conversas com o time", href: "/relacionamento", permission: "convidar_corretor", requires: "relationshipCenter" },
@@ -250,6 +250,8 @@ export const NAV_AREAS: readonly NavArea[] = [
       // 26/11/2026: o que a IA não soube responder ao lead espera a resposta da direção aqui (contador no menu).
       // 26/11: o gestor de unidade também responde (só os leads da unidade); ensinar a IA segue só do diretor.
       { id: "perguntas-direcao", label: "Perguntas para a direção", description: "O que a IA não soube responder ao lead, para você responder e ensinar", href: "/ia/perguntas", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance", "finance_manager"] },
+      // 07/12/2026: treinamento ativo. Diretor e gestor dizem se a IA acertou nas mudanças de etapa.
+      { id: "treinar-ia", label: "Treinar a IA", description: "Diga se a IA acertou nas mudanças de etapa", href: "/ia/treinar", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["marketing", "finance", "finance_manager"] },
       { id: "comportamento", label: "Prompt e comportamento", description: "O prompt e o jeito de a IA conversar", href: "/qualificacao", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },
       { id: "permissoes", label: "Permissões", description: "O que a IA pode fazer sem perguntar", href: "/qualificacao?tab=agent_triggers", permission: "acessar_qualificacao_ia", inPlace: true, aliases: { tab: ["mcp_governance"] }, hub: true },
       { id: "follow-up", label: "Follow-up", description: "Quando a IA volta a chamar quem parou de responder", href: "/qualificacao?tab=followup_rules", permission: "acessar_qualificacao_ia", inPlace: true, hub: true },

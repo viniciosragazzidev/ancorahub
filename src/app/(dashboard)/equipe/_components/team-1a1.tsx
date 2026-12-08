@@ -181,6 +181,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
       .filter((member) => !needle
         || (member.name ?? "").toLocaleLowerCase("pt-BR").includes(needle)
         || member.email.toLocaleLowerCase("pt-BR").includes(needle)
+        || (member.brokerCode ?? "").toLocaleLowerCase("pt-BR").includes(needle)
         || (digits.length > 0 && (member.phone ?? "").includes(digits)))
       .sort((a, b) => order === "name" ? 0 : order === "access-old" ? compareLastAccess(a.lastAccessAt, b.lastAccessAt) : compareLastAccess(b.lastAccessAt, a.lastAccessAt));
   }, [displayed, filter, branchFilter, query, order]);
@@ -337,7 +338,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
 
       <section className={cm.card} aria-label="Pessoas da equipe">
         <div className={cm.bar}>
-          <SearchField value={query} onChange={reset(setQuery)} placeholder="Buscar por nome, e-mail ou WhatsApp" label="Buscar colaborador" />
+          <SearchField value={query} onChange={reset(setQuery)} placeholder="Buscar por nome, código, e-mail ou WhatsApp" label="Buscar colaborador" />
           {currentRole === "director" && branches.length > 1 ? (
             <div className={t.select}><LiteSelect label="Filtrar por unidade" hideLabel value={branchFilter} onChange={reset(setBranchFilter)} options={[{ value: "all", label: "Todas as unidades" }, ...branches.map((branch) => ({ value: branch.id, label: branch.name }))]} /></div>
           ) : null}

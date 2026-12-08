@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
@@ -26,7 +26,8 @@ export const createUserInput = z.object({
   cpf: z.string().trim().max(20).optional().or(z.literal("")),
   brokerCode: z.preprocess(
     (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
-    z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9._-]+$/, "Use apenas letras, números, ponto, hífen ou sublinhado no código.").optional(),
+    // 07/12/2026: código da empresa, só números (até 5), como o "86" de "Anderson Nascimento 86".
+    z.string().trim().regex(/^[0-9]{1,5}$/, "O código do corretor tem só números, até 5.").transform((value) => String(Number(value))).optional(),
   ),
   // The UI sends the job title and profile separately. Older clients could
   // accidentally send the title (e.g. "marketing") as role; normalize that
@@ -45,7 +46,12 @@ export const createUserInput = z.object({
     z.enum(["interno", "externo"]).nullable().optional(),
   ),
   // Plantão, Financeiro e Adm são cargos do tipo do diretor: o cargo decide o perfil de acesso (03/12/2026).
-}).transform((input) => ({ ...input, role: roleForCargo(input.jobTitle) ?? input.role }));
+}).transform((input) => ({ ...input, name: brokerNameWithCode(input.name, input.jobTitle === "broker" ? input.brokerCode : undefined), role: roleForCargo(input.jobTitle) ?? input.role }));
+
+/** O código fica no fim do nome do corretor ("Rafael Souza 86"); nome que já tem número foi cadastrado assim e fica como está. */
+export function brokerNameWithCode(name: string, code: string | undefined) {
+  return code && !/[0-9]/.test(name) ? `${name} ${code}` : name;
+}
 
 export async function createTeamUser(rawInput: unknown) {
   const input = createUserInput.parse(rawInput);
@@ -89,6 +95,10 @@ export async function createTeamUser(rawInput: unknown) {
 
   if (input.brokerCode && (input.role !== "broker" || input.jobTitle !== "broker")) {
     throw new Error("O código do corretor só pode ser informado para membros com cargo de corretor.");
+  }
+  // 07/12/2026: quem cria o acesso de um corretor (diretor, gestor ou supervisor) informa o código dele.
+  if (input.jobTitle === "broker" && !input.brokerCode) {
+    throw new Error("Informe o código do corretor.");
   }
 
   const [branch] = await db
@@ -187,7 +197,11 @@ export async function createTeamUser(rawInput: unknown) {
         .from(schema.brokerProfiles)
         .where(and(
           eq(schema.brokerProfiles.tenantId, context.tenantId),
-          eq(schema.brokerProfiles.internalCode, internalCode),
+          or(
+            eq(schema.brokerProfiles.internalCode, internalCode),
+            // O mesmo número escrito no nome de outro corretor também conta ("Anderson Nascimento 86").
+            sql`${schema.brokerProfiles.professionalName} ~ ${`(^|[^0-9])0*${internalCode}([^0-9]|$)`}`,
+          ),
         ))
         .limit(1);
       if (existingCode) throw new Error("Já existe um corretor com este código nesta corretora.");

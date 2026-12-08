@@ -145,8 +145,8 @@ export function ClosingReportView({
                     <tr key={row.id} tabIndex={0} aria-selected={selected?.id === row.id} onClick={() => select(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(row); } }}>
                       <td className={s.who}><b>{row.name}</b><small>{row.phone ?? "Sem telefone"}</small></td>
                       <td className={s.stc}>
-                        <span className={`${s.st} ${row.situation === "closing" ? s.stClosing : s.stConverted}`}>{row.situation === "closing" ? "Em fechamento" : "Convertido"}</span>
-                        <small className={s.stSub}>{row.situation === "closing" ? CLOSING_STAGE_LABELS[row.stage] : row.registrationPending ? "Venda a registrar" : "Venda registrada"}</small>
+                        <span className={`${s.st} ${row.situation === "closing" ? s.stClosing : s.stConverted}`}>{row.situation === "closing" ? CLOSING_STAGE_LABELS[row.stage] : "Convertido"}</span>
+                        <small className={s.stSub}>{row.situation === "closing" ? "Em fechamento" : row.registrationPending ? "Venda a registrar" : "Venda registrada"}</small>
                       </td>
                       <td className={s.hm}>{row.brokerName ?? "Sem corretor"}</td>
                       <td className={s.hm}>{row.planName ?? "Plano não informado"}</td>
@@ -202,7 +202,7 @@ function ClosingDrawer({ row, now, conversationMode, ref }: { row: ClosingReport
   return (
     <aside ref={ref} className={s.drawer} aria-label={`Detalhes de ${row.name}`}>
       <h2>{row.name}</h2>
-      <p className={s.drawerSub}>{row.situation === "closing" ? `Em fechamento · ${CLOSING_STAGE_LABELS[row.stage]}` : row.registrationPending ? "Convertido · venda a registrar" : "Convertido"} · {sinceLabel(row, now)}</p>
+      <p className={s.drawerSub}>{row.situation === "closing" ? `${CLOSING_STAGE_LABELS[row.stage]} · em fechamento` : row.registrationPending ? "Convertido · venda a registrar" : "Convertido"} · {sinceLabel(row, now)}</p>
       <dl className={s.dl}>
         {details.map(([label, value]) => <div key={label} style={{ display: "contents" }}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>

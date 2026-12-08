@@ -300,6 +300,10 @@
   .vivoHead h2 { font-size: 16px; }
   .dutyVivo { gap: 12px; }
   .dutyVivoName strong { white-space: normal; } /* no celular o nome quebra a linha, como no artifact */
+  /* Celular (08/12/2026): os três números iam para a mesma linha do nome e espremiam nome e horário numa coluna de
+     uma palavra. Agora ficam numa linha própria, embaixo, em três colunas iguais. */
+  .dutyVivo { grid-template-columns: 44px minmax(0, 1fr); padding: 12px 14px 14px 12px; }
+  .dutyVivo .dutyFigures { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: left; padding-top: 10px; border-top: 1px solid var(--border); }
 }
 
 /* WhatsApp desconectado (01/12/2026): quem caiu e desde quando, dentro do cartão de WhatsApp. */

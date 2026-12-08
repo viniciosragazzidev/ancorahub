@@ -11,7 +11,7 @@ import { saveOwnDutyPresenceAnswer, type SelfDutyPresenceAnswer } from "./duty-p
 import { loadDutyPhotoRule, loadDutyPhotoRules } from "./duty-photo-setting";
 import { isDutyAutoApprove } from "./duty-auto-approve-setting";
 
-export { SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES, SELF_CONFIRM_TOLERANCE_MINUTES } from "./duty-presence-domain";
+export { SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES } from "./duty-presence-domain";
 
 // attendanceMode: the per-broker override (NULL/absent follows the schedule).
 type PresenceAssignment = { id: string; scheduleId: string; brokerId: string; dayOfWeek: number; startsAt: string; endsAt: string; validFrom: Date; validUntil: Date | null; attendanceMode?: string | null };

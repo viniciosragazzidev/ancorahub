@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LightPageSkeleton } from "@/components/light/light-page-skeleton";
 import { ChatHomeContent } from "@/features/broker-workspace/components/chat-home-content";
-import { SupervisorHomeContent } from "@/features/supervisor-workspace/supervisor-home-content";
+import { SupervisorPainelContent } from "@/features/supervisor-workspace/painel/supervisor-painel-content";
 import { ManagerHomeContent } from "@/features/manager-workspace/manager-home-content";
 import { getLiteAudience } from "@/features/broker-workspace/lite-audience";
 import { getCommandCenterData } from "@/features/dashboard/today";
@@ -83,11 +83,16 @@ export default async function DashboardPage({
         </Suspense>
       );
     }
-    // Supervisor Lite (S2): the team as conversations.
-    if (context.role === "supervisor" && (await getLiteAudience(context)) === "supervisor") {
+    // Supervisor: painel de bater o olho (alertas primeiro, depois resposta,
+    // números do dia, plantão, equipe, meta, funil e perdas).
+    if (
+      context.role === "supervisor" &&
+      activeTab !== "quality" &&
+      activeTab !== "funnel"
+    ) {
       return (
         <Suspense fallback={<LightPageSkeleton variant="dashboard" />}>
-          <SupervisorHomeContent />
+          <SupervisorPainelContent />
         </Suspense>
       );
     }
