@@ -79,7 +79,10 @@ type AiReading = z.infer<typeof aiSchema>;
 const INSTRUCTION =
   "Você recebe o texto de uma proposta de plano de saúde e o texto do comprovante de pagamento, separados por marcadores. " +
   "Extraia: nome do titular (holderName); razão social quando for PME ou empresarial (companyName; no PME o cliente é a empresa e pode não haver pessoas listadas); tipo do plano (planType); " +
-  "operadora (carrierName); plano (planName); mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
+  "operadora (carrierName): a empresa do plano, no cabeçalho, no logotipo escrito, na razão social da operadora ou junto do 'Registro ANS' de 6 dígitos da operadora; " +
+  "plano (planName): o nome do produto contratado; no quadro 'Dados do Produto Contratado' use o nome depois do número em 'Número e nome ANS' (ex.: '485413206 - Dental K25 Nac R PF' vira 'Dental K25 Nac R PF'), senão o 'Nome comercial' ou o 'Nome Técnico'; plano odontológico também é plano; " +
+  "no tipo do plano, 'PF' ou pessoa física é individual (familiar quando há dependentes), 'PJ', PME ou CNPJ é pme, adesão ou coletivo empresarial é empresarial; " +
+  "mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
   "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod); " +
   "número da proposta (proposalNumber): o número da proposta ou do protocolo; na Porto Seguro é o 'Número e validade do estudo' (só o número, sem a data, ex.: 3560530); " +
   "tipo do documento (documentKind): com qualquer desses números = proposta, mesmo com título 'proposta comercial' ou 'indicativo de preços' e mesmo sem pessoas listadas; " +

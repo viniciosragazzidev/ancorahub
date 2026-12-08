@@ -15,7 +15,7 @@ import { importEmailWithBroker } from "./email-import/run";
 import { disconnectGmail } from "./email-import/gmail-connection";
 
 import { requestFailure, requestViewer as viewer } from "./errors";
-import { decideRequest, markRequestsPaid, retryRequestEntry, submitRequest, updatePayment } from "./service";
+import { decideRequest, emailBodyFor, markRequestsPaid, retryRequestEntry, submitRequest, updatePayment } from "./service";
 
 export type RequestActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -124,6 +124,16 @@ export async function importEmailWithBrokerAction(input: { importId: string; bro
     return { ok: true, result };
   } catch (error) {
     return failure(error, "Não consegui criar a solicitação agora. O e-mail continua na lista.");
+  }
+}
+
+/** Corpo do e-mail que virou a solicitação, para a gaveta de detalhes (08/12/2026). */
+export async function emailBodyAction(id: string): Promise<RequestActionResult<{ body: string | null }>> {
+  try {
+    const parsed = z.string().min(1).max(80).parse(id);
+    return { ok: true, body: await emailBodyFor(await viewer(), parsed) };
+  } catch (error) {
+    return failure(error, "Não consegui ler o e-mail agora.");
   }
 }
 

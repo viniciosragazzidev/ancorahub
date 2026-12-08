@@ -9,6 +9,8 @@ const DATA_HINTS = [
   /parentesco/i, /raz[aã]o social/i, /estipulante/i, /\bvig[eê]ncia\b/i, /in[ií]cio de vig/i, /\btotal\b/i, /mensal/i,
   /pr[eê]mio/i, /valor (do plano|total|por)/i, /faixa et[aá]ria/i, /\bvidas?\b/i, /proposta n[ºo°]/i, /n[uú]mero da proposta/i,
   /\bplano\b/i, /operadora/i, /acomoda[cç][aã]o/i, /coparticipa/i, /corretor/i, /\bsusep\b/i, /forma de pagamento/i,
+  // Quadro "Dados do Produto Contratado" (08/12/2026): o plano vem escrito como produto, sem a palavra "plano".
+  /produto contratado/i, /nome t[eé]cnico/i, /nome comercial/i, /n[uú]mero e nome ans/i, /registro (do produto |na )?ans/i, /segmenta[cç][aã]o/i, /abrang[eê]ncia/i,
 ];
 const LEGAL_HINTS = [
   /lei n?[ºo°]?\s*13\.?709/i, /\blgpd\b/i, /consentimento/i, /cl[aá]usula/i, /condi[cç][oõ]es gerais/i, /car[eê]ncia/i,

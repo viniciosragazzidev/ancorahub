@@ -1168,6 +1168,15 @@ export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" |
   return { key, name: name ?? `${which}.pdf` };
 }
 
+/** Corpo do e-mail de origem, para a gaveta de detalhes (08/12/2026). Quem abre o pedido pode ler o e-mail dele. */
+export async function emailBodyFor(viewer: Viewer, id: string): Promise<string | null> {
+  const row = await loadRow(viewer, id);
+  const origin = await importForRequest(viewer.tenantId, row.id).catch(() => null);
+  if (!origin) return null;
+  const { readEmailBody } = await import("./email-import/body");
+  return readEmailBody(origin);
+}
+
 export { AUTHORIZER_LABEL, KIND_LABEL, returnCategoryLabel };
 
 /** Linhas do relatório do dia (aprovadas ou pagas com a data prevista no dia). */
