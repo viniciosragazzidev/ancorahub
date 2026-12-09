@@ -1202,11 +1202,15 @@ export async function processQueuedLead(
     }
     const hasActiveSelectedSchedule = rosterResults.some(([, result]) => result.hasActiveSelectedSchedule);
     brokersStoppedByDutyCap = rosterResults.reduce((total, [, result]) => total + result.brokersStoppedByDutyCap, 0);
-    const rosterBrokers = allBrokers.filter((broker) => {
+    const eligibleBrokers = (ignoreExclusion: boolean) => allBrokers.filter((broker) => {
       const rosterBrokerIds = broker.branchId ? rosterByBranch.get(broker.branchId) : null;
       if (!rosterBrokerIds && broker.branchId && rosterOnlyBranchIds.has(broker.branchId)) return false;
-      return (!rosterBrokerIds || rosterBrokerIds.has(broker.id)) && broker.id !== brokerToExclude && !intelligentPolicy.value.excludedBrokerIds.includes(broker.id) && (!allowedBrokerSet || allowedBrokerSet.has(broker.id));
+      return (!rosterBrokerIds || rosterBrokerIds.has(broker.id)) && (ignoreExclusion || broker.id !== brokerToExclude) && !intelligentPolicy.value.excludedBrokerIds.includes(broker.id) && (!allowedBrokerSet || allowedBrokerSet.has(broker.id));
     });
+    let rosterBrokers = eligibleBrokers(false);
+    // 09/12/2026: quem já teve o lead só fica de fora enquanto houver outro corretor liberado. Se ele for o único, o lead
+    // volta para ele em vez de ficar parado para sempre (caso dos 7 devolvidos da fila Alessandra Leads).
+    if (!rosterBrokers.length && brokerToExclude) rosterBrokers = eligibleBrokers(true);
     // 04/12: "Nenhum corretor elegível" sem causa deixou o diretor horas sem saber o que barrava a Carmen.
     // Guarda em que filtro a lista esvaziou, para o motivo do job dizer.
     const emptyCause: EligibleBrokersEmptyCause | null = rosterBrokers.length ? null
