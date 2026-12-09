@@ -25,7 +25,8 @@ const notYet = sql`coalesce((${schema.commissionRequests.extracted} ->> 'readVer
 export async function rereadOldRequests(options: { max?: number; budgetMs?: number } = {}): Promise<RereadSummary> {
   const db = getDatabase();
   const started = Date.now();
-  const budget = options.budgetMs ?? 200_000;
+  // 120 s para começar novas: cada leitura pode levar até ~60 s, e a rodada tem de fechar antes do limite de 280 s do Coolify.
+  const budget = options.budgetMs ?? 120_000;
   const rows = await db.select({
     id: schema.commissionRequests.id, tenantId: schema.commissionRequests.tenantId, brokerId: schema.commissionRequests.brokerId,
     proposalKey: schema.commissionRequests.proposalKey, proofKey: schema.commissionRequests.proofKey,
