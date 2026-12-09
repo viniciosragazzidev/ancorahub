@@ -88,10 +88,11 @@ export type MyCallResult = { key: "answered" | "no_answer" | "voicemail" | "wron
 /** Resultado da linha: atendeu (com ou sem interesse), não atendeu, caixa postal ou número errado. */
 export function callResult(row: Pick<MyCallRow, "outcome" | "talkSeconds">): MyCallResult {
   if (row.outcome === "interested") return { key: "answered", label: "Atendeu", detail: "Com interesse" };
-  if (row.outcome === "not_interested") return { key: "answered", label: "Atendeu", detail: "Sem interesse" };
+  // Sem interesse marcado com 0 s em ligação: a ligação não chegou a ser atendida (09/12/2026).
+  if (row.outcome === "not_interested") return row.talkSeconds > 0 ? { key: "answered", label: "Atendeu", detail: "Sem interesse" } : { key: "no_answer", label: "Não atendeu", detail: "Marcada como sem interesse" };
   if (row.outcome === "wrong_number") return { key: "wrong_number", label: "Número errado", detail: null };
-  if (wasAnswered(row)) return { key: "answered", label: "Atendeu", detail: null };
   if (row.outcome === "voicemail") return { key: "voicemail", label: "Caixa postal", detail: null };
+  if (wasAnswered(row)) return { key: "answered", label: "Atendeu", detail: null };
   return { key: "no_answer", label: "Não atendeu", detail: null };
 }
 

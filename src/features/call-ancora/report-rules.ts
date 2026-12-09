@@ -48,9 +48,15 @@ export const OUTCOME_REPORT_LABEL: Record<CallAncoraReportOutcome, string> = {
   wrong_number: "Número errado",
 };
 
-/** Atendeu: teve tempo em ligação ou o corretor classificou a conversa (com ou sem interesse). */
+/**
+ * Atendeu (09/12/2026): teve conversa de verdade. Caixa postal e número errado nunca contam, mesmo com
+ * tempo de ligação (a operadora atende a caixa postal). "Com interesse" é conversa. "Sem interesse" só conta com
+ * tempo em ligação: marcado com 0 s, a ligação nem chegou a ser atendida.
+ */
 export function wasAnswered(row: Pick<CallAncoraCallRow, "talkSeconds" | "outcome">) {
-  return row.talkSeconds > 0 || row.outcome === "interested" || row.outcome === "not_interested";
+  if (row.outcome === "voicemail" || row.outcome === "wrong_number") return false;
+  if (row.outcome === "interested") return true;
+  return row.talkSeconds > 0;
 }
 
 export function emptyCounts(): CallAncoraCounts {

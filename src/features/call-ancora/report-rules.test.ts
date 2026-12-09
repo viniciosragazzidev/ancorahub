@@ -20,10 +20,13 @@ const row = (id: string, overrides: Partial<CallAncoraCallRow> = {}): CallAncora
 });
 
 describe("painel do Call Âncora", () => {
-  it("atendeu = teve tempo em ligação ou foi classificada com ou sem interesse", () => {
+  it("atendeu = conversa de verdade: caixa postal e sem interesse com 0 s não contam", () => {
     expect(wasAnswered({ talkSeconds: 0, outcome: "no_answer" })).toBe(false);
-    expect(wasAnswered({ talkSeconds: 30, outcome: "voicemail" })).toBe(true);
-    expect(wasAnswered({ talkSeconds: 0, outcome: "not_interested" })).toBe(true);
+    expect(wasAnswered({ talkSeconds: 12, outcome: "no_answer" })).toBe(true);
+    expect(wasAnswered({ talkSeconds: 30, outcome: "voicemail" })).toBe(false);
+    expect(wasAnswered({ talkSeconds: 0, outcome: "not_interested" })).toBe(false);
+    expect(wasAnswered({ talkSeconds: 40, outcome: "not_interested" })).toBe(true);
+    expect(wasAnswered({ talkSeconds: 0, outcome: "interested" })).toBe(true);
   });
 
   it("conta cada resultado e a correção substitui a ligação original", () => {
@@ -34,7 +37,7 @@ describe("painel do Call Âncora", () => {
       row("4", { outcome: "not_interested", leadId: "y", correction: true, at: "2026-11-19T12:03:00.000Z" }),
       row("5", { outcome: "wrong_number", leadId: "z", at: "2026-11-19T12:04:00.000Z" }),
     ]);
-    expect(counts).toEqual({ calls: 4, answered: 2, interested: 1, notInterested: 1, noAnswer: 1, voicemail: 0, wrongNumber: 1, talkSeconds: 60 });
+    expect(counts).toEqual({ calls: 4, answered: 1, interested: 1, notInterested: 1, noAnswer: 1, voicemail: 0, wrongNumber: 1, talkSeconds: 60 });
   });
 
   it("corretores do mais recente para o mais antigo, com quem está em sessão", () => {
