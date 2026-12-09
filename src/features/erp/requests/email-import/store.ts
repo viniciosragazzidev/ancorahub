@@ -76,7 +76,7 @@ export async function claimMessage(input: { tenantId: string; gmailMessageId: st
       eq(advanceEmailImports.gmailMessageId, input.gmailMessageId),
       isNull(advanceEmailImports.requestId),
       sql`${advanceEmailImports.attempts} < ${MAX_ATTEMPTS}`,
-      sql`(${advanceEmailImports.status} = 'failed' or (${advanceEmailImports.status} = 'processing' and ${advanceEmailImports.updatedAt} < ${staleBefore}))`,
+      sql`(${advanceEmailImports.status} = 'failed' or (${advanceEmailImports.status} = 'processing' and ${advanceEmailImports.updatedAt} < ${staleBefore.toISOString()}::timestamptz))`,
     ))
     .returning();
   return retry ?? null;
