@@ -106,7 +106,8 @@ describe("linhas por fila de entrada, iguais à tela de Qualidade", () => {
     expect(text).toContain("\n\n*Indicações*\n🌅 Manhã: ");
     expect(text).toContain("🌇 Tarde: ");
     expect(text).toContain("\n\n*Média de leads por corretor*\n🏢 PME: ");
-    expect(text).toContain("💻 PREMIUM: manhã ");
+    expect(text).toMatch(/💻 PREMIUM: \d+$/m);
+    expect(text).not.toContain("PREMIUM: manhã");
     expect(text).not.toMatch(/Outras filas|Total gerado|Venâncio|Alessandra|Online/i);
     expect(m.internal.facebook + m.internal.whatsapp).toBe(110);
   });
