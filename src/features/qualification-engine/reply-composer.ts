@@ -101,6 +101,28 @@ export const REPEATED_QUESTION_LEAD_INS = [
   "Acho que não consegui entender direito, então pergunto de novo:",
 ];
 
+const STALLED_FIELD_NEED: Partial<Record<string, string>> = {
+  planType: "saber se o plano é só seu, pra família ou pra empresa",
+  numberOfLives: "saber quantas pessoas entram no plano",
+  age: "a idade de quem vai usar o plano, porque o valor muda por faixa de idade",
+  city: "a cidade, porque a rede de hospitais muda de lugar pra lugar",
+  companyHasCnpj: "saber se tem CNPJ, porque plano de empresa sai mais em conta",
+  customerName: "seu nome",
+  email: "um email pra mandar a cotação",
+};
+
+/**
+ * Terceira vez sem resposta para a mesma pergunta (09/12/2026, caso Welliingn): não repete. Explica por que precisa
+ * do dado e abre outros caminhos, com uma pergunta só no fim.
+ */
+export function stalledQuestionReply(key: string, firstName?: string | null) {
+  const need = STALLED_FIELD_NEED[key] ?? "esse dado";
+  return `Acho que eu me enrolei aqui${firstName ? `, ${firstName}` : ""}. A gente é corretora de planos de saúde e, pra cotar, eu só preciso de ${need}. Se não for isso que você procura, me conta com suas palavras o que precisa, ou eu passo pra um corretor falar com você. Como fica melhor?`;
+}
+
+/** Quarta vez: quem continua escrevendo sem responder é atendido por uma pessoa. */
+export const STALLED_HANDOFF_TEXT = "Vou passar seu atendimento pra um corretor, que fala com você por aqui e te ajuda com o que precisar.";
+
 export const LAST_QUESTION_LEAD_INS = ["Por último,", "Pra fechar a cotação,"];
 
 export const BENEFICIARY_RELATION_INVITATION_VARIANTS = [

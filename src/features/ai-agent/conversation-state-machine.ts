@@ -33,7 +33,7 @@ import { recordLearningEvent } from "@/features/situation-learning/service";
 import { BROKER_RECRUITMENT_REPLY, BROKER_RECRUITMENT_RULE_KEY, BROKER_RECRUITMENT_TEMPLATE_KEY, loadQuickReplyTemplates, defaultWrongPlaceReply, parseClearDecline, parseWrongPlace, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
 import { detectBrokerRecruitment, moveLeadToBrokerAcquisition } from "@/features/communication-channels/broker-acquisition";
 import { isUnsupportedMessageNotice } from "@/features/communication-channels/meta-unsupported-message";
-import { AFTER_HOURS_HUMAN_REQUEST_TEXT, AFTER_HOURS_QUALIFIED_HANDOFF_TEXT, composeGreeting, DEFAULT_HUMAN_REQUEST_TEXT, DEFAULT_QUALIFIED_HANDOFF_TEXT, effectiveHandoffText, isAfterHoursInSaoPaulo, priceConcernLine, renderConversationVariables, shouldAddPriceConcern, shouldUsePeriodGreeting, summarizeQualification, type QualificationFieldKey } from "@/features/qualification-engine/reply-composer";
+import { AFTER_HOURS_HUMAN_REQUEST_TEXT, AFTER_HOURS_QUALIFIED_HANDOFF_TEXT, composeGreeting, DEFAULT_HUMAN_REQUEST_TEXT, DEFAULT_QUALIFIED_HANDOFF_TEXT, effectiveHandoffText, isAfterHoursInSaoPaulo, priceConcernLine, renderConversationVariables, shouldAddPriceConcern, shouldUsePeriodGreeting, STALLED_HANDOFF_TEXT, stalledQuestionReply, summarizeQualification, type QualificationFieldKey } from "@/features/qualification-engine/reply-composer";
 import { isAutomatedInboundMessage } from "./automated-inbound";
 import { isUnansweredRecoveryStateEligible } from "./unanswered-recovery-rules";
 import { afterHoursText } from "@/features/qualification-engine/broker-window";
@@ -2585,6 +2585,21 @@ async function processInboundAiTurn({
       learn(null, lateral);
       if (lateral) deterministicTurn = { ...deterministicTurn, reply: `${lateral}\n\n${deterministicTurn.reply}` };
     }
+  }
+  // Mesma pergunta sem resposta (09/12/2026, caso Welliingn): na segunda vez repete com outras palavras; na terceira
+  // não repete, explica por que precisa e abre caminhos; na quarta passa para um corretor. Responder zera a conta.
+  const stalledKey = deterministicTurn.kind === "collecting" ? deterministicTurn.nextQuestion?.key ?? null : null;
+  if (answeredNow || !stalledKey) {
+    if (updatedMemory.stalledField) updatedMemory = { ...updatedMemory, stalledField: undefined, stalledCount: undefined };
+  } else if (deterministicTurn.repeated && !inboundIsAutomated) {
+    const stalledCount = (updatedMemory.stalledField === stalledKey ? updatedMemory.stalledCount ?? 0 : 0) + 1;
+    updatedMemory = { ...updatedMemory, stalledField: stalledKey, stalledCount };
+    const stalledName = updatedMemory.customerFirstName?.value ?? (lead?.nome && !/^lead\b/i.test(lead.nome.trim()) ? lead.nome.trim().split(/\s+/)[0] : null);
+    if (stalledCount >= 3) {
+      console.info("[qualification] stalled_handoff", { tenantId, leadId, conversationId: conversation.id, field: stalledKey });
+      return transferToHuman(STALLED_HANDOFF_TEXT, `Sem resposta para a pergunta "${stalledKey}" três vezes`);
+    }
+    if (stalledCount === 2) deterministicTurn = { ...deterministicTurn, reply: stalledQuestionReply(stalledKey, stalledName) };
   }
   // An automated/ad text mid-conversation ("Digite sua idade e receba uma
   // cotação...", the click-to-WhatsApp prefilled text) gets the pending

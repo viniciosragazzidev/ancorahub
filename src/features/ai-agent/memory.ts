@@ -64,6 +64,9 @@ export type ConversationMemory = {
   objectionAttempts?: number;
   /** "Lugar errado" (hospital, SUS, exame) já explicado: na segunda vez sem interesse em plano, encerra (09/12/2026). */
   wrongPlaceAttempts?: number;
+  /** Pergunta que ficou sem resposta e quantas vezes seguidas (09/12/2026): na 3ª muda de abordagem, na 4ª vai para corretor. */
+  stalledField?: string;
+  stalledCount?: number;
   /** Who the plan is for when it is not the person talking ("filha", "pai"). */
   beneficiaryRelation?: string;
   /** Optional relationship details, kept outside collectedFields so qualification never waits for them. */
