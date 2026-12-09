@@ -135,7 +135,7 @@ const INSTRUCTION =
   "plano (planName): o nome do produto contratado; no quadro 'Dados do Produto Contratado' use o nome depois do número em 'Número e nome ANS' (ex.: '485413206 - Dental K25 Nac R PF' vira 'Dental K25 Nac R PF'), senão o 'Nome comercial' ou o 'Nome Técnico'; plano odontológico também é plano; " +
   "no tipo do plano, 'PF' ou pessoa física é individual (familiar quando há dependentes), 'PJ', PME ou CNPJ é pme, adesão ou coletivo empresarial é empresarial; " +
   "mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
-  "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod); " +
+  "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod): a do comprovante ou, sem ele, a que a proposta mostra (ex.: cartão de crédito, boleto, PIX, débito em conta); " +
   "número da proposta (proposalNumber): o número da proposta ou do protocolo; na Porto Seguro é o 'Número e validade do estudo' (só o número, sem a data, ex.: 3560530); " +
   "tipo do documento (documentKind): com qualquer desses números = proposta, mesmo com título 'proposta comercial' ou 'indicativo de preços' e mesmo sem pessoas listadas; " +
   "só é cotacao quando não há número nenhum; senão outro; " +
@@ -182,6 +182,11 @@ export function mergeReading(ai: AiReading, contacts: Pick<RequestData, "phones"
     people,
     ...contacts,
   };
+}
+
+/** Pagamento no cartão de crédito: não gera comprovante para o financeiro (09/12/2026). */
+export function paidByCreditCard(paymentMethod: string | null | undefined) {
+  return /cart[aã]o|cr[eé]dito/i.test((paymentMethod ?? "").normalize("NFC"));
 }
 
 export type ReadActor = { tenantId: string; userId: string };

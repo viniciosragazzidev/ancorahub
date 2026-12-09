@@ -40,7 +40,7 @@ import {
 } from "./contracts";
 import { getAdvanceRules, getBrokerBond } from "@/features/erp/rules/advance-rules-server";
 
-import { readRequestDocuments, RequestReadError } from "./extract";
+import { paidByCreditCard, readRequestDocuments, RequestReadError } from "./extract";
 import { entriesForRequests, findRequestEntry, followDueDate, prepareRequestEntry, syncPaymentsFromErp, type RequestEntryStatus } from "./finance-entry";
 import { dbCauseOf, entryFailureText } from "./entry-failure";
 import { approveOwnRequestEntry, type OwnApproval } from "@/features/erp/finance";
@@ -238,6 +238,8 @@ export async function createRequestFromEmail(input: EmailRequestInput): Promise<
   if (data) {
     const missing = missingForSubmit(data);
     if (missing.length) review.push(`Faltou ler ${missing.join(", ")}.`);
+    // Proposta com pagamento no cartão de crédito não tem comprovante: some o aviso de falta (09/12/2026).
+    if (paidByCreditCard(data.paymentMethod)) for (let index = review.length - 1; index >= 0; index -= 1) if (review[index]!.startsWith("Faltou o comprovante")) review.splice(index, 1);
   }
   const match = data ? matchLead(data, leads) : null;
   const membership = await membershipOf(input.tenantId, input.brokerId);
