@@ -275,6 +275,17 @@ describe("API do app Android do Call Âncora", () => {
     expect(snapshot?.awaitingClassification).toBe(true);
   });
 
+  it("active e talkMs perdidos, mas a ligação durou muito mais que o toque: foi atendida (deduzida)", async () => {
+    const s = await testListSession();
+    const t0 = Date.now();
+    await s.send({ event: "dialing" });
+    vi.spyOn(Date, "now").mockReturnValue(t0 + 70_000);
+    await s.send({ event: "disconnected", causeCode: 2, causeLabel: "Você desligou" });
+    const snapshot = callAncoraSessionStore.getForBroker(s.scope);
+    expect(snapshot?.lastCall).toMatchObject({ reachedActive: true, talkSeconds: 50, autoOutcome: null });
+    expect(snapshot?.awaitingClassification).toBe(true);
+  });
+
   it("tempo de toque esgotado: Não atendeu automático com a regra registrada", async () => {
     const s = await testListSession(true);
     await s.send({ event: "dialing" });
