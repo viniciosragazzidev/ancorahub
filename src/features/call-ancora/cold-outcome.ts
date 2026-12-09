@@ -77,6 +77,11 @@ export async function recordColdOutcome(input: {
       );
       if (result.status === "assigned") {
         assigned = true;
+        // O corretor acabou de falar com o lead: chega já em atendimento. Sem isso o lead ficava "Distribuído" esperando aceite,
+        // sumia da lista do corretor depois da janela de aceite e disparava alerta de SLA (09/12/2026).
+        await db.update(schema.leads).set({ status: "in_contact", firstContactAt: sql`now()`, serviceStartedAt: sql`now()`, serviceStartedBy: input.brokerId, stageEnteredAt: sql`now()` })
+          .where(and(eq(schema.leads.id, input.leadId), eq(schema.leads.tenantId, input.tenantId), eq(schema.leads.corretorId, input.brokerId), eq(schema.leads.status, "distributed"), sql`${schema.leads.firstContactAt} is null`))
+          .catch(() => undefined);
       } else {
         const reason = "reason" in result ? String(result.reason ?? "") : "";
         conflict = /atribu|sem corretor|não encontrado/i.test(reason) ? CALL_ANCORA_LEAD_TAKEN_MESSAGE : reason || CALL_ANCORA_LEAD_TAKEN_MESSAGE;
