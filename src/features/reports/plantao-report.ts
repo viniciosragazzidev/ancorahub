@@ -61,7 +61,14 @@ async function readConfig(tenantId: string) {
   return parsePlantaoReportConfig(row?.value);
 }
 
-export async function loadPlantaoReportPageData(tenantId: string, now = new Date()) {
+/** Prévia de um dia passado (?dia=AAAA-MM-DD, 09/12/2026): o relatório como sairia às 19h daquele dia, sem enviar. */
+export function plantaoPreviewAt(dia: string | undefined, now = new Date()) {
+  if (!dia || !/^d{4}-d{2}-d{2}$/.test(dia)) return null;
+  const at = new Date(`${dia}T22:00:00.000Z`);
+  return Number.isNaN(at.getTime()) || at.getTime() > now.getTime() ? null : at;
+}
+
+export async function loadPlantaoReportPageData(tenantId: string, now = new Date(), previewAt: Date | null = null) {
   const [config, status, globallyEnabled] = await Promise.all([
     readConfig(tenantId),
     getPlantaoReportStatus(tenantId),
@@ -70,7 +77,7 @@ export async function loadPlantaoReportPageData(tenantId: string, now = new Date
   let preview: Awaited<ReturnType<typeof loadPlantaoReport>> | null = null;
   let previewError: string | null = null;
   try {
-    preview = await loadPlantaoReport(tenantId, now, config);
+    preview = await loadPlantaoReport(tenantId, previewAt ?? now, config);
   } catch {
     previewError = "Não foi possível atualizar a prévia agora. Tente novamente em instantes.";
   }
@@ -78,7 +85,7 @@ export async function loadPlantaoReportPageData(tenantId: string, now = new Date
     .from(schema.systemSettings).where(eq(schema.systemSettings.key, dailyKey(tenantId, plantaoReportDayKey(now)))).limit(1);
   const [reservationExpiresAt = "", , reservationState = ""] = reservation?.value.split("|") ?? [];
   const lockedForToday = Boolean(reservationExpiresAt && Number.isFinite(Date.parse(reservationExpiresAt)) && Date.parse(reservationExpiresAt) > now.getTime());
-  return { config, status, globallyEnabled, preview, previewError, lockedForToday, reservationState, day: plantaoReportDayKey(now) };
+  return { config, status, globallyEnabled, preview, previewError, lockedForToday, reservationState, day: plantaoReportDayKey(now), previewDay: previewAt ? plantaoReportDayKey(previewAt) : null };
 }
 
 async function writeConfig(tenantId: string, config: ReturnType<typeof parsePlantaoReportConfig>) {
