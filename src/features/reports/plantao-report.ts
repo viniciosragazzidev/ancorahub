@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getFeatureFlag, FEATURE_FLAGS } from "@/features/system-settings/queries";
 import { getWahaChats, sendWahaRelayGroupMessage } from "@/features/waha-cadence/relay-client";
 import { getDatabase, schema } from "@/shared/db";
+import { findConnectedTenantChannelId } from "@/features/waha-cadence/tenant-channel-routing";
 
 import {
   buildPlantaoReportText,
@@ -186,8 +187,30 @@ async function resolveWahaNumber(tenantId: string, config: ReturnType<typeof par
     or(isNull(schema.wahaNumbers.tenantId), eq(schema.wahaNumbers.tenantId, tenantId)),
     inArray(schema.wahaNumbers.status, ["active", "WORKING", "ready", "CONNECTED"]),
   )).limit(1);
-  if (!number?.relaySessionId) throw new Error("O número WAHA configurado não está conectado ou não pertence a esta empresa.");
-  return number;
+  if (number?.relaySessionId) return number;
+  // 09/12/2026: o número foi reconectado, ganhou outro registro e o antigo sumiu; o relatório das 19h de 08/12 falhou
+  // apontando para o registro apagado. Só quando o configurado não existe mais, usa o número conectado da empresa
+  // (o grupo é conferido em seguida) e grava o novo na configuração. Número que existe e está desconectado segue falhando.
+  const [stillThere] = await getDatabase().select({ id: schema.wahaNumbers.id }).from(schema.wahaNumbers)
+    .where(eq(schema.wahaNumbers.id, config.wahaNumberId)).limit(1);
+  if (!stillThere) {
+    const replacementId = await findConnectedTenantChannelId(tenantId).catch(() => null);
+    const [replacement] = replacementId
+      ? await getDatabase().select({
+        id: schema.wahaNumbers.id,
+        tenantId: schema.wahaNumbers.tenantId,
+        relaySessionId: schema.wahaNumbers.relaySessionId,
+        status: schema.wahaNumbers.status,
+      }).from(schema.wahaNumbers).where(eq(schema.wahaNumbers.id, replacementId)).limit(1)
+      : [];
+    if (replacement?.relaySessionId) {
+      const latestConfig = await readConfig(tenantId);
+      await writeConfig(tenantId, { ...latestConfig, wahaNumberId: replacement.id });
+      console.warn("[plantao-report] configured_number_missing_using_company_number", { tenantId, from: config.wahaNumberId, to: replacement.id });
+      return replacement;
+    }
+  }
+  throw new Error("O número WAHA configurado não está conectado ou não pertence a esta empresa.");
 }
 
 async function reserveDailySend(tenantId: string, day: string, now: Date) {
