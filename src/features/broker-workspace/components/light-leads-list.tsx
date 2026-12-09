@@ -46,6 +46,8 @@ export type LightLeadItem = {
   isAwaitingAcceptance?: boolean;
   /** First-contact SLA overdue or inside its last window (new or already accepted). */
   isSlaAtRisk?: boolean;
+  /** Entrou na carteira pelo Call Âncora. */
+  isCallAncora?: boolean;
   isLost?: boolean;
   lostReason?: string | null;
   /** The plantão that handed the lead out ("PME", "PRESENCIAL TARDE"). */
@@ -338,7 +340,7 @@ function LeadRow({ lead, index, dataTour }: { lead: LightLeadItem; index: number
       dataTour={dataTour}
       href={leadHref(lead)}
       name={lead.name}
-      chip={<StageBadge lead={lead} />}
+      chip={<><StageBadge lead={lead} />{lead.isCallAncora ? <Badge tone="neutral" size="sm" title="Entrou na sua carteira pelo Call Âncora">Call Âncora</Badge> : null}</>}
       preview={withDuty(state.context === state.chip ? lead.summary || lead.city || "Toque para abrir o atendimento" : state.context, lead)}
       faded={days !== null && days > 0 && !lead.isAwaitingResponse && !isNewLead(lead)}
       previewTone={lead.isAwaitingResponse ? "waiting" : lead.isSlaAtRisk || lead.isOverdue ? "alert" : "muted"}
