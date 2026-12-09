@@ -317,6 +317,7 @@ function LeadName({ lead, hideEntry, onOpen }: { lead: LeadWorkspaceItem; hideEn
         {whatsapp ? (
           <span className={`${a1.tag} ${a1.tagWa}`} title={entry?.adsLabel ? `Entrou pelo WhatsApp: ${entry.adsLabel}` : "Entrou pelo WhatsApp"}>WhatsApp</span>
         ) : null}
+        {lead.isCallAncora ? <span className={a1.tag} title="Entrou na sua carteira pelo Call Âncora">Call Âncora</span> : null}
         {tags.slice(0, MAX_TAGS).map((tag) => (
           <span key={tag.id} className={a1.tag} title={tag.name}>
             <QueueColorDot hue={tag.colorHue} />

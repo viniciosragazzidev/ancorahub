@@ -36,6 +36,8 @@ export type LeadWorkspaceItem = {
   isPlantaoAtivo?: boolean;
   returnedUnaccepted?: boolean;
   isManagementInvestigation?: boolean;
+  /** Entrou na carteira pelo Call Âncora. */
+  isCallAncora?: boolean;
   /** Lead da lista interna da equipe (importado pela supervisão). */
   isTeamList?: boolean;
   branchId: string | null;

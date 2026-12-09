@@ -225,10 +225,11 @@ function LeadKanbanCard({ lead, selected, onToggle, onOpen, menuItems, slaFirstC
       </span>
       {sla ? <SlaRow sla={sla} /> : null}
       {stripe ? <span className={a1.kstripe}>{stripe}</span> : null}
-      {lead.isManagementInvestigation || lead.isTeamList ? (
+      {lead.isManagementInvestigation || lead.isTeamList || lead.isCallAncora ? (
         <span className={a1.kflags} id={`${detailsId}-meta`}>
           {lead.isManagementInvestigation ? <span className={`${a1.badge} ${a1.badgeSmall}`}>Investigação da gestão</span> : null}
           {lead.isTeamList ? <span className={`${a1.badge} ${a1.badgeSmall}`}>Lead de equipe</span> : null}
+          {lead.isCallAncora ? <span className={`${a1.badge} ${a1.badgeSmall}`} title="Entrou na sua carteira pelo Call Âncora">Call Âncora</span> : null}
         </span>
       ) : null}
     </article>

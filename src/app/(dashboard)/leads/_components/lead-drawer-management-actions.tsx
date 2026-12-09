@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/sonner";
 
@@ -329,7 +329,7 @@ export function LeadDrawerManagementActions({
     data.set("assignmentMode", assignmentMode);
     onReassignOptimistic?.(brokerId);
     setManualAssignmentDialogOpen(false);
-    reassign(data);
+    startTransition(() => reassign(data));
   }
 
   // Diálogos de confirmação e escolha do modo: os mesmos nas duas marcações.

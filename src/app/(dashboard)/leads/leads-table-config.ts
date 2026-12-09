@@ -24,6 +24,8 @@ export type LeadRow = {
   isManagementInvestigation?: boolean;
   /** Lead da lista interna da equipe (importado pela supervisão). */
   isTeamList?: boolean;
+  /** Entrou na carteira pelo Call Âncora (assignmentSource = call_ancora). */
+  isCallAncora?: boolean;
   branchName: string | null;
   qualificationStatus: string | null;
   queueName: string | null;

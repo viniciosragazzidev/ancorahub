@@ -75,6 +75,7 @@ export function LeadsDataTable({
       isPlantaoAtivo: item.isPlantaoAtivo ?? false,
       returnedUnaccepted: item.returnedUnaccepted ?? false,
       isManagementInvestigation: item.isManagementInvestigation ?? false,
+      isCallAncora: item.isCallAncora ?? false,
       branchName: item.branchName ?? null,
       qualificationStatus: item.qualificationStatus ?? null,
       queueName: item.queueName ?? null,
