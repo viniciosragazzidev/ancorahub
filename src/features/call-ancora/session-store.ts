@@ -530,6 +530,19 @@ export class CallAncoraSessionStore {
     return ids;
   }
 
+  /** Corretores com sessão aberta agora e se cada um está em ligação neste instante. */
+  activeOwnerStates(tenantId: string): Array<{ brokerId: string; inCall: boolean }> {
+    const states: Array<{ brokerId: string; inCall: boolean }> = [];
+    for (const [key, session] of this.sessions) {
+      if (session.tenantId !== tenantId) continue;
+      if (!this.liveSession(key)) continue;
+      if (session.pairedAt === null || session.runState === "ended") continue;
+      const inCall = session.callStatus === "dialing" || session.callStatus === "ringing" || session.callStatus === "active";
+      states.push({ brokerId: session.brokerId, inCall });
+    }
+    return states;
+  }
+
   /** Escopo (tenant + dono) da sessão de um token de dispositivo. */
   scopeForDevice(deviceToken: string): Scope | null {
     const session = this.deviceSession(deviceToken);

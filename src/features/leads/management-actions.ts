@@ -24,7 +24,7 @@ import { DISTRIBUTION_REMOVAL_NOTE_MAX, DISTRIBUTION_REMOVAL_REASONS, type Distr
 import { claimLeadForInvestigation } from "./investigation-claim";
 import { isContextUnit, inContextUnit, contextUnitIds } from "@/shared/auth/unit-scope";
 
-const inputSchema = z.object({ leadId: z.string().uuid(), brokerId: z.string().uuid().nullable(), branchId: z.string().uuid().optional(), dutyScheduleId: z.string().uuid().optional(), assignmentMode: z.enum(["direct", "offer"]).optional() });
+const inputSchema = z.object({ leadId: z.string().uuid(), brokerId: z.string().uuid().nullable(), branchId: z.string().uuid().optional(), dutyScheduleId: z.string().uuid().optional(), assignmentMode: z.enum(["direct", "offer"]).optional(), outsideDuty: z.literal("1").optional() });
 
 export type ManagementActionState = {
   success?: boolean;
@@ -100,6 +100,18 @@ async function getManagedLead(leadId: string, options?: { allowSupervisorTeam?: 
   }
 
   return { context, db, lead };
+}
+
+/** Estado ao vivo dos corretores com sessão aberta no Call Âncora (quem está em ligação agora). */
+export async function getLeadCallAncoraBrokerStates(leadId: string) {
+  try {
+    const parsedLeadId = z.string().uuid().parse(leadId);
+    const { context } = await getManagedLead(parsedLeadId);
+    const { callAncoraSessionStore } = await import("@/features/call-ancora/session-store");
+    return { success: true as const, states: callAncoraSessionStore.activeOwnerStates(context.tenantId) };
+  } catch {
+    return { success: false as const, states: [] as Array<{ brokerId: string; inCall: boolean }> };
+  }
 }
 
 export async function getLeadDutyReassignmentOptions(leadId: string) {
@@ -491,7 +503,7 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
   return withServerActionTiming("/leads", "leads.reassign", async () => {
     const mutationId = randomUUID();
     try {
-      const input = inputSchema.parse({ leadId: formData.get("leadId"), brokerId: String(formData.get("brokerId") || "") || null, branchId: String(formData.get("branchId") || "") || undefined, dutyScheduleId: String(formData.get("dutyScheduleId") || "") || undefined, assignmentMode: formData.get("assignmentMode") || undefined });
+      const input = inputSchema.parse({ leadId: formData.get("leadId"), brokerId: String(formData.get("brokerId") || "") || null, branchId: String(formData.get("branchId") || "") || undefined, dutyScheduleId: String(formData.get("dutyScheduleId") || "") || undefined, assignmentMode: formData.get("assignmentMode") || undefined, outsideDuty: formData.get("outsideDuty") || undefined });
       const { context, db, lead } = await getManagedLead(input.leadId, { allowSupervisorTeam: true });
       // Supervisor (team scope): from a broker of the team to another broker of the same team, same unit,
       // direct assignment only, with a mandatory reason (supervisor Lite P4).
@@ -515,7 +527,10 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
       const changesBranch = Boolean(input.branchId && input.branchId !== lead.branchId);
       if (input.brokerId && input.brokerId === lead.corretorId && !(isPostSale && changesBranch)) throw new Error("Selecione outro corretor para reiniciar o atendimento.");
       if (!input.brokerId) throw new Error("Selecione um corretor para reatribuir o lead.");
-      const activeDutyRoster = lead.queueId && !isPostSale ? await getActiveQueueDutyRoster({
+      // Fora do plantão / Call Âncora (09/12/2026): o diretor e o gestor escolhem um corretor ativo fora da escala; vale a unidade do corretor.
+      const outsideDuty = input.outsideDuty === "1" && !bySupervisor;
+      if (outsideDuty && !input.branchId) throw new Error("Selecione um corretor com unidade para enviar fora do plantão.");
+      const activeDutyRoster = lead.queueId && !isPostSale && !outsideDuty ? await getActiveQueueDutyRoster({
         tenantId: context.tenantId,
         queueId: lead.queueId,
         webhookCredentialId: lead.webhookCredentialId,
@@ -546,7 +561,7 @@ export async function reassignLeadAction(_prev: ManagementActionState, formData:
       if (isPostSale && (!targetBranch || (targetBranch.isDistributionHub && context.role !== "director"))) {
         throw new AuthorizationError("A unidade do lead não está disponível para esta operação.");
       }
-      if (!isDutyReassignment && !isPostSale && (!targetBranch || targetBranch.status !== "active" || !targetBranch.acceptingLeads || targetBranch.isDistributionHub)) {
+      if (!isDutyReassignment && !isPostSale && !outsideDuty && (!targetBranch || targetBranch.status !== "active" || !targetBranch.acceptingLeads || targetBranch.isDistributionHub)) {
         throw new Error("A unidade escolhida não está ativa e apta a receber leads.");
       }
       const assignmentChoiceEnabled = (await getSystemSetting("feature_manual_lead_assignment_offer_choice_enabled")) !== "false";

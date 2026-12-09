@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/foundations/confirm-dialog";
 import { Dialog, DialogClose, DialogDescription, DialogPopup, DialogTitle } from "@/components/ui/dialog";
-import { getLeadDutyReassignmentOptions, reassignLeadAction, assumeLeadForInvestigationAction, assumeLeadForMessagingAction, removeLeadAssignmentAction, resendLeadToSameBrokerAction } from "@/features/leads/management-actions";
+import { getLeadCallAncoraBrokerStates, getLeadDutyReassignmentOptions, reassignLeadAction, assumeLeadForInvestigationAction, assumeLeadForMessagingAction, removeLeadAssignmentAction, resendLeadToSameBrokerAction } from "@/features/leads/management-actions";
 import { manuallyChangeQualificationStageAction } from "@/features/leads/qualification-tab-actions";
 import { useActionDialogLifecycle } from "@/hooks/use-action-dialog-lifecycle";
 import { ManualQualificationDialog } from "./manual-qualification-dialog";
@@ -107,6 +107,15 @@ export function LeadDrawerManagementActions({
   const [isReverting, setIsReverting] = useState(false);
   const [removeAssignmentDialogOpen, setRemoveAssignmentDialogOpen] = useState(false);
   const [manualAssignmentDialogOpen, setManualAssignmentDialogOpen] = useState(false);
+  // Estado ao vivo do Call Âncora: quem está em ligação agora (atualiza a cada 5 s com a gaveta aberta).
+  const [callAncoraStates, setCallAncoraStates] = useState<Array<{ brokerId: string; inCall: boolean }>>([]);
+  useEffect(() => {
+    let current = true;
+    const load = () => { void getLeadCallAncoraBrokerStates(leadId).then((result) => { if (current && result.success) setCallAncoraStates(result.states); }).catch(() => undefined); };
+    load();
+    const timer = setInterval(load, 5000);
+    return () => { current = false; clearInterval(timer); };
+  }, [leadId]);
   const [dutyReassignment, setDutyReassignment] = useState<DutyReassignmentLookup>({ leadId, status: "loading", hasActiveDuty: false, isPostSale: false, postSaleBranches: [], brokers: [] });
 
   useEffect(() => {
@@ -243,6 +252,14 @@ export function LeadDrawerManagementActions({
     : dutyLookup.status === "ready"
       ? brokers.filter((broker) => broker.branchId === assignBranchId)
       : [];
+  // Fora do plantão e Call Âncora (09/12/2026): com plantão ativo, o diretor também pode escolher quem está fora da escala.
+  const dutyIds = new Set(dutyLookup.brokers.map((broker) => broker.id));
+  const callStateById = new Map(callAncoraStates.map((state) => [state.brokerId, state.inCall]));
+  const outsideCandidates = hasActiveDuty ? brokers.filter((broker) => !dutyIds.has(broker.id) && broker.name !== currentOwner && Boolean(broker.branchId)) : [];
+  const callAncoraBrokers = outsideCandidates.filter((broker) => callStateById.has(broker.id));
+  const offDutyBrokers = outsideCandidates.filter((broker) => !callStateById.has(broker.id));
+  const outsideBroker = hasActiveDuty ? outsideCandidates.find((broker) => broker.id === brokerId) : undefined;
+  const callLabel = (broker: Broker) => `${broker.name}${callStateById.get(broker.id) ? " · em ligação" : " · em sessão"}`;
   const selectedDutyScheduleId = hasActiveDuty
     ? dutyLookup.brokers.find((broker) => broker.id === brokerId)?.scheduleId
     : undefined;
@@ -425,6 +442,7 @@ export function LeadDrawerManagementActions({
             <input name="leadId" type="hidden" value={leadId} />
             <input name="brokerId" type="hidden" value={brokerId} />
             {hasActiveDuty ? <input name="dutyScheduleId" type="hidden" value={selectedDutyScheduleId ?? ""} /> : null}
+            {outsideBroker ? <><input name="outsideDuty" type="hidden" value="1" /><input name="branchId" type="hidden" value={outsideBroker.branchId ?? ""} /></> : null}
             {showBranch ? (
               <>
                 <input name="branchId" type="hidden" value={assignBranchId} />
@@ -456,6 +474,8 @@ export function LeadDrawerManagementActions({
                   ) : (
                     assignmentBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.name}</option>)
                   )}
+                  {callAncoraBrokers.length > 0 ? <optgroup label="No Call Âncora agora">{callAncoraBrokers.map((broker) => <option key={broker.id} value={broker.id}>{callLabel(broker)}</option>)}</optgroup> : null}
+                  {offDutyBrokers.length > 0 ? <optgroup label="Fora do plantão">{offDutyBrokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.name}</option>)}</optgroup> : null}
                 </select>
                 {chevron}
               </span>
@@ -687,8 +707,11 @@ export function LeadDrawerManagementActions({
                     </SelectItem>
                   ))
                 )}
+                {callAncoraBrokers.map((broker) => <SelectItem key={broker.id} value={broker.id} className="text-xs">{callLabel(broker)}</SelectItem>)}
+                {offDutyBrokers.map((broker) => <SelectItem key={broker.id} value={broker.id} className="text-xs">{broker.name} · fora do plantão</SelectItem>)}
               </SelectContent>
             </Select>
+            {outsideBroker ? <><input name="outsideDuty" type="hidden" value="1" /><input name="branchId" type="hidden" value={outsideBroker.branchId ?? ""} /></> : null}
           </div>
           {isPostSale ? <p className="text-xs text-muted-foreground">Lead da Pós Venda: escolha qualquer unidade e qualquer corretor ativo, sem restrições. Na mesma unidade ele continua na fila Pós Venda.</p> : null}
           {dutyLookup.status === "error" ? <p role="alert" className="text-xs text-destructive">Não foi possível consultar os corretores desta fila. Atualize o drawer e tente novamente.</p> : null}
