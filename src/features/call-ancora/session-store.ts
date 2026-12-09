@@ -369,6 +369,8 @@ export class CallAncoraSessionStore {
       autoOutcome?: CallAutoOutcome | null;
       rule?: string | null;
       dialToActiveMs?: number | null;
+      /** Tempo em ligação medido pelo app: vale quando o evento "active" se perdeu no caminho. */
+      talkMs?: number | null;
       /** Versão do estado que o app conferiu antes de discar. */
       version?: number | null;
       sim?: string | null;
@@ -402,7 +404,9 @@ export class CallAncoraSessionStore {
     } else {
       if (status === "ended") return { ok: true, snapshot: this.snapshot(session) };
       if (status !== "dialing" && status !== "ringing" && status !== "active") return { ok: false, reason: "conflict" };
-      const reachedActive = session.callStartedAt !== null;
+      // O app é quem vê o celular: se ele mediu conversa mas o evento "active" não chegou, a ligação foi atendida.
+      const appTalkMs = typeof input.talkMs === "number" && input.talkMs > 0 ? input.talkMs : 0;
+      const reachedActive = session.callStartedAt !== null || appTalkMs > 0;
       // Decisão do app (caixa postal / tempo de toque) ou, sem ACTIVE, "Não atendeu".
       const autoOutcome: CallAutoOutcome | null = input.autoOutcome ?? (reachedActive ? null : "no_answer");
       const rule = input.autoOutcome ? input.rule?.slice(0, 40) ?? "app" : reachedActive ? null : "server_no_active";
@@ -412,7 +416,7 @@ export class CallAncoraSessionStore {
         causeCode: typeof input.causeCode === "number" ? input.causeCode : null,
         causeLabel: input.causeLabel?.slice(0, 80) ?? null,
         reachedActive,
-        talkSeconds: reachedActive ? Math.max(0, Math.floor((now - (session.callStartedAt ?? now)) / 1000)) : 0,
+        talkSeconds: session.callStartedAt !== null ? Math.max(0, Math.floor((now - session.callStartedAt) / 1000)) : Math.floor(appTalkMs / 1000),
         autoOutcome,
         rule,
         dialToActiveMs: typeof input.dialToActiveMs === "number" ? input.dialToActiveMs : null,
