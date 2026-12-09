@@ -32,14 +32,15 @@ export async function rereadOldRequests(options: { max?: number; budgetMs?: numb
     extracted: schema.commissionRequests.extracted, reviewed: schema.commissionRequests.reviewed,
     clientName: schema.commissionRequests.clientName, amountCents: schema.commissionRequests.amountCents,
   }).from(schema.commissionRequests)
-    .where(and(isNotNull(schema.commissionRequests.proposalKey), isNotNull(schema.commissionRequests.proofKey), notYet))
+    .where(and(isNotNull(schema.commissionRequests.proposalKey), notYet))
     .orderBy(asc(schema.commissionRequests.createdAt))
     .limit(options.max ?? 5);
   const summary: RereadSummary = { read: 0, filled: 0, failed: 0, left: 0 };
   for (const row of rows) {
     if (Date.now() - started > budget) break;
     try {
-      const [proposal, proof] = await Promise.all([bytesOf(row.proposalKey!), bytesOf(row.proofKey!)]);
+      // Sem comprovante (09/12/2026): a proposta sozinha já traz nome, plano e mensalidade.
+      const [proposal, proof] = await Promise.all([bytesOf(row.proposalKey!), row.proofKey ? bytesOf(row.proofKey) : Promise.resolve(null)]);
       const fresh = await readRequestDocuments({ proposal, proof }, { tenantId: row.tenantId, userId: row.brokerId })
         .catch((error: unknown) => { if (error instanceof RequestReadError && error.partial) return error.partial; throw error; });
       const current = requestDataSchema.safeParse(row.reviewed);
@@ -49,7 +50,11 @@ export async function rereadOldRequests(options: { max?: number; budgetMs?: numb
         const { data, filled } = fillMissing(current.data, fresh);
         shown = data;
         if (filled.length) { update.reviewed = data; summary.filled += 1; }
-      } else summary.filled += 1;
+      } else {
+        // Solicitação que nasceu sem dados (e-mail sem comprovante): a leitura nova é o que aparece na tela.
+        update.reviewed = fresh;
+        summary.filled += 1;
+      }
       // "Cliente sem nome · R$ 0,00" na fila: nome e valor vazios saem da leitura nova.
       if (!row.clientName.trim() && clientDisplayName(shown)) update.clientName = clientDisplayName(shown);
       if (!row.amountCents && requestAmountCents(shown)) update.amountCents = requestAmountCents(shown);
@@ -67,7 +72,7 @@ export async function rereadOldRequests(options: { max?: number; budgetMs?: numb
     }
   }
   const [left] = await db.select({ count: sql<number>`count(*)::int` }).from(schema.commissionRequests)
-    .where(and(isNotNull(schema.commissionRequests.proposalKey), isNotNull(schema.commissionRequests.proofKey), notYet));
+    .where(and(isNotNull(schema.commissionRequests.proposalKey), notYet));
   summary.left = left?.count ?? 0;
   return summary;
 }
