@@ -329,7 +329,7 @@ export function buildPlantaoReportText(metrics: PlantaoReportMetrics, now: Date,
     "*Média de leads por corretor*",
     `🏢 PME: ${averageRoundedUp(metrics.quantity.pme)}`,
     `💻 PREMIUM: manhã ${averageRoundedUp(metrics.quantity.onlineMorning)} · tarde ${averageRoundedUp(metrics.quantity.onlineAfternoon)}`,
-    `🧑‍💼 Presencial: manhã ${averageRoundedUp(metrics.quantity.inPersonMorning)} · tarde ${averageRoundedUp(metrics.quantity.inPersonAfternoon)}`,
+    // Presencial saiu em 09/12/2026: o plantão presencial acabou.
   );
   // "Ninguém fica sem resposta" (27/11/2026): clientes que esperaram mais que o tempo da direção, por corretor.
   if (waitedLine) lines.push("", waitedLine);

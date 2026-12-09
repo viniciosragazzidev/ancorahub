@@ -122,7 +122,7 @@ describe("resultado do plantão", () => {
     const text = buildPlantaoReportText(metrics, start);
     expect(text).toContain("🏢 PME: 6");
     expect(text).toContain("💻 PREMIUM: manhã 2 · tarde 0");
-    expect(text).toContain("🧑‍💼 Presencial: manhã 0 · tarde 0");
+    expect(text).not.toContain("Presencial");
     expect(text).not.toMatch(/\d,\d/);
   });
 
