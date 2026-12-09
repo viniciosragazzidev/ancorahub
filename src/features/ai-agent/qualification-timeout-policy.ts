@@ -1,6 +1,6 @@
 import { hasQuoteReadyData, type ConversationMemory, type MemoryField } from "./memory";
 import { isRefusalIntent } from "./qualification-fallback";
-import { parseClearDecline, parseExplicitStop, parseOptOut } from "./quick-reply";
+import { normalizeQuickReplyText, parseClearDecline, parseExplicitStop, parseOptOut, parseWrongPlace } from "./quick-reply";
 
 export type QualificationTimeoutMessage = {
   id: string;
@@ -171,5 +171,13 @@ export function qualificationTimeoutDeclined(
   const lastInbound = [...messages].reverse().find((message) => isInbound(message) && message.body.trim());
   if (!lastInbound) return false;
   if (parseClearDecline(lastInbound.body) || parseExplicitStop(lastInbound.body)) return true;
+  // 09/12/2026 (caso Welliingn): a IA já explicou que não é hospital nem SUS. Sem resposta depois disso, ou com a
+  // última fala ainda sobre SUS ou exame ou só "???", não vai para corretor.
+  if ((memory?.wrongPlaceAttempts ?? 0) > 0) {
+    const offer = memory?.lastQuestionAsked?.trim();
+    const offerAt = offer ? [...messages].reverse().find((message) => !isInbound(message) && message.body.trim() === offer)?.sentAt : undefined;
+    if (!offerAt || lastInbound.sentAt.getTime() <= offerAt.getTime()) return true;
+    if (parseWrongPlace(lastInbound.body) || parseOptOut(lastInbound.body) || !normalizeQuickReplyText(lastInbound.body)) return true;
+  }
   return (memory?.objectionAttempts ?? 0) > 0 && parseOptOut(lastInbound.body);
 }

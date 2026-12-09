@@ -229,6 +229,6 @@ export function buildQualificationFallbackPrompt(expectedField: string, expected
     `companyHasCnpj ou intent), usando planType individual, familiar ou empresarial. ` +
     `"Para a minha filha", "pro meu pai" ou "só para o meu filho" é um plano individual para outra pessoa: planType individual e numberOfLives 1; "eu e minha filha" é familiar com 2 pessoas. ` +
     `Uma resposta pode parecer recusa e na verdade responder a pergunta (ex.: "já tenho" quando a pergunta foi se a empresa tem CNPJ): leia sempre contra a pergunta pendente. ` +
-    `Não escolha outra etapa e não repita a pergunta: a aplicação escolherá a próxima pergunta. Só escreva "reply" para objeção ou recusa. ` +
+    `Não escolha outra etapa e não repita a pergunta: a aplicação escolherá a próxima pergunta. Só escreva "reply" para objeção, recusa ou "wrong_place". ` +
     `Se não houver informação confiável, retorne memoryUpdates vazio e confidence baixo.`;
 }
