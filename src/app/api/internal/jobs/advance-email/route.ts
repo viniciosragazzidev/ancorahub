@@ -25,6 +25,9 @@ async function handle(request: NextRequest) {
     return NextResponse.json({ success: true, ...result.value });
   } catch (error) {
     console.error("[advance-email] failed", error);
+    // O curl -f do Coolify esconde o corpo da resposta: a causa fica guardada para consulta (09/12/2026).
+    await import("@/features/system-settings/queries").then(({ setSystemSetting }) => setSystemSetting("advance_email_last_error", JSON.stringify({ at: new Date().toISOString(), message: error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 600) : String(error).slice(0, 600), stack: error instanceof Error ? (error.stack ?? "").split("
+").slice(0, 6).join(" | ").slice(0, 900) : null }))).catch(() => undefined);
     return NextResponse.json({ success: false, error: error instanceof Error ? error.message : "advance_email_failed" }, { status: 500 });
   }
 }
