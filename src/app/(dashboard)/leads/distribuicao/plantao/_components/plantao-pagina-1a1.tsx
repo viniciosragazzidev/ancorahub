@@ -27,6 +27,11 @@ import pp from "./plantao-pagina-1a1.module.css";
 
 export { pp };
 
+/** Guarda a janela de leads escolhida num cookie para o F5 e os links limpos não voltarem para a janela do plantão. */
+function rememberDutySince(value: string) {
+  document.cookie = `plantao_desde=${encodeURIComponent(value)}; path=/; max-age=${7 * 86_400}; samesite=lax`;
+}
+
 function PlusIcon() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 }
@@ -81,6 +86,7 @@ export function PlantaoSinceControl({ choices, customActive, customValue, custom
   function apply() {
     if (!day || !time) return;
     const separator = customBaseHref.includes("?") ? "&" : "?";
+    rememberDutySince(`custom|${day}T${time}`);
     startTransition(() => router.push(`${customBaseHref}${separator}desde=custom&desdeEm=${encodeURIComponent(`${day}T${time}`)}`));
   }
 
@@ -88,7 +94,7 @@ export function PlantaoSinceControl({ choices, customActive, customValue, custom
     <div className={pp.since}>
       <span>Considerar leads a partir de</span>
       {choices.map((choice) => (
-        <Link key={choice.value} href={choice.href} className={cn(pp.occ, pp.occSm)} aria-current={choice.active && !customActive ? "page" : undefined}>{choice.label}</Link>
+        <Link key={choice.value} href={choice.href} onClick={() => rememberDutySince(choice.value)} className={cn(pp.occ, pp.occSm)} aria-current={choice.active && !customActive ? "page" : undefined}>{choice.label}</Link>
       ))}
       <button type="button" className={cn(pp.occ, pp.occSm)} aria-pressed={customActive || open} aria-expanded={open} onClick={() => setOpen((value) => !value)}>Personalizado</button>
       {open ? (

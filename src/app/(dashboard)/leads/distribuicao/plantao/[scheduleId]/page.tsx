@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CheckCircle2, Clock3, Download, FileSpreadsheet } from "lucide-react";
 import { DashboardHeader } from "@/components/dashboard-header";
@@ -114,7 +115,12 @@ export default async function DutyScheduleProfilePage({ params, searchParams }: 
   if (context.role !== "director" && context.role !== "manager") redirect("/access-denied");
   const { scheduleId } = await params;
   const directorLite = await isDirectorLitePageOnServer(context, `/leads/distribuicao/plantao/${scheduleId}`);
-  const { situacao, data, canal, fila, desde, desdeEm } = await searchParams;
+  const { situacao, data, canal, fila, desde: desdeParam, desdeEm: desdeEmParam } = await searchParams;
+  // Lembra a janela escolhida (09/12/2026): sem `desde` na URL (F5 num link limpo, volta da gaveta), vale a última escolha deste navegador.
+  const savedSince = (await cookies()).get("plantao_desde")?.value ?? "";
+  const savedCustom = savedSince.startsWith("custom|");
+  const desde = desdeParam ?? (savedCustom ? "custom" : savedSince || undefined);
+  const desdeEm = desdeEmParam ?? (desdeParam === undefined && savedCustom ? savedSince.slice(7) : undefined);
   const leadsSinceOption = parseDutyLeadsSince(desde);
   // "Personalizado" (27/11/2026): `desde=custom&desdeEm=2026-11-26T18:00`, até 31 dias atrás; inválido mostra o motivo.
   const customSince = desde === "custom" ? parseDutyLeadsCustomSince(desdeEm ?? "", new Date()) ?? { ok: false as const, reason: "Escolha o dia e a hora." } : null;
