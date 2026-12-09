@@ -319,6 +319,10 @@ export function LeadDrawerManagementActions({
     data.set("brokerId", brokerId);
     if (hasActiveDuty) {
       if (selectedDutyScheduleId) data.set("dutyScheduleId", selectedDutyScheduleId);
+      if (outsideBroker) {
+        data.set("outsideDuty", "1");
+        data.set("branchId", outsideBroker.branchId ?? "");
+      }
     } else if (requiresBranchSelection || (isPostSale && assignBranchId)) {
       data.set("branchId", assignBranchId);
     }
