@@ -65,6 +65,8 @@ export type DeterministicQualificationTurn = {
   reply: string;
   evaluation: QualificationEvaluation;
   nextQuestion: QualificationQuestionDefinition | null;
+  /** The pending question was already asked and this message answered nothing. */
+  repeated?: boolean;
   /** The optional relationship invitation appended to the completed handoff. */
   beneficiaryInvitation?: string;
 };
@@ -263,6 +265,7 @@ export function resolveDeterministicQualificationTurn(input: {
     }),
     evaluation,
     nextQuestion,
+    repeated,
   };
 }
 
