@@ -131,8 +131,8 @@ export function mergeReading(ai: AiReading, contacts: Pick<RequestData, "phones"
 
 export type ReadActor = { tenantId: string; userId: string };
 
-/** Lê os dois PDFs e devolve os dados da solicitação. */
-export async function readRequestDocuments(input: { proposal: Uint8Array; proof: Uint8Array }, actor: ReadActor): Promise<RequestData> {
+/** Lê a proposta e, quando veio, o comprovante (09/12/2026: sem comprovante a proposta ainda é lida) e devolve os dados da solicitação. */
+export async function readRequestDocuments(input: { proposal: Uint8Array; proof: Uint8Array | null }, actor: ReadActor): Promise<RequestData> {
   let proposalPages: string[];
   try {
     proposalPages = await readPdfText(input.proposal);
@@ -140,7 +140,7 @@ export async function readRequestDocuments(input: { proposal: Uint8Array; proof:
     if (error instanceof RequestReadError) throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto.");
     throw error;
   }
-  const proofText = (await readPdfText(input.proof).catch(() => [] as string[])).join("\n");
+  const proofText = input.proof ? (await readPdfText(input.proof).catch(() => [] as string[])).join("\n") : "";
   // Só as páginas com dado vão para a IA (proposta de 166 páginas: 15 páginas, 95% menos texto e custo).
   const proposalText = pickProposalPages(proposalPages, MAX_TEXT_CHARS).text;
   // Contatos saem por regra do documento inteiro, sem custo de IA.

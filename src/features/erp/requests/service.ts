@@ -222,9 +222,10 @@ export async function createRequestFromEmail(input: EmailRequestInput): Promise<
   const review = [...input.review];
   const leads = await brokerLeads(input.tenantId, input.brokerId);
   let data: RequestData | null = null;
-  if (input.proposal && input.proof) {
+  // Só com a proposta o nome, o plano e a mensalidade já saem dela; o comprovante só soma o valor pago.
+  if (input.proposal) {
     try {
-      const [proposalBytes, proofBytes] = await Promise.all([pdfBytes(input.proposal.key), pdfBytes(input.proof.key)]);
+      const [proposalBytes, proofBytes] = await Promise.all([pdfBytes(input.proposal.key), input.proof ? pdfBytes(input.proof.key) : Promise.resolve(null)]);
       data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: input.tenantId, userId: input.brokerId });
     } catch (error) {
       review.push(error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.");
