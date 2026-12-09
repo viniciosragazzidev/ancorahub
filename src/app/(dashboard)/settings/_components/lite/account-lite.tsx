@@ -12,11 +12,14 @@ import compat from "@/components/lite/page/lite-compat.module.css";
 
 import { AccountSummaryLite } from "./account-summary-lite";
 import { NotificationPreferencesLite } from "./notification-preferences-lite";
+import { GuidedTipsSettingsLite } from "./guided-tips-settings-lite";
+import { getGuidedTipsStateAction } from "@/features/guided-tips/actions";
 
 export async function AccountLite({ name, email, role }: { name: string; email: string; role: string }) {
   const context = await getRequiredTenantContext();
   const preferences = await getUserNotificationPreferences(context.userId);
-  const notifications = <NotificationPreferencesLite initial={preferences} />;
+  const tips = await getGuidedTipsStateAction();
+  const notifications = <><NotificationPreferencesLite initial={preferences} /><GuidedTipsSettingsLite initial={tips} /></>;
   if (!(await isUserProfileEnabled())) {
     return (
       <>

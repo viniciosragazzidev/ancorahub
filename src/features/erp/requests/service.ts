@@ -144,7 +144,9 @@ async function membershipOf(tenantId: string, userId: string) {
   const [membership] = await getDatabase()
     .select({ supervisorId: schema.tenantMemberships.supervisorId, branchId: schema.tenantMemberships.branchId })
     .from(schema.tenantMemberships)
-    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.userId, userId), eq(schema.tenantMemberships.status, "active")))
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.userId, userId)))
+    // O ativo primeiro; o cadastro inicial do corretor (vínculo inativo, 08/12/2026) também traz supervisor e unidade.
+    .orderBy(sql`case when ${schema.tenantMemberships.status} = 'active' then 0 else 1 end`)
     .limit(1);
   return membership ?? { supervisorId: null, branchId: null };
 }
@@ -169,6 +171,7 @@ export async function createDraft(viewer: Viewer, input: { kind: RequestKind; le
     data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: viewer.tenantId, userId: viewer.userId });
   } catch (error) {
     readError = error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.";
+    if (error instanceof RequestReadError && error.partial) data = error.partial;
   }
   const match = input.leadId ? { leadId: input.leadId, reason: "broker" as const } : data ? matchLead(data, leads) : null;
   const leadLink = input.leadId ? "broker_marked" : match ? "ai_matched" : "new_client";
@@ -229,6 +232,7 @@ export async function createRequestFromEmail(input: EmailRequestInput): Promise<
       data = await readRequestDocuments({ proposal: proposalBytes, proof: proofBytes }, { tenantId: input.tenantId, userId: input.brokerId });
     } catch (error) {
       review.push(error instanceof RequestReadError ? error.message : "Não consegui ler os documentos agora.");
+      if (error instanceof RequestReadError && error.partial) data = error.partial;
     }
   }
   if (data) {
@@ -1165,6 +1169,15 @@ export async function fileKeyFor(viewer: Viewer, id: string, which: "proposta" |
   const name = which === "proposta" ? row.proposalName : row.proofName;
   if (!key) throw new RequestError("Arquivo não encontrado.");
   return { key, name: name ?? `${which}.pdf` };
+}
+
+/** Corpo do e-mail de origem, para a gaveta de detalhes (08/12/2026). Quem abre o pedido pode ler o e-mail dele. */
+export async function emailBodyFor(viewer: Viewer, id: string): Promise<string | null> {
+  const row = await loadRow(viewer, id);
+  const origin = await importForRequest(viewer.tenantId, row.id).catch(() => null);
+  if (!origin) return null;
+  const { readEmailBody } = await import("./email-import/body");
+  return readEmailBody(origin);
 }
 
 export { AUTHORIZER_LABEL, KIND_LABEL, returnCategoryLabel };

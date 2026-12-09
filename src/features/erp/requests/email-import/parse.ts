@@ -45,7 +45,8 @@ export function htmlToText(html: string) {
 /** Números soltos que podem ser código: sem dinheiro, data, hora, CPF, telefone ou parte de número maior. */
 function standaloneCodes(text: string) {
   const out: { code: string; index: number }[] = [];
-  const pattern = /(?<![\d.,/:\-R$])(\d{2,5})(?![\d.,/:\-]\d|\d|\s?%)/g;
+  // "GPS:10577" vale (08/12/2026); "12:44" não, porque o ":" vem depois de número.
+  const pattern = /(?<![\d.,/\-R$])(?<!\d\s?:\s?)(\d{2,5})(?![\d.,/:\-]\d|\d|\s?%)/g;
   for (const match of text.matchAll(pattern)) {
     const before = text.slice(Math.max(0, (match.index ?? 0) - 4), match.index ?? 0);
     if (/R\$\s*$/i.test(before)) continue;
@@ -60,6 +61,8 @@ function nameAfter(text: string, start: number) {
   const tail = text.slice(start, start + 80).split(/[\n,;()]/)[0] ?? "";
   const words: string[] = [];
   for (const word of tail.trim().split(/\s+/)) {
+    // "Corretor: corretor Jonas Andrade" (08/12/2026): a palavra repetida não é parte do nome.
+    if (!words.length && /^corretor(?:a)?:?$/i.test(word)) continue;
     if (!/^[A-Za-zÀ-ÿ'.]+$/.test(word) || STOP_NAME.test(word)) break;
     if (/^(?:de|da|do|dos|das|e)$/i.test(word) && !words.length) break;
     words.push(word);
@@ -210,4 +213,15 @@ export function replyBody(decision: ReplyDecision) {
   }
   const verb = decision.type === "refused" ? "foi recusado" : "voltou para ajuste";
   return `Olá,\n\nO adiantamento de ${who} ${verb}.\nMotivo: ${decision.reason.trim()}\n\nMensagem automática do AncoraHub.`;
+}
+
+/**
+ * Achar pelo remetente (08/12/2026): sem corretor pelo código ou pelo nome, quem mandou o e-mail é o dono do pedido
+ * se for corretor ou supervisor ativo da empresa. O corretor vem antes, caso o mesmo e-mail esteja nos dois.
+ */
+export function brokerFromSender<T extends { id: string; email: string | null; role: string }>(from: string | null, people: readonly T[]): T | null {
+  const email = from?.trim().toLowerCase();
+  if (!email) return null;
+  const same = people.filter((person) => person.email?.trim().toLowerCase() === email);
+  return same.find((person) => person.role === "broker") ?? same.find((person) => person.role === "supervisor") ?? null;
 }

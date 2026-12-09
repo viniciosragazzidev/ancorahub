@@ -62,6 +62,8 @@ export type ConversationMemory = {
   lastQuestionsAsked?: string;
   /** Objection recoveries already tried (one, then a second refusal closes politely). */
   objectionAttempts?: number;
+  /** "Lugar errado" (hospital, SUS, exame) já explicado: na segunda vez sem interesse em plano, encerra (09/12/2026). */
+  wrongPlaceAttempts?: number;
   /** Who the plan is for when it is not the person talking ("filha", "pai"). */
   beneficiaryRelation?: string;
   /** Optional relationship details, kept outside collectedFields so qualification never waits for them. */

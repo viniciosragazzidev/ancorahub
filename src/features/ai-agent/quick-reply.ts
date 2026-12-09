@@ -152,6 +152,41 @@ export function parseSoftDecline(value: string | null | undefined) {
   return parseOptOut(value) && !parseExplicitStop(value);
 }
 
+/**
+ * A refusal that is the whole message (08/12/2026, caso Cleonice: "Não quero mas não" foi lido pelo intérprete
+ * como outra coisa, a IA repetiu a pergunta e o lead foi para corretor). Vale mesmo quando o intérprete discorda.
+ */
+export function parseClearDecline(value: string | null | undefined) {
+  const text = normalizeQuickReplyText(value).replace(/\./g, " ")
+    .replace(/\b(obrigad[oa]|obg|valeu|ok|viu|moco|moca|amigo|amiga)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+  if (/^(nao|n)$/.test(text) && /\bobrigad|\bobg\b|\bvaleu\b/.test(normalizeQuickReplyText(value))) return true;
+  return /^((nao|n) )?(eu )?(nao|n) (quero|desejo|preciso)( (mais|mas|nada|nao|o plano|plano|cotacao|nenhum|nenhuma|isso|agora|no momento))*$/.test(text)
+    || /^(eu )?((nao|n) tenho|sem)( mais)? interesse( (mais|nao|agora|no momento|em plano|nisso))*$/.test(text)
+    || /^desisti( (da cotacao|do plano|disso))?$/.test(text);
+}
+
+/**
+ * A pessoa acha que falou com hospital, SUS ou clínica (09/12/2026, caso Welliingn: "é o hospital público pelo SUS?
+ * tô com uma dúvida sobre um exame"). Rede de segurança do intérprete: só sinais claros de outro tipo de lugar.
+ */
+export function parseWrongPlace(value: string | null | undefined) {
+  const text = normalizeQuickReplyText(value);
+  if (!text) return false;
+  return /\bsus\b|hospital (publico|municipal|estadual|federal)|pelo hospital|posto de saude|\bupa\b|clinica da familia|secretaria de saude/.test(text)
+    || /\b(marcar|agendar|remarcar|desmarcar) (um |o |a |uma )?(exame|consulta|cirurgia|retorno)\b/.test(text)
+    || /\b(resultado|laudo) d[oe] (meu |minha |o |um )?exame\b/.test(text)
+    || /\b(duvida|pergunta|informacao) sobre (um |o |meu |uma )?exame\b/.test(text)
+    || /\bfaz (o |esse |este )?exame\b/.test(text);
+}
+
+/** Resposta de "lugar errado" quando o intérprete não escreveu uma. */
+export function defaultWrongPlaceReply(companyName: string | null | undefined, firstName?: string | null) {
+  const company = companyName?.trim() || "uma corretora de planos de saúde";
+  const who = companyName?.trim() ? `${company}, uma corretora de planos de saúde` : company;
+  return `${firstName ? `${firstName}, aqui` : "Aqui"} é a ${who}: a gente ajuda a escolher e contratar plano de saúde. Não somos hospital nem clínica e não atendemos pelo SUS, então pra exame pelo SUS o caminho é a unidade de saúde ou a secretaria de saúde da sua cidade. Se quiser, eu vejo pra você as opções de plano mais em conta, quer?`;
+}
+
 export function parseOptOut(value: string | null | undefined) {
   const text = normalizeQuickReplyText(value);
   // "Já tenho CNPJ" answers the PME question, it is not "já tenho plano" (22/10).

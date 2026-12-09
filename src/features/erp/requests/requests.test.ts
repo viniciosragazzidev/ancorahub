@@ -180,6 +180,16 @@ describe("páginas da proposta para a IA", () => {
     expect(picked.text).not.toContain("Cláusula 12");
   });
 
+  it("leva a página do produto contratado, mesmo sem a palavra plano", () => {
+    const legal = "Cláusula 12. Declaro que li as condições gerais e a carência. Lei 13.709 LGPD consentimento.";
+    const pages = [
+      "Proposta de adesão",
+      legal,
+      "Dados do Produto Contratado Nome Técnico: DENTAL K25 NAC 2 R PF Número e nome ANS: 485413206 - Dental K25 Nac R PF Segmentação: Odontológica Abrangência Geográfica: Nacional",
+    ];
+    expect(pickProposalPages(pages, 10_000).used).toEqual([1, 3]);
+  });
+
   it("respeita o limite de caracteres", () => {
     const pages = Array.from({ length: 40 }, (_, index) => `Titular CPF vigência valor total R$ ${index},00 ${"x".repeat(900)}`);
     const picked = pickProposalPages(pages, 5_000);

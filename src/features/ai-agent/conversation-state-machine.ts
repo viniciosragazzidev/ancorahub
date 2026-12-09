@@ -30,7 +30,7 @@ import { publishNotification } from "@/features/notifications/send-push-helper";
 import { detectLateralSituation, quickReplyTuning } from "@/features/attendance-situations/catalog";
 import { loadTenantSituations } from "@/features/attendance-situations/service";
 import { recordLearningEvent } from "@/features/situation-learning/service";
-import { BROKER_RECRUITMENT_REPLY, BROKER_RECRUITMENT_RULE_KEY, BROKER_RECRUITMENT_TEMPLATE_KEY, loadQuickReplyTemplates, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
+import { BROKER_RECRUITMENT_REPLY, BROKER_RECRUITMENT_RULE_KEY, BROKER_RECRUITMENT_TEMPLATE_KEY, loadQuickReplyTemplates, defaultWrongPlaceReply, parseClearDecline, parseWrongPlace, parseExplicitStop, parseOptOut, parseSoftDecline, resolveQuickReply, shouldContinueQualificationAfterMedia, type ConversationAutomationState, type QuickReplyMessageKind } from "./quick-reply";
 import { detectBrokerRecruitment, moveLeadToBrokerAcquisition } from "@/features/communication-channels/broker-acquisition";
 import { isUnsupportedMessageNotice } from "@/features/communication-channels/meta-unsupported-message";
 import { AFTER_HOURS_HUMAN_REQUEST_TEXT, AFTER_HOURS_QUALIFIED_HANDOFF_TEXT, composeGreeting, DEFAULT_HUMAN_REQUEST_TEXT, DEFAULT_QUALIFIED_HANDOFF_TEXT, effectiveHandoffText, isAfterHoursInSaoPaulo, priceConcernLine, renderConversationVariables, shouldAddPriceConcern, shouldUsePeriodGreeting, summarizeQualification, type QualificationFieldKey } from "@/features/qualification-engine/reply-composer";
@@ -1333,6 +1333,8 @@ const DEFAULT_AI_DEBOUNCE_SECONDS = 8;
 const MAX_OBJECTION_RECOVERIES = 1;
 const OBJECTION_RECOVERY_RULE = "objection_recovery";
 const DECLINE_AFTER_OBJECTION_RULE = "decline_after_objection";
+const WRONG_PLACE_RULE = "wrong_place_explained";
+const WRONG_PLACE_CLOSED_RULE = "wrong_place_closed";
 /** How long a conversation closed after an objection can be reopened by the customer. */
 const REOPEN_AFTER_DECLINE_MS = 14 * 24 * 60 * 60_000;
 
@@ -2443,15 +2445,32 @@ async function processInboundAiTurn({
   }
   // "Já tenho Amil" answering "vocês já têm plano hoje?" is information, never a decline (23/10).
   const answeredCurrentPlan = !currentMemory.currentPlan?.value && Boolean(updatedMemory.currentPlan?.value);
-  const isObjection = !answeredCurrentPlan && (interpreterIntent === "objection" || interpreterIntent === "decline" || (softDecline && !aiFallbackResult?.ok));
-  if (isObjection && fieldsExtractedFromCurrentMessage.length === 0 && fallbackAppliedCount === 0) {
+  // Recusa que é a mensagem inteira ("Não quero mas não", 08/12/2026) vale mesmo se o intérprete leu outra coisa.
+  const clearDecline = !inboundIsAutomated && parseClearDecline(userMessageBody);
+  const isObjection = !answeredCurrentPlan && (interpreterIntent === "objection" || interpreterIntent === "decline" || clearDecline || (softDecline && !aiFallbackResult?.ok));
+  // "Lugar errado" (09/12/2026, caso Welliingn): achou que era hospital, SUS ou clínica. Apresenta a corretora, diz o que
+  // não fazemos e oferece um plano mais em conta; na segunda vez sem interesse em plano, encerra sem ir para corretor.
+  const wrongPlaceBefore = updatedMemory.wrongPlaceAttempts ?? 0;
+  const isWrongPlace = !inboundIsAutomated && !answeredCurrentPlan && (interpreterIntent === "wrong_place"
+    || (parseWrongPlace(userMessageBody) && (!aiFallbackResult?.ok || interpreterIntent === "other" || interpreterIntent === "objection" || interpreterIntent === "decline")));
+  const declinedAfterWrongPlace = wrongPlaceBefore > 0 && isObjection;
+  if (isWrongPlace || declinedAfterWrongPlace || (isObjection && fieldsExtractedFromCurrentMessage.length === 0 && fallbackAppliedCount === 0)) {
     const attempts = updatedMemory.objectionAttempts ?? 0;
     const leadFirstName = lead?.nome && !/^lead\b/i.test(lead.nome.trim()) ? lead.nome.trim().split(/\s+/)[0] : "";
     const firstName = updatedMemory.customerFirstName?.value ?? leadFirstName;
-    const recovering = attempts < MAX_OBJECTION_RECOVERIES;
-    const text = recovering
-      ? aiFallbackResult?.reply?.trim() || defaultObjectionReply(firstName)
-      : `Tudo bem${firstName ? `, ${firstName}` : ""}, obrigado pela atenção. Fica à vontade pra voltar quando quiser, ou pra cotar pra alguém da família. É só me chamar por aqui.`;
+    const wrongPlaceFlow = isWrongPlace || declinedAfterWrongPlace;
+    const recovering = wrongPlaceFlow ? isWrongPlace && wrongPlaceBefore === 0 : attempts < MAX_OBJECTION_RECOVERIES;
+    let text: string;
+    if (wrongPlaceFlow && recovering) {
+      const [tenantRow] = await db.select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, tenantId)).limit(1);
+      text = (interpreterIntent === "wrong_place" ? aiFallbackResult?.reply?.trim() : "") || defaultWrongPlaceReply(tenantRow?.name, firstName);
+    } else if (wrongPlaceFlow) {
+      text = `Tudo bem${firstName ? `, ${firstName}` : ""}. Se um dia quiser cotar um plano de saúde, pra você ou pra alguém da família, é só me chamar por aqui.`;
+    } else {
+      text = recovering
+        ? aiFallbackResult?.reply?.trim() || defaultObjectionReply(firstName)
+        : `Tudo bem${firstName ? `, ${firstName}` : ""}, obrigado pela atenção. Fica à vontade pra voltar quando quiser, ou pra cotar pra alguém da família. É só me chamar por aqui.`;
+    }
     const now = new Date();
     const replyId = `ai_msg_objection_${crypto.randomUUID()}`;
     await db.insert(schema.whatsappMessages).values({ id: replyId, tenantId, leadId, communicationChannelId: communicationChannelId ?? null, conversationId: conversation.id, senderRole: "assistant", provider: transport, phone, direction: "outbound", body: text, sentAt: now });
@@ -2463,7 +2482,9 @@ async function processInboundAiTurn({
     } catch (error) {
       console.error("[qualification] objection_reply.failed", { tenantId, leadId, error: error instanceof Error ? error.message.slice(0, 240) : "unknown_error" });
     }
-    const nextMemory: ConversationMemory = { ...updatedMemory, objectionAttempts: attempts + 1, lastQuestionAsked: recovering ? text : updatedMemory.lastQuestionAsked };
+    const nextMemory: ConversationMemory = wrongPlaceFlow
+      ? { ...updatedMemory, wrongPlaceAttempts: wrongPlaceBefore + 1, lastQuestionAsked: recovering ? text : updatedMemory.lastQuestionAsked }
+      : { ...updatedMemory, objectionAttempts: attempts + 1, lastQuestionAsked: recovering ? text : updatedMemory.lastQuestionAsked };
     await db.update(schema.aiConversations).set({
       memory: nextMemory,
       status: recovering ? "WAITING_CUSTOMER" : "PAUSED",
@@ -2479,11 +2500,12 @@ async function processInboundAiTurn({
     }
     await db.insert(schema.aiQuickReplyEvents).values({
       id: crypto.randomUUID(), tenantId, conversationId: conversation.id, leadId, sourceMessageId: sourceIdentifier ?? null,
-      intent: "NO_LONGER_INTERESTED", ruleKey: recovering ? OBJECTION_RECOVERY_RULE : DECLINE_AFTER_OBJECTION_RULE,
-      templateKey: aiFallbackResult?.objectionType ?? null, outcome: deliveryStatus, estimatedTokensSaved: 0, notifiedUserId: null,
+      intent: "NO_LONGER_INTERESTED",
+      ruleKey: wrongPlaceFlow ? (recovering ? WRONG_PLACE_RULE : WRONG_PLACE_CLOSED_RULE) : recovering ? OBJECTION_RECOVERY_RULE : DECLINE_AFTER_OBJECTION_RULE,
+      templateKey: wrongPlaceFlow ? "wrong_place" : aiFallbackResult?.objectionType ?? null, outcome: deliveryStatus, estimatedTokensSaved: 0, notifiedUserId: null,
     });
-    console.info("[qualification] objection", { tenantId, leadId, conversationId: conversation.id, recovering, type: aiFallbackResult?.objectionType ?? (softDecline ? "soft_decline" : "unknown"), model: aiFallbackResult?.modelUsed ?? "rule" });
-    return { status: recovering ? "objection_recovery" : "declined_after_objection", deliveryStatus, reply: text };
+    console.info("[qualification] objection", { tenantId, leadId, conversationId: conversation.id, recovering, wrongPlace: wrongPlaceFlow, type: aiFallbackResult?.objectionType ?? (softDecline ? "soft_decline" : "unknown"), model: aiFallbackResult?.modelUsed ?? "rule" });
+    return { status: wrongPlaceFlow ? (recovering ? "wrong_place_explained" : "declined_after_wrong_place") : recovering ? "objection_recovery" : "declined_after_objection", deliveryStatus, reply: text };
   }
 
   const answeredNow = fieldsExtractedFromCurrentMessage.length > 0 || fallbackAppliedCount > 0 || answeredCurrentPlan;

@@ -117,12 +117,12 @@ describe("resultado do plantão", () => {
       internal: { total: 0, queues: [], facebook: 0, whatsapp: 0 },
       others: { total: 0, queues: [] },
       indications: { morning: 0, afternoon: 0 },
-      quantity: { pme: 5.5, onlineMorning: 1.6, onlineAfternoon: 0, inPersonMorning: 0, inPersonAfternoon: 0 },
+      quantity: { pme: 5.5, premium: 1.6, onlineMorning: 1.6, onlineAfternoon: 0, inPersonMorning: 0, inPersonAfternoon: 0 },
     };
     const text = buildPlantaoReportText(metrics, start);
     expect(text).toContain("🏢 PME: 6");
-    expect(text).toContain("💻 PREMIUM: manhã 2 · tarde 0");
-    expect(text).toContain("🧑‍💼 Presencial: manhã 0 · tarde 0");
+    expect(text).toContain("💻 PREMIUM: 2");
+    expect(text).not.toContain("Presencial");
     expect(text).not.toMatch(/\d,\d/);
   });
 
@@ -130,7 +130,7 @@ describe("resultado do plantão", () => {
     const text = buildPlantaoReportText(calculatePlantaoMetrics([], [], DEFAULT_PLANTAO_REPORT_CONFIG), start);
     expect(text).toContain("*EXTERNO* · 0 leads");
     expect(text).toContain("🏢 PME: 0");
-    expect(text).toContain("💻 PREMIUM: manhã 0 · tarde 0");
+    expect(text).toContain("💻 PREMIUM: 0");
     expect(text).not.toContain("Online");
   });
 });

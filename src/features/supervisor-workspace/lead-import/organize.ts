@@ -33,6 +33,24 @@ const EMAIL_HEADER = /e-?mail/i;
 
 const letter = (index: number) => (index < 26 ? String.fromCharCode(65 + index) : `${String.fromCharCode(64 + Math.floor(index / 26))}${String.fromCharCode(65 + (index % 26))}`);
 
+const WHATSAPP_LINK = /^(?:https?:\/\/)?(?:www\.)?(?:wa\.me\/|(?:api\.|web\.)?whatsapp\.com\/send\/?\?(?:[^#]*&)?phone=|whatsapp:\/\/send\/?\?(?:[^#]*&)?phone=)(\+?[\d\s().-]{8,20})(?:[/?&#].*)?$/i;
+
+/** Célula com link do WhatsApp ("wa.me/5521…", "api.whatsapp.com/send?phone=…") vira só o número. */
+export function unwrapPhoneLink(value: string) {
+  const match = value.trim().match(WHATSAPP_LINK);
+  return match ? match[1].trim() : value;
+}
+
+/**
+ * Texto de uma célula de planilha. `shown` é o que o Excel mostra; `exact`, o valor guardado.
+ * Telefone salvo como número aparece como "5.52199E+12": o texto perde dígitos, o valor não.
+ */
+export function sheetCellText(shown: unknown, exact: unknown) {
+  const text = String(shown ?? "").trim();
+  if (/^\d(?:[.,]\d+)?E\+\d+$/i.test(text) && typeof exact === "number" && Number.isSafeInteger(exact)) return String(exact);
+  return unwrapPhoneLink(text);
+}
+
 export function isPhoneCell(value: string) {
   const digits = value.replace(/\D/g, "");
   return digits.length >= 8 && digits.length <= 13 && /^[\d\s()+.-]+$/.test(value.trim());
@@ -65,7 +83,7 @@ function mode(values: number[]) {
 }
 
 function splitCsvLine(line: string, separator: string) {
-  if (separator === "\t") return line.split("\t").map((cell) => cell.trim());
+  if (separator === "\t") return line.split("\t").map((cell) => unwrapPhoneLink(cell.trim()));
   const cells: string[] = [];
   let current = "";
   let quoted = false;
@@ -75,7 +93,7 @@ function splitCsvLine(line: string, separator: string) {
     else current += char;
   }
   cells.push(current.trim());
-  return cells;
+  return cells.map(unwrapPhoneLink);
 }
 
 const width = (rows: string[][]) => rows.reduce((max, row) => Math.max(max, row.length), 0);

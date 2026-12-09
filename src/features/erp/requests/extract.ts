@@ -13,16 +13,67 @@ const MAX_TEXT_CHARS = 16_000;
 const MIN_PDF_TEXT_CHARS = 40;
 
 export class RequestReadError extends Error {
-  constructor(message: string) {
+  /** O que deu para ler mesmo assim (08/12/2026): proposta em foto ilegível, comprovante lido. */
+  partial: RequestData | null;
+  constructor(message: string, partial: RequestData | null = null) {
     super(message);
+    this.partial = partial;
     this.name = "RequestReadError";
   }
 }
 
+type Piece = { text: string; x: number; y: number };
+
+/** Junta pedaços pela posição: mesma linha (y próximo) da esquerda para a direita, linhas de cima para baixo. */
+export function piecesToText(pieces: Piece[]) {
+  const sorted = pieces.filter((piece) => piece.text.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines: Piece[][] = [];
+  for (const piece of sorted) {
+    const line = lines.at(-1);
+    if (line && Math.abs(line[0].y - piece.y) <= 4) line.push(piece);
+    else lines.push([piece]);
+  }
+  return lines.map((line) => line.sort((a, b) => a.x - b.x).map((piece) => piece.text.trim()).join(" ")).join("\n");
+}
+
+function fieldText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join(", ");
+  if (typeof value !== "string") return "";
+  const text = value.trim();
+  return /^(off|false)$/i.test(text) ? "" : text;
+}
+
+/**
+ * Proposta em formulário PDF (08/12/2026, "helo samoc contrato.pdf"): o que o corretor digitou fica em campos do
+ * formulário, fora do texto da página, e a proposta chegava com R$ 0,00 e sem operadora. Os valores dos campos
+ * entram no texto na posição em que aparecem, ao lado do rótulo ("Valor total geral R$ 1.000,22").
+ */
 async function readPdfPages(bytes: Uint8Array): Promise<string[]> {
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   const { text } = await extractText(pdf, { mergePages: false });
-  return Array.isArray(text) ? text : [text];
+  const pages = Array.isArray(text) ? text : [text];
+  return Promise.all(pages.map(async (pageText, index) => {
+    try {
+      const page = await pdf.getPage(index + 1);
+      const annotations = (await page.getAnnotations()) as Array<{ subtype?: string; fieldType?: string; fieldValue?: unknown; checkBox?: boolean; radioButton?: boolean; buttonValue?: unknown; exportValue?: unknown; rect?: number[] }>;
+      const fields: Piece[] = annotations.flatMap((item) => {
+        if (item.subtype !== "Widget" || !item.rect) return [];
+        let value = fieldText(item.fieldValue);
+        if (item.checkBox || item.radioButton) {
+          const on = value && value === fieldText(item.exportValue ?? item.buttonValue);
+          value = on ? "(X)" : "";
+        }
+        return value ? [{ text: value, x: item.rect[0], y: item.rect[1] + 2 }] : [];
+      });
+      if (!fields.length) return pageText;
+      const content = await page.getTextContent();
+      const printed: Piece[] = content.items.flatMap((item) =>
+        "str" in item && item.str.trim() ? [{ text: item.str, x: item.transform[4], y: item.transform[5] }] : []);
+      return piecesToText([...printed, ...fields]);
+    } catch {
+      return pageText;
+    }
+  }));
 }
 
 /** Texto do PDF por página; PDF escaneado vira uma página só, transcrita pela leitura de imagem. */
@@ -36,8 +87,9 @@ export async function readPdfText(bytes: Uint8Array): Promise<string[]> {
       maxTokens: 6000,
     });
     if (scanned.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return [scanned];
-  } catch {
-    // Sem leitura de imagem configurada: cai no aviso abaixo.
+  } catch (error) {
+    // Sem leitura de imagem configurada ou falha do provedor: cai no aviso abaixo, com a causa no log.
+    console.error("[erp-requests] leitura de PDF em imagem falhou", error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : "unknown");
   }
   throw new RequestReadError("O PDF parece ser uma foto sem texto.");
 }
@@ -79,7 +131,10 @@ type AiReading = z.infer<typeof aiSchema>;
 const INSTRUCTION =
   "Você recebe o texto de uma proposta de plano de saúde e o texto do comprovante de pagamento, separados por marcadores. " +
   "Extraia: nome do titular (holderName); razão social quando for PME ou empresarial (companyName; no PME o cliente é a empresa e pode não haver pessoas listadas); tipo do plano (planType); " +
-  "operadora (carrierName); plano (planName); mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
+  "operadora (carrierName): a empresa do plano, no cabeçalho, no logotipo escrito, na razão social da operadora ou junto do 'Registro ANS' de 6 dígitos da operadora; " +
+  "plano (planName): o nome do produto contratado; no quadro 'Dados do Produto Contratado' use o nome depois do número em 'Número e nome ANS' (ex.: '485413206 - Dental K25 Nac R PF' vira 'Dental K25 Nac R PF'), senão o 'Nome comercial' ou o 'Nome Técnico'; plano odontológico também é plano; " +
+  "no tipo do plano, 'PF' ou pessoa física é individual (familiar quando há dependentes), 'PJ', PME ou CNPJ é pme, adesão ou coletivo empresarial é empresarial; " +
+  "mensalidade total (monthlyValue, número); início da vigência (coverageStartDate, yyyy-mm-dd); " +
   "valor pago no comprovante (paidValue, número); data do pagamento (paidAt, yyyy-mm-dd); forma de pagamento (paymentMethod); " +
   "número da proposta (proposalNumber): o número da proposta ou do protocolo; na Porto Seguro é o 'Número e validade do estudo' (só o número, sem a data, ex.: 3560530); " +
   "tipo do documento (documentKind): com qualquer desses números = proposta, mesmo com título 'proposta comercial' ou 'indicativo de preços' e mesmo sem pessoas listadas; " +
@@ -133,14 +188,19 @@ export type ReadActor = { tenantId: string; userId: string };
 
 /** Lê a proposta e, quando veio, o comprovante (09/12/2026: sem comprovante a proposta ainda é lida) e devolve os dados da solicitação. */
 export async function readRequestDocuments(input: { proposal: Uint8Array; proof: Uint8Array | null }, actor: ReadActor): Promise<RequestData> {
-  let proposalPages: string[];
+  let proposalPages: string[] = [];
+  let proposalUnreadable = false;
   try {
     proposalPages = await readPdfText(input.proposal);
   } catch (error) {
-    if (error instanceof RequestReadError) throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto.");
-    throw error;
+    if (!(error instanceof RequestReadError)) throw error;
+    proposalUnreadable = true;
   }
   const proofText = input.proof ? (await readPdfText(input.proof).catch(() => [] as string[])).join("\n") : "";
+  // Proposta ilegível (foto): o comprovante ainda diz quem pagou, quanto e quando (08/12/2026).
+  if (proposalUnreadable && proofText.replace(/\s/g, "").length < MIN_PDF_TEXT_CHARS) {
+    throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto.");
+  }
   // Só as páginas com dado vão para a IA (proposta de 166 páginas: 15 páginas, 95% menos texto e custo).
   const proposalText = pickProposalPages(proposalPages, MAX_TEXT_CHARS).text;
   // Contatos saem por regra do documento inteiro, sem custo de IA.
@@ -158,12 +218,14 @@ export async function readRequestDocuments(input: { proposal: Uint8Array; proof:
     schema: aiSchema,
     messages: [
       { role: "system", content: `${INSTRUCTION}\nResponda só com um objeto JSON neste JSON Schema:\n${JSON.stringify(toJSONSchema(aiSchema))}` },
-      { role: "user", content: `### PROPOSTA\n${proposalText.slice(0, MAX_TEXT_CHARS)}\n\n### COMPROVANTE\n${proofText.slice(0, 8000) || "(sem texto)"}` },
+      { role: "user", content: `### PROPOSTA\n${proposalText.slice(0, MAX_TEXT_CHARS) || "(não foi possível ler a proposta; use só o comprovante e deixe null o que só a proposta diria)"}\n\n### COMPROVANTE\n${proofText.slice(0, 8000) || "(sem texto)"}` },
     ],
   });
   if (!result.ok) {
     console.error("[erp-requests] leitura falhou", result.reason);
     throw new RequestReadError("Não consegui ler os documentos agora.");
   }
-  return mergeReading(result.value, contacts);
+  const data = mergeReading(result.value, contacts);
+  if (proposalUnreadable) throw new RequestReadError("Não consegui ler a proposta. O PDF parece ser uma foto sem texto. O comprovante foi lido.", data);
+  return data;
 }

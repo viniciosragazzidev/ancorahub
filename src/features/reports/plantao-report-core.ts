@@ -72,7 +72,7 @@ export type PlantaoReportMetrics = {
   /** Outras filas: Venâncio, Alessandra e qualquer fila fora das categorias. */
   others: { total: number; queues: PlantaoLine[] };
   indications: { morning: number; afternoon: number };
-  quantity: { pme: number; onlineMorning: number; onlineAfternoon: number; inPersonMorning: number; inPersonAfternoon: number };
+  quantity: { pme: number; premium: number; onlineMorning: number; onlineAfternoon: number; inPersonMorning: number; inPersonAfternoon: number };
 };
 
 export function normalizePlantaoLabel(value: string) {
@@ -215,6 +215,8 @@ export function calculatePlantaoMetrics(rows: readonly PlantaoQueueRow[], offers
   const isPresencialAfternoon = (name: string) => !isPme(name) && name.startsWith(presencialPrefix) && name.includes("tarde");
   const quantity = {
     pme: averagesFor(offers, (name) => isPme(name), "all"),
+    // PREMIUM numa média só, sem manhã e tarde (09/12/2026).
+    premium: averagesFor(offers, (name) => isPremium(name), "all"),
     onlineMorning: averagesFor(offers, (name) => isPremium(name), "morning"),
     onlineAfternoon: averagesFor(offers, (name) => isPremium(name), "afternoon"),
     inPersonMorning: averagesFor(offers, (name) => isPresencialMorning(name), "morning"),
@@ -328,8 +330,8 @@ export function buildPlantaoReportText(metrics: PlantaoReportMetrics, now: Date,
     "",
     "*Média de leads por corretor*",
     `🏢 PME: ${averageRoundedUp(metrics.quantity.pme)}`,
-    `💻 PREMIUM: manhã ${averageRoundedUp(metrics.quantity.onlineMorning)} · tarde ${averageRoundedUp(metrics.quantity.onlineAfternoon)}`,
-    `🧑‍💼 Presencial: manhã ${averageRoundedUp(metrics.quantity.inPersonMorning)} · tarde ${averageRoundedUp(metrics.quantity.inPersonAfternoon)}`,
+    `💻 PREMIUM: ${averageRoundedUp(metrics.quantity.premium)}`,
+    // Presencial saiu em 09/12/2026: o plantão presencial acabou.
   );
   // "Ninguém fica sem resposta" (27/11/2026): clientes que esperaram mais que o tempo da direção, por corretor.
   if (waitedLine) lines.push("", waitedLine);

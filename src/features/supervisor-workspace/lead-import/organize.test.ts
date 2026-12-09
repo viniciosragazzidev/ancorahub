@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyTableAnswer, applyTextAnswer, maskForAi, organizeTable, organizeText, tableRequest, textToTable } from "./organize";
+import { applyTableAnswer, applyTextAnswer, maskForAi, organizeTable, organizeText, sheetCellText, tableRequest, textToTable, unwrapPhoneLink } from "./organize";
 
 // Mesmo formato da planilha da Valéria (16/11): sem cabeçalho, origem e operadora repetidas, responsável no fim.
 const valeria = [
@@ -97,5 +97,34 @@ describe("AI layer", () => {
     expect(organized?.contacts.map((contact) => [contact.name, contact.phone])).toEqual([["Maria Silva", "5521998765432"], ["João", "5511912345678"]]);
     expect(applyTextAnswer(text, { kind: "texto", groups: [[2, 3], [3, 4]] })).toBeNull();
     expect(applyTextAnswer(text, { kind: "texto", groups: [[2, 30]] })).toBeNull();
+  });
+});
+
+// Planilha de corretor (08/12): telefone como link do WhatsApp e número salvo como 5.52199E+12.
+describe("células de telefone fora do padrão", () => {
+  it("tira o número de links do WhatsApp", () => {
+    expect(unwrapPhoneLink("wa.me/5521998871746")).toBe("5521998871746");
+    expect(unwrapPhoneLink("https://wa.me/5521998871746?text=oi")).toBe("5521998871746");
+    expect(unwrapPhoneLink("https://api.whatsapp.com/send?phone=5521998871746&text=oi")).toBe("5521998871746");
+    expect(unwrapPhoneLink("Teresópolis")).toBe("Teresópolis");
+  });
+
+  it("usa o valor guardado quando o Excel mostra notação científica", () => {
+    expect(sheetCellText("5.52198E+12", 5521987654321)).toBe("5521987654321");
+    expect(sheetCellText("(21) 98765-4321", "(21) 98765-4321")).toBe("(21) 98765-4321");
+    expect(sheetCellText("5.52198E+12", "5.52198E+12")).toBe("5.52198E+12");
+  });
+
+  it("lê a lista com links como contatos", () => {
+    const rows = [
+      ["NOME", "TELEFONE", "BAIRRO", "FALSE"],
+      ["Santos", "wa.me/5521998871746", "Guapimirim", "TRUE"],
+      ["Andre Luiz Soares", "wa.me/5521985922002", "Teresópolis", "TRUE"],
+      ["Carlos", "wa.me/5521991727503", "Fazendinha", "TRUE"],
+      ["Maria Silva", sheetCellText("5.52199E+12", 5521991234567), "Santíssimo", "FALSE"],
+    ].map((row) => row.map((cell) => unwrapPhoneLink(cell)));
+    const result = organizeTable(rows);
+    expect(result.contacts.filter((contact) => contact.phone && !contact.problem)).toHaveLength(4);
+    expect(result.contacts[0]).toMatchObject({ name: "Santos", phone: "5521998871746" });
   });
 });

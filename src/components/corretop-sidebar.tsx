@@ -62,6 +62,7 @@ import { useNavCounts } from "@/components/navigation/use-nav-counts";
 import { areaNavCount, describeAreaNavCount, formatNavCount, sumNavCounts } from "@/shared/navigation/nav-counters";
 import { SalteSidebarBody, salteSidebarRootClass } from "@/components/navigation/salte-sidebar";
 import { SupervisorVersionSwitch } from "@/features/supervisor-scope/supervisor-version-switch";
+import { SidebarGuidedTips } from "@/features/guided-tips/sidebar-guided-tips";
 
 type NavItemConfig = {
   id: NavAreaId;
@@ -297,6 +298,8 @@ export function CorreTopSidebar({ logoUrl, tenantName, initialUser, initialPathn
             </>
           ) : undefined}
         />
+        {/* Dicas guiadas (08/12/2026): o item pisca e um balão explica, sem travar a tela. */}
+        <SidebarGuidedTips roleKey={roleKey} visible={visible} location={activeLocation} />
       </Sidebar>
     );
   }

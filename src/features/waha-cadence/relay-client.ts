@@ -103,25 +103,36 @@ export async function sendWahaRelayMessage(input: {
   }
 
   // VPS_API_URL uses Fastify's internal route directly.
-  const phone = input.destination.replace(/\D/g, "");
-  const fastifyRes = await fetch(`${config.url}/internal/waha/messages/text`, {
-    method: "POST",
-    headers: getFastifyHeaders(config.secret, true),
-    body: JSON.stringify({
-      sessionName: input.sessionId,
-      chatId: phone,
-      text: input.body,
-      idempotencyKey: input.idempotencyKey,
-      ...(humanize ? { humanize: true } : {}),
-    }),
-    cache: "no-store",
-    // The "typing…" pause (up to 7s) happens inside the request.
-    signal: AbortSignal.timeout(humanize ? 30_000 : 15_000),
-  });
+  const phone = input.destination.replace(/D/g, "");
+  const post = async (typing: boolean) => {
+    const response = await fetch(`${config.url}/internal/waha/messages/text`, {
+      method: "POST",
+      headers: getFastifyHeaders(config.secret, true),
+      body: JSON.stringify({
+        sessionName: input.sessionId,
+        chatId: phone,
+        text: input.body,
+        idempotencyKey: input.idempotencyKey,
+        ...(typing ? { humanize: true } : {}),
+      }),
+      cache: "no-store",
+      // The "typing…" pause (up to 7s) happens inside the request.
+      signal: AbortSignal.timeout(typing ? 30_000 : 15_000),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; messageId?: string; error?: string; message?: string } | null;
+    return { response, data };
+  };
 
-  const fbData = (await fastifyRes.json().catch(() => null)) as { ok?: boolean; messageId?: string; error?: string; message?: string } | null;
+  let { response: fastifyRes, data: fbData } = await post(Boolean(humanize));
+  // 08/12/2026 (convite da Fabrícia Lunz): o envio com "digitando…" voltava Bad Gateway enquanto o envio direto
+  // (oferta de lead) passava. Falha do servidor com "digitando…" tenta uma vez direto, com a mesma chave de envio.
+  if (humanize && fastifyRes.status >= 500 && !fbData?.messageId) {
+    console.warn("[sendWahaRelayMessage] humanized_send_failed_retrying_plain", { status: fastifyRes.status, sessionId: input.sessionId });
+    ({ response: fastifyRes, data: fbData } = await post(false));
+  }
   if (!fastifyRes.ok || !fbData?.messageId) {
-    const errorDetail = fbData?.error || fbData?.message || fastifyRes.statusText || "Erro desconhecido";
+    // "Bad Gateway" sozinho não diz nada (08/12/2026): junta o título e o motivo que o serviço mandou.
+    const errorDetail = [fbData?.error, fbData?.message].filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index).join(": ") || fastifyRes.statusText || "Erro desconhecido";
     console.error("[sendWahaRelayMessage] failed:", {
       status: fastifyRes.status,
       errorDetail,

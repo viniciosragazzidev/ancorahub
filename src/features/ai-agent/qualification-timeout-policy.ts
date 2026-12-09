@@ -1,5 +1,6 @@
 import { hasQuoteReadyData, type ConversationMemory, type MemoryField } from "./memory";
 import { isRefusalIntent } from "./qualification-fallback";
+import { normalizeQuickReplyText, parseClearDecline, parseExplicitStop, parseOptOut, parseWrongPlace } from "./quick-reply";
 
 export type QualificationTimeoutMessage = {
   id: string;
@@ -156,4 +157,27 @@ export function hasQualificationTimedOut(input: {
   const anchor = qualificationTimeoutAnchor(input.lastActivityAt, input.reopenedAt);
   const timeoutMs = Math.max(1, input.timeoutMinutes) * 60_000;
   return input.now.getTime() - anchor.getTime() >= timeoutMs;
+}
+
+/**
+ * 08/12/2026 (caso Cleonice): a última mensagem do cliente foi "Não quero mas não", e o tempo esgotado mandou o lead
+ * para corretor. Quando a última fala do cliente é uma recusa (clara, ou qualquer recusa depois de a IA já ter
+ * perguntado o porquê), o lead é encerrado como sem interesse e não entra na distribuição.
+ */
+export function qualificationTimeoutDeclined(
+  memory: ConversationMemory | null | undefined,
+  messages: QualificationTimeoutMessage[],
+) {
+  const lastInbound = [...messages].reverse().find((message) => isInbound(message) && message.body.trim());
+  if (!lastInbound) return false;
+  if (parseClearDecline(lastInbound.body) || parseExplicitStop(lastInbound.body)) return true;
+  // 09/12/2026 (caso Welliingn): a IA já explicou que não é hospital nem SUS. Sem resposta depois disso, ou com a
+  // última fala ainda sobre SUS ou exame ou só "???", não vai para corretor.
+  if ((memory?.wrongPlaceAttempts ?? 0) > 0) {
+    const offer = memory?.lastQuestionAsked?.trim();
+    const offerAt = offer ? [...messages].reverse().find((message) => !isInbound(message) && message.body.trim() === offer)?.sentAt : undefined;
+    if (!offerAt || lastInbound.sentAt.getTime() <= offerAt.getTime()) return true;
+    if (parseWrongPlace(lastInbound.body) || parseOptOut(lastInbound.body) || !normalizeQuickReplyText(lastInbound.body)) return true;
+  }
+  return (memory?.objectionAttempts ?? 0) > 0 && parseOptOut(lastInbound.body);
 }

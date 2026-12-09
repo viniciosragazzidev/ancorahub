@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LiteActionButton } from "@/components/lite/controls";
 
 import { PurgeButton } from "../../components/purge-button";
-import { decideRequestAction, markRequestsPaidAction, purgeRequestAction, retryRequestEntryAction } from "../actions";
+import { decideRequestAction, emailBodyAction, markRequestsPaidAction, purgeRequestAction, retryRequestEntryAction } from "../actions";
 import {
   advanceRangeError,
   advanceRangeLabel,
@@ -267,7 +267,7 @@ function QueueTable({ scope, items, selectedId, onOpen }: { scope: QueueScope; i
 /** Origem "Por e-mail" (04/12/2026): o selo na linha; "Precisa revisar" quando a leitura deixou algo de fora. */
 function EmailBadge({ item }: { item: RequestListItem }) {
   if (!item.emailOrigin) return null;
-  return <span className={cx("bd", item.emailOrigin.review ? "t-warn" : "t-neu")} style={{ alignSelf: "flex-start", marginTop: 4 }}>{item.emailOrigin.review ? "Por e-mail · Precisa revisar" : "Por e-mail"}</span>;
+  return <span className={cx("bd", item.emailOrigin.review ? "t-warn" : "t-neu")} style={{ alignSelf: "flex-start", marginTop: 4 }}>{item.emailOrigin.review ? "Por e-mail · Precisa revisar" : "Por e-mail"}{item.emailOrigin.receivedAt ? <span className={styles.num}> · {formatWhen(item.emailOrigin.receivedAt)}</span> : null}</span>;
 }
 
 /** No painel: de quem veio, o link para a mensagem e o que precisa revisar, um motivo por linha. */
@@ -283,7 +283,33 @@ function EmailOriginNote({ detail }: { detail: RequestDetail }) {
         <a className={styles.link} style={{ minHeight: 0 }} href={origin.link} target="_blank" rel="noreferrer">Abrir o e-mail</a>
         {reasons.length ? <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
         {origin.replied ? <p className={styles.sub} style={{ margin: "6px 0 0" }}>A decisão já foi respondida no e-mail.</p> : null}
+        <EmailBody requestId={detail.id} />
       </div>
+    </div>
+  );
+}
+
+/** Corpo do e-mail na gaveta (08/12/2026): lido do Gmail quando a pessoa abre, sem sair da tela. */
+function EmailBody({ requestId }: { requestId: string }) {
+  const [state, setState] = useState<{ open: boolean; loading: boolean; body: string | null; error: string | null }>({ open: false, loading: false, body: null, error: null });
+  async function toggle() {
+    if (state.open) { setState((current) => ({ ...current, open: false })); return; }
+    if (state.body !== null) { setState((current) => ({ ...current, open: true })); return; }
+    setState({ open: true, loading: true, body: null, error: null });
+    const result = await emailBodyAction(requestId);
+    if (!result.ok) setState({ open: true, loading: false, body: null, error: result.error });
+    else setState({ open: true, loading: false, body: result.body ?? "", error: result.body ? null : "O e-mail não tem texto, só anexos." });
+  }
+  return (
+    <div style={{ marginTop: 6 }}>
+      <button type="button" className={styles.link} style={{ minHeight: 0, padding: 0 }} aria-expanded={state.open} onClick={() => void toggle()}>
+        {state.open ? "Esconder o corpo do e-mail" : "Ver o corpo do e-mail"}
+      </button>
+      {state.open ? (
+        state.loading ? <p className={styles.sub} style={{ margin: "6px 0 0" }}>Lendo o e-mail…</p>
+          : state.error ? <p className={styles.sub} style={{ margin: "6px 0 0" }}>{state.error}</p>
+            : <div style={{ marginTop: 6, maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14, lineHeight: 1.5, color: "var(--text-secondary)", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-panel)", padding: "10px 14px" }}>{state.body}</div>
+      ) : null}
     </div>
   );
 }
