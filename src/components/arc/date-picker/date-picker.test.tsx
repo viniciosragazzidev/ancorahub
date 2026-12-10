@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DatePicker } from "./date-picker";
 
 vi.mock("../bottom-sheet/bottom-sheet", () => ({
-  BottomSheet: ({ open, title, children }: { open: boolean; title: string; children: React.ReactNode }) => open
-    ? <section role="dialog" aria-label={title}><h2>{title}</h2>{children}</section>
+  BottomSheet: ({ open, title, className, children }: { open: boolean; title: string; className?: string; children: React.ReactNode }) => open
+    ? <section role="dialog" aria-label={title} className={className}><h2>{title}</h2>{children}</section>
     : null,
 }));
 
@@ -43,5 +43,14 @@ describe("Arc DatePicker mobile sheet", () => {
     await waitFor(() => expect(screen.getByRole("dialog", { name: "Início da vigência" })).toBeTruthy());
     expect(screen.getByRole("heading", { name: "Início da vigência" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Início da vigência calendário" })).toBeNull();
+  });
+
+  it("opens the sheet inside the Lite token scope, even outside a scoped page", async () => {
+    render(<DatePicker label="Data do próximo acompanhamento" locale="pt-BR" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Data do próximo acompanhamento/ }));
+
+    const sheet = await waitFor(() => screen.getByRole("dialog", { name: "Data do próximo acompanhamento" }));
+    expect(sheet.className).toContain("arc-venancor");
   });
 });
