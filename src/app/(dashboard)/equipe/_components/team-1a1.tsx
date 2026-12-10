@@ -86,6 +86,25 @@ export function TeamActions1a1({ isDirector, isManager = false, branches, custom
   );
 }
 
+/** Tom do badge de cargo: cada cargo um tom da paleta de categorias; Corretor (a maioria) fica neutro. */
+const ROLE_TONE: Record<string, string | undefined> = {
+  director: t.roleViolet,
+  manager: t.roleBlue,
+  supervisor: t.roleTeal,
+  plantao: t.roleAmber,
+  admin_manager: t.roleAmber,
+  operations: t.roleAmber,
+  finance_manager: t.roleOrange,
+  finance: t.roleOrange,
+  marketing: t.rolePink,
+  support: t.rolePink,
+};
+
+export function RoleBadge({ jobTitle, role }: { jobTitle: string | null | undefined; role: TenantRole }) {
+  const key = jobTitle && jobTitle in JOB_TITLE_LABELS ? jobTitle : role;
+  return <span className={cn(t.role, ROLE_TONE[key])} data-role={key}>{JOB_TITLE_LABELS[key] ?? ROLE_LABELS[role]}</span>;
+}
+
 function Transfers({ initial }: { initial: PendingTransferRequest[] }) {
   const [requests, setRequests] = useState(initial);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -382,7 +401,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
                       <span className={cm.sub}>{member.userId === currentUserId ? "Você · " : ""}{member.email || "E-mail definido no cadastro"}</span>
                     </span>
                   </span>
-                  <span role="cell" className={cm.cell}>{JOB_TITLE_LABELS[member.jobTitle] ?? ROLE_LABELS[member.role]}{member.customRoleName ? <span className={cm.sub}>{member.customRoleName}</span> : null}</span>
+                  <span role="cell" className={cm.cell}><RoleBadge jobTitle={member.jobTitle} role={member.role} />{member.customRoleName ? <span className={cm.sub}>{member.customRoleName}</span> : null}</span>
                   <span role="cell" className={cn(cm.cell, !member.branchId && cm.muted)} title={member.branchName ?? undefined}>{member.branchId ? member.branchName ?? "Unidade vinculada" : "Geral da empresa"}</span>
                   <span role="cell"><MemberStatusDot status={member.status} /></span>
                   <span role="cell" className={cn(cm.cell, isLastAccessStale(member.lastAccessAt, now) && cm.muted)} title={formatLastAccessDetail(member.lastAccessAt)}>{formatLastAccess(member.lastAccessAt, now)}</span>
@@ -433,7 +452,7 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
         description={opened?.email || undefined}
         badges={opened ? (
           <>
-            <span className={cm.badge}>{JOB_TITLE_LABELS[opened.jobTitle] ?? ROLE_LABELS[opened.role]}</span>
+            <RoleBadge jobTitle={opened.jobTitle} role={opened.role} />
             <MemberStatusDot status={opened.status} />
           </>
         ) : null}

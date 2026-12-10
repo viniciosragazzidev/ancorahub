@@ -48,3 +48,12 @@
 @media (max-width: 767px) {
   .select { flex-basis: 100%; }
 }
+
+/* Cargo como badge (10/12/2026): um tom da paleta de categorias por cargo; Corretor, o mais comum, fica neutro. */
+.role { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--c-surface-muted); color: var(--c-text-secondary); }
+.roleViolet { background: var(--cat-violet-soft); color: var(--cat-violet-ink); }
+.roleBlue { background: var(--cat-blue-soft); color: var(--cat-blue-ink); }
+.roleTeal { background: var(--cat-teal-soft); color: var(--cat-teal-ink); }
+.roleAmber { background: var(--cat-amber-soft); color: var(--cat-amber-ink); }
+.roleOrange { background: var(--cat-orange-soft); color: var(--cat-orange-ink); }
+.rolePink { background: var(--cat-pink-soft); color: var(--cat-pink-ink); }
