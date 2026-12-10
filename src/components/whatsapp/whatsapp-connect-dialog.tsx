@@ -30,6 +30,7 @@ import {
 } from "@/app/(dashboard)/settings/whatsapp-actions";
 import { PAIRING_BADGE_LABELS, PAIRING_TOASTS, type PairingMethod } from "@/features/waha-cadence/pairing-copy";
 import { FadeSwap, PairingCodePanel, PairingGuide, PairingQrPanel, PairingStepper } from "./whatsapp-pairing-panel";
+import { ConnectFlow } from "@/components/chat/connect-flow/connect-flow";
 import { PresenceGuide, type PresenceGuideDuty, type PresenceGuidePresence } from "@/components/chat/presence-guide/presence-guide";
 import { openWhatsAppApp } from "./open-whatsapp-app";
 
@@ -699,6 +700,10 @@ export function WhatsAppConnectDialog({
       // WAHA já conectado e o CRM ainda desatualizado.)
       if (ready) {
         if (connection.sessionId) void pollOnce();
+      } else if (variant === "presence") {
+        // Fluxo guiado (10/12/2026): abrir só explica o caminho. A sessão sobe quando a pessoa pede o código ou o
+        // QR, depois da pergunta da Sasá, porque ele vence rápido. Com uma sessão já existente, o polling acompanha.
+        if (connection.sessionId) void pollOnce();
       } else {
         // Sessão em erro (FAILED no WAHA) não volta sozinha: abrir recria em vez de reaproveitar (16/11/2026).
         runStart({ forceNew: connection.status === "error" });
@@ -819,19 +824,62 @@ export function WhatsAppConnectDialog({
     loadPairingPhone();
   }
 
+  /** Fluxo guiado (10/12/2026): gera o código (celular) ou o QR (computador) só quando a pessoa pede. */
+  function generateFromFlow() {
+    if (presenceDevice === "desktop") {
+      chooseMethod("qr");
+      runStart({ forceNew: connection.status === "error" || phase === "error" || stalled });
+      return;
+    }
+    chooseMethod("code");
+    if (!connectingRef.current || connection.status === "error") runStart({ forceNew: connection.status === "error" });
+    void generatePairingCode();
+  }
+
+  // Conectar (nos dois modos) usa o fluxo guiado novo; depois de conectado, a presença segue no roteiro de presença.
+  const useConnectFlow = !ready || guideMode === "connect";
+
   if (variant === "presence") {
     return (
       <Dialog open={open} onOpenChange={handleOpenChange}>
         {trigger ? <DialogTrigger render={trigger} /> : null}
         <DialogPopup
-          className="inset-0 left-0 top-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 p-0 sm:w-full sm:p-0 md:left-1/2 md:top-1/2 md:h-[min(680px,calc(100dvh-2rem))] md:w-[560px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[var(--radius-surface)]"
+          className={`inset-0 left-0 top-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 p-0 sm:w-full sm:p-0 md:left-1/2 md:top-1/2 ${useConnectFlow ? "md:h-[min(640px,calc(100dvh-2rem))] md:w-[min(960px,calc(100vw-2rem))]" : "md:h-[min(680px,calc(100dvh-2rem))] md:w-[560px]"} md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[var(--radius-surface)]`}
         >
           <DialogTitle className="sr-only">{guideMode === "connect" ? "Conectar WhatsApp" : "Conectar WhatsApp e confirmar presença"}</DialogTitle>
           <DialogDescription className="sr-only">Passo a passo para conectar o seu WhatsApp e confirmar a presença no plantão.</DialogDescription>
+          {useConnectFlow ? (
+            <ConnectFlow
+              device={presenceDevice}
+              inProgress={Boolean(pairingCode) || phase === "pairing"}
+              onClose={() => handleOpenChange(false)}
+              onFinish={() => (presence ? presence.onFinish() : handleOpenChange(false))}
+              connection={{
+                ready,
+                phase,
+                qrCode: hasQr ? connection.qrCode : null,
+                qrSecondsLeft: secondsLeft,
+                code: pairingCode,
+                codeIssuedAt: pairingCode ? codeIssuedAt : null,
+                generating: generatingCode,
+                expired: codeExpired,
+                cooldownSeconds: codeCooldownSeconds,
+                stalled,
+                connectivity,
+                issue: codeIssue,
+                phone: pairingPhone,
+                phoneValid: presencePhoneValid,
+                phoneChecked,
+                onPhoneChange: setPairingPhone,
+                phoneSuffix,
+                onGenerate: generateFromFlow,
+              }}
+            />
+          ) : (
           <PresenceGuide
             mode={guideMode}
             device={presenceDevice}
-            duty={duty ?? { key: guideMode === "connect" ? "conectar" : "presenca", scheduleName: "Plantão", branchName: null, mode: "online", until: "" }}
+            duty={duty ?? { key: "presenca", scheduleName: "Plantão", branchName: null, mode: "online", until: "" }}
             presence={presence ?? { stage: "connect", onConfirm: () => undefined, onFinish: () => handleOpenChange(false) }}
             onClose={() => handleOpenChange(false)}
             connection={{
@@ -857,6 +905,7 @@ export function WhatsAppConnectDialog({
               codeIssuedAt: pairingCode ? codeIssuedAt : null,
             }}
           />
+          )}
         </DialogPopup>
       </Dialog>
     );
