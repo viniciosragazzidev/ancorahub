@@ -1,4 +1,5 @@
 import type { MetaGraphTemplateComponent, MetaTemplateCategory } from "@/features/communication-channels/meta-graph-templates-client";
+import { REACTIVATION_GROUP_LABELS, REACTIVATION_GROUPS, REACTIVATION_TEMPLATES } from "@/features/lead-recovery/reactivation-core";
 
 /**
  * Recommended WhatsApp templates for the qualification (plan
@@ -168,6 +169,16 @@ export const RECOMMENDED_TEMPLATES: readonly RecommendedTemplate[] = [
     buttons: ["Ainda procuro", "Já resolvi", "Agora não"],
     examples: { nome: "Ana", empresa: "Âncora Saúde" },
   },
+  // Reativação de frios (10/12/2026, DEC-197): textos aprovados pelo usuário; a aba Reativação da Recuperação envia.
+  ...REACTIVATION_GROUPS.map((group) => ({
+    name: REACTIVATION_TEMPLATES[group].name,
+    touch: "reactivation" as const,
+    category: "MARKETING" as const,
+    label: `Reativação: ${REACTIVATION_GROUP_LABELS[group].label.toLowerCase()}`,
+    body: REACTIVATION_TEMPLATES[group].body,
+    buttons: REACTIVATION_TEMPLATES[group].buttons,
+    examples: { nome: "Ana", corretor: "Rafael", motivo: "o valor" },
+  })),
 ];
 
 export function findRecommendedTemplate(name: string) {

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getNegotiationTimeline } from "@/features/negotiations/queries";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 
+import { getBrokerPostSaleConversation } from "./post-sale-queries";
 import { portfolioLeadInScope } from "./queries";
 import { savePortfolioCheck } from "./review-store";
 
@@ -42,5 +43,19 @@ export async function getPortfolioTimelineAction(leadId: string) {
     return { success: true as const, events: await getNegotiationTimeline(context, leadId) };
   } catch {
     return { success: false as const, events: [] };
+  }
+}
+
+/** Conversa de uma mensagem de pós-contato no painel da aba Pós-venda do corretor. */
+export async function getBrokerPostSaleConversationAction(surveyId: string) {
+  const parsed = z.string().trim().min(1).max(80).safeParse(surveyId);
+  if (!parsed.success) return { success: false as const, error: "Mensagem inválida." };
+  try {
+    const context = await getRequiredTenantContext();
+    const messages = await getBrokerPostSaleConversation(context, parsed.data);
+    if (!messages) return { success: false as const, error: "Esta conversa não está no seu escopo." };
+    return { success: true as const, messages };
+  } catch {
+    return { success: false as const, error: "Não consegui carregar a conversa agora." };
   }
 }

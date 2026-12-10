@@ -105,10 +105,12 @@ function groupLabel(lead: PortfolioLead) {
   return lead.group ? PORTFOLIO_GROUP_LABELS[lead.group] : stageLabel(lead);
 }
 
-export function BrokerPortfolioView({ broker, data, profileHref, conversationsHref, conversationMode, canCheck }: {
+export function BrokerPortfolioView({ broker, data, profileHref, postSaleHref, conversationsHref, conversationMode, canCheck }: {
   broker: PortfolioBroker;
   data: BrokerPortfolioData;
   profileHref: string;
+  /** Aba Pós-venda: só aparece para quem pode ler o pós-venda (diretor, gestor e supervisor da equipe). */
+  postSaleHref?: string;
   conversationsHref: string;
   /** Conversa de um lead no caminho de quem vê: equipe em /mensagens, demais em /conversas. */
   conversationMode: "team" | "inbox";
@@ -167,7 +169,7 @@ export function BrokerPortfolioView({ broker, data, profileHref, conversationsHr
         </div>
       </div>
 
-      <BrokerSectionTabs active="carteira" carteiraHref={`/equipe/${encodeURIComponent(broker.id)}`} profileHref={profileHref} />
+      <BrokerSectionTabs active="carteira" carteiraHref={`/equipe/${encodeURIComponent(broker.id)}`} profileHref={profileHref} postSaleHref={postSaleHref} />
 
       <div className={s.kpis}>
         <div className={`${s.kpi} ${s.kpiPortfolio}`}><p>Na carteira</p><b>{counts.all + reviewLeads.length}</b><span>{counts.all - converted} ativos</span></div>
@@ -363,17 +365,18 @@ function PortfolioDrawer({ ref, lead, now, conversationHref, canCheck, onChecked
   );
 }
 
-/** Abas Carteira | Perfil do corretor (artifact "Carteira do corretor"). */
-export function BrokerSectionTabs({ active, carteiraHref, profileHref }: { active: "carteira" | "perfil"; carteiraHref: string; profileHref: string }) {
+/** Abas Carteira | Pós-venda | Perfil do corretor (artifact "Carteira do corretor"; Pós-venda para diretor, gestor e supervisor). */
+export function BrokerSectionTabs({ active, carteiraHref, profileHref, postSaleHref }: { active: "carteira" | "pos-venda" | "perfil"; carteiraHref: string; profileHref: string; postSaleHref?: string }) {
   return (
     <nav className={s.tabs} aria-label="Seções do corretor">
       <Link className={s.tab} href={carteiraHref} aria-current={active === "carteira" ? "page" : undefined}>Carteira</Link>
+      {postSaleHref ? <Link className={s.tab} href={postSaleHref} aria-current={active === "pos-venda" ? "page" : undefined}>Pós-venda</Link> : null}
       <Link className={s.tab} href={profileHref} aria-current={active === "perfil" ? "page" : undefined}>Perfil</Link>
     </nav>
   );
 }
 
-export function BrokerProfileTabsBar({ brokerId }: { brokerId: string }) {
+export function BrokerProfileTabsBar({ brokerId, showPostSale = false }: { brokerId: string; showPostSale?: boolean }) {
   const base = `/equipe/${encodeURIComponent(brokerId)}`;
-  return <div className={s.tabsBar}><BrokerSectionTabs active="perfil" carteiraHref={base} profileHref={`${base}?aba=perfil`} /></div>;
+  return <div className={s.tabsBar}><BrokerSectionTabs active="perfil" carteiraHref={base} profileHref={`${base}?aba=perfil`} postSaleHref={showPostSale ? `${base}?aba=pos-venda` : undefined} /></div>;
 }

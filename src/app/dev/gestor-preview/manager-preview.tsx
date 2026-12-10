@@ -52,6 +52,7 @@ function postSaleData(brokers: string[]): WorkspaceData {
     handoff: { enabled: false, canEdit: false },
     ruleFilter: "all",
     autoRules: { ready: true, canEdit: false, rules: AUTO_RULE_KEYS.map((key) => defaultAutoRuleSettings(key)), tenantDailyLimit: 150 },
+    coverage: { distributed: 38, reached: 29, answered: 17, noReply: 5, awaitingReply: 7, waiting: 3, skipped: 2, skippedReasons: [{ reason: "template de pós-venda ainda não aprovado", count: 2 }], closedBefore: 1, missing: 3, truncated: false, pending: [{ leadId: "lead-demo-1", name: "Joana Ribeiro", brokerName: "Alan Nascimento", assignedAt: "2026-12-08T13:10:00.000Z", state: "missing", reason: null }, { leadId: "lead-demo-2", name: "Carlos Mendes", brokerName: "Alan Nascimento", assignedAt: "2026-12-08T15:40:00.000Z", state: "skipped", reason: "template de pós-venda ainda não aprovado" }] },
   } as WorkspaceData;
 }
 

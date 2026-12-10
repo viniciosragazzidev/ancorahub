@@ -22,6 +22,7 @@ import {
   AUTO_RULE_PROMISE_DAYS,
   autoRuleConversationSkip,
   stageAdvancedSince,
+  R1_LOOKBACK_DAYS,
   type AutoRuleConversationMessage,
   AUTO_RULE_SKIP_LABELS,
   allocateAutoRuleQuotas,
@@ -40,13 +41,17 @@ import { autoRuleCampaignId, autoRuleSurveyId } from "./auto-rule-ids";
 import { loadAutoRules, loadTenantsWithEnabledAutoRules } from "./auto-rules-store";
 import { firstName, POST_SALE_EXCLUSION_LABELS, renderPostSaleOpeningMessage, type PostSaleExclusionReason } from "./rules";
 import { POST_SALE_META_TEMPLATE, POST_SALE_WAHA_OPENING_DEFAULT } from "./template-contract";
+import { frequencyBlock, FREQUENCY_LIMITS, type FrequencyOpening } from "./frequency-guard";
+import { c1TouchForStatus, CLOSING_STATUSES, renderTouchText, touchOpeningState, type OpeningTouch } from "./touches";
+import { postSalePackTemplate, type PostSaleTouch } from "./template-pack";
+import { loadApprovedPackTouches } from "./pack-approvals";
 
 const CANDIDATE_LIMIT = 1000;
 const AUDIENCE_CHUNK = 400;
 /** Conta para o limite do dia: tudo que foi ou vai ser enviado (falha e ignorado não contam). */
 const COUNTED_STATUSES = ["queued", "sent", "answering", "completed", "no_reply", "opted_out"];
 
-type AutoRuleRecipient = PostSaleRecipient & { milestoneAt: Date };
+type AutoRuleRecipient = PostSaleRecipient & { milestoneAt: Date; leadStatus: string };
 
 export type AutoRuleSelection = {
   key: AutoRuleKey;
@@ -103,7 +108,8 @@ export async function selectAutoRuleRecipients(input: {
   const db = getDatabase();
   const { tenantId, settings, sendDay, now } = input;
   const definition = AUTO_RULE_DEFINITIONS[settings.key];
-  const floor = autoRuleMilestoneFloor(sendDay, settings.delayBusinessDays);
+  // C1 (R1, 10/12/2026): janela fixa de 7 dias, sem vencer por prazo; as outras regras seguem o dia útil + tolerância.
+  const floor = settings.key === "R1" || settings.key === "C2" ? new Date(now.getTime() - R1_LOOKBACK_DAYS * 86_400_000) : autoRuleMilestoneFloor(sendDay, settings.delayBusinessDays);
   const milestoneColumn = definition.milestone === "accepted" ? schema.leads.assignedAt : schema.leads.stageEnteredAt;
   const selection: AutoRuleSelection = { key: settings.key, sendDay, candidates: 0, skipped: {}, excluded: {}, recipients: [] };
 
@@ -130,7 +136,9 @@ export async function selectAutoRuleRecipients(input: {
       isNull(schema.leads.archivedAt),
       definition.milestone === "accepted"
         ? and(inArray(schema.leads.status, [...AUTO_RULE_OPEN_STATUSES]), eq(schema.leads.distributionStatus, "assigned"), isNotNull(schema.leads.corretorId))
-        : eq(schema.leads.status, definition.milestone),
+        : definition.milestone === "closing"
+          ? and(inArray(schema.leads.status, [...CLOSING_STATUSES]), isNotNull(schema.leads.corretorId))
+          : eq(schema.leads.status, definition.milestone),
       isNotNull(milestoneColumn),
       gte(milestoneColumn, floor),
       lte(milestoneColumn, now),
@@ -143,6 +151,16 @@ export async function selectAutoRuleRecipients(input: {
   if (!rows.length) return selection;
   const leadIds = rows.map((row) => row.id);
 
+  // C2: o marco é a primeira entrada em fechamento (passar de Documentação para Em análise não manda de novo).
+  // Lead que já tinha entrado em fechamento antes da janela fica de fora: a confirmação dele já saiu ou perdeu o contexto.
+  const firstClosing = new Map<string, Date>();
+  if (definition.milestone === "closing") {
+    const history = await db.select({ leadId: schema.leadStageHistory.leadId, at: sql<Date | null>`min(${schema.leadStageHistory.changedAt})` })
+      .from(schema.leadStageHistory)
+      .where(and(eq(schema.leadStageHistory.tenantId, tenantId), inArray(schema.leadStageHistory.leadId, leadIds), inArray(schema.leadStageHistory.toStatus, [...CLOSING_STATUSES])))
+      .groupBy(schema.leadStageHistory.leadId);
+    for (const row of history) if (row.at) firstClosing.set(row.leadId, new Date(row.at));
+  }
   // R4: o motivo dado pelo corretor também fica no histórico de etapas (texto livre).
   const lossReasons = new Map<string, string[]>();
   if (definition.milestone === "lost") {
@@ -174,8 +192,14 @@ export async function selectAutoRuleRecipients(input: {
   }
 
   const milestones = new Map<string, Date>();
+  const leadStatuses = new Map(rows.map((row) => [row.id, row.status]));
   for (const row of rows) {
     if (!row.milestoneAt) continue;
+    const firstEntry = firstClosing.get(row.id);
+    if (firstEntry && firstEntry < row.milestoneAt) {
+      if (firstEntry < floor) { bump(selection.skipped, "stale"); continue; }
+      row.milestoneAt = firstEntry;
+    }
     const decision = decideAutoRuleCandidate({
       settings,
       lead: {
@@ -202,7 +226,8 @@ export async function selectAutoRuleRecipients(input: {
     if (!milestones.has(row.id)) milestones.set(row.id, row.milestoneAt);
   }
   // Conversa do lead (01/12/2026): R1 e R2 não saem com conversa em andamento, retorno agendado ou combinado.
-  if (definition.milestone === "accepted" && milestones.size) {
+  // C1 (R1) vai para todo lead aceito: conversa em andamento só adia (proteção de frequência abaixo), não pula.
+  if (definition.milestone === "accepted" && settings.key !== "R1" && milestones.size) {
     const ids = [...milestones.keys()];
     const since = new Date(now.getTime() - AUTO_RULE_PROMISE_DAYS * 86_400_000);
     const [recentMessages, followUps, advances] = await Promise.all([
@@ -250,14 +275,69 @@ export async function selectAutoRuleRecipients(input: {
       milestones.delete(id);
     }
   }
+  // Proteção de frequência (10/12/2026): uma conversa por vez, 3 dias úteis entre aberturas, no máximo 3 em 30 dias,
+  // espera 4 h depois de conversa com o corretor e 24 h depois de outra mensagem automática. Só adia, nunca descarta.
+  if (milestones.size) {
+    const ids = [...milestones.keys()];
+    const [openings, exchanges, automations] = await Promise.all([
+      db.select({ leadId: schema.postSaleSurveys.leadId, createdAt: schema.postSaleSurveys.createdAt, sentAt: schema.postSaleSurveys.sentAt, status: schema.postSaleSurveys.status, reminderAt: schema.postSaleSurveys.reminderSentAt })
+        .from(schema.postSaleSurveys)
+        .where(and(eq(schema.postSaleSurveys.tenantId, tenantId), inArray(schema.postSaleSurveys.leadId, ids), gte(schema.postSaleSurveys.createdAt, new Date(now.getTime() - 30 * 86_400_000)))),
+      db.select({ leadId: schema.whatsappMessages.leadId, at: sql<Date | null>`max(${schema.whatsappMessages.sentAt})` })
+        .from(schema.whatsappMessages)
+        .where(and(
+          eq(schema.whatsappMessages.tenantId, tenantId),
+          inArray(schema.whatsappMessages.leadId, ids),
+          gte(schema.whatsappMessages.sentAt, new Date(now.getTime() - FREQUENCY_LIMITS.brokerTalkingHours * 3_600_000)),
+          lte(schema.whatsappMessages.sentAt, now),
+          sql`(${schema.whatsappMessages.direction} in ('incoming', 'inbound') or (${schema.whatsappMessages.direction} in ('outgoing', 'outbound') and coalesce(${schema.whatsappMessages.senderRole}, '') not in ('assistant', 'system')))`,
+        ))
+        .groupBy(schema.whatsappMessages.leadId),
+      db.select({ leadId: schema.whatsappMessages.leadId, at: sql<Date | null>`max(${schema.whatsappMessages.sentAt})` })
+        .from(schema.whatsappMessages)
+        .where(and(
+          eq(schema.whatsappMessages.tenantId, tenantId),
+          inArray(schema.whatsappMessages.leadId, ids),
+          gte(schema.whatsappMessages.sentAt, new Date(now.getTime() - FREQUENCY_LIMITS.otherCadenceHours * 3_600_000)),
+          lte(schema.whatsappMessages.sentAt, now),
+          inArray(schema.whatsappMessages.direction, ["outgoing", "outbound"]),
+          inArray(schema.whatsappMessages.senderRole, ["assistant", "system"]),
+        ))
+        .groupBy(schema.whatsappMessages.leadId),
+    ]);
+    const openingsByLead = new Map<string, FrequencyOpening[]>();
+    for (const row of openings) {
+      const list = openingsByLead.get(row.leadId) ?? [];
+      list.push({ at: new Date(row.sentAt ?? row.createdAt), status: row.status, reminderAt: row.reminderAt ? new Date(row.reminderAt) : null });
+      openingsByLead.set(row.leadId, list);
+    }
+    const exchangeByLead = new Map(exchanges.filter((row) => row.leadId && row.at).map((row) => [row.leadId!, new Date(row.at!)]));
+    const automationByLead = new Map(automations.filter((row) => row.leadId && row.at).map((row) => [row.leadId!, new Date(row.at!)]));
+    // Pesquisa de pós-venda também sai como mensagem automática: não conta como "outra cadência".
+    for (const id of ids) {
+      const ownOpenings = openingsByLead.get(id) ?? [];
+      const lastOwn = ownOpenings.reduce<number>((latest, opening) => Math.max(latest, opening.at.getTime(), opening.reminderAt?.getTime() ?? 0), 0);
+      const automation = automationByLead.get(id) ?? null;
+      const block = frequencyBlock({
+        now,
+        openings: ownOpenings,
+        lastExchangeAt: exchangeByLead.get(id) ?? null,
+        lastOtherAutomationAt: automation && Math.abs(automation.getTime() - lastOwn) > 5 * 60_000 ? automation : null,
+        closing: settings.key === "C2",
+      });
+      if (!block) continue;
+      bump(selection.skipped, block);
+      milestones.delete(id);
+    }
+  }
   const eligibleIds = [...milestones.keys()];
   for (let index = 0; index < eligibleIds.length; index += AUDIENCE_CHUNK) {
     const chunk = eligibleIds.slice(index, index + AUDIENCE_CHUNK);
-    const preview = await resolvePostSaleAudience(input.context, { kind: "leadIds", leadIds: chunk }, now, { cooldownDays: AUTO_RULE_LIMITS.cooldownDays, failedOpeningGraceDays: AUTO_RULE_LIMITS.failedOpeningGraceDays });
+    const preview = await resolvePostSaleAudience(input.context, { kind: "leadIds", leadIds: chunk }, now, { cooldownDays: 0, failedOpeningGraceDays: AUTO_RULE_LIMITS.failedOpeningGraceDays, humanActiveHours: FREQUENCY_LIMITS.brokerTalkingHours, acceptPackTemplates: true });
     for (const [reason, count] of Object.entries(preview.excluded) as Array<[PostSaleExclusionReason, number]>) {
       if (count > 0) bump(selection.excluded, reason, count);
     }
-    for (const recipient of preview.recipients) selection.recipients.push({ ...recipient, milestoneAt: milestones.get(recipient.leadId)! });
+    for (const recipient of preview.recipients) selection.recipients.push({ ...recipient, milestoneAt: milestones.get(recipient.leadId)!, leadStatus: leadStatuses.get(recipient.leadId) ?? "" });
   }
   selection.recipients.sort((a, b) => a.milestoneAt.getTime() - b.milestoneAt.getTime());
   return selection;
@@ -299,7 +379,21 @@ async function ensureAutoCampaign(tenantId: string, key: AutoRuleKey, sendDay: s
   return id;
 }
 
-type AutoSurveyState = { rule?: string; opening?: string; variables?: string[] };
+type AutoSurveyState = { rule?: string; opening?: string; variables?: string[]; templateName?: string };
+
+
+/**
+ * Abertura da C1 (R1 desde 10/12/2026): a mensagem da etapa do lead, já com a pergunta. No Meta só sai o modelo
+ * aprovado naquele número (variante da etapa, senão a de contato); sem nenhum, volta para a apresentação antiga.
+ */
+export function chooseC1Opening(input: { channelType: "meta" | "waha"; leadStatus: string; approved: ReadonlySet<PostSaleTouch> | undefined; rule?: AutoRuleKey }): OpeningTouch | null {
+  // C2: só o modelo de fechamento; sem ele aprovado no número, sai a apresentação antiga e a conversa pergunta depois.
+  if (input.rule === "C2") return input.channelType === "waha" || input.approved?.has("C2") ? "C2" : null;
+  const wanted = c1TouchForStatus(input.leadStatus) ?? "C1_contato";
+  if (input.channelType === "waha") return wanted;
+  if (input.approved?.has(wanted)) return wanted;
+  return input.approved?.has("C1_contato") ? "C1_contato" : null;
+}
 
 /**
  * Recuperação (igual à R0): survey automático gravado como "queued" sem mensagem na fila quer dizer que
@@ -345,7 +439,7 @@ async function recoverStuckAutoSurveys(now: Date) {
         outbound = await enqueuePostSaleSurveyWahaMessage({ tenantId: survey.tenantId, leadId: survey.leadId, wahaNumberId: survey.channelRef, destinationPhone: survey.phone, body: state.opening, requestedBy, idempotencyKey, scheduledAt: sendAt });
       } else {
         if (!Array.isArray(state.variables) || state.variables.length !== 3) { await release("envio interrompido; variáveis do template indisponíveis"); continue; }
-        outbound = await enqueueMetaTemplateMessage({ tenantId: survey.tenantId, channelId: survey.channelRef, recipientType: "lead", recipientId: survey.leadId, destinationPhone: survey.phone, purpose: "postSaleSurvey", variables: state.variables, requestedBy, idempotencyKey, scheduledAt: sendAt, requireApprovedMetaTemplate: true, templateName: POST_SALE_META_TEMPLATE.name, strictSourceChannel: true });
+        outbound = await enqueueMetaTemplateMessage({ tenantId: survey.tenantId, channelId: survey.channelRef, recipientType: "lead", recipientId: survey.leadId, destinationPhone: survey.phone, purpose: "postSaleSurvey", variables: state.variables, requestedBy, idempotencyKey, scheduledAt: sendAt, requireApprovedMetaTemplate: true, templateName: state.templateName ?? POST_SALE_META_TEMPLATE.name, strictSourceChannel: true });
       }
       const failed = ["failed", "cancelled", "expired", "skipped"].includes(outbound.status);
       await db.update(schema.postSaleSurveys).set({ outboundId: outbound.id, ...(failed ? { status: "failed", skipReason: "falha ao reenviar a abertura" } : {}) })
@@ -450,6 +544,9 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
   // Um lead, uma abertura por rodada (02/12/2026, caso Ruan Bruno): as regras são selecionadas antes de qualquer envio,
   // então o mesmo lead podia sair na R1 (aceite novo) e na R2 (aceite antigo). Vale a 1ª regra da lista.
   const startedLeads = new Set<string>();
+  // C2 primeiro (10/12/2026, "um toque engole o outro"): o lead em fechamento recebe a confirmação de fechamento, não a de contato.
+  planned.sort((a, b) => Number(b.settings.key === "C2") - Number(a.settings.key === "C2"));
+  const approvedPack = planned.some(({ settings }) => settings.key === "R1" || settings.key === "C2") ? await loadApprovedPackTouches(tenantId) : new Map<string, Set<PostSaleTouch>>();
   for (const { settings, selection, stats } of planned) {
     if (Date.now() > deadline) { result.budgetExhausted = true; return; }
     let usedByRule = usage.byRule.get(settings.key) ?? 0;
@@ -467,8 +564,13 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
       campaignId ??= await ensureAutoCampaign(tenantId, settings.key, sendDay, systemUserId, now);
       const surveyId = autoRuleSurveyId(tenantId, recipient.leadId, settings.key, recipient.milestoneAt);
       const brokerName = brokerNames.get(recipient.brokerId) ?? "nosso corretor";
-      const opening = renderPostSaleOpeningMessage(POST_SALE_WAHA_OPENING_DEFAULT, { nome: firstName(recipient.name), assistente: assistantName, empresa: companyName, corretor: brokerName });
+      const touch = settings.key === "R1" || settings.key === "C2" ? chooseC1Opening({ channelType: recipient.channelType, leadStatus: recipient.leadStatus, approved: approvedPack.get(recipient.channelRef), rule: settings.key }) : null;
+      const touchState = touch ? touchOpeningState(touch, brokerName) : null;
+      const opening = touch
+        ? renderTouchText(touch, { lead: firstName(recipient.name), company: companyName, broker: brokerName })
+        : renderPostSaleOpeningMessage(POST_SALE_WAHA_OPENING_DEFAULT, { nome: firstName(recipient.name), assistente: assistantName, empresa: companyName, corretor: brokerName });
       const variables = [firstName(recipient.name), companyName, brokerName];
+      const templateName = touch ? postSalePackTemplate(touch).name : POST_SALE_META_TEMPLATE.name;
       const [inserted] = await db.insert(schema.postSaleSurveys).values({
         id: surveyId,
         tenantId,
@@ -477,9 +579,13 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
         brokerId: recipient.brokerId,
         phone: recipient.phone,
         status: "queued",
-        step: 0,
-        // Texto e variáveis guardados para a recuperação reenviar exatamente a mesma abertura.
-        answers: { auto: { rule: settings.key, milestone: AUTO_RULE_DEFINITIONS[settings.key].milestone, milestoneAt: recipient.milestoneAt.toISOString(), sendDay, opening, variables } },
+        step: touchState?.step ?? 0,
+        // Texto, variáveis e modelo guardados para a recuperação reenviar exatamente a mesma abertura. Na C1 a mensagem
+        // já fez a pergunta: a conversa começa na etapa dela, no roteiro da variante (R1 contato, R2 cotação e decisão).
+        answers: {
+          auto: { rule: settings.key, milestone: AUTO_RULE_DEFINITIONS[settings.key].milestone, milestoneAt: recipient.milestoneAt.toISOString(), sendDay, opening, variables, templateName, ...(touch && touchState ? { touch, script: touchState.script } : {}) },
+          ...(touchState ? { lastQuestion: touchState.question } : {}),
+        },
         channelType: recipient.channelType,
         channelRef: recipient.channelRef,
         ruleKey: settings.key,
@@ -495,7 +601,7 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
       try {
         const outbound = recipient.channelType === "waha"
           ? await enqueuePostSaleSurveyWahaMessage({ tenantId, leadId: recipient.leadId, wahaNumberId: recipient.channelRef, destinationPhone: recipient.phone, body: opening, requestedBy: systemUserId, idempotencyKey, scheduledAt: sendAt })
-          : await enqueueMetaTemplateMessage({ tenantId, channelId: recipient.channelRef, recipientType: "lead", recipientId: recipient.leadId, destinationPhone: recipient.phone, purpose: "postSaleSurvey", variables, requestedBy: systemUserId, idempotencyKey, scheduledAt: sendAt, requireApprovedMetaTemplate: true, templateName: POST_SALE_META_TEMPLATE.name, strictSourceChannel: true });
+          : await enqueueMetaTemplateMessage({ tenantId, channelId: recipient.channelRef, recipientType: "lead", recipientId: recipient.leadId, destinationPhone: recipient.phone, purpose: "postSaleSurvey", variables, requestedBy: systemUserId, idempotencyKey, scheduledAt: sendAt, requireApprovedMetaTemplate: true, templateName, strictSourceChannel: true });
         const failed = ["failed", "cancelled", "expired"].includes(outbound.status);
         await db.update(schema.postSaleSurveys).set({
           outboundId: outbound.id,

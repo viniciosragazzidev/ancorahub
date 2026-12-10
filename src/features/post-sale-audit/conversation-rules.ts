@@ -21,6 +21,10 @@ export const postSaleAnswerSchema = z.object({
   lossCategory: z.enum(LOSS_REASON_CATEGORIES).nullable().optional(),
   /** Como foi o contato com o corretor (24/11): falou e foi bem, parou ou não concluiu, sem contato, não quis responder, outro. */
   contactStatus: z.enum(CONTACT_STATUSES).nullable().optional(),
+  /** C2 (10/12/2026): a contratação foi com o corretor do lead. */
+  closedWithBroker: z.boolean().nullable().optional(),
+  /** C2: o que falta para concluir, dito pelo cliente; null = nada falta. */
+  pendingItem: z.string().max(300).nullable().optional(),
 });
 
 export type PostSaleAnswers = z.infer<typeof postSaleAnswerSchema>;

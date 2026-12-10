@@ -132,11 +132,18 @@ function parseComponents(components: MetaGraphTemplateComponent[] = []) {
 
 /** Every active Meta channel of the tenant, one per WABA (default channel first). Token stays encrypted. */
 async function listTenantMetaWabas(tenantId: string) {
+  return (await listTenantMetaWabaNumbers(tenantId)).map(({ wabaId, ciphertext }) => ({ wabaId, ciphertext }));
+}
+
+/** Como `listTenantMetaWabas`, com os números (exibição) de cada WABA, para a tela mostrar "em quais números". */
+export async function listTenantMetaWabaNumbers(tenantId: string) {
   const db = getDatabase();
   const channels = await db
     .select({
       wabaId: schema.communicationChannels.wabaId,
       accessTokenCiphertext: schema.communicationChannels.accessTokenCiphertext,
+      displayPhoneNumber: schema.communicationChannels.displayPhoneNumber,
+      verifiedName: schema.communicationChannels.verifiedName,
     })
     .from(schema.communicationChannels)
     .where(and(
@@ -145,12 +152,78 @@ async function listTenantMetaWabas(tenantId: string) {
       eq(schema.communicationChannels.status, "active"),
     ))
     .orderBy(desc(schema.communicationChannels.isDefault), desc(schema.communicationChannels.updatedAt));
-  const byWaba = new Map<string, { wabaId: string; ciphertext: string }>();
+  const byWaba = new Map<string, { wabaId: string; ciphertext: string; numbers: string[] }>();
   for (const channel of channels) {
-    if (!channel.wabaId || !channel.accessTokenCiphertext || byWaba.has(channel.wabaId)) continue;
-    byWaba.set(channel.wabaId, { wabaId: channel.wabaId, ciphertext: channel.accessTokenCiphertext });
+    if (!channel.wabaId || !channel.accessTokenCiphertext) continue;
+    const label = channel.displayPhoneNumber?.trim() || channel.verifiedName?.trim() || null;
+    const existing = byWaba.get(channel.wabaId);
+    if (existing) {
+      if (label && !existing.numbers.includes(label)) existing.numbers.push(label);
+      continue;
+    }
+    byWaba.set(channel.wabaId, { wabaId: channel.wabaId, ciphertext: channel.accessTokenCiphertext, numbers: label ? [label] : [] });
   }
   return [...byWaba.values()];
+}
+
+export type WabaTemplateSubmission = {
+  wabaId: string;
+  numbers: string[];
+  created: string[];
+  alreadyThere: string[];
+  failed: Array<{ name: string; error: string }>;
+};
+
+/**
+ * Cria modelos em todas as WABAs ativas da empresa (10/12/2026, pós-venda para todos os leads). `pick` diz, por WABA,
+ * quais modelos faltam ali. Uma WABA que falha não para as outras; nome repetido na Meta conta como já enviado.
+ * Depois sincroniza tudo para o CRM ver a situação de cada número.
+ */
+export async function createTemplatesOnEveryWaba(
+  tenantId: string,
+  userId: string,
+  pick: (wabaId: string) => Array<{ name: string; language: string; category: MetaTemplateCategory; components: MetaGraphTemplateComponent[]; parameter_format?: "NAMED" | "POSITIONAL" }>,
+  isDuplicateError: (message: string) => boolean,
+): Promise<WabaTemplateSubmission[]> {
+  const encryptionKey =
+    process.env.META_WHATSAPP_TOKEN_ENCRYPTION_KEY?.trim() ||
+    process.env.INVITATION_TOKEN_ENCRYPTION_KEY?.trim();
+  if (!encryptionKey) throw new Error("Chave de criptografia de tokens do WhatsApp não configurada.");
+  const wabas = await listTenantMetaWabaNumbers(tenantId);
+  if (!wabas.length) throw new Error("Nenhum número oficial do WhatsApp ativo nesta empresa.");
+  const results: WabaTemplateSubmission[] = [];
+  for (const waba of wabas) {
+    const result: WabaTemplateSubmission = { wabaId: waba.wabaId, numbers: waba.numbers, created: [], alreadyThere: [], failed: [] };
+    results.push(result);
+    const wanted = pick(waba.wabaId);
+    if (!wanted.length) continue;
+    let accessToken: string;
+    try {
+      accessToken = decryptChannelSecret(waba.ciphertext, encryptionKey);
+    } catch {
+      for (const input of wanted) result.failed.push({ name: input.name, error: "O token deste número não abriu. Reconecte o número em Integrações." });
+      continue;
+    }
+    for (const input of wanted) {
+      try {
+        await createWabaMessageTemplate(waba.wabaId, accessToken, input);
+        result.created.push(input.name);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "A Meta recusou o modelo.";
+        if (isDuplicateError(message)) result.alreadyThere.push(input.name);
+        else result.failed.push({ name: input.name, error: message.slice(0, 200) });
+      }
+    }
+  }
+  await syncTenantTemplates(tenantId).catch((error) => console.error("[meta-templates] sync_after_create_failed", { tenantId, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }));
+  const created = results.flatMap((result) => result.created.map((name) => `${result.wabaId}:${name}`));
+  if (created.length) {
+    await getDatabase().insert(schema.auditLogs).values({
+      id: randomUUID(), userId, entidade: "meta_whatsapp_template", entidadeId: created.slice(0, 20).join(",").slice(0, 250),
+      acao: "criou_template_meta", createdAt: new Date(),
+    });
+  }
+  return results;
 }
 
 /**

@@ -237,7 +237,7 @@ export function AutoRuleRow({ rule, canEdit, queues, branches, brokers, onSaved 
     <AutomationRow
       id={`regra-${rule.key}`}
       title={`${rule.key} · ${definition.label}`}
-      description={`D+${saved.delayBusinessDays} útil depois de: ${definition.milestoneLabel}.`}
+      description={rule.key === "C2" ? `${definition.timing}.` : `D+${saved.delayBusinessDays} útil depois de: ${definition.milestoneLabel}.`}
       scope={describeAutoRuleScope(saved)}
       enabled={saved.enabled}
       canToggle={!disabled}
@@ -249,9 +249,9 @@ export function AutoRuleRow({ rule, canEdit, queues, branches, brokers, onSaved 
     >
       <p className="text-xs text-muted-foreground">Pergunta: {definition.asks}. Condição: {definition.condition}.{rule.key === "R5" ? " Recomendação: ligar só depois do piloto das outras regras." : ""}</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium">Atraso (dias úteis)
+        {rule.key === "C2" ? null : <label className="grid gap-2 text-sm font-medium">Atraso (dias úteis)
           <Input type="number" inputMode="numeric" min={1} max={AUTO_RULE_LIMITS.maxDelayBusinessDays} value={delay} onChange={(event) => setDelay(event.target.value)} disabled={disabled} />
-        </label>
+        </label>}
         <label className="grid gap-2 text-sm font-medium">Limite por dia
           <Input type="number" inputMode="numeric" min={1} max={AUTO_RULE_LIMITS.ruleDailyLimitMax} value={limit} onChange={(event) => setLimit(event.target.value)} disabled={disabled} />
           {isAutoRulePilotMode(draft.pilot) ? <span className="text-xs font-normal text-muted-foreground">Em piloto, no máximo {AUTO_RULE_LIMITS.pilotDailyLimit} por dia.</span> : null}

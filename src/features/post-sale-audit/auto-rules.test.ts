@@ -137,7 +137,7 @@ describe("decideAutoRuleCandidate", () => {
   });
 
   it("aplica atraso, filtros e piloto", () => {
-    expect(decideAutoRuleCandidate({ ...base, sendDay: "2026-11-06", settings: settings(), lead: lead() })).toEqual({ ok: false, skip: "early" });
+    expect(decideAutoRuleCandidate({ ...base, now: new Date(fridayMilestone.getTime() + 3_600_000), settings: settings(), lead: lead() })).toEqual({ ok: false, skip: "early" });
     expect(decideAutoRuleCandidate({ ...base, settings: settings({ filters: { queueIds: ["q2"], branchIds: [], leadTypes: [] } }), lead: lead() })).toEqual({ ok: false, skip: "filters" });
     expect(decideAutoRuleCandidate({ ...base, settings: settings({ filters: { queueIds: [], branchIds: ["b2"], leadTypes: [] } }), lead: lead() })).toEqual({ ok: false, skip: "filters" });
     expect(decideAutoRuleCandidate({ ...base, settings: settings({ filters: { queueIds: [], branchIds: [], leadTypes: ["PJ"] } }), lead: lead() })).toEqual({ ok: false, skip: "filters" });
@@ -164,7 +164,7 @@ describe("limites", () => {
 describe("configuração", () => {
   it("tudo desligado por padrão, com o atraso do plano", () => {
     expect(AUTO_RULE_KEYS.map((key) => [key, defaultAutoRuleSettings(key).enabled, defaultAutoRuleSettings(key).delayBusinessDays])).toEqual([
-      ["R1", false, 1], ["R2", false, 5], ["R3", false, 3], ["R4", false, 2], ["R5", false, 30],
+      ["R1", false, 1], ["R2", false, 5], ["R3", false, 3], ["R4", false, 2], ["R5", false, 30], ["C2", false, 1],
     ]);
   });
 
@@ -196,7 +196,7 @@ describe("idempotência", () => {
 describe("relatório por regra", () => {
   it("rótulos e filtro por origem", () => {
     expect(postSaleRuleLabel(null)).toBe("Manual");
-    expect(postSaleRuleLabel("R1")).toBe("R1 Checagem de atendimento");
+    expect(postSaleRuleLabel("R1")).toBe("R1 Confirmação de contato");
     expect(parsePostSaleRuleFilter("R3")).toBe("R3");
     expect(parsePostSaleRuleFilter("x")).toBe("all");
     expect(matchesPostSaleRuleFilter(null, "manual")).toBe(true);

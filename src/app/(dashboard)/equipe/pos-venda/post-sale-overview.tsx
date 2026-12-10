@@ -18,6 +18,8 @@ import { postSaleFunnel, type DayBreakdown, type PostSaleListFilters, type PostS
 
 import { PostSaleDayColumns, PostSaleFunnel, PostSaleLegend, PostSaleRuleBars } from "./post-sale-charts";
 import styles from "./post-sale.module.css";
+import { PostSaleCoverageBand } from "@/features/post-sale-audit/coverage-band";
+import type { PostSaleCoverage } from "@/features/post-sale-audit/coverage";
 
 const fmt = (value: number) => value.toLocaleString("pt-BR");
 const pct = (part: number, total: number) => total ? `${Math.round((part / total) * 100)}% das enviadas` : "Sem envios";
@@ -34,12 +36,14 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 const ALERTS_SHOWN = 5;
 
-export function PostSaleOverview({ summary, rules, days, alerts, periodDays, onFilter, onAlertHandled }: {
+export function PostSaleOverview({ summary, rules, days, alerts, periodDays, coverage, onFilter, onAlertHandled }: {
   summary: PostSaleOverviewSummary;
   rules: RuleBreakdown[];
   days: DayBreakdown[];
   alerts: PostSaleOpenAlert[];
   periodDays: number;
+  /** Faixa Cobertura: leads distribuídos no período e a confirmação de cada um (10/12/2026). */
+  coverage?: (PostSaleCoverage & { truncated?: boolean }) | null;
   /** Leva para a lista de leads com esses filtros. */
   onFilter: (patch: Partial<PostSaleListFilters>) => void;
   onAlertHandled: () => Promise<void>;
@@ -49,6 +53,7 @@ export function PostSaleOverview({ summary, rules, days, alerts, periodDays, onF
 
   return (
     <div className={page.stack}>
+      <PostSaleCoverageBand coverage={coverage ?? null} periodText={`nos últimos ${periodDays} dias`} showBroker />
       <section className={page.group} aria-label="Resumo do período">
         <div className={page.stats}>
           <Stat label="Enviadas" value={fmt(summary.sent)} hint={summary.queued ? `${fmt(summary.queued)} na fila` : `últimos ${periodDays} dias`} />

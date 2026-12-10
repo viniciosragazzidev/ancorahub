@@ -2,6 +2,7 @@ import { declinesPostSaleIntroduction, detectPostSaleKeywords, mergePostSaleAnsw
 import { classifyLossReasonText } from "./loss-reason-check";
 import type { AutoRuleKey } from "./auto-rules";
 import { pickVariant } from "./reply-variants";
+import { CLOSING_DECISION_QUESTION } from "./touches";
 
 /**
  * Roteiro curto de cada regra da régua (R1 a R5). Mesmo motor da pesquisa manual: a abertura
@@ -40,6 +41,11 @@ export function autoRuleQuestionFocus(rule: AutoRuleKey, step: number, previous:
           : "se ainda quer ajuda com o plano: quer que um corretor mostre outras opções";
     case "R5":
       return step === 1 ? "se está tudo certo com o plano" : previous.sentiment === "negative" ? "se quer ajuda da equipe" : "se indicaria para um amigo";
+    case "C2":
+      return step === 1 ? "se já contratou o plano, ainda está em andamento ou desistiu"
+        : step === 2 ? "se a contratação foi com o corretor"
+          : step === 3 ? "se está faltando alguma coisa para concluir a contratação"
+            : "motivo: o que pesou na decisão de desistir";
   }
 }
 
@@ -52,6 +58,13 @@ export function detectAutoRuleKeywords(text: string, focus: string): PostSaleAns
   const value = text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/[.!?]+$/g, "");
   const yes = YES.test(value);
   const no = NO.test(value);
+  if (focus.includes("já contratou") && (!base.closed || base.closed === "unknown")) {
+    if (CLOSED_NO.test(value)) base.closed = "no";
+    else if (CLOSED_PENDING.test(value)) base.closed = "deciding";
+    else if (CLOSED_YES.test(value) || yes) base.closed = "yes";
+  }
+  if (focus.includes("foi com o corretor")) base.closedWithBroker = no || WITH_OTHER.test(value) ? false : yes || /^(sim|foi|foi sim|com ele|com ela)\b/.test(value) ? true : base.closedWithBroker;
+  if (focus.includes("faltando")) base.pendingItem = NOTHING_MISSING.test(value) ? null : text.trim().slice(0, 300) || undefined;
   if (focus.includes("rápido")) {
     if (yes) base.speed = "fast";
     else if (no) base.speed = "slow";
@@ -88,8 +101,16 @@ export function autoRuleStepAnswered(rule: AutoRuleKey, step: number, a: PostSal
     case "R3": return step === 1 ? opinion : step === 2 ? typeof a.wantsHelp === "boolean" : false;
     case "R4": return step === 1 ? decided || hasLossReason(a) : step === 2 ? hasLossReason(a) : step === 3 ? typeof a.wantsHelp === "boolean" : false;
     case "R5": return step === 1 ? a.sentiment === "positive" || a.sentiment === "negative" || a.wantsHelp === true : step === 2 ? (a.sentiment === "negative" ? typeof a.wantsHelp === "boolean" : typeof a.recommends === "boolean") : false;
+    case "C2": return step === 1 ? decided : step === 2 ? typeof a.closedWithBroker === "boolean" : step === 3 ? a.pendingItem !== undefined : step === 4 ? hasLossReason(a) : false;
   }
 }
+
+/** C2: "nada falta" e "foi com outro". */
+const NOTHING_MISSING = /^(nao|n|nada|nao falta( nada)?|nao,? (esta|ta) tudo certo|tudo certo|ta tudo certo|esta tudo certo|nenhuma|nao precisa|so aguardando|so esperando)$/;
+const WITH_OTHER = /\b(outro|outra|outros|outras|por conta|direto com a operadora|sozinh[oa])\b/;
+const CLOSED_YES = /\b(contratei|contratamos|fechei|fechamos|assinei|assinamos|ja contratei|deu certo|saiu)\b/;
+const CLOSED_PENDING = /\b(andamento|aguardando|esperando|analise|ainda nao|falta|faltando|vendo ainda|pendente)\b/;
+const CLOSED_NO = /\b(desisti|desistimos|nao vou|nao quero mais|cancelei|nao vou seguir|nao segui)\b/;
 
 /** Ainda não decidiu: não é perda, é cliente em aberto. */
 const STILL_DECIDING = /\b(ainda (nao )?(resolvi|decidi|fechei|contratei|sei|defini|escolhi)|nao (resolvi|decidi|defini|escolhi) ainda|ainda (estou|to|tou) (vendo|pensando|decidindo|avaliando|pesquisando|comparando)|(estou|to) (vendo|pensando|decidindo|avaliando|pesquisando|comparando)|ainda vendo|ainda pensando|em aberto)\b/;
@@ -130,11 +151,14 @@ function ruleTurn(rule: AutoRuleKey, step: number, merged: PostSaleAnswers, answ
   // "Não quero mais ajuda" não é "a equipe vai retomar" (24/11).
   const afterHelp = () => merged.wantsHelp === false ? v("no_help", [`Tudo bem, ${names.lead}. Obrigada por me contar. Se precisar, é só chamar por aqui.`, `Combinado, ${names.lead}. Obrigada pelo retorno. Qualquer coisa, estamos por aqui.`]) : teamWillResume();
   const askHelp = (first: string) => ask(3, v("help", [first, `Poxa, ${names.lead}, sinto muito. Você ainda quer ajuda com o plano?`]), "Você ainda quer ajuda com o plano?");
+  if (rule === "C2") return closingTurn(step, merged, answer, names, v);
   switch (rule) {
     case "R1": {
       const contact = `Você conseguiu falar com ${names.broker}?`;
       if (step === 0) return ask(1, v("contacted", [`Obrigada, ${names.lead}! ${contact}`, `Combinado, ${names.lead}! Primeiro: você conseguiu conversar com ${names.broker}?`, `Obrigada, ${names.lead}! Me conta: ${names.broker} chegou a falar com você?`]), contact);
       if (step === 1) {
+        // Botão "Não preciso mais" da C1 (10/12/2026): encerra sem insistir.
+        if (merged.contacted !== true && merged.closed === "no" && merged.wantsHelp === false) return { status: "completed", step, text: afterHelp(), answers: merged, outcome: "other" };
         if (merged.contacted === false) return askHelp("Poxa, sinto muito. Você ainda quer ajuda com o plano?");
         // Uma única pergunta de esclarecimento, já com as opções (24/11): a política nunca deixa repetir de novo.
         if (merged.contacted !== true) return ask(1, v("contacted_again", [`Só para eu entender melhor: ${names.broker} chegou a te atender e seguiu com você, ou parou de responder?`, `Me ajuda a entender: ${names.broker} falou com você e continuou o atendimento, ou ficou sem retorno?`]), contact);
@@ -148,6 +172,8 @@ function ruleTurn(rule: AutoRuleKey, step: number, merged: PostSaleAnswers, answ
       if (step === 0) return ask(1, v("quote", [`Obrigada, ${names.lead}! ${quote}`, `Combinado, ${names.lead}! ${names.broker} chegou a te mandar a cotação?`]), quote);
       if (step === 1) {
         if (merged.receivedQuote === false) return askHelp("Entendi. Você ainda quer ajuda com o plano?");
+        // Botão "Tenho uma dúvida" da C1 (10/12/2026): a dúvida é do corretor, a pesquisa não responde sobre plano.
+        if (merged.receivedQuote === true && merged.wantsHelp === true && answer.wantsHelp === true) return { status: "completed", step, text: v("quote_doubt", [`Combinado, ${names.lead}! Vou pedir para ${names.broker} te chamar por aqui para tirar a dúvida.`, `Certo, ${names.lead}! ${names.broker} vai te chamar por aqui para explicar a cotação.`]), answers: merged, outcome: "waiting" };
         return ask(2, v("decision", [
           "E como está a decisão: já fechou, ainda está pensando ou desistiu? Se quiser, me diga também uma nota de 1 a 5 para o atendimento.",
           "Que bom! E a decisão, como está: já fechou, ainda está pensando ou desistiu? Se quiser, dê também uma nota de 1 a 5 para o atendimento.",
@@ -213,6 +239,37 @@ function ruleTurn(rule: AutoRuleKey, step: number, merged: PostSaleAnswers, answ
       return { status: "completed", step, text: merged.wantsHelp ? `Combinado, ${names.lead}. Vou pedir para a equipe falar com você por aqui.` : closing(), answers: merged, outcome: qualityOutcome(merged, "ok") };
     }
   }
+}
+
+/**
+ * C2, confirmação de fechamento (10/12/2026): no máximo duas perguntas, sempre diretas, e o corretor só é avisado
+ * quando há algo para ele fazer (possível venda fora do CRM, algo faltando, desistência).
+ */
+function closingTurn(step: number, merged: PostSaleAnswers, answer: PostSaleAnswers, names: Names, v: (key: string, variants: readonly string[]) => string): AutoRuleTurn {
+  const ask = (nextStep: number, text: string, question: string): AutoRuleTurn => ({ status: "answering", step: nextStep, text, answers: merged, question });
+  const plainComment = plainWords(answer.comment).join(" ");
+  const done = (text: string, outcome: AutoRuleTurn["outcome"], answers: PostSaleAnswers = merged): AutoRuleTurn => ({ status: "completed", step, text, answers, outcome });
+  const gaveUp = () => v("closing_lost", [`Obrigada por contar, ${names.lead}. Se mudar de ideia, é só chamar por aqui.`, `Entendi, ${names.lead}. Obrigada pelo retorno. Quando precisar, estamos por aqui.`]);
+  if (step === 0) return ask(1, v("closing_ask", [`Obrigada, ${names.lead}! ${CLOSING_DECISION_QUESTION}`, `Combinado, ${names.lead}! ${CLOSING_DECISION_QUESTION}`]), CLOSING_DECISION_QUESTION);
+  if (step === 1) {
+    if (merged.closed === "yes") return ask(2, v("closing_with", [`Que ótimo, ${names.lead}! A contratação foi com ${names.broker}?`, `Parabéns, ${names.lead}! Foi com ${names.broker}?`]), `A contratação foi com ${names.broker}?`);
+    if (merged.closed === "deciding") return ask(3, v("closing_pending", [`Combinado. Está faltando alguma coisa para concluir? Se estiver, me diga o quê que eu aviso ${names.broker}.`, `Certo. Falta alguma coisa para concluir? Se faltar, me conta que eu aviso ${names.broker}.`]), "Está faltando alguma coisa para concluir?");
+    if (merged.closed === "no") return hasLossReason(merged) ? done(gaveUp(), "other") : ask(4, v("closing_reason", [`Entendi, ${names.lead}. Se puder contar, o que pesou na decisão?`, `Obrigada por avisar, ${names.lead}. O que pesou na decisão?`]), "O que pesou na decisão?");
+    return ask(1, `Só para eu registrar certo: você já contratou, ainda está em andamento ou desistiu?`, CLOSING_DECISION_QUESTION);
+  }
+  if (step === 2) {
+    const withBroker = typeof merged.closedWithBroker === "boolean" ? merged.closedWithBroker : WITH_OTHER.test(plainComment) ? false : YES.test(plainComment) || /^(foi|foi sim|com ele|com ela)\b/.test(plainComment) ? true : null;
+    const answers = { ...merged, closedWithBroker: withBroker };
+    if (withBroker === false) return done(v("closing_other", [`Obrigada por contar, ${names.lead}. Desejamos tudo de bom com o plano.`, `Entendi, ${names.lead}. Obrigada pelo retorno e tudo de bom com o plano.`]), "other", answers);
+    return done(v("closing_done", [`Obrigada por confirmar, ${names.lead}! Parabéns pelo plano.`, `Combinado, ${names.lead}! Obrigada por confirmar e parabéns pelo plano.`]), "closed", answers);
+  }
+  if (step === 3) {
+    const pending = merged.pendingItem !== undefined ? merged.pendingItem : NOTHING_MISSING.test(plainComment) ? null : answer.comment?.trim().slice(0, 300) || null;
+    const answers = { ...merged, pendingItem: pending };
+    if (pending === null) return done(v("closing_wait", [`Combinado, ${names.lead}. Qualquer coisa, ${names.broker} está por aqui.`, `Certo, ${names.lead}. Se precisar, é só chamar ${names.broker}.`]), "waiting", answers);
+    return done(v("closing_notify", [`Obrigada, ${names.lead}. Vou avisar ${names.broker} para resolver isso com você.`, `Combinado, ${names.lead}. Vou passar isso para ${names.broker}.`]), "waiting", answers);
+  }
+  return done(gaveUp(), "other", { ...merged, closed: "no", reason: hasLossReason(merged) ? merged.reason : answer.comment?.slice(0, 300) ?? merged.reason ?? null });
 }
 
 /** Próximo passo da conversa da régua. Etapa 0 é a resposta à apresentação. */

@@ -81,6 +81,7 @@ function postSaleData() {
     handoff: { enabled: false, canEdit: true },
     ruleFilter: "all",
     autoRules: { ready: true, canEdit: true, rules: AUTO_RULE_KEYS.map((key) => ({ ...defaultAutoRuleSettings(key), enabled: key === "R1" || key === "R2" })), tenantDailyLimit: 150 },
+    coverage: { distributed: 38, reached: 29, answered: 17, noReply: 5, awaitingReply: 7, waiting: 3, skipped: 2, skippedReasons: [{ reason: "template de pós-venda ainda não aprovado", count: 2 }], closedBefore: 1, missing: 3, truncated: false, pending: [{ leadId: "lead-demo-1", name: "Joana Ribeiro", brokerName: "Alan Nascimento", assignedAt: "2026-12-08T13:10:00.000Z", state: "missing", reason: null }, { leadId: "lead-demo-2", name: "Carlos Mendes", brokerName: "Alan Nascimento", assignedAt: "2026-12-08T15:40:00.000Z", state: "skipped", reason: "template de pós-venda ainda não aprovado" }] },
   } as unknown as Parameters<typeof PostSaleWorkspace>[0]["initialData"];
 }
 

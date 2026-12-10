@@ -85,7 +85,7 @@ describe("filtros e exportação", () => {
     const csv = postSaleSurveysCsv([row({ leadName: "Ana; Souza", status: "completed", rating: 4, answers: { contacted: true, comment: "Ótimo \"atendimento\"" }, lastReplyAt: AT })]);
     const [header, line] = csv.split("\r\n");
     expect(header).toBe("Lead;Corretor;Origem;Situação;Enviada em;Respondeu em;Nota;Falou com o cliente;Resumo;Comentário");
-    expect(line).toContain("\"Ana; Souza\";Ana;R1 Checagem de atendimento;Concluída;");
+    expect(line).toContain("\"Ana; Souza\";Ana;R1 Confirmação de contato;Concluída;");
     expect(line).toContain(";4;Sim;");
     expect(line).toContain("\"Ótimo \"\"atendimento\"\"\"");
   });

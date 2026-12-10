@@ -32,6 +32,12 @@ import { forcePostSaleAutoRuleForMilestoneDay, loadTenantAutoDailyLimit, preview
 import { postSaleViewAuditId } from "./view-audit";
 import { emptyPostSaleCampaignCounts, type PostSaleCampaignCounts, type PostSaleRetryResult } from "./campaign-retry";
 import { loadPostSaleCampaignCounts, retryFailedPostSaleSurveys } from "./campaign-retry-service";
+import { createTemplatesOnEveryWaba, listTenantMetaWabaNumbers } from "@/features/communication-channels/template-sync-service";
+import { isTemplateAlreadyExistsError, POST_SALE_PACK_NAMES, POST_SALE_TEMPLATE_PACK, postSalePackStatus, postSalePackToSubmit, toPostSaleTemplatePayload, type PostSalePackStatus } from "./template-pack";
+import { FOLLOW_THROUGH_LIMITS, followThroughInputSchema, followThroughSettingKey, parseFollowThroughSettings, type FollowThroughSettings } from "./follow-through";
+import { AUTO_RULE_OPEN_STATUSES } from "./auto-rules";
+import { loadPostSaleCoverage } from "./coverage-queries";
+import type { PostSaleCoverage } from "./coverage";
 
 const campaignInput = z.object({
   name: z.string().trim().min(2, "Informe o nome da campanha.").max(120),
@@ -509,6 +515,8 @@ export async function getPostSaleWorkspaceAction(rawPeriodDays: unknown = 30, ra
   handoff: PostSaleHandoffSettings & { canEdit: boolean };
   ruleFilter: PostSaleRuleFilter;
   autoRules: { ready: boolean; canEdit: boolean; rules: AutoRuleSettings[]; tenantDailyLimit: number };
+  /** Faixa Cobertura (10/12/2026); null quando a conta falhou (o resto da tela continua). */
+  coverage: (PostSaleCoverage & { truncated: boolean }) | null;
 }>> {
   try {
     const context = await authorizedContext();
@@ -535,6 +543,10 @@ export async function getPostSaleWorkspaceAction(rawPeriodDays: unknown = 30, ra
         .orderBy(schema.branches.name),
       loadAutoRules(context.tenantId),
     ]);
+    const coverage = await loadPostSaleCoverage(context, window).catch((error) => {
+      console.warn("[post-sale-audit] coverage_failed", { tenantId: context.tenantId, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" });
+      return null;
+    });
     const tenantDailyLimit = await loadTenantAutoDailyLimit(context.tenantId);
     const campaignCounts = await loadPostSaleCampaignCounts(context.tenantId, campaigns.map((row) => row.id));
     await recordPostSaleViewAudit({ tenantId: context.tenantId, userId: context.userId, entity: "post_sale_report", entityId: "workspace", action: "post_sale_report.viewed", metadata: { periodDays, surveys: surveys.length, openAlerts: alerts.length } });
@@ -550,6 +562,7 @@ export async function getPostSaleWorkspaceAction(rawPeriodDays: unknown = 30, ra
       ruleFilter,
       branches,
       autoRules: { ready: autoRules.ready, canEdit: context.role === "director" && autoRules.ready, rules: autoRules.rules, tenantDailyLimit },
+      coverage,
     } };
   } catch (error) {
     return { ok: false, error: safeFailure(error) };
@@ -930,6 +943,164 @@ export async function forcePostSaleAutoRuleAction(raw: unknown): Promise<ActionR
     const data = { started: stats?.started ?? 0, eligible: stats?.eligible ?? 0, alreadyStarted: result.alreadyStarted, failed: result.enqueueFailed };
     await recordPostSaleAuditEvent({ tenantId: context.tenantId, userId: context.userId, entity: "post_sale_rule", entityId: input.key, action: "post_sale.auto_rule.forced", metadata: { milestoneDay: input.milestoneDay, ...data } });
     return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+export type PostSaleTemplatePackNumber = {
+  wabaId: string;
+  numbers: string[];
+  templates: Array<{ name: string; status: PostSalePackStatus; rejectedReason: string | null }>;
+};
+
+export type PostSaleTemplatePackView = {
+  canSubmit: boolean;
+  numbers: PostSaleTemplatePackNumber[];
+  /** Resultado do último envio (só na resposta do envio). */
+  failures?: Array<{ wabaId: string; name: string; error: string }>;
+};
+
+async function loadPostSaleTemplatePack(tenantId: string): Promise<PostSaleTemplatePackNumber[]> {
+  const wabas = await listTenantMetaWabaNumbers(tenantId);
+  if (!wabas.length) return [];
+  const rows = await getDatabase().select({
+    wabaId: schema.metaWhatsAppTemplates.wabaId,
+    name: schema.metaWhatsAppTemplates.name,
+    status: schema.metaWhatsAppTemplates.status,
+    language: schema.metaWhatsAppTemplates.language,
+    category: schema.metaWhatsAppTemplates.category,
+    bodyText: schema.metaWhatsAppTemplates.bodyText,
+    variables: schema.metaWhatsAppTemplates.variablesJson,
+    buttons: schema.metaWhatsAppTemplates.buttonsJson,
+    rejectedReason: schema.metaWhatsAppTemplates.rejectedReason,
+  }).from(schema.metaWhatsAppTemplates).where(and(
+    eq(schema.metaWhatsAppTemplates.tenantId, tenantId),
+    inArray(schema.metaWhatsAppTemplates.wabaId, wabas.map((waba) => waba.wabaId)),
+    inArray(schema.metaWhatsAppTemplates.name, POST_SALE_PACK_NAMES),
+    eq(schema.metaWhatsAppTemplates.language, "pt_BR"),
+    isNull(schema.metaWhatsAppTemplates.deletedAt),
+  ));
+  return wabas.map((waba) => ({
+    wabaId: waba.wabaId,
+    numbers: waba.numbers,
+    templates: POST_SALE_TEMPLATE_PACK.map((template) => {
+      const row = rows.find((item) => item.wabaId === waba.wabaId && item.name === template.name);
+      return { name: template.name, status: postSalePackStatus(template, row), rejectedReason: row?.rejectedReason ?? null };
+    }),
+  }));
+}
+
+/** Modelos Meta do pós-venda em cada número oficial da empresa (10/12/2026). */
+export async function getPostSaleTemplatePackAction(): Promise<ActionResult<PostSaleTemplatePackView>> {
+  try {
+    const context = await authorizedContext();
+    return { ok: true, data: { canSubmit: context.role === "director", numbers: await loadPostSaleTemplatePack(context.tenantId) } };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+/** Envia à Meta, em todos os números oficiais, os modelos do pós-venda que ainda não existem lá. Só a direção. */
+export async function submitPostSaleTemplatePackAction(): Promise<ActionResult<PostSaleTemplatePackView>> {
+  try {
+    const context = await authorizedContext();
+    if (context.role !== "director") throw new PostSaleActionError("Só a direção pode enviar modelos para a Meta.");
+    const before = await loadPostSaleTemplatePack(context.tenantId);
+    if (!before.length) throw new PostSaleActionError("Nenhum número oficial do WhatsApp ativo nesta empresa.");
+    const results = await createTemplatesOnEveryWaba(
+      context.tenantId,
+      context.userId,
+      (wabaId) => {
+        const statuses = new Map((before.find((item) => item.wabaId === wabaId)?.templates ?? []).map((item) => [item.name, item.status] as const));
+        return postSalePackToSubmit(statuses).map(toPostSaleTemplatePayload);
+      },
+      isTemplateAlreadyExistsError,
+    );
+    const failures = results.flatMap((result) => result.failed.map((failure) => ({ wabaId: result.wabaId, ...failure })));
+    await recordPostSaleAuditEvent({
+      tenantId: context.tenantId, userId: context.userId, entity: "post_sale_rule", entityId: "template_pack", action: "post_sale.template_pack.submitted",
+      metadata: { created: results.reduce((sum, result) => sum + result.created.length, 0), alreadyThere: results.reduce((sum, result) => sum + result.alreadyThere.length, 0), failed: failures.length, wabas: results.length },
+    });
+    return { ok: true, data: { canSubmit: true, numbers: await loadPostSaleTemplatePack(context.tenantId), failures } };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+/* ─── Ninguém sem retorno (10/12/2026): lembrete, tarefa ao corretor e vigia ─── */
+
+export type PostSaleFollowThroughView = {
+  canEdit: boolean;
+  settings: FollowThroughSettings;
+  contactRuleEnabled: boolean;
+  closingRuleEnabled: boolean;
+  /** Leads aceitos há mais de 36 h (até 7 dias), abertos, fora do fechamento e sem confirmação de contato. */
+  missingContact: number;
+  examples: Array<{ leadId: string; name: string; brokerName: string | null; assignedAt: string }>;
+  /** Tarefas de confirmação vencidas há mais de 1 dia, ainda abertas. */
+  overdueTasks: number;
+};
+
+async function loadFollowThrough(tenantId: string, canEdit: boolean, now = new Date()): Promise<PostSaleFollowThroughView> {
+  const db = getDatabase();
+  const settings = parseFollowThroughSettings(await getSystemSetting(followThroughSettingKey(tenantId)).catch(() => null));
+  const rules = await loadAutoRules(tenantId).catch(() => ({ ready: false, rules: [] as AutoRuleSettings[] }));
+  const from = new Date(now.getTime() - 7 * 86_400_000);
+  const to = new Date(now.getTime() - FOLLOW_THROUGH_LIMITS.watcherAfterHours * 3_600_000);
+  const missing = db.select({ leadId: schema.leads.id, name: schema.leads.nome, brokerName: schema.user.name, assignedAt: schema.leads.assignedAt })
+    .from(schema.leads)
+    .leftJoin(schema.user, eq(schema.user.id, schema.leads.corretorId))
+    .where(and(
+      eq(schema.leads.tenantId, tenantId),
+      isNull(schema.leads.deletedAt),
+      isNull(schema.leads.archivedAt),
+      inArray(schema.leads.status, AUTO_RULE_OPEN_STATUSES.filter((status) => status !== "documentation_pending" && status !== "under_analysis")),
+      eq(schema.leads.distributionStatus, "assigned"),
+      gte(schema.leads.assignedAt, from),
+      sql`${schema.leads.assignedAt} <= ${to}`,
+      sql`${schema.leads.corretorId} is not null`,
+      sql`not exists (select 1 from ${schema.postSaleSurveys} s where s.tenant_id = ${schema.leads.tenantId} and s.lead_id = ${schema.leads.id} and s.rule_key in ('R1', 'C2') and s.created_at >= ${schema.leads.assignedAt})`,
+    ))
+    .orderBy(schema.leads.assignedAt);
+  const [rows, [overdue]] = await Promise.all([
+    missing.limit(200),
+    db.select({ count: sql<number>`count(*)::int` }).from(schema.leadTasks).where(and(
+      eq(schema.leadTasks.tenantId, tenantId),
+      sql`${schema.leadTasks.id} like 'post-sale-task:%'`,
+      isNull(schema.leadTasks.completedAt),
+      sql`${schema.leadTasks.dueAt} < ${new Date(now.getTime() - 86_400_000)}`,
+    )),
+  ]);
+  return {
+    canEdit,
+    settings,
+    contactRuleEnabled: rules.rules.some((rule) => rule.key === "R1" && rule.enabled),
+    closingRuleEnabled: rules.rules.some((rule) => rule.key === "C2" && rule.enabled),
+    missingContact: rows.length,
+    examples: rows.slice(0, 8).map((row) => ({ leadId: row.leadId, name: row.name ?? "Lead sem nome", brokerName: row.brokerName ?? null, assignedAt: (row.assignedAt ?? now).toISOString() })),
+    overdueTasks: overdue?.count ?? 0,
+  };
+}
+
+export async function getPostSaleFollowThroughAction(): Promise<ActionResult<PostSaleFollowThroughView>> {
+  try {
+    const context = await authorizedContext();
+    return { ok: true, data: await loadFollowThrough(context.tenantId, context.role === "director") };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+export async function savePostSaleFollowThroughAction(raw: unknown): Promise<ActionResult<PostSaleFollowThroughView>> {
+  try {
+    const context = await authorizedContext();
+    if (context.role !== "director") throw new PostSaleActionError("Só a direção pode alterar o lembrete e a tarefa do pós-venda.");
+    const next = followThroughInputSchema.parse(raw);
+    const previous = parseFollowThroughSettings(await getSystemSetting(followThroughSettingKey(context.tenantId)).catch(() => null));
+    await setSystemSetting(followThroughSettingKey(context.tenantId), JSON.stringify(next));
+    await recordPostSaleAuditEvent({ tenantId: context.tenantId, userId: context.userId, entity: "post_sale_rule", entityId: "follow_through", action: "post_sale.follow_through.updated", metadata: { previous, next } });
+    return { ok: true, data: await loadFollowThrough(context.tenantId, true) };
   } catch (error) {
     return { ok: false, error: safeFailure(error) };
   }

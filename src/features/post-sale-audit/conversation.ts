@@ -8,13 +8,18 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { getDatabase, schema } from "@/shared/db";
 import { enqueueMetaTemplateMessage, enqueueMetaTextMessage, enqueuePostSaleSurveyWahaMessage } from "@/features/communication-channels/outbound-service";
 import { FEATURE_FLAGS } from "@/shared/feature-flags/catalog";
-import { getFeatureFlag } from "@/features/system-settings/queries";
+import { getFeatureFlag, getSystemSetting } from "@/features/system-settings/queries";
+import { decideFollowThroughNudge, followThroughSettingKey, followThroughTask, followThroughTaskId, isFollowThroughRule, parseFollowThroughSettings, type FollowThroughSettings } from "./follow-through";
+import { loadApprovedPackTouches } from "./pack-approvals";
+import { isPostSaleBusinessHours } from "./business-calendar";
+import { postSalePackTemplate, type PostSaleTouch } from "./template-pack";
 import { POST_SALE_META_TEMPLATE } from "./template-contract";
-import { postSaleAlertReasons } from "./alert-rules";
+import { isClosingConversation, postSaleAlertReasons } from "./alert-rules";
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
 import { decidePostSaleNudge, detectPostSaleKeywords, isActivePostSaleSurvey, postSaleAnswerSchema, type PostSaleAnswers } from "./conversation-rules";
 import { postSaleMediaReply, requestPostSaleTextOnceAtStep, retryPostSaleOperation, runPostSaleOptOutTransaction, type PostSaleMessageKind } from "./conversation-operations";
 import { autoRuleQuestionFocus, detectAutoRuleKeywords } from "./auto-rule-scripts";
+import { readSurveyTouch, renderTouchText, touchButtonAnswer } from "./touches";
 import { isAutoRuleKey } from "./auto-rules";
 import { compareLossReasons } from "./loss-reason-check";
 import { MOTIVO_PERDA_LABELS, type MotivoPerda } from "@/features/leads/lead-status-constants";
@@ -307,14 +312,18 @@ async function processPostSaleAnswer(input: PostSaleInbound, survey: typeof sche
   }
   const [broker] = currentSurvey.brokerId ? await db.select({ name: schema.user.name }).from(schema.user).innerJoin(schema.tenantMemberships, and(eq(schema.tenantMemberships.userId, schema.user.id), eq(schema.tenantMemberships.tenantId, currentSurvey.tenantId), eq(schema.tenantMemberships.status, "active"))).where(eq(schema.user.id, currentSurvey.brokerId)).limit(1) : [];
   const prior = (currentSurvey.answers ?? {}) as PostSaleAnswersWithIntents;
-  const autoRule = isAutoRuleKey(currentSurvey.ruleKey) ? currentSurvey.ruleKey : null;
+  // C1 (10/12/2026): a variante da cotação e da negociação segue o roteiro da R2 a partir da pergunta que a mensagem fez.
+  const surveyTouch = readSurveyTouch(prior);
+  const autoRule = isAutoRuleKey(currentSurvey.ruleKey) ? surveyTouch?.script ?? currentSurvey.ruleKey : null;
   const question = autoRule ? autoRuleQuestionFocus(autoRule, currentSurvey.step, prior) : currentSurvey.step === 0 ? "permissão para fazer duas perguntas" : currentSurvey.step === 1 ? "se o corretor conseguiu falar" : currentSurvey.step === 2 ? "como foi o atendimento" : currentSurvey.step === 3 ? prior.contacted === false || prior.noContactOffer === "asked" ? "se ainda quer ajuda com o plano: quer que um corretor te chame" : "se recebeu cotação" : currentSurvey.step === 4 ? "se fechou o plano" : "motivo da decisão";
   // O lead pode ir para outro corretor? Só então a IA promete que outro corretor vai chamar (24/11).
   const handoffEligibility = await loadPostSaleHandoffEligibility(currentSurvey);
   const names = { lead: firstName(lead.name, "Cliente"), broker: firstName(broker?.name, "corretor"), seed: currentSurvey.id, canHandoff: handoffEligibility.allowed };
   // Uma leitura por mensagem: resposta da pergunta da vez e intenções da mensagem toda (09/11).
   const reading = await interpretPostSaleTurn({ tenantId: input.tenantId, step: currentSurvey.step, question, broker: names.broker, text: input.text, fallback: autoRule ? detectAutoRuleKeywords(input.text, question) : undefined });
-  const answer: PostSaleAnswers = { ...reading.answer };
+  // Toque num botão do modelo (só na pergunta da abertura): resposta exata, vale por cima da leitura.
+  const button = surveyTouch && !prior.lastQuestion?.startsWith("Quer que ") && currentSurvey.lastReplyAt === null ? touchButtonAnswer(surveyTouch.touch, input.text) : null;
+  const answer: PostSaleAnswers = { ...reading.answer, ...(button ?? {}) };
   answer.comment ??= input.text.slice(0, 500);
   // Política das intenções (opt-out, número errado, urgência, retomar, fechou por fora, desistiu, reclamação,
   // pergunta fora do roteiro) e depois o roteiro, manual ou da régua, pulando o que o cliente já respondeu.
@@ -379,6 +388,7 @@ async function processPostSaleAnswer(input: PostSaleInbound, survey: typeof sche
     updated = await updateSurvey(db);
   }
   await finalizeProcessedTurn(updated);
+  if (turn.status === "completed") await notifyBrokerAboutClosing(updated, answers, lead.name);
 }
 
 /**
@@ -477,6 +487,33 @@ async function processR0Answer(input: PostSaleInbound, currentSurvey: typeof sch
   }
 }
 
+/**
+ * Fechamento (10/12/2026): o corretor só recebe aviso quando tem algo para fazer. Venda dita pelo cliente: registrar no
+ * CRM. Algo faltando: o que o cliente disse. Um aviso por conversa.
+ */
+async function notifyBrokerAboutClosing(survey: typeof schema.postSaleSurveys.$inferSelect, answers: PostSaleAnswers, leadName: string | null) {
+  if (!survey.brokerId || !isClosingConversation(survey.answers)) return;
+  const sale = answers.closed === "yes" && answers.closedWithBroker !== false;
+  const pending = answers.closed === "deciding" && typeof answers.pendingItem === "string" && answers.pendingItem.trim() ? answers.pendingItem.trim() : null;
+  if (!sale && !pending) return;
+  const { publishNotification } = await import("@/features/notifications/send-push-helper");
+  const name = firstName(leadName, "O cliente");
+  await publishNotification({
+    capability: "quick_reply_human",
+    tenantId: survey.tenantId,
+    recipientUserId: survey.brokerId,
+    leadId: survey.leadId,
+    type: "quick_reply_human",
+    title: sale ? "Cliente confirmou a contratação" : "Falta algo para concluir",
+    message: sale ? `${name} disse que já contratou com você. Registre a venda no lead.` : `${name} disse que falta: ${pending!.slice(0, 140)}`,
+    pushTitle: sale ? "Registre a venda" : "Cliente aguardando você",
+    pushBody: sale ? `${name} confirmou a contratação.` : "Veja o que falta no lead.",
+    url: `/leads/${survey.leadId}`,
+    tag: `post-sale-closing-${survey.leadId}`,
+    idempotencyKey: `post-sale-closing:${survey.id}`,
+  }).catch((error) => console.warn("[post-sale-closing] broker_notice_failed", { surveyId: survey.id, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }));
+}
+
 async function enqueueSurveyMediaPromptOnce(survey: typeof schema.postSaleSurveys.$inferSelect, body: string, input: PostSaleInbound) {
   const db = getDatabase();
   await requestPostSaleTextOnceAtStep({
@@ -520,6 +557,16 @@ export async function sendPostSaleNudge(survey: typeof schema.postSaleSurveys.$i
   const [lead] = await db.select({ name: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, survey.leadId), eq(schema.leads.tenantId, survey.tenantId))).limit(1);
   const firstNameOf = (value: string | null | undefined, fallback: string) => (value ?? fallback).trim().split(/\s+/)[0] || fallback;
   const leadName = firstNameOf(lead?.name, "Cliente");
+  if (kind === "opening" && isFollowThroughRule(survey.ruleKey)) {
+    // Confirmação de contato e de fechamento (10/12/2026): um lembrete só, com o modelo de lembrete (nunca o mesmo texto).
+    const [tenant] = await db.select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, survey.tenantId)).limit(1);
+    const company = tenant?.name?.trim() || "nossa equipe";
+    if (survey.channelType === "meta") {
+      const requestedBy = await resolveSystemUserId(survey.tenantId);
+      return enqueueMetaTemplateMessage({ tenantId: survey.tenantId, channelId: survey.channelRef ?? undefined, recipientType: "lead", recipientId: survey.leadId, destinationPhone: survey.phone, purpose: "postSaleSurvey", variables: [leadName, company], requestedBy, idempotencyKey: key, requireApprovedMetaTemplate: true, templateName: postSalePackTemplate("lembrete").name, strictSourceChannel: true });
+    }
+    return enqueueSurveyReply(survey, renderTouchText("lembrete", { lead: leadName, company, broker: "" }), key);
+  }
   if (kind === "opening") {
     if (survey.channelType === "meta") {
       const [tenant] = await db.select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, survey.tenantId)).limit(1);
@@ -542,6 +589,29 @@ export async function sendPostSaleNudge(survey: typeof schema.postSaleSurveys.$i
   return enqueueSurveyReply(survey, body, key);
 }
 
+/**
+ * Cliente não respondeu à confirmação de contato ou de fechamento: tarefa para o corretor do lead confirmar no CRM.
+ * Uma por conversa (id fixo). Lead já vendido, perdido ou sem corretor não gera tarefa.
+ */
+async function createFollowThroughTask(survey: typeof schema.postSaleSurveys.$inferSelect, now: Date) {
+  const db = getDatabase();
+  const [lead] = await db.select({ name: schema.leads.nome, brokerId: schema.leads.corretorId, status: schema.leads.status })
+    .from(schema.leads).where(and(eq(schema.leads.id, survey.leadId), eq(schema.leads.tenantId, survey.tenantId), isNull(schema.leads.deletedAt))).limit(1);
+  if (!lead?.brokerId || lead.status === "converted" || lead.status === "lost") return;
+  const task = followThroughTask({ ruleKey: survey.ruleKey ?? "", closing: isClosingConversation(survey.answers), leadName: firstName(lead.name, "o cliente") });
+  await db.insert(schema.leadTasks).values({
+    id: followThroughTaskId(survey.id),
+    tenantId: survey.tenantId,
+    leadId: survey.leadId,
+    assignedTo: lead.brokerId,
+    createdBy: await resolveSystemUserId(survey.tenantId),
+    title: task.title,
+    description: task.description,
+    priority: "normal",
+    dueAt: new Date(now.getTime() + 24 * 3_600_000),
+  }).onConflictDoNothing();
+}
+
 export async function runPostSaleReminderJob(now = new Date()) {
   if (await getFeatureFlag(FEATURE_FLAGS.POST_SALE_AUDIT).catch(() => "false") !== "true") return { enqueued: 0, completed: 0 };
   const db = getDatabase();
@@ -554,16 +624,43 @@ export async function runPostSaleReminderJob(now = new Date()) {
   let completed = 0;
   // At most 20 reminders per run, so a backlog goes out gradually (Vigia, 09/11).
   const REMINDERS_PER_RUN = 20;
+  const settingsByTenant = new Map<string, Promise<FollowThroughSettings>>();
+  const packByTenant = new Map<string, Promise<Map<string, Set<PostSaleTouch>>>>();
+  const settingsFor = (tenantId: string) => {
+    if (!settingsByTenant.has(tenantId)) settingsByTenant.set(tenantId, getSystemSetting(followThroughSettingKey(tenantId)).then(parseFollowThroughSettings).catch(() => parseFollowThroughSettings(null)));
+    return settingsByTenant.get(tenantId)!;
+  };
+  const packFor = (tenantId: string) => {
+    if (!packByTenant.has(tenantId)) packByTenant.set(tenantId, loadApprovedPackTouches(tenantId).catch(() => new Map<string, Set<PostSaleTouch>>()));
+    return packByTenant.get(tenantId)!;
+  };
+  const businessHours = isPostSaleBusinessHours(now);
   for (const survey of active) {
     if (enqueued >= REMINDERS_PER_RUN) break;
-    const decision = decidePostSaleNudge({ sentAt: survey.sentAt, lastReplyAt: survey.lastReplyAt, reminderSentAt: survey.reminderSentAt, channelType: survey.channelType, isR0: survey.ruleKey === R0_RULE_KEY, now });
+    // Confirmação de contato e de fechamento: lembrete em 48 h e tarefa ao corretor se ninguém responder (10/12/2026).
+    const followThrough = isFollowThroughRule(survey.ruleKey);
+    const settings = followThrough ? await settingsFor(survey.tenantId) : null;
+    const decision = followThrough
+      ? decideFollowThroughNudge({
+        sentAt: survey.sentAt,
+        lastReplyAt: survey.lastReplyAt,
+        reminderSentAt: survey.reminderSentAt,
+        channelType: survey.channelType,
+        closing: isClosingConversation(survey.answers),
+        reminderEnabled: settings!.reminder,
+        reminderTemplateApproved: survey.channelType === "meta" && survey.channelRef ? (await packFor(survey.tenantId)).get(survey.channelRef)?.has("lembrete") ?? false : false,
+        businessHours,
+        now,
+      })
+      : decidePostSaleNudge({ sentAt: survey.sentAt, lastReplyAt: survey.lastReplyAt, reminderSentAt: survey.reminderSentAt, channelType: survey.channelType, isR0: survey.ruleKey === R0_RULE_KEY, now });
     if (decision.action === "none") continue;
     if (decision.action === "close_no_reply") {
       const reference = survey.reminderSentAt ?? survey.lastReplyAt ?? survey.sentAt!;
-      await db.update(schema.postSaleSurveys).set({ status: "no_reply", completedAt: now }).where(and(
+      const closed = await db.update(schema.postSaleSurveys).set({ status: "no_reply", completedAt: now }).where(and(
         eq(schema.postSaleSurveys.id, survey.id), eq(schema.postSaleSurveys.tenantId, survey.tenantId), inArray(schema.postSaleSurveys.status, [...ACTIVE_STATUSES]),
         or(isNull(schema.postSaleSurveys.lastReplyAt), lte(schema.postSaleSurveys.lastReplyAt, reference)),
-      ));
+      )).returning({ id: schema.postSaleSurveys.id });
+      if (closed.length && settings?.brokerTask) await createFollowThroughTask(survey, now).catch((error) => console.warn("[post-sale-audit] broker_task_failed", { surveyId: survey.id, error: error instanceof Error ? error.message.slice(0, 120) : "unknown" }));
       completed += 1;
       continue;
     }
