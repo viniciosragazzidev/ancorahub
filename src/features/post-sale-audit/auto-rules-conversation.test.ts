@@ -6,11 +6,20 @@ const now = new Date("2026-12-01T15:00:00-03:00");
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
 const msg = (direction: string, days: number, body: string | null = "ok", senderRole: string | null = "user") => ({ direction, senderRole, sentAt: daysAgo(days), body });
 
-describe("R1 e R2 só para lead que não avançou", () => {
+describe("C1 (R1) para todo lead aceito; R2 só para quem não avançou", () => {
   const lead = (status: string) => ({ status, queueId: null, branchId: null, tipo: "PF", brokerId: "b1", ownerRole: "broker", distributionStatus: "assigned", assignmentSource: "accepted_offer", lossTexts: [] });
   const settings = { ...defaultAutoRuleSettings("R1"), enabled: true };
-  it.each(["contacted", "awaiting_reply", "quote_sent", "negotiation", "documentation_pending", "under_analysis"])("%s fica de fora", (status) => {
+  const r2 = { ...defaultAutoRuleSettings("R2"), enabled: true };
+  it.each(["contacted", "awaiting_reply", "quote_sent", "negotiation"])("%s recebe a C1 (10/12/2026)", (status) => {
     const decision = decideAutoRuleCandidate({ settings, lead: lead(status), milestoneAt: daysAgo(1), sendDay: "2026-12-01", now });
+    expect(decision.ok === false && (decision.skip === "advanced_stage" || decision.skip === "closing_stage")).toBe(false);
+  });
+  it.each(["documentation_pending", "under_analysis"])("%s fica para a confirmação de fechamento", (status) => {
+    const decision = decideAutoRuleCandidate({ settings, lead: lead(status), milestoneAt: daysAgo(1), sendDay: "2026-12-01", now });
+    expect(decision).toEqual({ ok: false, skip: "closing_stage" });
+  });
+  it.each(["contacted", "quote_sent", "negotiation"])("%s fica de fora da R2", (status) => {
+    const decision = decideAutoRuleCandidate({ settings: r2, lead: lead(status), milestoneAt: daysAgo(5), sendDay: "2026-12-01", now });
     expect(decision).toEqual({ ok: false, skip: "advanced_stage" });
   });
   it("em atendimento segue para as outras regras", () => {

@@ -150,7 +150,7 @@ Todos UTILITY (sem promoção), pt_BR, variáveis posicionais como o modelo atua
 ## 8. Ordem de entrega
 
 1. Modelos e envio para todas as WABAs, já criando os 9 na Meta (aprovação leva de minutos a 1 dia).
-2. Proteção de frequência e C1 por etapa com os roteiros de resposta, ligado em todas as empresas assim que `anc_pv_contato_v1` for aprovado.
+2. Proteção de frequência e C1 por etapa com os roteiros de resposta, ligado em todas as empresas assim que `anc_pv_contato_v1` for aprovado. Entregue em 10/12/2026: R1 virou a C1 (rótulo "Confirmação de contato"), sai 24 h depois do aceite para todo lead aberto fora do fechamento, com a mensagem da etapa; sem o modelo novo aprovado no número, cai na apresentação antiga. A régua continua desligada até alguém ligar a R1 em Equipe > Pós-venda > Automações.
 3. C2 e alertas de possível venda.
 4. Lembrete, tarefa ao corretor e vigia diário.
 5. Cobertura nas duas telas.

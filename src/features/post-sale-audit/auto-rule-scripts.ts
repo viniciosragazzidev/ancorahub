@@ -135,6 +135,8 @@ function ruleTurn(rule: AutoRuleKey, step: number, merged: PostSaleAnswers, answ
       const contact = `Você conseguiu falar com ${names.broker}?`;
       if (step === 0) return ask(1, v("contacted", [`Obrigada, ${names.lead}! ${contact}`, `Combinado, ${names.lead}! Primeiro: você conseguiu conversar com ${names.broker}?`, `Obrigada, ${names.lead}! Me conta: ${names.broker} chegou a falar com você?`]), contact);
       if (step === 1) {
+        // Botão "Não preciso mais" da C1 (10/12/2026): encerra sem insistir.
+        if (merged.contacted !== true && merged.closed === "no" && merged.wantsHelp === false) return { status: "completed", step, text: afterHelp(), answers: merged, outcome: "other" };
         if (merged.contacted === false) return askHelp("Poxa, sinto muito. Você ainda quer ajuda com o plano?");
         // Uma única pergunta de esclarecimento, já com as opções (24/11): a política nunca deixa repetir de novo.
         if (merged.contacted !== true) return ask(1, v("contacted_again", [`Só para eu entender melhor: ${names.broker} chegou a te atender e seguiu com você, ou parou de responder?`, `Me ajuda a entender: ${names.broker} falou com você e continuou o atendimento, ou ficou sem retorno?`]), contact);
@@ -148,6 +150,8 @@ function ruleTurn(rule: AutoRuleKey, step: number, merged: PostSaleAnswers, answ
       if (step === 0) return ask(1, v("quote", [`Obrigada, ${names.lead}! ${quote}`, `Combinado, ${names.lead}! ${names.broker} chegou a te mandar a cotação?`]), quote);
       if (step === 1) {
         if (merged.receivedQuote === false) return askHelp("Entendi. Você ainda quer ajuda com o plano?");
+        // Botão "Tenho uma dúvida" da C1 (10/12/2026): a dúvida é do corretor, a pesquisa não responde sobre plano.
+        if (merged.receivedQuote === true && merged.wantsHelp === true && answer.wantsHelp === true) return { status: "completed", step, text: v("quote_doubt", [`Combinado, ${names.lead}! Vou pedir para ${names.broker} te chamar por aqui para tirar a dúvida.`, `Certo, ${names.lead}! ${names.broker} vai te chamar por aqui para explicar a cotação.`]), answers: merged, outcome: "waiting" };
         return ask(2, v("decision", [
           "E como está a decisão: já fechou, ainda está pensando ou desistiu? Se quiser, me diga também uma nota de 1 a 5 para o atendimento.",
           "Que bom! E a decisão, como está: já fechou, ainda está pensando ou desistiu? Se quiser, dê também uma nota de 1 a 5 para o atendimento.",
