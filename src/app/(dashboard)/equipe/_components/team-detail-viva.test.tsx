@@ -45,6 +45,22 @@ describe("página da equipe no estilo vivo (30/11/2026)", () => {
     expect(within(sheet).getByRole("link", { name: "Abrir perfil" }).getAttribute("href")).toBe("/equipe/b2");
   });
 
+  it("corretor convidado sem cadastro aparece com o nome e Pendente, sem contar na equipe (10/12/2026)", () => {
+    const withPending: TeamDetail = { ...detail, brokers: [...detail.brokers,
+      { id: "convite:i1", name: "Bruno Lima", email: "bruno@exemplo.com", availability: "offline", companyOpen: 0, listOpen: 0, invite: "pending" }] };
+    render(<TeamDetailViva detail={withPending} tab="corretores" canViewProfile />);
+    const table = screen.getByRole("table", { name: "Corretores da equipe" });
+    const row = within(table).getByText("Bruno Lima").closest("[role=row]") as HTMLElement;
+    expect(within(row).getByText("Pendente")).toBeTruthy();
+    expect(within(row).queryByText("Sem WhatsApp")).toBeNull();
+    expect(screen.getByText("1 de 2")).toBeTruthy();
+    expect(screen.getByText("na equipe · 1 pendente")).toBeTruthy();
+    fireEvent.click(within(table).getByText("Bruno Lima"));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText(/Entra na equipe quando concluir o cadastro/)).toBeTruthy();
+    expect(within(sheet).queryByRole("link", { name: "Abrir perfil" })).toBeNull();
+  });
+
   it("lista importada: lead sem resposta não abre a ficha", () => {
     render(<TeamDetailViva detail={detail} tab="lista" canViewProfile />);
     const table = screen.getByRole("table", { name: "Leads da lista importada" });

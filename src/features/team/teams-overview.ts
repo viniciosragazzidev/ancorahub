@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { TEAM_LIST_SOURCE, teamListClientReplied } from "@/features/supervisor-workspace/lead-import/team-list-sql";
 import type { TenantContext } from "@/shared/auth/types";
@@ -117,6 +117,8 @@ export type TeamBroker = {
   whatsapp?: { connected: boolean; since: string | null };
   /** Temperatura dos leads da empresa em aberto com o corretor (01/12/2026). */
   temperature?: { hot: number; warm: number; cold: number };
+  /** Convidado que ainda não concluiu o cadastro (10/12/2026): "pending" no prazo, "expired" com o convite vencido. */
+  invite?: "pending" | "expired";
 };
 export type TeamLeadRow = { id: string; name: string; phone: string; status: string; brokerName: string | null; date: string; replied: boolean };
 export type TeamDetail = {
@@ -165,6 +167,22 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
     .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.supervisorId, supervisorId), eq(schema.tenantMemberships.role, "broker"), eq(schema.tenantMemberships.status, "active")))
     .orderBy(asc(schema.user.name));
   const brokerIds = members.map((member) => member.id);
+  // Corretores convidados pela supervisão que ainda não concluíram o cadastro (10/12/2026). O convite guarda o
+  // supervisor; a importação em lote guarda só o responsável no perfil, então vale um ou outro.
+  const invited = await db.select({
+    id: schema.brokerInvitations.id,
+    name: schema.brokerProfiles.professionalName,
+    email: sql<string | null>`coalesce(${schema.brokerInvitations.email}, ${schema.brokerProfiles.invitedEmail})`,
+    expiresAt: schema.brokerInvitations.expiresAt,
+  }).from(schema.brokerInvitations)
+    .innerJoin(schema.brokerProfiles, eq(schema.brokerProfiles.id, schema.brokerInvitations.brokerProfileId))
+    .where(and(
+      eq(schema.brokerInvitations.tenantId, context.tenantId),
+      eq(schema.brokerInvitations.status, "PENDING"),
+      eq(schema.brokerInvitations.role, "broker"),
+      or(eq(schema.brokerInvitations.supervisorId, supervisorId), eq(schema.brokerProfiles.managerId, supervisorId)),
+    ))
+    .orderBy(asc(schema.brokerProfiles.professionalName));
   const replied = teamListClientReplied();
   const ownList = and(eq(schema.leads.tenantId, context.tenantId), importedBy([supervisorId]), alive);
 
@@ -217,14 +235,22 @@ export async function getTeamDetail(context: TenantContext, supervisorId: string
   return {
     supervisor: { id: supervisor.id, name: supervisor.name, email: supervisor.email, image: supervisor.image, branchName: supervisor.branchName, availability: supervisor.availability ?? "available" },
     team: { name: teamLabel(supervisor.teamName, supervisor.name), image: supervisor.teamImage, description: supervisor.teamDescription ?? "" },
-    brokers: members.map((member) => ({
+    brokers: members.map((member): TeamBroker => ({
       ...member,
       availability: member.availability ?? "available",
       companyOpen: Number(counts.get(member.id)?.company ?? 0),
       listOpen: Number(counts.get(member.id)?.list ?? 0),
       whatsapp: whatsappOf(member.id),
       temperature: { hot: Number(counts.get(member.id)?.hot ?? 0), warm: Number(counts.get(member.id)?.warm ?? 0), cold: Number(counts.get(member.id)?.cold ?? 0) },
-    })),
+    })).concat(invited.map((row): TeamBroker => ({
+      id: `convite:${row.id}`,
+      name: row.name?.trim() || row.email || "Corretor convidado",
+      email: row.email ?? "",
+      availability: "offline",
+      companyOpen: 0,
+      listOpen: 0,
+      invite: new Date(row.expiresAt).getTime() > Date.now() ? "pending" as const : "expired" as const,
+    }))),
     companyLeads: companyLeads.map((lead) => ({ ...lead, date: iso(lead.date), replied: false })),
     listLeads: listLeads.map((lead) => ({ ...lead, date: iso(lead.date), replied: Boolean(lead.replied) })),
     totals: {

@@ -39,6 +39,12 @@ function Availability({ value }: { value: string }) {
   return <StatusDot tone={AVAILABILITY_TONE[value] ?? "neutral"}>{AVAILABILITY[value] ?? value}</StatusDot>;
 }
 
+/** Situação na lista (10/12/2026): convidado sem cadastro mostra Pendente; quem já entrou, disponibilidade e WhatsApp. */
+function Situation({ broker }: { broker: TeamBroker }) {
+  if (broker.invite) return <StatusDot tone="warning">{broker.invite === "expired" ? "Convite vencido" : "Pendente"}</StatusDot>;
+  return <><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></>;
+}
+
 /** Logo da equipe na capa: a foto salva ou a inicial na cor da equipe (mesma cor da lista de equipes). */
 function TeamAvatar({ name, image }: { name: string; image: string | null }) {
   // eslint-disable-next-line @next/next/no-img-element -- foto pequena salva como data URL no perfil da equipe
@@ -59,8 +65,11 @@ function usePaged<T>(rows: readonly T[]) {
  */
 export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { detail: TeamDetail; tab: Tab; canViewProfile: boolean; own?: { actions: ReactNode; members?: EditableMember[] } | null }) {
   const base = own ? "/equipe/minha" : `/equipe/equipes/${encodeURIComponent(detail.supervisor.id)}`;
-  const available = detail.brokers.filter((broker) => broker.availability === "available").length;
-  const offline = detail.brokers.filter((broker) => broker.whatsapp && !broker.whatsapp.connected).length;
+  // Convidados ainda sem cadastro aparecem na lista, mas não contam como corretores da equipe (10/12/2026).
+  const active = detail.brokers.filter((broker) => !broker.invite);
+  const pending = detail.brokers.length - active.length;
+  const available = active.filter((broker) => broker.availability === "available").length;
+  const offline = active.filter((broker) => broker.whatsapp && !broker.whatsapp.connected).length;
   // Temperatura dos leads da empresa em aberto (01/12/2026): o que a equipe tem nas mãos agora.
   const open = detail.brokers.reduce((sum, broker) => sum + broker.companyOpen, 0);
   const temperature = detail.brokers.reduce((sum, broker) => ({ hot: sum.hot + (broker.temperature?.hot ?? 0), warm: sum.warm + (broker.temperature?.warm ?? 0), cold: sum.cold + (broker.temperature?.cold ?? 0) }), { hot: 0, warm: 0, cold: 0 });
@@ -69,7 +78,7 @@ export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { de
   const facts: CoverFact[] = [
     { label: "Supervisão", value: detail.supervisor.name, detail: <Availability value={detail.supervisor.availability} /> },
     { label: "Unidade", value: detail.supervisor.branchName ?? "Sem unidade", detail: "onde a supervisão atende", hideOnPhone: true },
-    { label: "Disponíveis agora", value: `${fmt(available)} de ${fmt(detail.brokers.length)}`, detail: offline ? `recebendo leads · ${fmt(offline)} sem WhatsApp no CRM` : "recebendo leads" },
+    { label: "Disponíveis agora", value: `${fmt(available)} de ${fmt(active.length)}`, detail: offline ? `recebendo leads · ${fmt(offline)} sem WhatsApp no CRM` : "recebendo leads" },
   ];
 
   return (
@@ -92,7 +101,7 @@ export function TeamDetailViva({ detail, tab, canViewProfile, own = null }: { de
       />
 
       <StatStrip vivo label="Resumo da equipe" items={[
-        { label: "Corretores", value: fmt(detail.brokers.length), detail: "na equipe", tone: "blue", icon: <UsersRound aria-hidden="true" /> },
+        { label: "Corretores", value: fmt(active.length), detail: pending ? `na equipe · ${fmt(pending)} ${pending === 1 ? "pendente" : "pendentes"}` : "na equipe", tone: "blue", icon: <UsersRound aria-hidden="true" /> },
         { label: "Leads da empresa", value: fmt(detail.totals.company), detail: open ? `${fmt(open)} em aberto: ${temperatureText(temperature) || "sem temperatura ainda"}` : "enviados para a equipe", tone: "violet", icon: <Inbox aria-hidden="true" /> },
         { label: "Lista para distribuir", value: fmt(detail.totals.listPending), detail: "da lista importada", tone: "amber", icon: <ListChecks aria-hidden="true" /> },
         { label: "Lista que respondeu", value: fmt(detail.totals.listReplied), detail: "responderam à lista", tone: "teal", icon: <MessageCircle aria-hidden="true" /> },
@@ -152,14 +161,15 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
                   <span className={cm.t1} title={broker.name}>{broker.name}</span>
                 </span>
                 <span role="cell" className={cn(cm.cell, cm.muted)} title={broker.email}>{broker.email}</span>
-                <span role="cell" className={v.situation}><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></span>
+                <span role="cell" className={v.situation}><Situation broker={broker} /></span>
+                {broker.invite ? <><span role="cell" className={cn(cm.right, cm.muted, cm.num)}>0</span><span role="cell" className={cn(cm.right, cm.muted, cm.num)}>0</span></> : <>
                 <span role="cell" className={cn(cm.right, v.openCell)}>
                   <Link href={`/leads?corretor=${encodeURIComponent(broker.id)}`} className={cn(cm.num, v.numLink)} onClick={(event) => event.stopPropagation()} title={`Ver os leads da empresa de ${broker.name}`}>{fmt(broker.companyOpen)}</Link>
                   {temperatureText(broker.temperature) ? <span className={v.temp}>{temperatureText(broker.temperature)}</span> : null}
                 </span>
                 <span role="cell" className={cm.right}>
                   <Link href={`/leads?corretor=${encodeURIComponent(broker.id)}&fonte=listagem`} className={cn(cm.num, v.numLink)} onClick={(event) => event.stopPropagation()} title={`Ver os leads da lista de ${broker.name}`}>{fmt(broker.listOpen)}</Link>
-                </span>
+                </span></>}
                 <span role="cell" className={v.end}><RowChevron /></span>
               </div>
             )) : (
@@ -172,8 +182,8 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
         {pageRows.map((broker) => (
           <div key={broker.id} className={cn(cm.mRow, v.mRow)} role="button" tabIndex={0} onClick={() => setOpenId(broker.id)} onKeyDown={(event) => { if (event.key === "Enter") setOpenId(broker.id); }}>
             <span className={v.av} aria-hidden="true">{initialsOf(broker.name)}</span>
-            <span className={cm.mBody}><span className={cm.t1}>{broker.name}</span><span className={cn(cm.sub, cm.num)}>{fmt(broker.companyOpen)} da empresa · {fmt(broker.listOpen)} da lista</span></span>
-            <span className={v.situation}><Availability value={broker.availability} /><WhatsAppState value={broker.whatsapp} /></span>
+            <span className={cm.mBody}><span className={cm.t1}>{broker.name}</span><span className={cn(cm.sub, cm.num)}>{broker.invite ? "Aguardando o cadastro" : `${fmt(broker.companyOpen)} da empresa · ${fmt(broker.listOpen)} da lista`}</span></span>
+            <span className={v.situation}><Situation broker={broker} /></span>
             <RowChevron />
           </div>
         ))}
@@ -187,8 +197,8 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
         title={opened?.name ?? "Corretor"}
         description={opened?.email || undefined}
         lead={opened ? <span className={v.sheetAv} aria-hidden="true">{initialsOf(opened.name)}</span> : undefined}
-        badges={opened ? <><Availability value={opened.availability} /><span className={cm.badge}>{teamName}</span></> : null}
-        footer={opened && (canViewProfile || editable) ? (
+        badges={opened ? <>{opened.invite ? <Situation broker={opened} /> : <Availability value={opened.availability} />}<span className={cm.badge}>{teamName}</span></> : null}
+        footer={opened && !opened.invite && (canViewProfile || editable) ? (
           <>
             {/* Supervisor na versão completa (1/12/2026): edita os dados do corretor da equipe aqui mesmo. */}
             {editable?.find((member) => member.id === opened.id) ? <MemberEditButton member={editable.find((member) => member.id === opened.id)!} className={cn(cm.pill, cm.quiet)} /> : null}
@@ -196,7 +206,15 @@ function BrokersTable({ brokers, teamName, canViewProfile, onSeeLeads, leadsHref
           </>
         ) : undefined}
       >
-        {opened ? (
+        {opened?.invite ? (
+          <section className={v.sheetCard} aria-label="Cadastro">
+            <h3 className={v.sheetTitle}>Cadastro</h3>
+            <dl className={cm.dl}>
+              <dt>Situação</dt><dd>{opened.invite === "expired" ? "O convite venceu antes do cadastro. Envie um novo link de cadastro." : "Convite enviado. Entra na equipe quando concluir o cadastro."}</dd>
+              <dt>E-mail</dt><dd>{opened.email || "Sem e-mail no convite"}</dd>
+            </dl>
+          </section>
+        ) : opened ? (
           <>
             <section className={v.sheetCard} aria-label="Leads em aberto">
               <h3 className={v.sheetTitle}>Leads em aberto</h3>
