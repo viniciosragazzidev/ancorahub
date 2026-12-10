@@ -36,6 +36,8 @@ import { createTemplatesOnEveryWaba, listTenantMetaWabaNumbers } from "@/feature
 import { isTemplateAlreadyExistsError, POST_SALE_PACK_NAMES, POST_SALE_TEMPLATE_PACK, postSalePackStatus, postSalePackToSubmit, toPostSaleTemplatePayload, type PostSalePackStatus } from "./template-pack";
 import { FOLLOW_THROUGH_LIMITS, followThroughInputSchema, followThroughSettingKey, parseFollowThroughSettings, type FollowThroughSettings } from "./follow-through";
 import { AUTO_RULE_OPEN_STATUSES } from "./auto-rules";
+import { loadPostSaleCoverage } from "./coverage-queries";
+import type { PostSaleCoverage } from "./coverage";
 
 const campaignInput = z.object({
   name: z.string().trim().min(2, "Informe o nome da campanha.").max(120),
@@ -513,6 +515,8 @@ export async function getPostSaleWorkspaceAction(rawPeriodDays: unknown = 30, ra
   handoff: PostSaleHandoffSettings & { canEdit: boolean };
   ruleFilter: PostSaleRuleFilter;
   autoRules: { ready: boolean; canEdit: boolean; rules: AutoRuleSettings[]; tenantDailyLimit: number };
+  /** Faixa Cobertura (10/12/2026); null quando a conta falhou (o resto da tela continua). */
+  coverage: (PostSaleCoverage & { truncated: boolean }) | null;
 }>> {
   try {
     const context = await authorizedContext();
@@ -539,6 +543,10 @@ export async function getPostSaleWorkspaceAction(rawPeriodDays: unknown = 30, ra
         .orderBy(schema.branches.name),
       loadAutoRules(context.tenantId),
     ]);
+    const coverage = await loadPostSaleCoverage(context, window).catch((error) => {
+      console.warn("[post-sale-audit] coverage_failed", { tenantId: context.tenantId, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" });
+      return null;
+    });
     const tenantDailyLimit = await loadTenantAutoDailyLimit(context.tenantId);
     const campaignCounts = await loadPostSaleCampaignCounts(context.tenantId, campaigns.map((row) => row.id));
     await recordPostSaleViewAudit({ tenantId: context.tenantId, userId: context.userId, entity: "post_sale_report", entityId: "workspace", action: "post_sale_report.viewed", metadata: { periodDays, surveys: surveys.length, openAlerts: alerts.length } });
@@ -554,6 +562,7 @@ export async function getPostSaleWorkspaceAction(rawPeriodDays: unknown = 30, ra
       ruleFilter,
       branches,
       autoRules: { ready: autoRules.ready, canEdit: context.role === "director" && autoRules.ready, rules: autoRules.rules, tenantDailyLimit },
+      coverage,
     } };
   } catch (error) {
     return { ok: false, error: safeFailure(error) };

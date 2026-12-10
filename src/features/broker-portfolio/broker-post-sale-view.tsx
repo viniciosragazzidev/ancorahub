@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
+import { PostSaleCoverageBand } from "@/features/post-sale-audit/coverage-band";
 
 import { BrokerSectionTabs, type PortfolioBroker } from "./broker-portfolio-view";
 import { POST_SALE_CHANNEL_LABELS, summarizeBrokerPostSale, type BrokerPostSaleMessage } from "./post-sale-model";
@@ -140,6 +141,8 @@ export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, po
             <div className={s.kpi}><p>Viraram venda</p><b>{summary.converted}</b><span>{rate(summary.conversionRate)} de {summary.leads} {summary.leads === 1 ? "cliente" : "clientes"}</span></div>
             <div className={s.kpi}><p>Nota média</p><b>{summary.averageRating === null ? "sem nota" : summary.averageRating.toLocaleString("pt-BR")}</b><span>{summary.ratingCount} {summary.ratingCount === 1 ? "nota" : "notas"} · {summary.openAlerts} {summary.openAlerts === 1 ? "alerta aberto" : "alertas abertos"}</span></div>
           </div>
+
+          <PostSaleCoverageBand coverage={data.coverage ?? null} periodText={periodLabel} showBroker={false} />
 
           <div className={s.split}>
             <div>

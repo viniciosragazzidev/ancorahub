@@ -190,6 +190,7 @@ export function PostSaleWorkspace({ initialData, initialAudience, initialPreview
             days={days}
             alerts={data.alerts}
             periodDays={data.periodDays}
+            coverage={data.coverage ?? null}
             onFilter={showLeads}
             onAlertHandled={async () => { await refresh(); }}
           />

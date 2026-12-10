@@ -8,6 +8,9 @@ import type { TenantContext } from "@/shared/auth/types";
 import { inContextUnit } from "@/shared/auth/unit-scope";
 import { getDatabase, schema } from "@/shared/db";
 
+import { loadPostSaleCoverage } from "@/features/post-sale-audit/coverage-queries";
+import type { PostSaleCoverage } from "@/features/post-sale-audit/coverage";
+
 import { readPostSaleAnswers, type BrokerPostSaleMessage } from "./post-sale-model";
 import type { PortfolioPeriod } from "./queries";
 
@@ -20,6 +23,8 @@ export type BrokerPostSaleData = {
   messages: BrokerPostSaleMessage[];
   /** true quando bateu no limite e há mensagens mais antigas fora da lista. */
   truncated: boolean;
+  /** Faixa Cobertura do corretor (10/12/2026): leads distribuídos a ele no período e a confirmação de cada um. */
+  coverage?: (PostSaleCoverage & { truncated: boolean }) | null;
 };
 
 function iso(value: Date | string | null | undefined) {
@@ -109,5 +114,6 @@ export async function getBrokerPostSale(context: TenantContext, brokerId: string
       convertedAt: row.leadStatus === "converted" ? iso(row.stageEnteredAt) : null,
     };
   });
-  return { generatedAt: now.toISOString(), period, messages, truncated: rows.length > BROKER_POST_SALE_LIMIT };
+  const coverage = await loadPostSaleCoverage(context, { from: since ?? new Date(0), to: now }, { brokerId, now }).catch(() => null);
+  return { generatedAt: now.toISOString(), period, messages, truncated: rows.length > BROKER_POST_SALE_LIMIT, coverage };
 }
