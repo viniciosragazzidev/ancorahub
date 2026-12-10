@@ -38,6 +38,7 @@ import { getDatabase } from "@/shared/db";
 import { ManagerProfile1a1, OtherProfile1a1, SupervisorProfile1a1, type RoleProfileMember } from "./_components/member-role-profile-1a1";
 import { getManagerRoleProfile, getMemberAccess, getSupervisorName, getSupervisorRoleProfile } from "@/features/team/member-role-profile";
 import { getLastAccessByUser } from "@/features/team/last-access-query";
+import { getBrokerSupervisorHistory } from "@/features/team/supervisor-history";
 import { OutOfTeamProfile } from "./_components/out-of-team-profile";
 import { BrokerLeadsExportButton } from "./_components/broker-leads-export-button";
 import { canExportBrokerLeads } from "@/features/team/broker-lead-export-access";
@@ -339,13 +340,15 @@ export default async function TeamMemberProfilePage({
       }
       return <OtherProfile1a1 member={roleMember} access={access} now={now.toISOString()} />;
     }
-    const [supervisorName, lastAccess, bondReady, runningDuties] = await Promise.all([
+    const [supervisorName, lastAccess, bondReady, runningDuties, supervisorHistory] = await Promise.all([
       getSupervisorName(context, member.supervisorId ?? null).catch(() => null),
       // Capa do perfil (Equipe vivo, 29/11/2026): o último acesso do corretor, como na lista da equipe.
       getLastAccessByUser([member.userId], "perfil").catch(() => null),
       isBrokerBondReady().catch(() => false),
       // "Plantão hoje" pela mesma leitura da tela do plantão ao vivo (escala mensal e semanal, 02/12/2026).
       getBrokerRunningDutiesForViewer(member.userId, now).catch(() => []),
+      // Histórico de supervisores (10/12/2026): null sem a migração 0260, e o perfil fica só com o atual.
+      getBrokerSupervisorHistory(context, member.userId),
     ]);
     const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const liveDuty = runningDuties[0] ? { scheduleName: runningDuties[0].scheduleName, startsAt: clock.format(runningDuties[0].startsAt), endsAt: clock.format(runningDuties[0].endsAt) } : null;
@@ -360,6 +363,7 @@ export default async function TeamMemberProfilePage({
         {/* Perfil 1:1 (28/11/2026): moldura própria (título, resumo e ações), sem a faixa de topo antiga. */}
         <MemberProfileLite
           supervisor={supervisor}
+          supervisorHistory={isBroker ? supervisorHistory : null}
           profile={profile}
           leadsLimit={MEMBER_PROFILE_LEADS_LIMIT}
           notes={supervisorNotes}

@@ -67,3 +67,29 @@ describe("MemberProfileLite: WhatsApp do corretor (10/11)", () => {
     expect(screen.queryByText("Conectado")).not.toBeInTheDocument();
   });
 });
+
+describe("MemberProfileLite: histórico de supervisores (10/12/2026)", () => {
+  it("lista as equipes por onde o corretor passou, a atual primeiro", () => {
+    renderProfile({
+      supervisor: { name: "Alessandra", href: null },
+      supervisorHistory: [
+        { supervisorId: "s2", name: "Alessandra", startedAt: "2026-12-12T15:00:00.000Z", endedAt: null, backfilled: false },
+        { supervisorId: "s1", name: "Renan", startedAt: "2026-12-10T15:00:00.000Z", endedAt: "2026-12-12T15:00:00.000Z", backfilled: true },
+      ],
+    });
+    const card = screen.getByRole("region", { name: "Supervisores" });
+    const items = within(card).getAllByRole("listitem");
+    expect(items[0].textContent).toContain("Alessandra");
+    expect(items[0].textContent).toContain("Atual");
+    expect(items[0].textContent).toContain("Desde 12/12/2026");
+    expect(items[1].textContent).toContain("Renan");
+    expect(items[1].textContent).toContain("Até 12/12/2026");
+  });
+
+  it("sem o registro no banco, mostra o supervisor atual e avisa", () => {
+    renderProfile({ supervisor: { name: "Alessandra", href: null }, supervisorHistory: null });
+    const card = screen.getByRole("region", { name: "Supervisores" });
+    expect(card.textContent).toContain("Alessandra");
+    expect(card.textContent).toContain("depois da próxima atualização");
+  });
+});

@@ -31,6 +31,7 @@ import { DotsIcon, PlMenu } from "@/app/(dashboard)/leads/distribuicao/plantao/_
 import { useBrokerLeadsExport } from "./broker-leads-export-button";
 import type { SupervisorNote } from "@/features/supervisor-workspace/notes-types";
 import type { getTeamMemberProfile } from "@/features/team/member-profile";
+import { supervisorPeriodLabel, type SupervisorPeriod } from "@/features/team/supervisor-history-core";
 
 import styles from "./member-profile-lite.module.css";
 
@@ -184,6 +185,39 @@ function LeadsSection({ leads, limit, now }: { leads: Lead[]; limit: number; now
   );
 }
 
+/**
+ * Supervisores (10/12/2026): por qual equipe o corretor passou, do mais recente ao mais antigo. O banco grava cada
+ * troca desde a migração 0260; quem já tinha supervisor antes aparece "Desde antes de" a data do início do registro.
+ */
+function SupervisorHistoryCard({ current, history }: { current: { name: string; href: string | null } | null; history: SupervisorPeriod[] | null }) {
+  const periods = history ?? [];
+  return (
+    <section className={page.card} aria-labelledby="membro-supervisores">
+      <div className={page.cardHead}><h2 id="membro-supervisores" className={page.sectionTitle}>Supervisores</h2></div>
+      {periods.length ? (
+        <ul className={styles.events}>
+          {periods.map((period) => (
+            <li key={`${period.supervisorId}-${period.startedAt}`}>
+              <span className={styles.eventHead}>
+                <span className={styles.ellipsis}>{period.name}</span>
+                {period.endedAt ? null : <span className={page.cellSub}>Atual</span>}
+              </span>
+              <span className={`${page.cellSub} ${page.numeric}`}>{supervisorPeriodLabel(period)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : current ? (
+        <ul className={styles.events}>
+          <li>
+            <span className={styles.eventHead}><span className={styles.ellipsis}>{current.name}</span><span className={page.cellSub}>Atual</span></span>
+          </li>
+        </ul>
+      ) : <p className={page.muted}>Ainda sem supervisor.</p>}
+      {history === null ? <p className={styles.note}>As trocas de supervisor passam a aparecer aqui depois da próxima atualização do sistema.</p> : null}
+    </section>
+  );
+}
+
 function DutySection({ days, now }: { days: DutyDay[]; now: Date }) {
   const today = dayKey.format(now);
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -236,7 +270,7 @@ function staleSince(iso: string, now: Date) {
   return day(at) === day(now) ? time : `${day(at)} às ${time}`;
 }
 
-export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, lastAccessAt = null, bond = null, now, splitListLeads = false, listing = null, liveDuty = null }: {
+export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, ranking, scopeNote, canExportLeads = false, postSaleEvaluation, whatsapp = null, supervisor = null, supervisorHistory = null, lastAccessAt = null, bond = null, now, splitListLeads = false, listing = null, liveDuty = null }: {
   /** Vínculo interno/externo (regras de adiantamento, 30/11/2026). null: não mostra (não é corretor). */
   bond?: { value: BrokerBond | null; ready: boolean; canEdit: boolean } | null;
   /** Último acesso (lista da equipe), para a capa. */
@@ -244,6 +278,8 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
   profile: Profile;
   /** Supervisor do corretor (tenant_memberships.supervisor_id); href só quando quem vê pode abrir o perfil dele. */
   supervisor?: { name: string; href: string | null } | null;
+  /** Histórico de supervisores (10/12/2026), mais recente primeiro. null: sem a migração 0260 ou não é corretor. */
+  supervisorHistory?: SupervisorPeriod[] | null;
   /** MEMBER_PROFILE_LEADS_LIMIT: acima disso a lista avisa que considera só os mais recentes. */
   leadsLimit: number;
   notes: SupervisorNote[];
@@ -477,6 +513,7 @@ export function MemberProfileLite({ profile, leadsLimit, notes, showFeedbacks, r
                 <p className={ranking.withoutStep ? styles.warn : page.muted}>{ranking.withoutStep ? `${ranking.withoutStep} ${ranking.withoutStep === 1 ? "lead aceito está" : "leads aceitos estão"} sem etapa registrada.` : "Todos os leads aceitos têm etapa registrada."}</p>
               </section>
             ) : null}
+            {isBroker ? <SupervisorHistoryCard current={supervisor ?? null} history={supervisorHistory ?? null} /> : null}
             <section className={page.card} aria-labelledby="membro-redistribuicoes">
               <div className={page.cardHead}>
                 <h2 id="membro-redistribuicoes" className={page.sectionTitle}>Redistribuições</h2>
