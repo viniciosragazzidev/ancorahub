@@ -107,10 +107,10 @@
 .waRowText > span { overflow: hidden; text-overflow: ellipsis; }
 .waRowName { font-size: 12px; font-weight: 500; color: var(--foreground); }
 .waRowMsg { font-size: 12px; color: var(--text-muted); }
-.waTabs { flex: none; margin: 0 -4px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
-.waTab { flex: 1; min-width: 24px; display: grid; place-items: center; height: 28px; border-radius: 9999px; }
+.waTabs { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 2px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
+.waTab { flex: 1; min-width: 22px; display: grid; place-items: center; height: 28px; border-radius: 9999px; }
 .waTab[data-on="true"] { flex: none; width: 44px; background: oklch(64% 0.17 150 / 0.14); color: var(--wa-ink); }
-.waTabHot { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 9999px; }
+.waTabHot { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 9999px; }
 .iosTitle { flex: none; font-size: 22px; line-height: 28px; font-weight: 500; color: var(--foreground); padding: 6px 2px 0; }
 
 .menuWrap { position: relative; height: 100%; }
