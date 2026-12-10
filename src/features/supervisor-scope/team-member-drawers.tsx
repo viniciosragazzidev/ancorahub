@@ -88,12 +88,12 @@ export function SignupLinkButton() {
   return <>
     <Button type="button" variant="outline" onClick={() => setOpen(true)}><Link2 aria-hidden="true" />Link de cadastro</Button>
     <PlSheet open={open} onOpenChange={setOpen} title="Link de cadastro"
-      description="Envie para um corretor. Ao concluir o cadastro, ele entra na sua unidade e equipe. O link vale por 72 horas e pode ser usado uma vez."
+      description="Envie para os corretores. Quem concluir o cadastro entra na sua unidade e equipe. O link vale por 72 horas e serve para vários corretores."
       footer={<div className={s.foot}>{url
         ? <><Button variant="outline" onClick={() => { setUrl(""); setBond(""); }}>Novo link</Button><Button onClick={copy}>Copiar link</Button></>
         : <Button disabled={!bond || pending} onClick={generate}>{pending ? "Gerando…" : "Gerar link"}</Button>}</div>}>
       <div className={s.body}>{url
-        ? <label className={s.label}>Link para o corretor<Input readOnly value={url} onFocus={(event) => event.target.select()} /></label>
+        ? <label className={s.label}>Link para os corretores<Input readOnly value={url} onFocus={(event) => event.target.select()} /></label>
         : <fieldset disabled={pending}><BondField value={bond} onChange={setBond} /></fieldset>}</div>
     </PlSheet>
   </>;

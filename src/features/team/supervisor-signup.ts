@@ -18,7 +18,8 @@ const scopeSchema = z.object({
 });
 type Scope = z.infer<typeof scopeSchema>;
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-const unavailable = "Este link expirou, já foi usado ou a equipe está indisponível. Peça um novo link ao supervisor.";
+// O link vale para vários corretores até vencer (pedido de 10/12/2026): cada cadastro só lê o link, não o apaga.
+const unavailable = "Este link expirou ou a equipe está indisponível. Peça um novo link ao supervisor.";
 
 export async function signupEnabled() {
   return (await getFeatureFlag(FEATURE_FLAGS.SUPERVISOR_TEAM_SIGNUP)) === "true"
@@ -62,12 +63,13 @@ export async function issueSignupLink(scope: Scope) {
   return token;
 }
 
-async function readScope(db: DatabaseExecutor, token: string, consume: boolean) {
+async function readScope(db: DatabaseExecutor, token: string, lock: boolean) {
   if (!tokenSchema.safeParse(token).success || !(await signupEnabled())) throw new Error(unavailable);
   const table = schema.verification;
   const where = and(eq(table.id, recordId(token)), eq(table.identifier, namespace), gt(table.expiresAt, new Date()));
-  const [row] = consume ? await db.delete(table).where(where).returning({ value: table.value })
-    : await db.select({ value: table.value }).from(table).where(where).limit(1);
+  // No cadastro a linha fica travada: dois corretores ao mesmo tempo entram um depois do outro.
+  const query = db.select({ value: table.value }).from(table).where(where).limit(1);
+  const [row] = lock ? await query.for("update") : await query;
   if (!row) throw new Error(unavailable);
   return scopeSchema.parse(JSON.parse(row.value));
 }

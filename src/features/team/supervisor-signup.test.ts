@@ -23,15 +23,18 @@ function database() {
   const lockedTeam = vi.fn().mockResolvedValue([{ role: "supervisor", jobTitle: "supervisor", customRoleId: null }]);
   const limit = vi.fn().mockReturnValue({ for: lockedTeam });
   const query = { innerJoin: () => query, where: () => query, limit };
+  // O link é lido (e travado) no cadastro, nunca apagado.
   const returning = vi.fn().mockResolvedValue([{ value: JSON.stringify(scope) }]);
+  const linkQuery = { where: () => linkQuery, limit: () => ({ for: returning }) };
+  const remove = vi.fn();
   const tx = {
-    select: () => ({ from: () => query }),
+    select: (fields: Record<string, unknown>) => ({ from: () => (Object.keys(fields ?? {}).join() === "value" ? linkQuery : query) }),
     insert: () => ({ values }),
-    delete: () => ({ where: () => ({ returning }) }),
+    delete: remove,
     execute: vi.fn(),
   };
   mocks.db.mockReturnValue({ transaction: (run: (cx: typeof tx) => unknown) => run(tx) });
-  return { tx: tx as unknown as DatabaseExecutor, values, returning, lockedTeam, limit };
+  return { tx: tx as unknown as DatabaseExecutor, values, returning, lockedTeam, limit, remove };
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -60,13 +63,22 @@ describe("links de cadastro da equipe", () => {
     expect(values).not.toHaveBeenCalled();
     expect(returning).not.toHaveBeenCalled();
   });
-  it("recusa link já consumido e equipe que deixou de estar ativa", async () => {
+  it("recusa link vencido e equipe que deixou de estar ativa", async () => {
     const { tx, returning, values, lockedTeam } = database();
     returning.mockResolvedValueOnce([]);
     await expect(claimSignupLink(tx, "a".repeat(43), registration)).rejects.toThrow("expirou");
     lockedTeam.mockResolvedValueOnce([]);
     await expect(claimSignupLink(tx, "a".repeat(43), registration)).rejects.toThrow("equipe");
     expect(values).not.toHaveBeenCalled();
+  });
+  it("o mesmo link cadastra vários corretores e continua valendo", async () => {
+    const { tx, limit, returning, remove } = database();
+    limit.mockImplementation(() => Object.assign(Promise.resolve([]), { for: () => Promise.resolve([{ role: "supervisor" }]) }));
+    await claimSignupLink(tx, "a".repeat(43), registration);
+    await claimSignupLink(tx, "a".repeat(43), { ...registration, email: "outro@example.test", phone: "21900002222" });
+    expect(returning).toHaveBeenCalledTimes(2);
+    expect(remove).not.toHaveBeenCalled();
+    expect(mocks.invite).toHaveBeenCalledTimes(2);
   });
   it("atribui o corretor à unidade e ao supervisor gravados na emissão", async () => {
     const { tx, limit, values } = database();
