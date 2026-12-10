@@ -130,10 +130,12 @@ function cnpjValido(value) {
 async function etapaReceita() {
   if (!RECEITA_ZIP) throw new Error("Informe --receita <Estabelecimentos*.zip>");
   const saida = [];
-  const unzip = spawn("unzip", ["-p", RECEITA_ZIP]);
+  let total = 0;
+  // Aceita vários arquivos separados por vírgula (Estabelecimentos0.zip a Estabelecimentos9.zip).
+  for (const zip of RECEITA_ZIP.split(",")) {
+  const unzip = spawn("unzip", ["-p", zip]);
   const decoder = new TextDecoder("latin1");
   const linhas = createInterface({ input: unzip.stdout.map((chunk) => decoder.decode(chunk, { stream: true })) });
-  let total = 0;
   for await (const linha of linhas) {
     total += 1;
     const c = linha.split(";").map((v) => v.replace(/^"|"$/g, ""));
@@ -145,6 +147,8 @@ async function etapaReceita() {
       cep: c[18],
       telefones: [c[21] + c[22], c[23] + c[24]].map(digitos).filter((t) => t.length >= 10),
     });
+  }
+  console.log(`Receita: ${zip} lido, ${saida.length.toLocaleString("pt-BR")} ativas no Rio até aqui.`);
   }
   writeJson("receita-rio.json", saida);
   console.log(`Receita: ${total.toLocaleString("pt-BR")} linhas lidas, ${saida.length.toLocaleString("pt-BR")} ativas na cidade do Rio.`);
