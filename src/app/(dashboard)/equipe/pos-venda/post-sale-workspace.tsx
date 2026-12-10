@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 
 import { DotsIcon, PlMenu, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
+import { LiteWave } from "@/components/lite/motion/wave";
 import page from "@/components/lite/page/lite-page.module.css";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ComercialPage, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
@@ -388,6 +389,14 @@ function PostSaleCampaigns({ data, showList, formOpen, onFormOpenChange, initial
     return { kind: "filters" as const, ...dates };
   }, [brokerId, draftAudience, from, kind, leadIdsAudience, queueId, to]);
 
+  /** Campanha iniciada (servidor confirmou): a onda leva o formulário ao resumo (10/12/2026). */
+  const [startedSummary, setStartedSummary] = useState<{ name: string; queued: number; skipped: number; failed: number } | null>(null);
+  const dispatchRef = useRef<HTMLButtonElement>(null);
+  function closeForm(open: boolean) {
+    if (!open) setStartedSummary(null);
+    onFormOpenChange(open);
+  }
+
   function previewAudience() {
     if (!audience) { setFeedback("Escolha um corretor ou uma fila."); return; }
     setFeedback("");
@@ -407,7 +416,7 @@ function PostSaleCampaigns({ data, showList, formOpen, onFormOpenChange, initial
       const started = await startPostSaleCampaignAction(created.data.id);
       if (!started.ok) { setFeedback(started.error); return; }
       const done = `Campanha iniciada. ${started.data.queued} mensagens na fila, ${started.data.skipped} ignoradas e ${started.data.failed} falhas.`;
-      setFeedback(done);
+      setStartedSummary({ name, ...started.data });
       setListNote(done);
       setPreview(null);
       setDraftId(null);
@@ -495,11 +504,13 @@ function PostSaleCampaigns({ data, showList, formOpen, onFormOpenChange, initial
 
       <PlSheet
         open={formOpen}
-        onOpenChange={onFormOpenChange}
+        onOpenChange={closeForm}
         title="Nova campanha"
         description="Escolha o público e veja a prévia com as exclusões antes de disparar."
         width={560}
-        footer={(
+        footer={startedSummary ? (
+          <button type="button" className={cn(cm.pill, cm.primary)} style={{ marginLeft: "auto" }} onClick={() => closeForm(false)}>Concluir</button>
+        ) : (
           <>
             <button type="button" className={cn(cm.pill, cm.quiet)} onClick={previewAudience} disabled={busy}>{busy ? "Calculando…" : "Ver prévia"}</button>
             <LiteActionButton
@@ -514,10 +525,33 @@ function PostSaleCampaigns({ data, showList, formOpen, onFormOpenChange, initial
             >
               Enviar teste para mim
             </LiteActionButton>
-            <button type="button" className={cn(cm.pill, cm.primary)} style={{ marginLeft: "auto" }} onClick={dispatchCampaign} disabled={busy || !preview?.ok || !preview.data.canStart}>Disparar campanha</button>
+            <button ref={dispatchRef} type="button" className={cn(cm.pill, cm.primary)} style={{ marginLeft: "auto" }} onClick={dispatchCampaign} disabled={busy || !preview?.ok || !preview.data.canStart}>Disparar campanha</button>
           </>
         )}
       >
+        <LiteWave
+          revealed={Boolean(startedSummary)}
+          source={dispatchRef}
+          type="vertical"
+          style={{ background: "var(--surface)" }}
+          revealedContent={(
+            <div className={x.blk} style={{ background: "var(--surface)", minHeight: "100%" }} role="status">
+              <p className={cm.t1} style={{ margin: 0 }}>Campanha iniciada</p>
+              {startedSummary ? (
+                <>
+                  <p className={page.muted} style={{ margin: 0 }}>{startedSummary.name}</p>
+                  <ul className="grid gap-1 text-sm">
+                    <li><span className="tabular-nums">{startedSummary.queued.toLocaleString("pt-BR")}</span> {startedSummary.queued === 1 ? "mensagem na fila" : "mensagens na fila"}</li>
+                    <li className="text-[var(--text-secondary)]"><span className="tabular-nums">{startedSummary.skipped.toLocaleString("pt-BR")}</span> ignoradas</li>
+                    {startedSummary.failed ? <li className="text-[var(--danger)]"><span className="tabular-nums">{startedSummary.failed.toLocaleString("pt-BR")}</span> falharam</li> : null}
+                  </ul>
+                  <p className={x.fieldHint}>O andamento aparece na lista de campanhas.</p>
+                </>
+              ) : null}
+            </div>
+          )}
+        >
+        <div style={{ background: "var(--surface)" }}>
         <div ref={formRef} className={x.blk}>
           <div className="grid gap-4 md:grid-cols-2">
             <LiteSelect label="Público" value={kind} onChange={audienceChanged((value: string) => setKind(value as AudienceKind))} options={[
@@ -548,6 +582,8 @@ function PostSaleCampaigns({ data, showList, formOpen, onFormOpenChange, initial
           </section>
         ) : null}
         {preview && !preview.ok ? <p className={x.sheetNote} role="alert">{preview.error}</p> : null}
+        </div>
+        </LiteWave>
       </PlSheet>
     </>
   );

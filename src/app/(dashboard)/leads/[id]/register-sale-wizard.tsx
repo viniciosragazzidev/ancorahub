@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/sonner";
 import { useSuccessOverlay } from "@/components/motion/success-overlay";
 import { SaleCelebration, saleCelebrationStats, type SaleCelebrationStat } from "@/components/lite/celebration/sale-celebration";
 import { LiteSuccess } from "@/components/lite/motion";
+import { LiteWave } from "@/components/lite/motion/wave";
 import { AlertCircle, Info, Sparkles, XIcon } from "@/components/icons";
 import { actionErrorMessage, normalizeActionError } from "@/lib/feedback/action-error";
 import { useFeedback } from "@/lib/feedback/use-feedback";
@@ -137,6 +138,8 @@ export function RegisterSaleWizard({
   const [pending, startTransition] = useTransition();
   const { celebrate, node: successOverlay } = useSuccessOverlay();
   const [saleScreen, setSaleScreen] = useState<{ key: string; stats: SaleCelebrationStat[] } | null>(null);
+  /** Venda confirmada pelo servidor: a onda leva a revisão para o recibo (10/12/2026) e a comemoração vem depois. */
+  const [registered, setRegistered] = useState<{ afterWave: () => void } | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [policyNumber, setPolicyNumber] = useState("");
   const [coverageStartDate, setCoverageStartDate] = useState("");
@@ -294,11 +297,17 @@ export function RegisterSaleWizard({
         // Nível 3, só depois de a venda ser persistida: som de marco, vibração de sucesso e o overlay
         // (que não bloqueia). Sem vaga no dia ou com celebrações desligadas, vira confirmação simples.
         const plan = fire("celebrate", { budgetKey: "venda" });
-        if (celebrationScreen && plan.celebrate) setSaleScreen({ key: `${lead.id}-${Date.now()}`, stats: saleCelebrationStats({ approvedValue, contractTermMonths }) });
-        else if (plan.celebrate || showSuccessOverlay) celebrate("Venda registrada", { mascot: "lead_converted" });
+        const stats = saleCelebrationStats({ approvedValue, contractTermMonths });
+        const saleKey = `${lead.id}-${Date.now()}`;
+        // A onda leva a revisão ao recibo; a comemoração abre quando ela termina.
+        setRegistered({
+          afterWave: () => {
+            if (celebrationScreen && plan.celebrate) setSaleScreen({ key: saleKey, stats });
+            else if (plan.celebrate || showSuccessOverlay) celebrate("Venda registrada", { mascot: "lead_converted" });
+          },
+        });
         // "Venda registrada" já aparece na tela; o toast fica só com o que é trabalho do servidor.
         toast.success("O ciclo de renovação já foi agendado.");
-        onOpenChange(false);
         onRegistered?.();
         router.refresh();
       } catch {
@@ -320,6 +329,7 @@ export function RegisterSaleWizard({
     if (!nextOpen) {
       setStepIndex(0);
       setSetupMessage(null);
+      setRegistered(null);
     }
     onOpenChange(nextOpen);
   }
@@ -365,7 +375,36 @@ export function RegisterSaleWizard({
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogPopup className={`arc-venancor ${styles.popup}`}>
-          <div className={styles.shell}>
+          <LiteWave
+            revealed={Boolean(registered)}
+            type="vertical"
+            onFinish={(shown) => { if (shown) registered?.afterWave(); }}
+            revealedContent={(
+              <div className={styles.shell} style={{ background: "var(--surface)" }}>
+                <header className={styles.head}>
+                  <div className={styles.headRow}>
+                    <div className={styles.titles}>
+                      <h2 className={styles.title}>Venda registrada</h2>
+                    </div>
+                  </div>
+                </header>
+                <div className={styles.body}>
+                  <ul className={styles.list}>
+                    {review.slice(0, 6).map((item) => (
+                      <li key={item.label} className={styles.row}>
+                        <span className={styles.rowMeta}>{item.label}</span>
+                        <span className={styles.rowMain} style={{ justifyItems: "end" }}><span className={styles.rowValue}>{item.value}</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <footer className={styles.foot}>
+                  <Button type="button" className={styles.primary} onClick={() => handleOpenChange(false)}>Concluir</Button>
+                </footer>
+              </div>
+            )}
+          >
+          <div className={styles.shell} style={{ background: "var(--surface)" }}>
             <header className={styles.head}>
               <div className={styles.headRow}>
                 <div className={styles.titles}>
@@ -532,6 +571,7 @@ export function RegisterSaleWizard({
                 : <Button type="button" className={`ct-anticipate ${styles.primary}`} disabled={previewMode || pending || !canConfirm} onClick={confirmSale}>{pending ? "Registrando…" : "Confirmar registro"}</Button>}
             </footer>
           </div>
+          </LiteWave>
         </DialogPopup>
       </Dialog>
       {successOverlay}

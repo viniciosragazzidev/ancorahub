@@ -107,6 +107,7 @@ Receita nova em `src/lib/sounds/recipes.ts`: `milestoneSound` (três notas subin
 - `LiteActionButton` (§4) cobre o caso comum de ação com servidor.
 - `CelebrationLayer` e `useSuccessOverlay` passam a receber o nível e a respeitar `celebration.maxPerDay`.
 - Conquistas do corretor (15/11/2026): `announceAchievement` e `AchievementHost` (`src/components/lite/celebration/achievement-host.tsx`) abrem a tela de conquista do capitão (a mesma da venda) para a presença confirmada no plantão e o WhatsApp conectado. Uma de cada vez, depois da oferta de lead e dos diálogos abertos; sem o anfitrião montado, a tela de origem dá a confirmação de nível 1.
+- Onda de transição (10/12/2026): `LiteWave` (`src/components/lite/motion/wave.tsx`, pacote `distortion-waves`) leva uma vista para a outra só em marco confirmado pelo servidor: venda registrada (revisão para o recibo), WhatsApp conectado e presença confirmada (no roteiro de presença) e campanha de pós-venda iniciada (formulário para o resumo). Uma cor só, o azul de ação (`--chat-action`). Respeita Animações, kill-switch e `prefers-reduced-motion` (vira fade); sem WebGL2, troca na hora. Nunca em ação frequente.
 - Mascote: `AssistantAvatar` ganha a prop `mood` (`idle`, `alert`, `thinking`, `cheer`), com uma passada por troca. Com animações desligadas, mostra a pose final parada. Rive fica para depois de uma prova com um mascote só, medindo o peso no celular.
 
 ---

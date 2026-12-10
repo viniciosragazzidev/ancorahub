@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { LiteWave } from "@/components/lite/motion/wave";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useInterfaceMotionEnabled } from "@/components/motion/interface-motion-provider";
 import { fireFeedback } from "@/lib/feedback/use-feedback";
@@ -545,7 +546,10 @@ export function PresenceGuide({ device, connection, duty, presence, onClose, ope
   }
 
   const finished = step === "pronto" || (connectOnly && step === "conectado");
+  // Onda (10/12/2026): passa pela tela quando o WhatsApp conecta e quando a presença é confirmada (marcos raros).
+  const waveKey = step === "conectado" || step === "pronto" ? step : null;
   return (
+    <LiteWave playKey={preview ? null : waveKey} type="center" style={{ height: "100%" }}>
     <div className={cn("arc-venancor", styles.root)} data-step={step} data-error={error ?? undefined} data-device={device}>
       <div className={styles.lesson}>
         <div className={styles.top}>
@@ -630,6 +634,7 @@ export function PresenceGuide({ device, connection, duty, presence, onClose, ope
 
       <PresenceTutorialVideo open={video} onOpenChange={setVideo} hideTrigger />
     </div>
+    </LiteWave>
   );
 }
 
