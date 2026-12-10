@@ -32,6 +32,8 @@ import { forcePostSaleAutoRuleForMilestoneDay, loadTenantAutoDailyLimit, preview
 import { postSaleViewAuditId } from "./view-audit";
 import { emptyPostSaleCampaignCounts, type PostSaleCampaignCounts, type PostSaleRetryResult } from "./campaign-retry";
 import { loadPostSaleCampaignCounts, retryFailedPostSaleSurveys } from "./campaign-retry-service";
+import { createTemplatesOnEveryWaba, listTenantMetaWabaNumbers } from "@/features/communication-channels/template-sync-service";
+import { isTemplateAlreadyExistsError, POST_SALE_PACK_NAMES, POST_SALE_TEMPLATE_PACK, postSalePackStatus, postSalePackToSubmit, toPostSaleTemplatePayload, type PostSalePackStatus } from "./template-pack";
 
 const campaignInput = z.object({
   name: z.string().trim().min(2, "Informe o nome da campanha.").max(120),
@@ -930,6 +932,86 @@ export async function forcePostSaleAutoRuleAction(raw: unknown): Promise<ActionR
     const data = { started: stats?.started ?? 0, eligible: stats?.eligible ?? 0, alreadyStarted: result.alreadyStarted, failed: result.enqueueFailed };
     await recordPostSaleAuditEvent({ tenantId: context.tenantId, userId: context.userId, entity: "post_sale_rule", entityId: input.key, action: "post_sale.auto_rule.forced", metadata: { milestoneDay: input.milestoneDay, ...data } });
     return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+export type PostSaleTemplatePackNumber = {
+  wabaId: string;
+  numbers: string[];
+  templates: Array<{ name: string; status: PostSalePackStatus; rejectedReason: string | null }>;
+};
+
+export type PostSaleTemplatePackView = {
+  canSubmit: boolean;
+  numbers: PostSaleTemplatePackNumber[];
+  /** Resultado do último envio (só na resposta do envio). */
+  failures?: Array<{ wabaId: string; name: string; error: string }>;
+};
+
+async function loadPostSaleTemplatePack(tenantId: string): Promise<PostSaleTemplatePackNumber[]> {
+  const wabas = await listTenantMetaWabaNumbers(tenantId);
+  if (!wabas.length) return [];
+  const rows = await getDatabase().select({
+    wabaId: schema.metaWhatsAppTemplates.wabaId,
+    name: schema.metaWhatsAppTemplates.name,
+    status: schema.metaWhatsAppTemplates.status,
+    language: schema.metaWhatsAppTemplates.language,
+    category: schema.metaWhatsAppTemplates.category,
+    bodyText: schema.metaWhatsAppTemplates.bodyText,
+    variables: schema.metaWhatsAppTemplates.variablesJson,
+    buttons: schema.metaWhatsAppTemplates.buttonsJson,
+    rejectedReason: schema.metaWhatsAppTemplates.rejectedReason,
+  }).from(schema.metaWhatsAppTemplates).where(and(
+    eq(schema.metaWhatsAppTemplates.tenantId, tenantId),
+    inArray(schema.metaWhatsAppTemplates.wabaId, wabas.map((waba) => waba.wabaId)),
+    inArray(schema.metaWhatsAppTemplates.name, POST_SALE_PACK_NAMES),
+    eq(schema.metaWhatsAppTemplates.language, "pt_BR"),
+    isNull(schema.metaWhatsAppTemplates.deletedAt),
+  ));
+  return wabas.map((waba) => ({
+    wabaId: waba.wabaId,
+    numbers: waba.numbers,
+    templates: POST_SALE_TEMPLATE_PACK.map((template) => {
+      const row = rows.find((item) => item.wabaId === waba.wabaId && item.name === template.name);
+      return { name: template.name, status: postSalePackStatus(template, row), rejectedReason: row?.rejectedReason ?? null };
+    }),
+  }));
+}
+
+/** Modelos Meta do pós-venda em cada número oficial da empresa (10/12/2026). */
+export async function getPostSaleTemplatePackAction(): Promise<ActionResult<PostSaleTemplatePackView>> {
+  try {
+    const context = await authorizedContext();
+    return { ok: true, data: { canSubmit: context.role === "director", numbers: await loadPostSaleTemplatePack(context.tenantId) } };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+/** Envia à Meta, em todos os números oficiais, os modelos do pós-venda que ainda não existem lá. Só a direção. */
+export async function submitPostSaleTemplatePackAction(): Promise<ActionResult<PostSaleTemplatePackView>> {
+  try {
+    const context = await authorizedContext();
+    if (context.role !== "director") throw new PostSaleActionError("Só a direção pode enviar modelos para a Meta.");
+    const before = await loadPostSaleTemplatePack(context.tenantId);
+    if (!before.length) throw new PostSaleActionError("Nenhum número oficial do WhatsApp ativo nesta empresa.");
+    const results = await createTemplatesOnEveryWaba(
+      context.tenantId,
+      context.userId,
+      (wabaId) => {
+        const statuses = new Map((before.find((item) => item.wabaId === wabaId)?.templates ?? []).map((item) => [item.name, item.status] as const));
+        return postSalePackToSubmit(statuses).map(toPostSaleTemplatePayload);
+      },
+      isTemplateAlreadyExistsError,
+    );
+    const failures = results.flatMap((result) => result.failed.map((failure) => ({ wabaId: result.wabaId, ...failure })));
+    await recordPostSaleAuditEvent({
+      tenantId: context.tenantId, userId: context.userId, entity: "post_sale_rule", entityId: "template_pack", action: "post_sale.template_pack.submitted",
+      metadata: { created: results.reduce((sum, result) => sum + result.created.length, 0), alreadyThere: results.reduce((sum, result) => sum + result.alreadyThere.length, 0), failed: failures.length, wabas: results.length },
+    });
+    return { ok: true, data: { canSubmit: true, numbers: await loadPostSaleTemplatePack(context.tenantId), failures } };
   } catch (error) {
     return { ok: false, error: safeFailure(error) };
   }
