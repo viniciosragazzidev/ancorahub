@@ -22,7 +22,7 @@ const campaigns: CampaignListItem[] = [
 ];
 
 const base: Omit<TargetView, "id" | "name" | "sub" | "score" | "band" | "stage" | "tab"> = {
-  lives: "16 a 78", livesDetail: "16 a 78 (10 a 49 titulares, sócios incluídos)", eligibility: "eligible", eligibilityLabel: "Pode contratar", eligibilitySub: "CNPJ ativo há 12 anos",
+  lives: "16 a 78", livesDetail: "16 a 78 (10 a 49 titulares, sócios incluídos)", eligibility: "eligible", eligibilityLabel: "Pode contratar", eligibilitySub: "12 anos · EPP",
   contactLabel: "WhatsApp do site", contactValue: "(21) 98765-4321", closedReason: null, cnpj: "11.222.333/0001-81", openedYear: "2014", openedAt: "2014-03-01", sizeText: "Pequeno porte (EPP)",
   decisionMaker: "Ana Paula de Albuquerque Souza, sócia-administradora", hiring: true, planBenefit: false, whatsapp: "(21) 98765-4321", phone: "(21) 3333-4444", email: "contato@sorrisobarra.com.br", website: "https://www.sorrisobarra.com.br/",
   why: "Pode contratar plano PME, de 10 a 49 pessoas, sócia que decide identificada, WhatsApp no site e está contratando.",
@@ -32,9 +32,9 @@ const base: Omit<TargetView, "id" | "name" | "sub" | "score" | "band" | "stage" 
 const targets: TargetView[] = [
   { ...base, id: "t1", name: "Clínica Odontológica Sorriso Barra da Tijuca Ltda", sub: "Odontologia · Barra da Tijuca", score: 92, band: "abordar", stage: "to_approve", tab: "to_approve" },
   { ...base, id: "t2", name: "FisioVida Recreio", sub: "Fisioterapia · Recreio dos Bandeirantes", score: 84, band: "abordar", stage: "to_approve", tab: "to_approve", lives: "3 a 14", contactLabel: "Telefone", contactValue: "(21) 3333-1212", whatsapp: null },
-  { ...base, id: "t3", name: "Odonto Prime", sub: "Odontologia · Barra da Tijuca", score: 61, band: "revisar", stage: "to_approve", tab: "to_approve", eligibility: "mei", eligibilityLabel: "MEI", eligibilitySub: "Algumas operadoras aceitam", lives: "1 a 3" },
-  { ...base, id: "t4", name: "Studio Pilates Recreio", sub: "Fisioterapia · Recreio dos Bandeirantes", score: 48, band: "revisar", stage: "to_approve", tab: "to_approve", eligibility: "young", eligibilityLabel: "CNPJ novo", eligibilitySub: "Aberto em outubro de 2026", openedAt: "2026-10-02", openedYear: "2026" },
-  { ...base, id: "t5", name: "Clínica Mar Azul", sub: "Odontologia · Barra da Tijuca", score: 44, band: "revisar", stage: "to_approve", tab: "to_approve", eligibility: "unknown", eligibilityLabel: "Sem CNPJ", eligibilitySub: "Confira na gaveta", lives: "Sem dado", cnpj: null, decisionMaker: null },
+  { ...base, id: "t3", name: "Odonto Prime", sub: "Odontologia · Barra da Tijuca", score: 61, band: "revisar", stage: "to_approve", tab: "to_approve", eligibility: "mei", eligibilityLabel: "MEI, regras da operadora", eligibilitySub: "4 anos · MEI", lives: "1 a 3" },
+  { ...base, id: "t4", name: "Studio Pilates Recreio", sub: "Fisioterapia · Recreio dos Bandeirantes", score: 48, band: "revisar", stage: "to_approve", tab: "to_approve", eligibility: "young", eligibilityLabel: "CNPJ com menos de 6 meses", eligibilitySub: "2 meses · ME", openedAt: "2026-10-02", openedYear: "2026" },
+  { ...base, id: "t5", name: "Clínica Mar Azul", sub: "Odontologia · Barra da Tijuca", score: 44, band: "revisar", stage: "to_approve", tab: "to_approve", eligibility: "unknown", eligibilityLabel: "Sem CNPJ confirmado", eligibilitySub: "Confira na gaveta", lives: "Sem dado", cnpj: null, decisionMaker: null },
   { ...base, id: "t6", name: "Reabilita Fisioterapia", sub: "Fisioterapia · Barra da Tijuca", score: 88, band: "abordar", stage: "approved", tab: "conversation", decidedBy: "Rafael", decidedAt: H(4) },
   { ...base, id: "t7", name: "Dental Office Barra", sub: "Odontologia · Barra da Tijuca", score: 90, band: "abordar", stage: "interested", tab: "interested", leadId: "00000000-0000-0000-0000-000000000000", decidedAt: H(30) },
   { ...base, id: "t8", name: "Clínica Bem Estar", sub: "Fisioterapia · Recreio dos Bandeirantes", score: 70, band: "abordar", stage: "closed", tab: "closed", closedReason: "opt_out" },

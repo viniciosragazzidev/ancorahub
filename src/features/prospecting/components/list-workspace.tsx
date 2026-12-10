@@ -84,15 +84,16 @@ export function CreditsBanner({ credits }: { credits: CreditsView }) {
   return null;
 }
 
-export function ListHeader({ credits, onNew }: { credits: CreditsView | null; onNew: () => void }) {
+export function ListHeader({ credits, onNew, showNew = true, toApprove = 0 }: { credits: CreditsView | null; onNew: () => void; toApprove?: number; /** Vazio: a ação azul fica só no cartão (uma por tela). */ showNew?: boolean }) {
   return (
-    <div className={s.head}>
+    <div className={`${s.head} ${s.listHead}`}>
       <div className={s.headText}>
         <h1 className={s.title}>Prospecção</h1>
-        <p className={s.lede}>Empresas do Rio que podem contratar plano PME. Você aprova cada uma antes da Sasá falar com ela.</p>
+        <p className={`${s.lede} ${s.dOnly}`}>Empresas do Rio que podem contratar plano PME. Você aprova cada uma antes da Sasá falar com ela.</p>
+        <p className={`${s.lede} ${s.mOnly} ${s.num}`}>{toApprove ? `${nf.format(toApprove)} ${toApprove === 1 ? "empresa esperando" : "empresas esperando"} sua aprovação` : "Empresas do Rio que podem contratar plano PME."}</p>
       </div>
       {credits ? <span className={s.dOnly}><CreditsMenu credits={credits} /></span> : null}
-      <button type="button" className={`${s.primary} ${s.w176}`} onClick={onNew}><PlusIcon />Nova prospecção</button>
+      {showNew ? <button type="button" className={`${s.primary} ${s.w176}`} onClick={onNew}><span className={s.dOnly}><PlusIcon /></span>Nova prospecção</button> : null}
     </div>
   );
 }
@@ -129,7 +130,7 @@ export function ProspectingListWorkspace({ data, openNew = false }: { data: Extr
 
   return (
     <div className={s.page}>
-      <ListHeader credits={data.credits} onNew={() => setCreating(true)} />
+      <ListHeader credits={data.credits} onNew={() => setCreating(true)} showNew={data.campaigns.length > 0} toApprove={data.toApproveTotal} />
       <CreditsBanner credits={data.credits} />
 
       <div className={s.card}>
@@ -138,7 +139,7 @@ export function ProspectingListWorkspace({ data, openNew = false }: { data: Extr
         ) : (
           <>
             <div className={s.cardHead}>
-              <div role="tablist" aria-label="Prospecções" className={s.tabs}>
+              <div role="tablist" aria-label="Prospecções" className={`${s.tabs} ${s.dTabs}`}>
                 <button type="button" role="tab" aria-selected={tab === "active"} className={`${s.tab} ${s.num}`} onClick={() => setTab("active")}>Ativas <span className={s.tabCount}>{active.length}</span></button>
                 <button type="button" role="tab" aria-selected={tab === "closed"} className={`${s.tab} ${s.num}`} onClick={() => setTab("closed")}>Encerradas <span className={s.tabCount}>{closed.length}</span></button>
               </div>

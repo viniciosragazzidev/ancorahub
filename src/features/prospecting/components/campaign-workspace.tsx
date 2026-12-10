@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { LiteActionButton, LiteMenu, type LiteMenuItem } from "@/components/lite/controls";
 import { toast } from "@/components/ui/sonner";
@@ -77,6 +77,26 @@ export function CampaignWorkspace({ data }: { data: Data }) {
     return () => window.clearInterval(timer);
   }, [campaign.status, router]);
 
+  // Celular: toque longo marca a empresa; com alguma marcada, o toque marca e desmarca (aprovação em lote).
+  const pressTimer = useRef<number | null>(null);
+  const longPressed = useRef(false);
+  const toggle = (id: string) => setSelected((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  const pressHandlers = (id: string) => ({
+    onPointerDown: () => {
+      longPressed.current = false;
+      if (tab !== "to_approve") return;
+      pressTimer.current = window.setTimeout(() => { longPressed.current = true; toggle(id); }, 450);
+    },
+    onPointerUp: () => { if (pressTimer.current) window.clearTimeout(pressTimer.current); },
+    onPointerLeave: () => { if (pressTimer.current) window.clearTimeout(pressTimer.current); },
+    onContextMenu: (event: MouseEvent) => { if (tab === "to_approve") event.preventDefault(); },
+    onClick: () => {
+      if (longPressed.current) return;
+      if (tab === "to_approve" && selected.length) toggle(id);
+      else setOpenId(id);
+    },
+  });
+
   const counts = useMemo(() => {
     const result: Record<ProspectingTab, number> = { to_approve: 0, conversation: 0, interested: 0, closed: 0 };
     for (const t of targets) result[t.tab] += 1;
@@ -141,11 +161,11 @@ export function CampaignWorkspace({ data }: { data: Data }) {
     : `${rows.length} ${rows.length === 1 ? "empresa" : "empresas"}.`;
 
   return (
-    <div className={s.page}>
+    <div className={`${s.page} ${s.campaignPage}`}>
       <div className={s.head}>
         <Link href="/marketing/prospeccao" className={s.back} aria-label="Voltar para Prospecção"><BackIcon /></Link>
         <div className={s.headText}>
-          <h1 className={s.title}>{campaign.name}</h1>
+          <h1 className={`${s.title} ${s.campaignTitle}`}>{campaign.name}</h1>
           <p className={`${s.lede} ${s.dOnly}`}>{subtitle}</p>
         </div>
         {menuItems.length ? <span className={s.dOnly}><LiteMenu label="Configurações" triggerClassName={s.menuTrigger} trigger={<>Configurações<ChevronDown /></>} items={menuItems} /></span> : null}
@@ -157,7 +177,7 @@ export function CampaignWorkspace({ data }: { data: Data }) {
       <div className={s.stats}>
         <div className={s.stat}><span className={s.statLabel}>Empresas encontradas</span><span className={`${s.statValue} ${s.num}`}>{nf.format(numbers.found)}</span><span className={`${s.statSub} ${s.num}`}>{nf.format(numbers.withCnpj)} com CNPJ confirmado</span></div>
         <div className={s.stat}><span className={s.statLabel}>Para aprovar</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.to_approve)}</span><span className={`${s.statSub} ${s.num}`}>{nf.format(numbers.toApproveHigh)} com nota acima de 70</span></div>
-        <div className={s.stat}><span className={s.statLabel}>Em conversa</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.conversation)}</span><span className={`${s.statSub} ${s.num}`}>{numbers.repliedToday ? `${numbers.repliedToday} responderam hoje` : "Ninguém respondeu hoje"}</span></div>
+        <div className={s.stat}><span className={s.statLabel}>Em conversa</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.conversation)}</span><span className={`${s.statSub} ${s.num}`}>{numbers.repliedToday ? `${numbers.repliedToday} ${numbers.repliedToday === 1 ? "respondeu" : "responderam"} hoje` : "Ninguém respondeu hoje"}</span></div>
         <div className={s.stat}><span className={s.statLabel}>Interessadas</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.interested)}</span><span className={`${s.statSub} ${s.num}`}>{numbers.interestedLives ? `viraram lead, cerca de ${numbers.interestedLives} vidas` : "viram lead na fila do corretor"}</span></div>
       </div>
 
@@ -171,13 +191,13 @@ export function CampaignWorkspace({ data }: { data: Data }) {
             ))}
           </div>
           {selecting ? (
-            <>
+            <span className={s.dOnly}>
               <p className={`${s.headNote} ${s.num}`}><strong>{chosen.length} {chosen.length === 1 ? "selecionada" : "selecionadas"}</strong>{livesRange(chosen) ? `, ${livesRange(chosen)}` : ""}</p>
               <button type="button" className={s.ghost} onClick={() => void discard(chosen.map((t) => t.id))}>Descartar</button>
               <LiteActionButton buttonClassName={s.w168} busyLabel="Aprovando" doneLabel={chosen.length === 1 ? "Aprovada" : "Aprovadas"} keeps="As empresas continuam em Para aprovar e nada foi enviado." errorFallback="Não consegui aprovar agora." onAction={() => approve(chosen.map((t) => t.id))}>
                 {`Aprovar ${chosen.length}`}
               </LiteActionButton>
-            </>
+            </span>
           ) : null}
         </div>
 
@@ -218,7 +238,7 @@ export function CampaignWorkspace({ data }: { data: Data }) {
             </div>
             <div className={s.mList}>
               {rows.map((t) => (
-                <button key={t.id} type="button" className={s.mRow} data-selected={selected.includes(t.id) ? "true" : undefined} onClick={() => setOpenId(t.id)}>
+                <button key={t.id} type="button" className={s.mRow} aria-pressed={tab === "to_approve" ? selected.includes(t.id) : undefined} data-selected={selected.includes(t.id) ? "true" : undefined} {...pressHandlers(t.id)}>
                   <span className={s.mRowText}><span className={s.strong} style={{ fontSize: 14 }}>{t.name}</span><span className={`${s.sub} ${s.num}`}>{`${t.lives === "Sem dado" ? "Sem dado de" : t.lives} vidas · ${t.eligibility === "eligible" ? "Pode contratar" : t.eligibility === "mei" ? "MEI" : t.eligibilityLabel} · ${t.contactLabel === "WhatsApp do site" ? "WhatsApp" : t.contactLabel}`}</span></span>
                   <span className={`${s.mRight} ${s.num}`}>{t.score}</span>
                 </button>
@@ -234,7 +254,7 @@ export function CampaignWorkspace({ data }: { data: Data }) {
       {selecting ? (
         <div className={`${s.bulkFloat} ${s.num}`}>
           <span>{chosen.length} {chosen.length === 1 ? "selecionada" : "selecionadas"}</span>
-          <LiteActionButton buttonClassName={s.primary} busyLabel="Aprovando" doneLabel="Aprovadas" keeps="Nada foi enviado." errorFallback="Não consegui aprovar agora." onAction={() => approve(chosen.map((t) => t.id))}>
+          <LiteActionButton buttonClassName={s.w168} busyLabel="Aprovando" doneLabel="Aprovadas" keeps="Nada foi enviado." errorFallback="Não consegui aprovar agora." onAction={() => approve(chosen.map((t) => t.id))}>
             {`Aprovar ${chosen.length}`}
           </LiteActionButton>
         </div>

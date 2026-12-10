@@ -22,6 +22,7 @@ describe("prospecção", () => {
     expect(parsed.bairros).not.toContain("Tijuca");
     expect(parsed.ramos.length).toBeGreaterThan(0);
     expect(parsed.size).toBe("up_to_9");
+    expect(parseProspectingPrompt("fisioterapia no Recreio").ramos).toEqual(["Fisioterapia"]);
   });
 
   it("previsão respeita o limite de créditos", () => {

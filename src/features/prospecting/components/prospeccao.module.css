@@ -19,12 +19,17 @@
 .ghost:hover { background: var(--surface-muted); }
 .ghost:disabled { opacity: .5; cursor: default; }
 .ghostStrong { border-color: var(--border-strong); font-weight: 500; }
-.menuTrigger { width: auto; height: 44px; padding: 0 18px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--foreground); display: inline-flex; align-items: center; gap: 8px; }
+/* Mais forte que o botão de ícone do LiteMenu no Diretor (28px). */
+.dOnly .menuTrigger.menuTrigger.menuTrigger { width: auto; height: 44px; padding: 0 18px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--foreground); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dOnly .menuTrigger.menuTrigger.menuTrigger:hover { background: var(--surface-muted); }
+.dOnly { display: contents; }
 .primary { height: 44px; border-radius: 9999px; border: 0; background: var(--chat-action); font: inherit; font-size: 14px; font-weight: 500; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-decoration: none; flex: none; }
 .primary:disabled { opacity: .5; cursor: default; }
 .w176 { width: 176px; }
 .w168 { width: 168px; }
 .w184 { width: 184px; }
+/* Botão de ação do Lite (LiteActionButton) no tamanho do artifact: 44px e 14px. */
+.w168.w168, .w176.w176, .w184.w184 { height: 44px; min-height: 44px; font-size: 14px; font-weight: 500; }
 
 /* Cartão da tabela */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; }
@@ -133,6 +138,9 @@
 .textarea { min-height: 72px; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; line-height: 20px; color: var(--foreground); resize: vertical; }
 .textarea::placeholder, .input::placeholder { color: var(--text-muted); }
 .input { height: 44px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; color: var(--foreground); width: 100%; }
+.selectWrap { position: relative; display: block; }
+.selectWrap svg { position: absolute; right: 16px; top: 14px; pointer-events: none; }
+.select { appearance: none; padding-right: 40px; cursor: pointer; }
 .hint { margin: -12px 0 0; font-size: 12px; color: var(--text-muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { height: 36px; padding: 0 8px 0 14px; border-radius: 9999px; background: var(--surface-muted); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
@@ -164,6 +172,7 @@
 .mRight { font-size: 14px; white-space: nowrap; }
 .bulkFloat { display: none; }
 .mOnly { display: none; }
+.dTabs { min-width: 0; }
 
 @media (max-width: 767px) {
   .page { padding: 24px 16px; gap: 12px; }
@@ -171,12 +180,21 @@
   .title { font-size: 22px; line-height: 28px; }
   .lede { font-size: 14px; color: var(--text-secondary); }
   .dOnly { display: none !important; }
+  .cardHead:has(> .dTabs) { display: none; }
+  .listHead > .headText { flex-basis: 100%; }
   .mOnly { display: block; }
   .head .w176 { width: 100%; }
   .stats { display: none; }
-  .card { border-radius: 24px; }
-  .cardHead { padding: 0; border: 0; background: var(--background); }
-  .cardHead .tabs { flex: 1; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); }
+  /* Quadro Celular: abas numa pílula própria acima do cartão; a lista é o cartão. */
+  .card { background: transparent; border: 0; border-radius: 0; overflow: visible; }
+  .cardHead { padding: 0; margin-bottom: 12px; border: 0; background: transparent; }
+  .cardHead .tabs { flex: 1; overflow-x: auto; scrollbar-width: none; background: var(--surface); border: 1px solid var(--border); }
+  .cardHead .tabs::-webkit-scrollbar { display: none; }
+  .mList, .card > .empty, .card > .errorBox, .card > .skelRow { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; }
+  .card:has(> .skelRow) { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; }
+  .card:has(> .skelRow) > .skelRow { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+  .campaignTitle { font-size: 18px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .campaignPage { padding: 16px; }
   .cardHead .tab { flex: none; padding: 0 12px; }
   .cardHead .tab[aria-selected="true"] { background: var(--surface-muted); box-shadow: none; }
   .headNote, .cardHead .ghost, .cardHead .primary { display: none; }

@@ -28,7 +28,7 @@ export const RAMOS: ReadonlyArray<{ label: string; busca: string; words: RegExp 
   { label: "Odontologia", busca: "clínica odontológica", words: /odonto|dentist|dental/ },
   { label: "Fisioterapia", busca: "clínica de fisioterapia", words: /fisio|pilates|reabilita/ },
   { label: "Clínica médica", busca: "clínica médica", words: /clinica medica|clinicas medicas|consultorio medico|medic/ },
-  { label: "Psicologia", busca: "clínica de psicologia", words: /psicolog|terapia/ },
+  { label: "Psicologia", busca: "clínica de psicologia", words: /psicolog|(?<!fisio)terapia/ },
   { label: "Laboratório", busca: "laboratório de análises clínicas", words: /laborat/ },
   { label: "Estética", busca: "clínica de estética", words: /estetic/ },
   { label: "Veterinária", busca: "clínica veterinária", words: /veterin|pet shop|petshop/ },

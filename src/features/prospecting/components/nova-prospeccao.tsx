@@ -4,11 +4,11 @@
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 
-import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
+import { LiteActionButton } from "@/components/lite/controls";
 
 import { createCampaignAction } from "../actions";
 import { BAIRROS, CREDIT_LIMIT_OPTIONS, estimateCampaign, parseProspectingPrompt, RAMOS, SIZE_LABEL, type CompanySize } from "../core";
-import { CloseIcon } from "./icons";
+import { ChevronDown, CloseIcon } from "./icons";
 import { ProspectSheet } from "./sheet";
 import s from "./prospeccao.module.css";
 
@@ -132,12 +132,15 @@ export function NovaProspeccaoSheet({ open, onOpenChange, monthLeft }: { open: b
           <span className={s.switchText}>Só quem pode contratar plano PME<span className={s.small}>CNPJ ativo há 6 meses ou mais, fora MEI sozinho</span></span>
         </button>
 
-        <LiteSelect
-          label="Gastar no máximo"
-          value={String(creditLimit)}
-          options={CREDIT_LIMIT_OPTIONS.map((n) => ({ value: String(n), label: `${n} créditos` }))}
-          onChange={(value) => setCreditLimit(Number(value))}
-        />
+        <label className={s.field}>
+          Gastar no máximo
+          <span className={s.selectWrap}>
+            <select className={`${s.input} ${s.select} ${s.num}`} value={creditLimit} onChange={(event) => setCreditLimit(Number(event.target.value))}>
+              {CREDIT_LIMIT_OPTIONS.map((n) => <option key={n} value={n}>{n} créditos</option>)}
+            </select>
+            <ChevronDown />
+          </span>
+        </label>
 
         {ready ? (
           <div className={`${s.preview} ${s.num}`}>
