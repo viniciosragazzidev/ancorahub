@@ -85,7 +85,11 @@ async function firecrawl(body, etapa) {
 
 // ---------- utilidades ----------
 const semAcento = (value) => String(value ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const PALAVRAS_VAZIAS = new Set(["de", "da", "do", "das", "dos", "ltda", "eireli", "clinica", "escritorio", "centro", "instituto", "barra", "tijuca", "recreio", "rio", "janeiro"]);
+const PALAVRAS_VAZIAS = new Set(["de", "da", "do", "das", "dos", "ltda", "eireli", "clinica", "escritorio", "centro", "instituto", "barra", "tijuca", "recreio", "rio", "janeiro",
+  // palavras do ramo: sozinhas não identificam a empresa
+  "advogados", "advocacia", "associados", "contabilidade", "contabil", "assessoria", "consultoria", "servicos", "saude",
+  "medica", "medico", "medicos", "odontologia", "odontologica", "odonto", "fisioterapia", "fisio", "arquitetura",
+  "clinicas", "consultorio", "sociedade", "grupo", "unidade", "freguesia", "jacarepagua", "bandeirantes", "empresa"]);
 const tokens = (value) => new Set(semAcento(value).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((t) => t.length > 2 && !PALAVRAS_VAZIAS.has(t)));
 function parecido(a, b) {
   const ta = tokens(a);
@@ -235,7 +239,11 @@ async function etapaSites() {
 // ---------- etapa cnpj ----------
 async function brasilApi(cnpj) {
   for (let tentativa = 1; tentativa <= 3; tentativa += 1) {
-    const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+    // Sem User-Agent a BrasilAPI responde 403 para o fetch do Node.
+    const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
+      headers: { "User-Agent": "ancorahub-prospeccao/1.0", Accept: "application/json" },
+    });
+    if (response.status === 403) throw new Error("BrasilAPI recusou o pedido (403). Confira o User-Agent.");
     if (response.status === 429 || response.status >= 500) {
       await sleep(3_000 * tentativa);
       continue;
@@ -259,7 +267,9 @@ async function etapaCnpj() {
   }
   const casamentos = readJson("cnpj.json", {});
   for (const lugar of Object.values(lugares)) {
-    if (casamentos[lugar.feature_id]) continue;
+    // Refaz quem tem CNPJ sem ficha (a BrasilAPI pode ter falhado); o casamento é local e não gasta crédito.
+    const anterior = casamentos[lugar.feature_id];
+    if (anterior && (anterior.brasil || !anterior.cnpj)) continue;
     let cnpj = null;
     let como = null;
     const doSite = sites[lugar.feature_id]?.cnpjs ?? [];
@@ -268,7 +278,8 @@ async function etapaCnpj() {
       como = "site";
     }
     const telefone = digitos(lugar.phone_e164).slice(-10);
-    if (!cnpj && telefone && porTelefone.has(telefone)) {
+    // O telefone na Receita muitas vezes é o do contador: só vale se o nome também bater.
+    if (!cnpj && telefone && porTelefone.has(telefone) && parecido(lugar.name, porTelefone.get(telefone).fantasia) >= 0.5) {
       cnpj = porTelefone.get(telefone).cnpj;
       como = "receita: telefone";
     }
@@ -287,8 +298,15 @@ async function etapaCnpj() {
       if (raw) {
         const qsa = raw.qsa ?? [];
         const administrador = qsa.find((s) => /administrador/i.test(s.qualificacao_socio ?? "")) ?? qsa[0];
+        // Casamento pela Receita (não pelo site) só fica se o nome da empresa conferir.
+        if (como !== "site" && parecido(lugar.name, `${raw.razao_social ?? ""} ${raw.nome_fantasia ?? ""}`) < 0.5) {
+          casamentos[lugar.feature_id] = { cnpj: null, como: `descartado: ${como}, nome não confere (${raw.razao_social})`, brasil: null };
+          writeJson("cnpj.json", casamentos);
+          continue;
+        }
         brasil = {
           razao: raw.razao_social,
+          municipio: raw.municipio,
           porte: raw.porte ?? raw.descricao_porte,
           mei: raw.opcao_pelo_mei === true,
           abertura: raw.data_inicio_atividade,
@@ -348,7 +366,7 @@ function pontuar(lugar, site, ficha) {
   const vidas = vidasEstimadas(b);
   if (!vidas) soma(0, "vidas desconhecidas");
   else if (vidas.titularesMin >= 10 && vidas.titularesMax <= 49) soma(25, "faixa de 10 a 49 titulares");
-  else if (vidas.titularesMin >= 50) soma(15, "50 titulares ou mais");
+  else if (vidas.titularesMin >= 50) soma(5, "empresa grande: a decisão costuma ficar na matriz");
   else if (vidas.titularesMin >= 2) soma(15, `${vidas.titularesMin} sócios ou mais, até 9 titulares`);
   else soma(8, "até 9 titulares");
 
@@ -365,7 +383,13 @@ function pontuar(lugar, site, ficha) {
   if ((lugar.review_count ?? 0) >= 100) soma(5, "movimento alto (100+ avaliações)");
 
   // Sem CNPJ não dá para cotar PME: no máximo revisão.
-  const faixa = !b ? (nota >= 40 ? "revisar" : "descartar") : nota >= 70 ? "abordar" : nota >= 40 ? "revisar" : "descartar";
+  const foraDoRio = b?.municipio && semAcento(b.municipio) !== "rio de janeiro";
+  if (foraDoRio) motivos.push(`CNPJ de ${b.municipio}: provável matriz de rede`);
+  const grande = vidas && vidas.titularesMin >= 50;
+  // Sem CNPJ não dá para cotar PME; rede grande ou matriz de fora decide longe da unidade: no máximo revisão.
+  const teto = !b || foraDoRio || grande ? "revisar" : "abordar";
+  const faixaPorNota = nota >= 70 ? "abordar" : nota >= 40 ? "revisar" : "descartar";
+  const faixa = faixaPorNota === "abordar" && teto === "revisar" ? "revisar" : faixaPorNota;
   return { nota, faixa, motivos, vidas, eleg };
 }
 
