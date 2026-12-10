@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { Check, ChevronLeft, CircleDashed, Copy, MessageCircle, Phone, Search, Settings, Users, X } from "@/components/icons";
+import { Check, ChevronLeft, CircleDashed, Copy, MessageCircle, Phone, Search, Users, X } from "@/components/icons";
 import { openWhatsAppApp } from "@/components/whatsapp/open-whatsapp-app";
 import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { cn } from "@/utils/core/cn";
@@ -482,7 +482,7 @@ function WaTabs({ platform }: { platform: GuidePlatform }) {
       <span className={styles.waTab}><CircleDashed size={16} /></span>
       <span className={styles.waTab}><Phone size={16} /></span>
       <span className={styles.waTab}><MessageCircle size={16} /></span>
-      <span className={cn(styles.waTabHot, styles.hot, styles.tap)}><Settings size={14} />Configurações</span>
+      <span className={cn(styles.waTabHot, styles.hot, styles.tap)}>Configurações</span>
     </div>
   );
 }
