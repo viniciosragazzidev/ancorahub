@@ -131,6 +131,12 @@ async function etapaReceita() {
   if (!RECEITA_ZIP) throw new Error("Informe --receita <Estabelecimentos*.zip>");
   const saida = [];
   let total = 0;
+  // A cidade inteira passa de 1 milhão de ativas e estoura a memória: com o mapa feito, guarda só quem
+  // tem o CEP ou o telefone de algum lugar encontrado (é o que a etapa cnpj usa para casar).
+  const lugares = Object.values(readJson("mapa.json", {}));
+  const ceps = new Set(lugares.map((l) => cepDe(l.address)).filter(Boolean));
+  const fones = new Set(lugares.map((l) => digitos(l.phone_e164).slice(-10)).filter((t) => t.length === 10));
+  const filtra = ceps.size > 0 || fones.size > 0;
   // Aceita vários arquivos separados por vírgula (Estabelecimentos0.zip a Estabelecimentos9.zip).
   for (const zip of RECEITA_ZIP.split(",")) {
   const unzip = spawn("unzip", ["-p", zip]);
@@ -141,12 +147,9 @@ async function etapaReceita() {
     const c = linha.split(";").map((v) => v.replace(/^"|"$/g, ""));
     // uf, município (6001 = Rio de Janeiro na tabela da Receita) e situação 02 (ativa)
     if (c[19] !== "RJ" || c[20] !== "6001" || c[5] !== "02") continue;
-    saida.push({
-      cnpj: `${c[0]}${c[1]}${c[2]}`,
-      fantasia: c[4],
-      cep: c[18],
-      telefones: [c[21] + c[22], c[23] + c[24]].map(digitos).filter((t) => t.length >= 10),
-    });
+    const telefones = [c[21] + c[22], c[23] + c[24]].map(digitos).filter((t) => t.length >= 10);
+    if (filtra && !ceps.has(c[18]) && !telefones.some((t) => fones.has(t.slice(-10)))) continue;
+    saida.push({ cnpj: `${c[0]}${c[1]}${c[2]}`, fantasia: c[4], cep: c[18], telefones });
   }
   console.log(`Receita: ${zip} lido, ${saida.length.toLocaleString("pt-BR")} ativas no Rio até aqui.`);
   }
