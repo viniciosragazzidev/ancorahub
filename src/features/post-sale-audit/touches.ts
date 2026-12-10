@@ -9,6 +9,11 @@ import { postSalePackTemplate, type PostSaleTouch } from "./template-pack";
  */
 
 export type C1Touch = Extract<PostSaleTouch, "C1_contato" | "C1_cotacao" | "C1_negociacao">;
+/** Toques que abrem a conversa já com a pergunta: C1 por etapa e C2 (fechamento). */
+export type OpeningTouch = C1Touch | "C2";
+
+/** Pergunta da decisão, igual na C1 de negociação e na C2: o roteiro é o mesmo. */
+export const CLOSING_DECISION_QUESTION = "Como está a contratação: já contratou, ainda está em andamento ou desistiu?";
 
 /** Etapas em fechamento: não recebem C1 (a confirmação de fechamento cuida delas). */
 export const CLOSING_STATUSES = ["documentation_pending", "under_analysis"] as const;
@@ -21,9 +26,10 @@ export function c1TouchForStatus(status: string): C1Touch | null {
 }
 
 /** Onde a conversa começa: roteiro (R1 ou R2), etapa e a pergunta que a mensagem fez. */
-export function touchOpeningState(touch: C1Touch, broker: string): { script: AutoRuleKey; step: number; question: string } {
+export function touchOpeningState(touch: OpeningTouch, broker: string): { script: AutoRuleKey; step: number; question: string } {
   if (touch === "C1_cotacao") return { script: "R2", step: 1, question: `Você chegou a receber a cotação de ${broker}?` };
-  if (touch === "C1_negociacao") return { script: "R2", step: 2, question: "Como está a decisão: já fechou, ainda está pensando ou desistiu?" };
+  // Negociação e fechamento perguntam a mesma coisa e seguem o roteiro da C2 (10/12/2026).
+  if (touch === "C1_negociacao" || touch === "C2") return { script: "C2", step: 1, question: CLOSING_DECISION_QUESTION };
   return { script: "R1", step: 1, question: `Você conseguiu falar com ${broker}?` };
 }
 
@@ -58,7 +64,8 @@ export function touchButtonAnswer(touch: PostSaleTouch, text: string): PostSaleA
       if (is("Tenho uma dúvida")) return { contacted: true, receivedQuote: true, wantsHelp: true };
       return null;
     case "C1_negociacao":
-      if (is("Ainda decidindo")) return { contacted: true, closed: "deciding" };
+    case "C2":
+      if (is("Ainda decidindo") || is("Ainda em andamento")) return { contacted: true, closed: "deciding" };
       if (is("Já contratei")) return { contacted: true, closed: "yes" };
       if (is("Desisti")) return { contacted: true, closed: "no" };
       return null;
@@ -71,6 +78,6 @@ export function touchButtonAnswer(touch: PostSaleTouch, text: string): PostSaleA
 export function readSurveyTouch(answers: unknown): { touch: PostSaleTouch; script: AutoRuleKey | null } | null {
   const auto = answers && typeof answers === "object" ? (answers as { auto?: { touch?: unknown; script?: unknown } }).auto : undefined;
   if (!auto || typeof auto.touch !== "string") return null;
-  const script = auto.script === "R1" || auto.script === "R2" ? auto.script : null;
+  const script = auto.script === "R1" || auto.script === "R2" || auto.script === "C2" ? auto.script : null;
   return { touch: auto.touch as PostSaleTouch, script };
 }

@@ -17,7 +17,7 @@ import styles from "./post-sale.module.css";
 type Today = Extract<Awaited<ReturnType<typeof previewPostSaleTodayAction>>, { ok: true }>["data"];
 type Force = { key: AutoRuleKey; day: string; count: number };
 
-const MILESTONE_VERB = { accepted: "aceitos", converted: "vendidos", lost: "perdidos" } as const;
+const MILESTONE_VERB = { accepted: "aceitos", converted: "vendidos", lost: "perdidos", closing: "em fechamento" } as const;
 const dayLabel = (day: string) => day.split("-").reverse().slice(0, 2).join("/");
 const fmt = (value: number) => value.toLocaleString("pt-BR");
 

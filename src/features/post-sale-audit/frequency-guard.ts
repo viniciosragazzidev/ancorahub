@@ -49,6 +49,8 @@ export function frequencyBlock(input: {
   openings: readonly FrequencyOpening[];
   lastExchangeAt?: Date | null;
   lastOtherAutomationAt?: Date | null;
+  /** Confirmação de fechamento: pode sair antes dos 3 dias úteis, mas nunca no mesmo dia de outra mensagem. */
+  closing?: boolean;
 }): FrequencyBlock | null {
   const now = input.now.getTime();
   const delivered = input.openings.filter((opening) => DELIVERED.has(opening.status));
@@ -58,7 +60,7 @@ export function frequencyBlock(input: {
   const touches = delivered.flatMap((opening) => [opening.at, ...(opening.reminderAt ? [opening.reminderAt] : [])]);
   const lastTouch = touches.reduce<Date | null>((latest, at) => (!latest || at > latest ? at : latest), null);
   if (lastTouch) {
-    const releaseDay = addBusinessDaysToDateKey(saoPauloDateKey(lastTouch), FREQUENCY_LIMITS.minBusinessDaysBetween);
+    const releaseDay = addBusinessDaysToDateKey(saoPauloDateKey(lastTouch), input.closing ? 1 : FREQUENCY_LIMITS.minBusinessDaysBetween);
     if (saoPauloDateKey(input.now) < releaseDay) return "min_interval";
   }
   if (touches.filter((at) => now - at.getTime() < 30 * DAY).length >= FREQUENCY_LIMITS.maxOpeningsPer30Days) return "monthly_cap";

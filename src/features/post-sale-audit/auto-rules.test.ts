@@ -164,7 +164,7 @@ describe("limites", () => {
 describe("configuração", () => {
   it("tudo desligado por padrão, com o atraso do plano", () => {
     expect(AUTO_RULE_KEYS.map((key) => [key, defaultAutoRuleSettings(key).enabled, defaultAutoRuleSettings(key).delayBusinessDays])).toEqual([
-      ["R1", false, 1], ["R2", false, 5], ["R3", false, 3], ["R4", false, 2], ["R5", false, 30],
+      ["R1", false, 1], ["R2", false, 5], ["R3", false, 3], ["R4", false, 2], ["R5", false, 30], ["C2", false, 1],
     ]);
   });
 

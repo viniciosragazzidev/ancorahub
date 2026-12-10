@@ -7,10 +7,10 @@ import { isBusinessDateKeyWithHolidays } from "@/shared/time/holidays";
  * O motor (auto-sweep.ts) busca os dados e aplica estas decisões. Sem node:crypto aqui: a tela também importa.
  */
 
-export const AUTO_RULE_KEYS = ["R1", "R2", "R3", "R4", "R5"] as const;
+export const AUTO_RULE_KEYS = ["R1", "R2", "R3", "R4", "R5", "C2"] as const;
 export type AutoRuleKey = (typeof AUTO_RULE_KEYS)[number];
 
-export type AutoRuleMilestone = "accepted" | "converted" | "lost";
+export type AutoRuleMilestone = "accepted" | "converted" | "lost" | "closing";
 
 export const AUTO_RULE_DEFINITIONS: Record<AutoRuleKey, {
   label: string;
@@ -19,12 +19,15 @@ export const AUTO_RULE_DEFINITIONS: Record<AutoRuleKey, {
   defaultDelay: number;
   asks: string;
   condition: string;
+  /** Quando sai, se não for "D+N dia útil depois do marco". */
+  timing?: string;
 }> = {
-  R1: { label: "Confirmação de contato", milestone: "accepted", milestoneLabel: "lead distribuído e aceito pelo corretor", defaultDelay: 1, asks: "Conforme a etapa: o corretor já falou com você? A cotação chegou? Como está a decisão?", condition: "todo lead aceito e aberto, em qualquer etapa antes do fechamento (10/12/2026)" },
+  R1: { label: "Confirmação de contato", milestone: "accepted", milestoneLabel: "lead distribuído e aceito pelo corretor", defaultDelay: 1, asks: "Conforme a etapa: o corretor já falou com você? A cotação chegou? Como está a decisão?", condition: "todo lead aceito e aberto, em qualquer etapa antes do fechamento (10/12/2026)", timing: "24 h depois do aceite, em horário comercial" },
   R2: { label: "Acompanhamento", milestone: "accepted", milestoneLabel: "lead distribuído e aceito pelo corretor", defaultDelay: 5, asks: "Recebeu cotação? Como está a decisão? Nota de 1 a 5", condition: "lead ainda aberto e sem R1 respondida nos últimos 4 dias" },
   R3: { label: "Pós-venda da venda", milestone: "converted", milestoneLabel: "venda registrada", defaultDelay: 3, asks: "Como foi a contratação? Ficou alguma dúvida? Nota", condition: "só leads vendidos" },
   R4: { label: "Motivo da perda", milestone: "lost", milestoneLabel: "lead marcado como perdido", defaultDelay: 2, asks: "O que pesou na decisão?", condition: "não pergunta se o motivo for número errado ou pediu para não contatar" },
   R5: { label: "Satisfação de 30 dias", milestone: "converted", milestoneLabel: "venda registrada", defaultDelay: 30, asks: "Tudo certo com o plano? Indicaria?", condition: "ligar só depois do piloto" },
+  C2: { label: "Confirmação de fechamento", milestone: "closing", milestoneLabel: "lead entrou em Documentação pendente ou Em análise", defaultDelay: 1, asks: "A contratação saiu, ainda está em andamento ou desistiu?", condition: "uma vez por lead, na primeira entrada em fechamento", timing: "Na primeira entrada em fechamento, no próximo horário comercial" },
 };
 
 export const AUTO_RULE_LIMITS = {
@@ -399,6 +402,7 @@ export type AutoRuleSkipReason =
   | "follow_up_scheduled"
   | "broker_promised_return"
   | "closing_stage"
+  | "not_closing"
   | "open_conversation"
   | "min_interval"
   | "monthly_cap"
@@ -423,6 +427,7 @@ export const AUTO_RULE_SKIP_LABELS: Record<AutoRuleSkipReason, string> = {
   follow_up_scheduled: "retorno agendado pelo corretor",
   broker_promised_return: "corretor combinou falar com o cliente depois",
   closing_stage: "lead em fechamento (documentação ou análise): recebe a confirmação de fechamento",
+  not_closing: "lead saiu do fechamento",
   open_conversation: "outra conversa de pós-venda em andamento (sai quando ela fechar)",
   min_interval: "menos de 3 dias úteis da última mensagem de pós-venda (sai depois)",
   monthly_cap: "já recebeu 3 mensagens de pós-venda em 30 dias",
@@ -438,7 +443,7 @@ export const R1_LOOKBACK_DAYS = 7;
 
 export function r1Timing(input: { milestoneAt: Date; delayDays: number; now: Date }): AutoRuleTiming {
   const age = input.now.getTime() - input.milestoneAt.getTime();
-  if (age < Math.max(1, input.delayDays) * 86_400_000) return "early";
+  if (age < Math.max(0, input.delayDays) * 86_400_000) return "early";
   return age > R1_LOOKBACK_DAYS * 86_400_000 ? "stale" : "due";
 }
 
@@ -471,13 +476,18 @@ export function decideAutoRuleCandidate(input: {
     if (lead.distributionStatus !== undefined && lead.distributionStatus !== "assigned") return skip("not_accepted");
     if (!lead.brokerId || (lead.assignmentSource && (AUTO_RULE_UNACCEPTED_SOURCES as readonly string[]).includes(lead.assignmentSource))) return skip("not_accepted");
   }
+  if (milestone === "closing") {
+    // C2 (10/12/2026): confirma a possível venda de quem está em fechamento com corretor.
+    if (lead.status !== "documentation_pending" && lead.status !== "under_analysis") return skip("not_closing");
+    if (!lead.brokerId) return skip("not_accepted");
+  }
   if (milestone === "converted" && lead.status !== "converted") return skip("not_converted");
   if (milestone === "lost") {
     if (lead.status !== "lost") return skip("not_lost");
     if (isAutoRuleLossReasonExcluded(lead.lossTexts ?? [])) return skip("loss_reason");
   }
-  const timing = settings.key === "R1"
-    ? r1Timing({ milestoneAt: input.milestoneAt, delayDays: settings.delayBusinessDays, now: input.now })
+  const timing = settings.key === "R1" || settings.key === "C2"
+    ? r1Timing({ milestoneAt: input.milestoneAt, delayDays: settings.key === "C2" ? 0 : settings.delayBusinessDays, now: input.now })
     : autoRuleTiming({ milestoneAt: input.milestoneAt, delayBusinessDays: settings.delayBusinessDays, sendDay: input.sendDay });
   if (timing !== "due") return skip(timing);
   if (!matchesAutoRuleFilters(lead, settings.filters)) return skip("filters");

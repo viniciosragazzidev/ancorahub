@@ -42,7 +42,7 @@ import { loadAutoRules, loadTenantsWithEnabledAutoRules } from "./auto-rules-sto
 import { firstName, POST_SALE_EXCLUSION_LABELS, renderPostSaleOpeningMessage, type PostSaleExclusionReason } from "./rules";
 import { POST_SALE_META_TEMPLATE, POST_SALE_WAHA_OPENING_DEFAULT } from "./template-contract";
 import { frequencyBlock, FREQUENCY_LIMITS, type FrequencyOpening } from "./frequency-guard";
-import { c1TouchForStatus, renderTouchText, touchOpeningState, type C1Touch } from "./touches";
+import { c1TouchForStatus, CLOSING_STATUSES, renderTouchText, touchOpeningState, type OpeningTouch } from "./touches";
 import { postSalePackStatus, postSalePackTemplate, POST_SALE_TEMPLATE_PACK, type PostSaleTouch } from "./template-pack";
 
 const CANDIDATE_LIMIT = 1000;
@@ -108,7 +108,7 @@ export async function selectAutoRuleRecipients(input: {
   const { tenantId, settings, sendDay, now } = input;
   const definition = AUTO_RULE_DEFINITIONS[settings.key];
   // C1 (R1, 10/12/2026): janela fixa de 7 dias, sem vencer por prazo; as outras regras seguem o dia útil + tolerância.
-  const floor = settings.key === "R1" ? new Date(now.getTime() - R1_LOOKBACK_DAYS * 86_400_000) : autoRuleMilestoneFloor(sendDay, settings.delayBusinessDays);
+  const floor = settings.key === "R1" || settings.key === "C2" ? new Date(now.getTime() - R1_LOOKBACK_DAYS * 86_400_000) : autoRuleMilestoneFloor(sendDay, settings.delayBusinessDays);
   const milestoneColumn = definition.milestone === "accepted" ? schema.leads.assignedAt : schema.leads.stageEnteredAt;
   const selection: AutoRuleSelection = { key: settings.key, sendDay, candidates: 0, skipped: {}, excluded: {}, recipients: [] };
 
@@ -135,7 +135,9 @@ export async function selectAutoRuleRecipients(input: {
       isNull(schema.leads.archivedAt),
       definition.milestone === "accepted"
         ? and(inArray(schema.leads.status, [...AUTO_RULE_OPEN_STATUSES]), eq(schema.leads.distributionStatus, "assigned"), isNotNull(schema.leads.corretorId))
-        : eq(schema.leads.status, definition.milestone),
+        : definition.milestone === "closing"
+          ? and(inArray(schema.leads.status, [...CLOSING_STATUSES]), isNotNull(schema.leads.corretorId))
+          : eq(schema.leads.status, definition.milestone),
       isNotNull(milestoneColumn),
       gte(milestoneColumn, floor),
       lte(milestoneColumn, now),
@@ -148,6 +150,16 @@ export async function selectAutoRuleRecipients(input: {
   if (!rows.length) return selection;
   const leadIds = rows.map((row) => row.id);
 
+  // C2: o marco é a primeira entrada em fechamento (passar de Documentação para Em análise não manda de novo).
+  // Lead que já tinha entrado em fechamento antes da janela fica de fora: a confirmação dele já saiu ou perdeu o contexto.
+  const firstClosing = new Map<string, Date>();
+  if (definition.milestone === "closing") {
+    const history = await db.select({ leadId: schema.leadStageHistory.leadId, at: sql<Date | null>`min(${schema.leadStageHistory.changedAt})` })
+      .from(schema.leadStageHistory)
+      .where(and(eq(schema.leadStageHistory.tenantId, tenantId), inArray(schema.leadStageHistory.leadId, leadIds), inArray(schema.leadStageHistory.toStatus, [...CLOSING_STATUSES])))
+      .groupBy(schema.leadStageHistory.leadId);
+    for (const row of history) if (row.at) firstClosing.set(row.leadId, new Date(row.at));
+  }
   // R4: o motivo dado pelo corretor também fica no histórico de etapas (texto livre).
   const lossReasons = new Map<string, string[]>();
   if (definition.milestone === "lost") {
@@ -182,6 +194,11 @@ export async function selectAutoRuleRecipients(input: {
   const leadStatuses = new Map(rows.map((row) => [row.id, row.status]));
   for (const row of rows) {
     if (!row.milestoneAt) continue;
+    const firstEntry = firstClosing.get(row.id);
+    if (firstEntry && firstEntry < row.milestoneAt) {
+      if (firstEntry < floor) { bump(selection.skipped, "stale"); continue; }
+      row.milestoneAt = firstEntry;
+    }
     const decision = decideAutoRuleCandidate({
       settings,
       lead: {
@@ -305,6 +322,7 @@ export async function selectAutoRuleRecipients(input: {
         openings: ownOpenings,
         lastExchangeAt: exchangeByLead.get(id) ?? null,
         lastOtherAutomationAt: automation && Math.abs(automation.getTime() - lastOwn) > 5 * 60_000 ? automation : null,
+        closing: settings.key === "C2",
       });
       if (!block) continue;
       bump(selection.skipped, block);
@@ -394,7 +412,9 @@ async function loadApprovedPackTouches(tenantId: string) {
  * Abertura da C1 (R1 desde 10/12/2026): a mensagem da etapa do lead, já com a pergunta. No Meta só sai o modelo
  * aprovado naquele número (variante da etapa, senão a de contato); sem nenhum, volta para a apresentação antiga.
  */
-export function chooseC1Opening(input: { channelType: "meta" | "waha"; leadStatus: string; approved: ReadonlySet<PostSaleTouch> | undefined }): C1Touch | null {
+export function chooseC1Opening(input: { channelType: "meta" | "waha"; leadStatus: string; approved: ReadonlySet<PostSaleTouch> | undefined; rule?: AutoRuleKey }): OpeningTouch | null {
+  // C2: só o modelo de fechamento; sem ele aprovado no número, sai a apresentação antiga e a conversa pergunta depois.
+  if (input.rule === "C2") return input.channelType === "waha" || input.approved?.has("C2") ? "C2" : null;
   const wanted = c1TouchForStatus(input.leadStatus) ?? "C1_contato";
   if (input.channelType === "waha") return wanted;
   if (input.approved?.has(wanted)) return wanted;
@@ -550,7 +570,9 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
   // Um lead, uma abertura por rodada (02/12/2026, caso Ruan Bruno): as regras são selecionadas antes de qualquer envio,
   // então o mesmo lead podia sair na R1 (aceite novo) e na R2 (aceite antigo). Vale a 1ª regra da lista.
   const startedLeads = new Set<string>();
-  const approvedPack = planned.some(({ settings }) => settings.key === "R1") ? await loadApprovedPackTouches(tenantId) : new Map<string, Set<PostSaleTouch>>();
+  // C2 primeiro (10/12/2026, "um toque engole o outro"): o lead em fechamento recebe a confirmação de fechamento, não a de contato.
+  planned.sort((a, b) => Number(b.settings.key === "C2") - Number(a.settings.key === "C2"));
+  const approvedPack = planned.some(({ settings }) => settings.key === "R1" || settings.key === "C2") ? await loadApprovedPackTouches(tenantId) : new Map<string, Set<PostSaleTouch>>();
   for (const { settings, selection, stats } of planned) {
     if (Date.now() > deadline) { result.budgetExhausted = true; return; }
     let usedByRule = usage.byRule.get(settings.key) ?? 0;
@@ -568,7 +590,7 @@ async function runTenant(tenantId: string, now: Date, deadline: number, result: 
       campaignId ??= await ensureAutoCampaign(tenantId, settings.key, sendDay, systemUserId, now);
       const surveyId = autoRuleSurveyId(tenantId, recipient.leadId, settings.key, recipient.milestoneAt);
       const brokerName = brokerNames.get(recipient.brokerId) ?? "nosso corretor";
-      const touch = settings.key === "R1" ? chooseC1Opening({ channelType: recipient.channelType, leadStatus: recipient.leadStatus, approved: approvedPack.get(recipient.channelRef) }) : null;
+      const touch = settings.key === "R1" || settings.key === "C2" ? chooseC1Opening({ channelType: recipient.channelType, leadStatus: recipient.leadStatus, approved: approvedPack.get(recipient.channelRef), rule: settings.key }) : null;
       const touchState = touch ? touchOpeningState(touch, brokerName) : null;
       const opening = touch
         ? renderTouchText(touch, { lead: firstName(recipient.name), company: companyName, broker: brokerName })

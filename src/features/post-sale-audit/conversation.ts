@@ -10,7 +10,7 @@ import { enqueueMetaTemplateMessage, enqueueMetaTextMessage, enqueuePostSaleSurv
 import { FEATURE_FLAGS } from "@/shared/feature-flags/catalog";
 import { getFeatureFlag } from "@/features/system-settings/queries";
 import { POST_SALE_META_TEMPLATE } from "./template-contract";
-import { postSaleAlertReasons } from "./alert-rules";
+import { isClosingConversation, postSaleAlertReasons } from "./alert-rules";
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
 import { decidePostSaleNudge, detectPostSaleKeywords, isActivePostSaleSurvey, postSaleAnswerSchema, type PostSaleAnswers } from "./conversation-rules";
 import { postSaleMediaReply, requestPostSaleTextOnceAtStep, retryPostSaleOperation, runPostSaleOptOutTransaction, type PostSaleMessageKind } from "./conversation-operations";
@@ -384,6 +384,7 @@ async function processPostSaleAnswer(input: PostSaleInbound, survey: typeof sche
     updated = await updateSurvey(db);
   }
   await finalizeProcessedTurn(updated);
+  if (turn.status === "completed") await notifyBrokerAboutClosing(updated, answers, lead.name);
 }
 
 /**
@@ -480,6 +481,33 @@ async function processR0Answer(input: PostSaleInbound, currentSurvey: typeof sch
       idempotencyKey: `post-sale-r0-wants-more:${currentSurvey.id}`,
     }).catch((error) => console.warn("[post-sale-r0] broker_notice_failed", { surveyId: currentSurvey.id, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }));
   }
+}
+
+/**
+ * Fechamento (10/12/2026): o corretor só recebe aviso quando tem algo para fazer. Venda dita pelo cliente: registrar no
+ * CRM. Algo faltando: o que o cliente disse. Um aviso por conversa.
+ */
+async function notifyBrokerAboutClosing(survey: typeof schema.postSaleSurveys.$inferSelect, answers: PostSaleAnswers, leadName: string | null) {
+  if (!survey.brokerId || !isClosingConversation(survey.answers)) return;
+  const sale = answers.closed === "yes" && answers.closedWithBroker !== false;
+  const pending = answers.closed === "deciding" && typeof answers.pendingItem === "string" && answers.pendingItem.trim() ? answers.pendingItem.trim() : null;
+  if (!sale && !pending) return;
+  const { publishNotification } = await import("@/features/notifications/send-push-helper");
+  const name = firstName(leadName, "O cliente");
+  await publishNotification({
+    capability: "quick_reply_human",
+    tenantId: survey.tenantId,
+    recipientUserId: survey.brokerId,
+    leadId: survey.leadId,
+    type: "quick_reply_human",
+    title: sale ? "Cliente confirmou a contratação" : "Falta algo para concluir",
+    message: sale ? `${name} disse que já contratou com você. Registre a venda no lead.` : `${name} disse que falta: ${pending!.slice(0, 140)}`,
+    pushTitle: sale ? "Registre a venda" : "Cliente aguardando você",
+    pushBody: sale ? `${name} confirmou a contratação.` : "Veja o que falta no lead.",
+    url: `/leads/${survey.leadId}`,
+    tag: `post-sale-closing-${survey.leadId}`,
+    idempotencyKey: `post-sale-closing:${survey.id}`,
+  }).catch((error) => console.warn("[post-sale-closing] broker_notice_failed", { surveyId: survey.id, error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }));
 }
 
 async function enqueueSurveyMediaPromptOnce(survey: typeof schema.postSaleSurveys.$inferSelect, body: string, input: PostSaleInbound) {

@@ -18,7 +18,7 @@ describe("C1 por etapa", () => {
   it("começa a conversa na pergunta que a mensagem fez", () => {
     expect(touchOpeningState("C1_contato", "Rafael")).toMatchObject({ script: "R1", step: 1 });
     expect(touchOpeningState("C1_cotacao", "Rafael")).toMatchObject({ script: "R2", step: 1 });
-    expect(touchOpeningState("C1_negociacao", "Rafael")).toMatchObject({ script: "R2", step: 2 });
+    expect(touchOpeningState("C1_negociacao", "Rafael")).toMatchObject({ script: "C2", step: 1 });
   });
 
   it("monta o texto do WAHA com as variáveis", () => {

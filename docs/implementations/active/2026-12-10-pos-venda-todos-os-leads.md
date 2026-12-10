@@ -151,9 +151,10 @@ Todos UTILITY (sem promoção), pt_BR, variáveis posicionais como o modelo atua
 
 1. Modelos e envio para todas as WABAs, já criando os 9 na Meta (aprovação leva de minutos a 1 dia).
 2. Proteção de frequência e C1 por etapa com os roteiros de resposta, ligado em todas as empresas assim que `anc_pv_contato_v1` for aprovado. Entregue em 10/12/2026: R1 virou a C1 (rótulo "Confirmação de contato"), sai 24 h depois do aceite para todo lead aberto fora do fechamento, com a mensagem da etapa; sem o modelo novo aprovado no número, cai na apresentação antiga. A régua continua desligada até alguém ligar a R1 em Equipe > Pós-venda > Automações.
-3. C2 e alertas de possível venda.
+3. C2 e alertas de possível venda. Entregue em 10/12/2026: regra C2 em Equipe > Pós-venda > Automações (desligada até alguém ligar), sai na primeira entrada em fechamento no próximo horário comercial, uma vez por lead, antes da C1 quando os dois estão para sair; pode sair antes dos 3 dias úteis, nunca no mesmo dia de outra mensagem. Roteiro com no máximo 2 perguntas, igual para a C1 de negociação. Alertas novos só do que pede ação (possível venda fora do CRM, falta algo para concluir, desistiu na reta final) e aviso ao corretor só para registrar a venda ou resolver o que falta.
 4. Lembrete, tarefa ao corretor e vigia diário.
 5. Cobertura nas duas telas.
+6. Reativação de frios e Recuperação como casa única (seção 10).
 
 Leads já distribuídos antes da entrega: C1 sai para os aceitos nos últimos 7 dias que nunca receberam pós-contato, e C2 para os que estão em fechamento hoje. Os mais antigos ficam de fora para não mandar mensagem fora de contexto.
 
@@ -163,3 +164,69 @@ Leads já distribuídos antes da entrega: C1 sai para os aceitos nos últimos 7 
 - Pesquisas dos últimos 30 dias por regra e status, com `skip_reason`
 - Leads aceitos nos últimos 30 dias por etapa atual, com e sem pesquisa
 - Modelos `pos_venda_apresentacao` por WABA e status em `meta_whatsapp_templates`
+
+## 10. Reativação de frios (pedido de 10/12/2026)
+
+Pedido do diretor: trazer de volta os leads frios. Junto veio a regra que vale para tudo deste plano: **cada função aparece em tela, é configurável, fácil de achar e fica agrupada num lugar só**. Nada de interruptor escondido em migration ou em outra rota.
+
+### 10.1 O que já existe e está espalhado
+
+| Peça | Onde está hoje | Problema |
+|---|---|---|
+| Funil de recuperação (sem resposta, parou no meio, morno) | Qualificação > Recuperação (`/qualificacao/recuperacao`) | Mostra, mas não configura |
+| Liga, desliga, canais e passos da recuperação e da nutrição D+30/60/90 | Qualificação > Turbo (`/qualificacao/turbo`) | Configuração longe do resultado |
+| Requalificar frios do dia (reenvio para quem não respondeu a qualificação) | Central de Distribuição > Filas | Escondido dentro da fila |
+| Fila de ligação dos frios (Call Âncora) | Distribuição | Outro lugar ainda |
+| Lead perdido que responde ao pós-venda com motivo que tem solução (R4) | Equipe > Pós-venda | Não volta para nenhuma cadência |
+
+### 10.2 Quem é frio para a reativação
+
+Lead que já saiu de todas as cadências e ninguém mais está tocando:
+- **Frio da qualificação**: nunca respondeu ou parou no meio, e a cadência de recuperação (7 dias) já terminou.
+- **Parado com corretor**: aberto, sem mensagem do cliente nem do corretor há 30 dias ou mais.
+- **Perdido com motivo que tem solução**: preço, coparticipação, rede, "ainda pesquisando", "ninguém me ligou". Nunca: número errado, pediu para não contatar, já fechou com outro há menos de 12 meses.
+- **Pós-venda sem retorno**: C1 ou C2 sem resposta depois do lembrete, há 30 dias ou mais.
+
+Fora sempre: opt-out, número inválido, lead com conversa aberta, lead do grupo de controle.
+
+### 10.3 Como reativa, sem incomodar
+
+- **Um toque por vez, no máximo 1 por mês por lead, 3 no total.** Cada toque tem um motivo concreto e dito na mensagem (reajuste anual, nova tabela da operadora, mudança de faixa etária, plano sem coparticipação). Nada de "oi, sumido".
+- Mensagem curta, uma pergunta só, com botões: **Quero ver opções · Agora não · Não quero receber**.
+- **Quero ver opções**: a IA faz no máximo 2 perguntas para atualizar o perfil (para quem é, cidade) e entrega a um corretor: o mesmo de antes se estiver ativo e o cliente não reclamou dele; senão, a fila. O corretor recebe um aviso só, com o resumo.
+- **Agora não**: agradece e pausa esse lead por 90 dias.
+- **Não quero receber** ou parecido: opt-out na hora, sem pergunta.
+- Sem resposta: o próximo toque só depois de 30 dias. Depois do 3º sem resposta, o lead sai da reativação.
+- Usa a mesma proteção de frequência do pós-venda (uma conversa por vez, 3 dias úteis entre mensagens, teto de 3 em 30 dias somando tudo, espera de 24 h após outra mensagem automática), dia útil, 9h às 18h.
+- Grupo de controle de 10% fixo por lead, para provar quantos voltaram por causa da reativação.
+- Limite diário por empresa, configurável (padrão 100), mais antigos com melhor pontuação primeiro.
+
+### 10.4 Tudo num lugar: Qualificação > Recuperação
+
+A rota que já existe vira a casa única de "trazer o lead de volta", com abas:
+
+| Aba | O que tem |
+|---|---|
+| Visão geral | Funil atual mais a linha da reativação: elegíveis, enviados, responderam, voltaram ao corretor, viraram venda, e o resultado contra o grupo de controle |
+| Cadência de 7 dias | O que hoje está em Turbo > Recuperação (passos, canal Meta ou WAHA por passo, horário), movido para cá |
+| Reativação | Liga e desliga, quais grupos de frios entram (10.2, cada um com seu interruptor), intervalo entre toques, teto de toques, limite diário, regra do corretor de volta, prévia de quantos sairiam amanhã |
+| Requalificar do dia | O que hoje está em Central de Distribuição > Filas, movido para cá (a fila ganha só um link para esta aba) |
+| Fila de ligação | Os frios que vão para o Call Âncora, com o mesmo filtro e o link para a fila |
+| Modelos Meta | Status de cada modelo da recuperação e da reativação por número, com o botão de enviar para a Meta, igual ao do pós-venda |
+
+Turbo e Filas ficam com um link "Agora em Qualificação > Recuperação" no lugar antigo por um tempo, para ninguém se perder. O pós-venda continua todo em Equipe > Pós-venda (régua, modelos, respostas, alertas), e o lead perdido que pede opções lá entra na reativação com o motivo junto.
+
+### 10.5 Modelos Meta novos (MARKETING, pt_BR, com botão de saída)
+
+| Nome | Motivo | Botões |
+|---|---|---|
+| `anc_reativ_reajuste_v1` | Reajuste anual do plano | Quero ver opções · Agora não · Não quero receber |
+| `anc_reativ_tabela_v1` | Nova tabela ou operadora na região | Quero ver opções · Agora não · Não quero receber |
+| `anc_reativ_sem_copart_v1` | Perdido por coparticipação ou preço | Quero ver opções · Agora não · Não quero receber |
+| `anc_reativ_retorno_v1` | Disse que ninguém ligou ou parou com corretor | Quero ser atendido · Agora não · Não quero receber |
+
+Textos finais passam pela sua aprovação antes de ir para a Meta.
+
+### 10.6 Entrega
+
+Entra como etapa 6, depois da cobertura do pós-venda: (a) juntar as telas na Recuperação sem mudar o desenho de cada peça; (b) seleção dos frios e proteção de frequência compartilhada; (c) modelos e envio; (d) roteiro de resposta e entrega ao corretor; (e) números na Visão geral.

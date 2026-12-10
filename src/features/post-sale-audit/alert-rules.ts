@@ -1,7 +1,7 @@
 import { COMPLAINT_KIND_LABELS, hasIntent, readIntentState, RESUME_INTENTS } from "./intents";
 import { lossReasonCheckSummary, readLossReasonCheck } from "./loss-reason-check";
 
-export const POST_SALE_ALERT_REASONS = ["no_contact", "no_follow_up", "bad_service", "low_rating", "wants_help", "not_attended", "team_no_reply", "loss_reason_mismatch", "wants_resume", "broker_complaint", "health_urgency"] as const;
+export const POST_SALE_ALERT_REASONS = ["no_contact", "no_follow_up", "bad_service", "low_rating", "wants_help", "not_attended", "team_no_reply", "loss_reason_mismatch", "wants_resume", "broker_complaint", "health_urgency", "possible_sale", "closing_pending", "closing_gave_up"] as const;
 
 export type PostSaleAlertReason = (typeof POST_SALE_ALERT_REASONS)[number];
 
@@ -17,7 +17,16 @@ export const POST_SALE_ALERT_REASON_LABELS: Record<PostSaleAlertReason, string> 
   wants_resume: "Quer retomar o atendimento",
   broker_complaint: "Reclamação do atendimento",
   health_urgency: "Cliente relatou urgência de saúde",
+  possible_sale: "Cliente diz que já contratou e a venda não está no CRM",
+  closing_pending: "Falta algo para concluir a contratação",
+  closing_gave_up: "Cliente desistiu na reta final",
 };
+
+/** Conversa no roteiro de fechamento (C2 ou C1 de negociação, 10/12/2026). */
+export function isClosingConversation(answers: unknown) {
+  const auto = answerRecord(answerRecord(answers).auto);
+  return auto.script === "C2" || auto.rule === "C2";
+}
 
 export type PostSaleAlertState = {
   outcome: string | null;
@@ -58,6 +67,12 @@ export function postSaleAlertReasons(state: PostSaleAlertState): PostSaleAlertRe
   if (resume) reasons.push("wants_resume");
   if (complaint) reasons.push("broker_complaint");
   if (hasIntent(intents, "health_urgency")) reasons.push("health_urgency");
+  // Fechamento (10/12/2026): só o que pede ação de alguém. Contratou com outro não é venda nossa: fica como desistência.
+  if (isClosingConversation(answers)) {
+    if (answers.closed === "yes" && answers.closedWithBroker !== false) reasons.push("possible_sale");
+    if (answers.closed === "deciding" && typeof answers.pendingItem === "string" && answers.pendingItem.trim()) reasons.push("closing_pending");
+    if (answers.closed === "no" || (answers.closed === "yes" && answers.closedWithBroker === false)) reasons.push("closing_gave_up");
+  }
   return reasons;
 }
 
