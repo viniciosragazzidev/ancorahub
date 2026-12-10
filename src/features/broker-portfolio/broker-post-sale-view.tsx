@@ -56,13 +56,15 @@ function ReplyBadge({ message }: { message: BrokerPostSaleMessage }) {
     : <span className={`${s.group} ${s.groupFaint}`}>Sem resposta</span>;
 }
 
-export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, postSaleHref }: {
+export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, postSaleHref, companyPostSaleHref = "/equipe/pos-venda" }: {
   broker: PortfolioBroker;
   /** null quando a leitura falhou. */
   data: BrokerPostSaleData | null;
   carteiraHref: string;
   profileHref: string;
   postSaleHref: string;
+  /** Painel de pós-venda da empresa; null para quem não entra nele (supervisor). */
+  companyPostSaleHref?: string | null;
 }) {
   const router = useRouter();
   const messages = useMemo(() => data?.messages ?? [], [data]);
@@ -115,7 +117,7 @@ export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, po
           </div>
         </div>
         <div className={s.headActions}>
-          <Link className={s.outline} href="/equipe/pos-venda">Pós-venda da empresa</Link>
+          {companyPostSaleHref ? <Link className={s.outline} href={companyPostSaleHref}>Pós-venda da empresa</Link> : null}
         </div>
       </div>
 
@@ -209,7 +211,7 @@ export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, po
               </div>
             </div>
 
-            {selected ? <PostSaleDrawer ref={drawerRef} message={selected} /> : null}
+            {selected ? <PostSaleDrawer ref={drawerRef} message={selected} companyPostSaleHref={companyPostSaleHref} /> : null}
           </div>
         </>
       )}
@@ -217,7 +219,7 @@ export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, po
   );
 }
 
-function PostSaleDrawer({ ref, message }: { ref: React.Ref<HTMLElement>; message: BrokerPostSaleMessage }) {
+function PostSaleDrawer({ ref, message, companyPostSaleHref }: { ref: React.Ref<HTMLElement>; message: BrokerPostSaleMessage; companyPostSaleHref: string | null }) {
   return (
     <aside ref={ref} className={s.drawer} aria-label="Detalhe da mensagem">
       <h2>{message.leadName}</h2>
@@ -225,7 +227,7 @@ function PostSaleDrawer({ ref, message }: { ref: React.Ref<HTMLElement>; message
       {message.openAlert ? (
         <div className={s.flag}>
           <p>Alerta aberto no pós-venda</p>
-          <p>A resposta do cliente pede atenção. Trate em Pós-venda da empresa.</p>
+          <p>{companyPostSaleHref ? "A resposta do cliente pede atenção. Trate em Pós-venda da empresa." : "A resposta do cliente pede atenção. A diretoria ou o gestor tratam no pós-venda da empresa."}</p>
         </div>
       ) : null}
       <dl className={s.dl}>
@@ -239,7 +241,7 @@ function PostSaleDrawer({ ref, message }: { ref: React.Ref<HTMLElement>; message
       <div className={s.ai}><p>Mensagem enviada</p><span className={p.fullText}>{messageText(message)}</span></div>
       <div className={s.drawerLinks}>
         <Link href={`/leads/${message.leadId}`}>Ver lead</Link>
-        <Link href="/equipe/pos-venda">Abrir pós-venda</Link>
+        {companyPostSaleHref ? <Link href={companyPostSaleHref}>Abrir pós-venda</Link> : null}
       </div>
     </aside>
   );

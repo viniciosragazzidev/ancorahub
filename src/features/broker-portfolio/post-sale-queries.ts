@@ -28,9 +28,20 @@ function iso(value: Date | string | null | undefined) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
-/** Pós-venda é leitura de diretor e gestor (mesma regra de /equipe/pos-venda). */
+/** Pós-venda do corretor: diretor, gestor da unidade e, desde 10/12/2026, supervisor da equipe do corretor. */
 export function canReadBrokerPostSale(context: TenantContext) {
-  return context.role === "director" || (context.role === "manager" && Boolean(context.branchId));
+  return context.role === "director"
+    || (context.role === "manager" && Boolean(context.branchId))
+    || (context.role === "supervisor" && Boolean(context.supervisorTeamScope));
+}
+
+/** Supervisor só lê corretor da própria equipe. */
+async function supervisorOwnsBroker(context: TenantContext, brokerId: string) {
+  const [member] = await getDatabase().select({ supervisorId: schema.tenantMemberships.supervisorId })
+    .from(schema.tenantMemberships)
+    .where(and(eq(schema.tenantMemberships.tenantId, context.tenantId), eq(schema.tenantMemberships.userId, brokerId)))
+    .limit(1);
+  return member?.supervisorId === context.userId;
 }
 
 /**
@@ -39,6 +50,7 @@ export function canReadBrokerPostSale(context: TenantContext) {
  */
 export async function getBrokerPostSale(context: TenantContext, brokerId: string, period: PortfolioPeriod, now = new Date()): Promise<BrokerPostSaleData | null> {
   if (!canReadBrokerPostSale(context)) return null;
+  if (context.role === "supervisor" && !(await supervisorOwnsBroker(context, brokerId))) return null;
   const db = getDatabase();
   const since = period === "all" ? null : new Date(now.getTime() - Number(period) * DAY);
   const conditions: SQL[] = [

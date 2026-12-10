@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+afterEach(cleanup);
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -36,6 +38,13 @@ describe("BrokerPostSaleView", () => {
     expect(screen.queryAllByText("Ana Costa").length).toBeGreaterThan(0); // ainda no drawer
     expect(screen.getByRole("table").textContent).not.toContain("Ana Costa");
     expect(screen.getByRole("table").textContent).toContain("Bruno Reis");
+  });
+
+  it("supervisor não vê links para o pós-venda da empresa", () => {
+    render(<BrokerPostSaleView broker={broker} data={{ generatedAt: "2026-12-10T12:00:00.000Z", period: "30", messages: [message({ openAlert: true })], truncated: false }} {...hrefs} companyPostSaleHref={null} />);
+    expect(screen.queryByRole("link", { name: "Pós-venda da empresa" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Abrir pós-venda" })).toBeNull();
+    expect(screen.getByText(/A diretoria ou o gestor tratam/)).toBeTruthy();
   });
 
   it("estado vazio e erro com tentar de novo", () => {

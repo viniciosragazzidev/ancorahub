@@ -120,10 +120,10 @@ export default async function TeamMemberProfilePage({
   const supervisorAudience = context.role === "supervisor" && audience === "supervisor";
   // Carteira do corretor (07/12/2026): a aba padrão do corretor no Lite; o perfil de antes fica em ?aba=perfil.
   const isBrokerProfile = profile.member.role === "broker";
-  // Pós-venda do corretor (10/12/2026): terceira aba, só para quem lê o pós-venda (diretor e gestor).
+  // Pós-venda do corretor (10/12/2026): terceira aba para diretor, gestor e supervisor da equipe.
   const showPostSale = isBrokerProfile && canReadBrokerPostSale(context);
   const postSaleBase = `/equipe/${encodeURIComponent(profile.member.userId)}`;
-  if (showPostSale && aba === "pos-venda" && (managerLite || await isDirectorLitePageOnServer(context, "/equipe/[id]"))) {
+  if (showPostSale && aba === "pos-venda" && (managerLite || supervisorAudience || await isDirectorLitePageOnServer(context, "/equipe/[id]"))) {
     const period = periodo === "90" ? "90" : periodo === "tudo" ? "all" : "30";
     const [postSale, supervisorName] = await Promise.all([
       getBrokerPostSale(context, profile.member.userId, period).catch((error) => {
@@ -140,6 +140,7 @@ export default async function TeamMemberProfilePage({
           carteiraHref={postSaleBase}
           profileHref={`${postSaleBase}?aba=perfil`}
           postSaleHref={`${postSaleBase}?aba=pos-venda`}
+          companyPostSaleHref={context.role === "supervisor" ? null : "/equipe/pos-venda"}
         />
       </div>
     );

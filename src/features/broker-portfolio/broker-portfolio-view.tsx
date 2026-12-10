@@ -109,7 +109,7 @@ export function BrokerPortfolioView({ broker, data, profileHref, postSaleHref, c
   broker: PortfolioBroker;
   data: BrokerPortfolioData;
   profileHref: string;
-  /** Aba Pós-venda: só aparece para quem pode ler o pós-venda (diretor e gestor). */
+  /** Aba Pós-venda: só aparece para quem pode ler o pós-venda (diretor, gestor e supervisor da equipe). */
   postSaleHref?: string;
   conversationsHref: string;
   /** Conversa de um lead no caminho de quem vê: equipe em /mensagens, demais em /conversas. */
@@ -365,7 +365,7 @@ function PortfolioDrawer({ ref, lead, now, conversationHref, canCheck, onChecked
   );
 }
 
-/** Abas Carteira | Pós-venda | Perfil do corretor (artifact "Carteira do corretor"; Pós-venda só para diretor e gestor). */
+/** Abas Carteira | Pós-venda | Perfil do corretor (artifact "Carteira do corretor"; Pós-venda para diretor, gestor e supervisor). */
 export function BrokerSectionTabs({ active, carteiraHref, profileHref, postSaleHref }: { active: "carteira" | "pos-venda" | "perfil"; carteiraHref: string; profileHref: string; postSaleHref?: string }) {
   return (
     <nav className={s.tabs} aria-label="Seções do corretor">
