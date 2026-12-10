@@ -8,7 +8,7 @@
  * Quem vê o quê continua todo no nav-registry (papéis, permissões, cargos, chaves); este componente só desenha.
  */
 import { SupervisorVersionSwitch } from "@/features/supervisor-scope/supervisor-version-switch";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Activity, Archive, ArrowLeftRight, BadgeDollarSign, BellRing, Bot, CalendarClock, CheckCheck, ClipboardCheck, FileText, Files,
@@ -126,23 +126,55 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
 
   const routeGroup = groups.find((group) => group.areas.some((entry) => entry.area.id === activeAreaId)) ?? null;
   const locationKey = location ? `${location.area.id}:${location.tab.id}` : null;
-  const shownGroupId = picked && picked.from === locationKey ? picked.group : routeGroup?.id ?? groups[0]?.id ?? null;
+  const baseGroupId = picked && picked.from === locationKey ? picked.group : routeGroup?.id ?? groups[0]?.id ?? null;
+  const tabCountOf = (group: RailGroup | null) => group
+    ? group.areas.reduce((total, { area }) => total + navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null).length, 0)
+    : 0;
+
+  // Gaveta no hover (10/12/2026): passar o mouse num item do rail já mostra os itens dele. Com o menu recolhido ou numa
+  // área sem painel, a gaveta abre flutuando ao lado do rail; sair do menu volta ao grupo da rota.
+  const [hovered, setHovered] = useState<string | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearHoverTimer = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = null; };
+  useEffect(() => clearHoverTimer, []);
+  useEffect(() => { setHovered(null); }, [locationKey]);
+  const hoverGroup = (groupId: string) => (event: ReactPointerEvent) => {
+    if (props.isMobile || event.pointerType !== "mouse") return;
+    clearHoverTimer();
+    // Atraso curto de intenção: atravessar o rail com o mouse não fica trocando a gaveta.
+    hoverTimer.current = setTimeout(() => setHovered(groupId), hovered ? 60 : 120);
+  };
+  const leaveMenu = (event: ReactPointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    clearHoverTimer();
+    hoverTimer.current = setTimeout(() => setHovered(null), 220);
+  };
+  const keepMenu = () => clearHoverTimer();
+
+  const hoveredGroup = hovered ? groups.find((group) => group.id === hovered) ?? null : null;
+  const peekGroup = hoveredGroup && tabCountOf(hoveredGroup) > 1 ? hoveredGroup : null;
+  const shownGroupId = peekGroup?.id ?? baseGroupId;
   const shownGroup = groups.find((group) => group.id === shownGroupId) ?? null;
   // Painel aberto por padrão nas áreas com mais de uma página (1/12/2026). Início (Painel) e Conversas têm uma página só:
   // sem painel, o rail basta (pedido do diretor em 2/12/2026, como em 29/11). No celular a gaveta segue igual.
-  const shownTabCount = shownGroup
-    ? shownGroup.areas.reduce((total, { area }) => total + navRowTabs(area, accessUser, location?.area.id === area.id ? location.tab.id : null).length, 0)
-    : 0;
-  const solo = !props.isMobile && shownGroup !== null && shownTabCount <= 1;
+  const baseGroup = groups.find((group) => group.id === baseGroupId) ?? null;
+  const solo = !props.isMobile && baseGroup !== null && tabCountOf(baseGroup) <= 1;
+  // A gaveta flutua quando o painel fixo não aparece (área sem painel ou menu recolhido).
+  const peek = !props.isMobile && peekGroup !== null && (solo || props.collapsed);
   const railExtras = !props.isMobile && (solo || props.collapsed);
 
   const navigate = (groupId: string) => {
     setPicked({ group: groupId, from: locationKey });
     props.onNavigate();
   };
+  const navigateTab = () => {
+    clearHoverTimer();
+    setHovered(null);
+    props.onNavigate();
+  };
 
   return (
-    <div className={s.wrap} data-solo={solo ? "" : undefined} data-guide-nav="">
+    <div className={s.wrap} data-solo={solo ? "" : undefined} data-peek={peek ? "" : undefined} data-guide-nav="" onPointerLeave={leaveMenu} onPointerEnter={keepMenu}>
       <nav className={s.rail} aria-label="Áreas">
         <Link href={props.homeHref} className={s.logo} title={props.tenantName} onClick={props.onNavigate}>
           {props.logoUrl
@@ -184,6 +216,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
               aria-label={label ? `${group.label}, ${label}` : group.label}
               title={group.label}
               onClick={() => navigate(group.id)}
+              onPointerEnter={hoverGroup(group.id)}
             >
               <NavPending className="text-primary" />
               <span className={s.ic}>
@@ -305,7 +338,7 @@ export function SalteSidebarBody(props: SalteSidebarProps) {
                   const tabCounter = NAV_TAB_COUNTERS[`${area.id}:${tab.id}`];
                   const tabCount = tabCounter ? formatNavCount(counts[tabCounter]) : null;
                   return (
-                    <Link key={tab.id} href={tab.href} className={s.it} data-guide-tab={`${area.id}:${tab.id}`} aria-current={current ? "page" : undefined} title={tab.description} onClick={props.onNavigate}>
+                    <Link key={tab.id} href={tab.href} className={s.it} data-guide-tab={`${area.id}:${tab.id}`} aria-current={current ? "page" : undefined} title={tab.description} onClick={navigateTab}>
                       <Icon aria-hidden={true} />
                       <span>{tab.label}</span>
                       {tabCount && tabCounter ? <span className={s.ct} aria-label={describeNavCount(tabCounter, counts[tabCounter]) ?? undefined}>{tabCount}</span> : null}

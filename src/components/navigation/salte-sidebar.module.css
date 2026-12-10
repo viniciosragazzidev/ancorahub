@@ -154,6 +154,19 @@
 /* Recolhido: só o rail (o painel some). */
 :global([data-collapsible="icon"]) .panel { display: none; }
 
+/* Gaveta no hover (10/12/2026): com o menu recolhido ou numa área sem painel, os itens do grupo sob o mouse abrem
+   flutuando ao lado do rail, sobre o conteúdo, sem empurrar a página. */
+.wrap[data-peek] .panel {
+  display: flex; position: fixed; z-index: 40; top: 0; bottom: 0; left: 80px; width: 224px;
+  opacity: 1; visibility: visible; pointer-events: auto; border-right-width: 1px;
+  box-shadow: var(--shadow-floating, 0 16px 40px rgb(16 16 40 / 0.14));
+  animation: saltePeekIn var(--duration-fast, 160ms) var(--ease-smooth-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  transition: none;
+}
+@keyframes saltePeekIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wrap[data-peek] .panel { animation: none; } }
+:global(html[data-interface-motion="off"]) .wrap[data-peek] .panel { animation: none; }
+
 /* Celular: gaveta com as duas colunas e alvos de 44px. */
 @media (max-width: 767px) {
   .rail { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
