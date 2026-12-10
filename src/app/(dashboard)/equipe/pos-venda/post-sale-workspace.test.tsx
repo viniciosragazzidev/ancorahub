@@ -19,6 +19,8 @@ const actions = vi.hoisted(() => ({
   resumePostSaleSurveyAction: vi.fn(),
   previewPostSaleTodayAction: vi.fn(),
   forcePostSaleAutoRuleAction: vi.fn(),
+  getPostSaleTemplatePackAction: vi.fn(async () => ({ ok: true, data: { canSubmit: true, numbers: [] } })),
+  submitPostSaleTemplatePackAction: vi.fn(),
 }));
 vi.mock("@/features/post-sale-audit/actions", () => actions);
 
