@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail } from "lucide-react";
+import { Mail } from "@/components/icons";
 
 import { LiteActionButton } from "@/components/lite/controls";
 

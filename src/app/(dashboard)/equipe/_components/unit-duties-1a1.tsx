@@ -10,7 +10,7 @@
  */
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, PauseCircle, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, PauseCircle, Users } from "@/components/icons";
 
 import { StatusDot } from "@/components/lite/vivo";
 import { PlSheet, initials } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";

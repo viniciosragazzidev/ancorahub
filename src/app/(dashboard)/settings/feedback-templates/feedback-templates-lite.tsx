@@ -7,7 +7,7 @@
  */
 import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/components/icons";
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

@@ -17,7 +17,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
-import { CheckCircle2, Hourglass, Link2, MessageCircle, Plus, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Hourglass, Link2, MessageCircle, Plus, ShieldCheck } from "@/components/icons";
 import { VivoStrip } from "@/components/lite/vivo";
 
 import { LiteSelect } from "@/components/lite/controls";

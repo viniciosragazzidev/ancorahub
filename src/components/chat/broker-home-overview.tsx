@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, Check, Clock3, LayoutGrid, MessageCircle, Search, Plus } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Clock3, LayoutGrid, MessageCircle, Search, Plus } from "@/components/icons";
 import { Button } from "@/components/arc/button/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";

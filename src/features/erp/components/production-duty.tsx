@@ -6,7 +6,7 @@
  * plantão), filtro "Sem produção" e tabela paginada. A linha abre o painel com a comparação com a média do grupo.
  */
 import { useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { Download } from "@/components/icons";
 
 import { LiteFilterChips } from "@/components/lite/controls";
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";

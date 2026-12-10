@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Flag, Gauge, ShieldAlert, Trophy } from "lucide-react";
+import { Flag, Gauge, ShieldAlert, Trophy } from "@/components/icons";
 
 import { DsCountUp } from "@/components/ui/ds-count-up";
 import { DsDashboardCard } from "@/components/ui/ds-dashboard-card";

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical } from "@/components/icons";
 
 import { buildAiHubSections, buildAiHubSummary } from "@/features/ai-qualification/ai-area-hub";
 import { countActiveQualifications, getAiRunsSummary } from "@/features/ai-qualification/ai-runs-service";

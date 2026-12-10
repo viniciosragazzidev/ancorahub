@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "@/components/ui/sonner";
-import { AlertTriangle, Check, Send } from "lucide-react";
+import { AlertTriangle, Check, Send } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";

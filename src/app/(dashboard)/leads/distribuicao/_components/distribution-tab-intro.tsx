@@ -7,7 +7,7 @@
  * fica sempre à vista. Assim a aba abre só com o essencial, como pede a regra de densidade.
  */
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 
 import styles from "./distribution-tab-intro.module.css";
 

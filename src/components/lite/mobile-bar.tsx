@@ -7,7 +7,7 @@
  * (`[data-mobile-nav]`): a regra fica em venancor-scope.css.
  */
 import Link from "next/link";
-import { ChevronLeft, Menu } from "lucide-react";
+import { ChevronLeft, Menu } from "@/components/icons";
 
 import { useArcScopeEnabled } from "@/components/arc/arc-scope-context";
 import { resolveDirectorRoute } from "@/components/light/director-routes";

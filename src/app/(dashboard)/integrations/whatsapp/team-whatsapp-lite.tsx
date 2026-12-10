@@ -21,7 +21,7 @@ import { faixaWhatsAppEquipe, semWhatsApp, SITUACAO_VIEW, type LinhaWhatsAppEqui
 import styles from "./whatsapp-lite.module.css";
 import { LivePill, StatusDot } from "@/components/lite/vivo";
 import { StatStrip } from "@/features/comercial-lite/comercial-kit";
-import { MessageCircle, TriangleAlert, QrCode, UserRound } from "lucide-react";
+import { MessageCircle, TriangleAlert, QrCode, UserRound } from "@/components/icons";
 import { useRefresher } from "@/features/whatsapp-equipe/components/duty-whatsapp-card";
 
 export type TeamWhatsAppServices = {

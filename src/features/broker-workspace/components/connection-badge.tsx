@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck, TriangleAlert, Unplug } from "lucide-react";
+import { ShieldCheck, TriangleAlert, Unplug } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

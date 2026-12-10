@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Sparkles, Send, Users, CheckCircle, AlertCircle, RefreshCw } from "lucide-react";
+import { Sparkles, Send, Users, CheckCircle, AlertCircle, RefreshCw } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import {

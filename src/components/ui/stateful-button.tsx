@@ -2,7 +2,7 @@
 
 import { type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CheckCircle, XCircle, Loader } from "lucide-react";
+import { CheckCircle, XCircle, Loader } from "@/components/icons";
 import { useInterfaceMotionEnabled } from "@/components/motion/interface-motion-provider";
 import { useArcScopeEnabled } from "@/components/arc/arc-scope-context";
 

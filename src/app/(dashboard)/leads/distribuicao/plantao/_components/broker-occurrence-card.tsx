@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Clock3 } from "lucide-react";
+import { CheckCircle2, Clock3 } from "@/components/icons";
 import { DetailDrawer } from "@/components/foundations/detail-drawer";
 import { LeadStatusBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";

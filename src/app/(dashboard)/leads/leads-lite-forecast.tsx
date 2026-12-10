@@ -6,7 +6,7 @@
  * Salvar é ocasional: LiteActionButton, sucesso só depois do servidor, erro com a causa e "Tentar de novo".
  */
 import { useState, type ReactNode } from "react";
-import { Target } from "lucide-react";
+import { Target } from "@/components/icons";
 import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/arc/input/input";

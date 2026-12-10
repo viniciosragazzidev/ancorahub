@@ -10,7 +10,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Check, CheckCheck, Megaphone, Search, Send, Star } from "lucide-react";
+import { Check, CheckCheck, Megaphone, Search, Send, Star } from "@/components/icons";
 
 import { LiteActionButton, LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

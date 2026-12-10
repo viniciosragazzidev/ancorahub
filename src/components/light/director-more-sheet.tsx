@@ -11,7 +11,7 @@ import {
   Search,
   Settings2,
   UserRound,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { Avatar } from "@/components/arc/avatar/avatar";
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";

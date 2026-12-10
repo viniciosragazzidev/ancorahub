@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { toast } from "@/components/ui/sonner";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Calendar, CheckCircle, Hash, Wallet, XCircle } from "lucide-react";
+import { Calendar, CheckCircle, Hash, Wallet, XCircle } from "@/components/icons";
 import { CalendarBlank } from "@/components/huge-icons";
 
 import { ScheduleStatusBadge } from "@/components/status-badges";

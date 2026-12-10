@@ -3,7 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { Calendar, FileText, Flag, Info, ShieldCheck, Tag } from "lucide-react";
+import { Calendar, FileText, Flag, Info, ShieldCheck, Tag } from "@/components/icons";
 import { ArrowSquareOut, ArrowsClockwise } from "@/components/huge-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

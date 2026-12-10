@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   Bell, Bot, CircleDollarSign, CircleHelp, Eye, HeartHandshake, LayoutGrid, Lightbulb, Megaphone, Menu, MessageCircle,
   MessagesSquare, MessageSquareText, PanelLeftClose, PanelLeftOpen, Presentation, Search, SlidersHorizontal, Sparkles, Users, Wrench, X,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { motionTokens as m } from "@/components/arc/motion-tokens";
 

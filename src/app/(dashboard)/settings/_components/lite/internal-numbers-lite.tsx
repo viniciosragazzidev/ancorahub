@@ -8,7 +8,7 @@
  * mostra a causa, o que continua valendo e "Tentar de novo". Aviso de número de lead fica à vista, sem bloquear.
  */
 import { useState } from "react";
-import { Save } from "lucide-react";
+import { Save } from "@/components/icons";
 
 import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";

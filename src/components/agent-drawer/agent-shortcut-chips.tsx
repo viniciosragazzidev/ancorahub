@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { RoleShortcut } from "@/features/agent-drawer/prompt-builder";
 

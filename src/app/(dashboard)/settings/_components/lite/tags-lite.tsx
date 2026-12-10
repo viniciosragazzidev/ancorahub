@@ -11,7 +11,7 @@
  * mostra a causa, o que continua valendo e "Tentar de novo".
  */
 import { useState } from "react";
-import { Hash, Plus, Tag, Unlink } from "lucide-react";
+import { Hash, Plus, Tag, Unlink } from "@/components/icons";
 
 import { LiteActionButton, LiteConfirmDialog, LiteMenu, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

@@ -10,7 +10,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Check, MessageCircle, RefreshCw } from "lucide-react";
+import { Bell, Check, MessageCircle, RefreshCw } from "@/components/icons";
 
 import { LiteActionButton } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

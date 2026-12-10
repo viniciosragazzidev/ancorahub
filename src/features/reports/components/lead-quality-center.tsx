@@ -9,7 +9,7 @@ import {
   MapPin,
   Megaphone,
   UsersRound,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { DashboardHeader } from "@/components/dashboard-header";
 import { PeriodSelect } from "@/components/period-select";

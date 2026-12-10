@@ -10,7 +10,7 @@
 import { BrokerBondLazy } from "@/features/erp/rules/broker-bond-control";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound } from "@/components/icons";
 
 import { LiteConfirmDialog, LiteSelect } from "@/components/lite/controls";
 import { actionErrorMessage, normalizeActionError } from "@/lib/feedback/action-error";

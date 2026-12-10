@@ -2,7 +2,7 @@
 
 import { useInterfaceReducedMotion as useReducedMotion } from "@/components/motion/interface-motion-provider";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/components/icons";
 import {
   AnimatePresence,
   motion,

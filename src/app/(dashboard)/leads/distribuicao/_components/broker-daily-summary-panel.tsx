@@ -8,7 +8,7 @@ import {
   Search,
   Filter,
   ArrowUpRight,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

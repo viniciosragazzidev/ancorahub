@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Power, RefreshCw, Zap } from "lucide-react";
+import { ArrowRight, Power, RefreshCw, Zap } from "@/components/icons";
 
 import { LiteConfirmDialog } from "@/components/lite/controls";
 import { LitePagination } from "@/components/lite/data/pagination";

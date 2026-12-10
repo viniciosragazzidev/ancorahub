@@ -7,7 +7,7 @@
  * Troca as peças ds-* (DsSheet, DsDialog, DsSwitch, DsInputField, DsStatTile, DsDonutChart...) por peças Lite.
  */
 import { useId, useMemo, useState, useTransition, type ReactNode } from "react";
-import { Flag, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Flag, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "@/components/icons";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

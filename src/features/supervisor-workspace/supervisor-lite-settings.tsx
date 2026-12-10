@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, Play } from "lucide-react";
+import { LogOut, Play } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { PushNotificationManager } from "@/features/notifications/components/push-notification-manager";

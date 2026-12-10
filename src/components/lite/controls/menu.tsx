@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "@/components/icons";
 
 import { useArcPortalTarget, useArcScopeEnabled, useArcScopeProps } from "@/components/arc/arc-scope-context";
 

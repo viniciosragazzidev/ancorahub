@@ -10,7 +10,7 @@
  */
 import { useActionState, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { BadgeCheck, Save } from "lucide-react";
+import { BadgeCheck, Save } from "@/components/icons";
 
 import { RadioCards } from "@/components/arc/radio-cards/radio-cards";
 import form from "@/components/lite/page/lite-form.module.css";

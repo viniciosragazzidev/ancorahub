@@ -5,7 +5,7 @@
  * 768px). Modal: prende o foco, Esc e o véu fecham, e o foco volta para quem abriu.
  */
 import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
 import { useLitePhone } from "@/components/lite/controls/select";

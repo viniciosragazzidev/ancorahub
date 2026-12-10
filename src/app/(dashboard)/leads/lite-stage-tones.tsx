@@ -4,7 +4,7 @@
  * etapas vizinhas com cores diferentes. Perdido fica neutro (não é status de alerta).
  */
 import type { ReactNode } from "react";
-import { CheckCircle2, FileText, FolderOpen, Handshake, Hourglass, Inbox, MessageCircle, Phone, Search, Send, XCircle } from "lucide-react";
+import { CheckCircle2, FileText, FolderOpen, Handshake, Hourglass, Inbox, MessageCircle, Phone, Search, Send, XCircle } from "@/components/icons";
 
 import type { VivoTone } from "@/components/lite/vivo";
 

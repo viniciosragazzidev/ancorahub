@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical } from "@/components/icons";
 
 import type { DrilldownId } from "@/features/reports/metrics/metrics-service";
 import type { EssentialDashboard } from "@/features/dashboard/essential/essential-data";

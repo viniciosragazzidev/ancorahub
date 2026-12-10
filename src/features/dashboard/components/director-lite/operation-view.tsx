@@ -10,7 +10,7 @@
  */
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDownToLine, CalendarCheck, Clock, DollarSign, Layers, Maximize2, MessageCircle, Star } from "lucide-react";
+import { ArrowDownToLine, CalendarCheck, Clock, DollarSign, Layers, Maximize2, MessageCircle, Star } from "@/components/icons";
 
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

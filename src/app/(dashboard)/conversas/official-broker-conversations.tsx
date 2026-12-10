@@ -34,7 +34,7 @@ import {
   ShieldCheck,
   WhatsappLogo,
 } from "@/components/huge-icons";
-import { ArrowLeft, ExternalLink, FileText, Send, Sparkles, Users, Check, Zap } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileText, Send, Sparkles, Users, Check, Zap } from "@/components/icons";
 import Link from "next/link";
 import ww from "./whatsapp-web.module.css";
 import type { TemplateMessagePreview } from "@/features/communication-channels/template-preview";

@@ -8,7 +8,7 @@
  */
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Send } from "lucide-react";
+import { Send } from "@/components/icons";
 
 import {
   previewDutyPresenceInvitesAction,

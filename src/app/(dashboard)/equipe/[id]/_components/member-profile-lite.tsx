@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Hourglass, ListChecks, ShoppingBag, UsersRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Hourglass, ListChecks, ShoppingBag, UsersRound } from "@/components/icons";
 
 import { BrokerBondControl } from "@/features/erp/rules/broker-bond-control";
 import type { BrokerBond } from "@/features/erp/rules/advance-rules";

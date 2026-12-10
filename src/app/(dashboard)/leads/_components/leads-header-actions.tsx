@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { FileText, Lightning, MoreHorizontalIcon, Plus } from "@/components/huge-icons";
-import { Archive, ChevronDown as CaretDownIcon } from "lucide-react";
+import { Archive, ChevronDown as CaretDownIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +23,7 @@ import { useDirectorLitePage } from "@/components/arc/use-director-lite-page";
 import { Leads1a1Menu, type Leads1a1MenuItem as LiteMenuItem } from "./leads-1a1-menu";
 import { NewLeadDrawer1a1 } from "./new-lead-drawer-1a1";
 import a1 from "../leads-1a1.module.css";
-import { Plus as LitePlus, Zap } from "lucide-react";
+import { Plus as LitePlus, Zap } from "@/components/icons";
 
 import { BulkLeadImportDialog } from "./bulk-lead-import-dialog";
 import { ManualLeadSheet } from "./manual-lead-sheet";

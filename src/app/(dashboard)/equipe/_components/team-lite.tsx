@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, ShieldCheck, UserPlus } from "lucide-react";
+import { Search, ShieldCheck, UserPlus } from "@/components/icons";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteBulkBar, LiteMenu, LiteSelect, type LiteMenuItem } from "@/components/lite/controls";

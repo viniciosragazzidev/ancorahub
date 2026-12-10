@@ -6,7 +6,7 @@
  * tocar no chip ativo tira o filtro. Os filtros ativos aparecem embaixo da busca como chips removíveis.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "@/components/icons";
 
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
 import { LiteFilterChips, useLitePhone } from "@/components/lite/controls";

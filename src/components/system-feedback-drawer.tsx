@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useActionState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, MessageSquareWarning, Send, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ChevronLeft, MessageSquareWarning, Send, ShieldCheck, TriangleAlert } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";

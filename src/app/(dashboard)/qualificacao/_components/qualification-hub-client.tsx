@@ -30,7 +30,7 @@ import {
   FileText,
   Lock,
   Zap,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { DashboardHeader } from "@/components/dashboard-header";
 import { BulkQualificationDialog } from "@/features/ai-qualification/components/bulk-qualification-dialog";

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, FileSpreadsheet, FileText } from "lucide-react";
+import { ArrowUpRight, FileSpreadsheet, FileText } from "@/components/icons";
 
 import { motionTokens as m } from "@/components/arc/motion-tokens";
 import type { LeadQualityReport } from "@/features/reports/metrics/lead-quality-service";

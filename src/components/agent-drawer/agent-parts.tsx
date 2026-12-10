@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Check, Loader2, RotateCcw } from "lucide-react";
+import { AlertCircle, Check, Loader2, RotateCcw } from "@/components/icons";
 
 import { catalogEntry } from "@/features/agent/catalog-meta";
 import { confirmLevelFor } from "@/features/agent/policy";

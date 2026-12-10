@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock3 } from "lucide-react";
+import { Clock3 } from "@/components/icons";
 
 import chatStyles from "@/components/chat/chat.module.css";
 import { PresenceCallout } from "@/components/chat/presence-callout";

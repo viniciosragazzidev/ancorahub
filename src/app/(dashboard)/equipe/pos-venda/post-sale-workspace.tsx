@@ -8,7 +8,7 @@
  * estavam: só a direção altera. Tudo sai de uma lista de pesquisas do período; os filtros não voltam ao servidor.
  */
 import { useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, MessageCircle, Send, Star } from "lucide-react";
+import { AlertTriangle, MessageCircle, Send, Star } from "@/components/icons";
 import { useRouter } from "next/navigation";
 
 import { DotsIcon, PlMenu, PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";

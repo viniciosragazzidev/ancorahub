@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Flag, Plus } from "lucide-react";
+import { Flag, Plus } from "@/components/icons";
 
 import { DsEmptyState } from "@/components/ui/ds-empty-state";
 import { DsFilledDarkCta } from "@/components/ui/ds-filled-dark-cta";

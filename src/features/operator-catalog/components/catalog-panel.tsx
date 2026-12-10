@@ -3,7 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { useEffect, useState } from "react";
 
-import { Calendar, Info, ShieldCheck } from "lucide-react";
+import { Calendar, Info, ShieldCheck } from "@/components/icons";
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 import { DsSegmentedControl } from "@/components/ui/ds-segmented-control";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";

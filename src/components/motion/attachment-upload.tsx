@@ -16,7 +16,7 @@ import {
   RotateCcw,
   Upload,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import {
   useCallback,

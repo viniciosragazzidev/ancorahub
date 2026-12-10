@@ -2,7 +2,7 @@
 
 import { forwardRef, isValidElement, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useReducedMotion, type AnimationPlaybackControls, type HTMLMotionProps, type MotionProps, type TargetAndTransition, type Transition } from "motion/react";
-import { Folder } from "lucide-react";
+import { Folder } from "@/components/icons";
 import { Mascot } from "@/components/mascot/mascot";
 import { useMascotPlacement } from "@/components/mascot/mascot-slot";
 import { motionTokens } from "../lib/motion-tokens";

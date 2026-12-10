@@ -3,7 +3,7 @@
 /** Loading and error states of the preview: a skeleton with the shape of each tab, and the error with "Tentar de novo". */
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CloudOff, LoaderCircle } from "lucide-react";
+import { CloudOff, LoaderCircle } from "@/components/icons";
 
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { motionTokens as m } from "@/components/arc/motion-tokens";

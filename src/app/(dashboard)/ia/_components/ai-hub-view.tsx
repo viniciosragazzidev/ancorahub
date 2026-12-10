@@ -25,7 +25,7 @@ import {
   Zap,
   type LucideIcon,
   GraduationCap,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { IconTile, LivePill, ProgressRing, type VivoTone } from "@/components/lite/vivo";
 import { LiteHint } from "@/components/lite/page/lite-hint";

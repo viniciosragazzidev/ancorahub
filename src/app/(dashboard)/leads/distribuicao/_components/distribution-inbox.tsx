@@ -12,8 +12,8 @@ import {
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { toast } from "@/components/ui/sonner";
-import { Archive, Download } from "lucide-react";
-import { MessageCircle, UserRoundCheck } from "lucide-react";
+import { Archive, Download } from "@/components/icons";
+import { MessageCircle, UserRoundCheck } from "@/components/icons";
 import {
   ArrowRight,
   CheckCircle,

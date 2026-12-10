@@ -3,7 +3,7 @@
  * dados de exemplo do artifact "Crescimento: IA acompanhar" (29/11/2026). Só desenvolvimento, montado no servidor.
  */
 import Link from "next/link";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical } from "@/components/icons";
 
 import { AiHubView } from "@/app/(dashboard)/ia/_components/ai-hub-view";
 import cm from "@/features/comercial-lite/comercial-1a1.module.css";

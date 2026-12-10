@@ -8,7 +8,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { Clock } from "lucide-react";
+import { Clock } from "@/components/icons";
 
 import { useNavFlags, useNavUser } from "@/components/navigation/nav-access";
 import { DotMatrixChart, HatchSwatch, IconTile, LivePill, vivoLegendClass } from "@/components/lite/vivo";

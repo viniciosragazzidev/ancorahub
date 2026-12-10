@@ -14,7 +14,7 @@ import {
   User,
   UserRound,
   Users,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { BrokerProfileLink } from "@/components/broker-profile-link";
 import { Badge } from "@/components/ui/badge";

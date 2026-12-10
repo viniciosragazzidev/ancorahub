@@ -8,7 +8,7 @@ import {
   FolderSimple,
   Trash,
 } from "@/components/huge-icons";
-import { UploadCloud } from "lucide-react";
+import { UploadCloud } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { AppSelect } from "@/components/ui/select";
 import { DocumentStatusBadge } from "@/components/status-badges";

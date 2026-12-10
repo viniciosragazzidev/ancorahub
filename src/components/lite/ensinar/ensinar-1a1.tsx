@@ -6,7 +6,7 @@
  * /equipe (no celular vira lista), paginação "1 a 6 de 18" com páginas numeradas e busca em pílula.
  */
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 
 import e from "./ensinar-1a1.module.css";
 import g from "./gaveta-1a1.module.css";

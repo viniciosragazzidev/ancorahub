@@ -5,7 +5,7 @@
  * Não navega sozinha: avisa `onPageChange` e quem usa leva a página para a URL.
  */
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 
 import styles from "./pagination.module.css";
 

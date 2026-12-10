@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, SearchX } from "lucide-react";
+import { LayoutDashboard, SearchX } from "@/components/icons";
 
 import { useArcScopeEnabled } from "@/components/arc/arc-scope-context";
 import styles from "./route-state.module.css";

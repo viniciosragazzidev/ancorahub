@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, PencilSimple, Plus, Trash } from "@/components/huge-icons";
-import { Info } from "lucide-react";
+import { Info } from "@/components/icons";
 import { toast } from "@/components/ui/sonner";
 
 import { Badge } from "@/components/ui/badge";

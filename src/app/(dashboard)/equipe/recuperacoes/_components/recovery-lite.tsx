@@ -9,7 +9,7 @@
  * envio e a lista confirma depois do servidor, com a mensagem dele; a falha mostra a causa e "Tentar de novo".
  */
 import { useMemo, useState } from "react";
-import { CheckCircle2, Hourglass, KeyRound, XCircle } from "lucide-react";
+import { CheckCircle2, Hourglass, KeyRound, XCircle } from "@/components/icons";
 
 import { StatusDot } from "@/components/lite/vivo";
 

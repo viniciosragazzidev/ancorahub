@@ -1,6 +1,6 @@
 "use client";
 
-import { Zap } from "lucide-react";
+import { Zap } from "@/components/icons";
 import { useReducedMotion } from "motion/react";
 
 import { useInterfaceMotionEnabled } from "@/components/motion/interface-motion-provider";

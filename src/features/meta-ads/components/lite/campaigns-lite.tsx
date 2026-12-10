@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, ChevronRight, Search } from "lucide-react";
+import { ArrowRight, ChevronRight, Search } from "@/components/icons";
 
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

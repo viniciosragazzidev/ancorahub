@@ -2,7 +2,7 @@
 
 /** Peças de cliente da extensão no visual Lite: gerar o código de ativação e a ajuda "Como funciona" no painel lateral. */
 import { useState, useTransition } from "react";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp } from "@/components/icons";
 
 import { LiteSidePanel } from "@/components/lite/data/side-panel";
 import page from "@/components/lite/page/lite-page.module.css";

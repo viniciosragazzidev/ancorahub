@@ -14,7 +14,7 @@ import { Button as ArcButton } from "@/components/arc/button/button";
 import { Badge as ArcBadge } from "@/components/arc/badge/badge";
 import { Avatar } from "@/components/arc/avatar/avatar";
 import { Button } from "@/components/ui/button";
-import { Activity, AlarmClock, ArrowUpRight, Bell, CheckCircle2, Headset, House, Inbox, ListTodo } from "lucide-react";
+import { Activity, AlarmClock, ArrowUpRight, Bell, CheckCircle2, Headset, House, Inbox, ListTodo } from "@/components/icons";
 import { LightAvailabilityPill } from "@/components/light-top-nav";
 import sharedPage from "@/components/lite/page/lite-page.module.css";
 import { useMediaQuery } from "@/hooks/use-media-query";

@@ -5,7 +5,7 @@
  * Um CTA primário: "Escolher lead quente". Os mesmos dados nos dois visuais (normal e Lite do diretor).
  */
 import type { ColumnDef } from "@tanstack/react-table";
-import { Clock, Flag, User } from "lucide-react";
+import { Clock, Flag, User } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 

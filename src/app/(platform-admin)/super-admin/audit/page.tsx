@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useRef, useState, useTransition } from "react";
-import { Activity, Calendar, UserRound } from "lucide-react";
+import { Activity, Calendar, UserRound } from "@/components/icons";
 import { toast } from "@/components/ui/sonner";
 import type { ColumnDef } from "@tanstack/react-table";
 import { AuditTenantFilter } from "@/components/platform-admin-audit-tenant-filter";

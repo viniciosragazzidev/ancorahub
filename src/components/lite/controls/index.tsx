@@ -5,7 +5,7 @@
  * Cada um tem a função de hoje; só muda o visual. Textos em pt-BR, sem travessão.
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { HoldConfirmButton } from "@/components/lite/vivo/vivo";
 
 import styles from "./controls.module.css";

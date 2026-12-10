@@ -6,7 +6,7 @@
  * Turno 2 das 13h30 às 19h, dentro do dia de operação (19h às 19h; fim de semana entra no dia de sexta).
  * Atalho do dia a dia: exportar a tabela em CSV (abre no Excel) sem sair da tela.
  */
-import { Download } from "lucide-react";
+import { Download } from "@/components/icons";
 
 import {
   dayLabel,

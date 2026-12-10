@@ -6,7 +6,7 @@
  * os detalhes da ferramenta recolhidos e o painel MCP como cartão lateral. Sem gradiente, sem loop infinito.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { BarChart3, Calculator, Check, ChevronDown, Clock, Copy, PanelRight, SendHorizontal, ShieldCheck, Sparkles, Trash2, User, Zap } from "lucide-react";
+import { BarChart3, Calculator, Check, ChevronDown, Clock, Copy, PanelRight, SendHorizontal, ShieldCheck, Sparkles, Trash2, User, Zap } from "@/components/icons";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { liteDateFormatter } from "@/components/lite/format/date";

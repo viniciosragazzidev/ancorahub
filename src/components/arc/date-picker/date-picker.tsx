@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, FocusEvent, KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays, ChevronDown } from "@/components/icons";
 import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { Calendar, type CalendarDateMatcher, type CalendarLabels } from "../calendar/calendar";
 import { motionTokens } from "../lib/motion-tokens";

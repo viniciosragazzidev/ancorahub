@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download } from "lucide-react";
+import { Download } from "@/components/icons";
 
 import { ArcScopeProvider } from "@/components/arc/arc-scope-context";
 import { LiteActionButton, LiteSelect } from "@/components/lite/controls";

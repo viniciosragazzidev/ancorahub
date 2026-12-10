@@ -12,7 +12,7 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Archive, BadgeCheck, FilePen, Users } from "lucide-react";
+import { Archive, BadgeCheck, FilePen, Users } from "@/components/icons";
 
 import { StatusDot } from "@/components/lite/vivo";
 

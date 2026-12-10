@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 
 import { AiConversationInsightCard } from "@/features/conversation-intelligence/components/ai-conversation-insight-card";
 import { cn } from "@/lib/utils";

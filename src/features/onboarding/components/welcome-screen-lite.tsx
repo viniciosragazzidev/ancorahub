@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
-import { ArrowRight, CheckCircle2, CircleDashed, Compass, Lock } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleDashed, Compass, Lock } from "@/components/icons";
 
 import page from "@/components/lite/page/lite-page.module.css";
 import { toast } from "@/components/ui/sonner";

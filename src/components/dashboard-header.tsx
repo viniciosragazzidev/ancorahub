@@ -8,7 +8,7 @@ import { AnimatedPageTitle } from "@/components/motion/animated-page-title";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ExperienceModeToggle } from "@/components/experience-mode-toggle";
 import { Avatar } from "@/components/arc/avatar/avatar";
-import { CircleHelp, HelpCircle, Search } from "lucide-react";
+import { CircleHelp, HelpCircle, Search } from "@/components/icons";
 import { LightAppHeader } from "@/components/light/light-app-header";
 import { useArcScopeEnabled } from "@/components/arc/arc-scope-context";
 import { useDirectorRoute } from "@/components/light/use-director-route";

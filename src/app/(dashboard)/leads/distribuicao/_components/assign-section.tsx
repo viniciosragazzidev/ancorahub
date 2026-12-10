@@ -7,7 +7,7 @@
  */
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, UserPlus } from "lucide-react";
+import { ChevronDown, UserPlus } from "@/components/icons";
 
 import styles from "./assign-section.module.css";
 

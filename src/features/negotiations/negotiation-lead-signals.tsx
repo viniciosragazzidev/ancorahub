@@ -1,7 +1,7 @@
 "use client";
 
 import { BrokerProfileLink } from "@/components/broker-profile-link";
-import { AlertTriangle, ArrowRight, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, Sparkles } from "@/components/icons";
 
 import { formatAgo } from "@/components/lite/status/format";
 import { intentLabel, stageLabel } from "@/features/conversation-intelligence/components/radar-model";

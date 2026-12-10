@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, CalendarDays, CalendarX2, Clock3, MapPin, MonitorSmartphone } from "lucide-react";
+import { Building2, CalendarDays, CalendarX2, Clock3, MapPin, MonitorSmartphone } from "@/components/icons";
 
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";

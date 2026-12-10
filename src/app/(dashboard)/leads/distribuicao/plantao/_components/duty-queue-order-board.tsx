@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowsClockwise } from "@/components/huge-icons";
-import { GripVertical } from "lucide-react";
+import { GripVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { motionTokens } from "@/components/arc/motion-tokens";

@@ -18,7 +18,7 @@ import { formatLiteDate } from "@/components/lite/format/date";
 import { formatCurrency } from "@/features/quotes/utils";
 import { ComercialPage, FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
-import { CalendarDays, Check, Receipt, ShoppingBag, TrendingUp } from "lucide-react";
+import { CalendarDays, Check, Receipt, ShoppingBag, TrendingUp } from "@/components/icons";
 import { DotMatrixChart, IconTile, StatusDot, vivoLegendClass, type DotMatrixColumn } from "@/components/lite/vivo";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PERIOD, PERIOD_OPTIONS, type PeriodValue } from "@/shared/period";

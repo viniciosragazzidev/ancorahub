@@ -9,7 +9,7 @@
  * mostra a causa, o que continua valendo e "Tentar de novo".
  */
 import { useActionState, useRef, useState } from "react";
-import { Save } from "lucide-react";
+import { Save } from "@/components/icons";
 
 import { LiteSelect } from "@/components/lite/controls";
 import form from "@/components/lite/page/lite-form.module.css";

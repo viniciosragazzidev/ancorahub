@@ -5,7 +5,7 @@
  * atual: GET /api/reports/<id> com início, fim, formato e unidade; o arquivo baixa e o painel fecha.
  */
 import { useState } from "react";
-import { FileDown } from "lucide-react";
+import { FileDown } from "@/components/icons";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

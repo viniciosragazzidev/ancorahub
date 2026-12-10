@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useAnimate, useReducedMotion, type Transition } from "motion/react";
-import { ArrowDown, ArrowUp, Moon, MoonStar, Sun, Sunset, UserCheck, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Moon, MoonStar, Sun, Sunset, UserCheck, Zap } from "@/components/icons";
 
 import { AnimatedCounter } from "@/components/arc/animated-counter/animated-counter";
 import { motionTokens as m } from "@/components/arc/motion-tokens";

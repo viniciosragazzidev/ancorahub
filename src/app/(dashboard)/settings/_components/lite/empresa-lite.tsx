@@ -8,7 +8,7 @@
  * mostra a causa, o que continua valendo e "Tentar de novo". Sem toast.
  */
 import { useActionState, useRef } from "react";
-import { Save } from "lucide-react";
+import { Save } from "@/components/icons";
 
 import compat from "@/components/lite/page/lite-compat.module.css";
 import form from "@/components/lite/page/lite-form.module.css";

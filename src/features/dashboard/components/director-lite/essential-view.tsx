@@ -7,7 +7,7 @@
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, CalendarCheck } from "lucide-react";
+import { ArrowRight, CalendarCheck } from "@/components/icons";
 
 import { motionTokens as m } from "@/components/arc/motion-tokens";
 import type { DashboardDuty } from "@/features/dashboard/welcome";

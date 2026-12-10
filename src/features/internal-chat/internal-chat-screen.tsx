@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, FileText, Info, Menu, Mic, Paperclip, Plus, Search, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, Info, Menu, Mic, Paperclip, Plus, Search, Users } from "@/components/icons";
 
 import { AreaIconChat } from "@/components/nav-area-icons";
 import { LiteSidePanel } from "@/components/lite/data/side-panel";

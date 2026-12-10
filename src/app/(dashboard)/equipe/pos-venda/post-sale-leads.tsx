@@ -5,7 +5,7 @@
  * corretor, resposta e dia de envio. Clique na linha abre o painel com a conversa. Exporta o que está filtrado.
  */
 import { useMemo } from "react";
-import { Download, Search } from "lucide-react";
+import { Download, Search } from "@/components/icons";
 
 import { LiteFilterChips, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

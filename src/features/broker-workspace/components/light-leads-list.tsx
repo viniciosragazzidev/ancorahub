@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { CalendarClock, Clock3, Hourglass, MessageCircle, UserRoundPlus, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { CalendarClock, Clock3, Hourglass, MessageCircle, UserRoundPlus, UsersRound, Zap, type LucideIcon } from "@/components/icons";
 
 import { Badge, type BadgeTone } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";

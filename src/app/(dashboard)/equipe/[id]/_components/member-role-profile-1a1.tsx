@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowLeft, BadgeCheck, CalendarDays, Hourglass, KeyRound, ListChecks, MessageSquare, MessagesSquare, MonitorSmartphone, ShoppingBag, UserCheck, Users, UsersRound } from "lucide-react";
+import { Activity, ArrowLeft, BadgeCheck, CalendarDays, Hourglass, KeyRound, ListChecks, MessageSquare, MessagesSquare, MonitorSmartphone, ShoppingBag, UserCheck, Users, UsersRound } from "@/components/icons";
 
 import { DotsIcon, PlMenu, PlSheet, initials } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { CoverChip, ProfileCover, ProgressRing, RowChevron, StatusDot, UpcomingList, type CoverFact, type UpcomingItem } from "@/components/lite/vivo";

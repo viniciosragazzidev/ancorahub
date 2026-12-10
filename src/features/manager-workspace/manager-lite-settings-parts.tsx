@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Buildings, WifiHigh } from "@/components/huge-icons";
-import { ChevronRight, LogOut, Play } from "lucide-react";
+import { ChevronRight, LogOut, Play } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { startLiteTour } from "@/components/chat/tour/lite-tour";

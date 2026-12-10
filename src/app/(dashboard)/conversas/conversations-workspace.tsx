@@ -107,7 +107,7 @@ import {
 } from "@/components/huge-icons";
 import { EmptyState } from "@/components/empty-state";
 import { LEAD_STATUS_LABELS } from "@/features/leads/lead-status-constants";
-import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal, Keyboard as KeyboardIcon, Menu, Hourglass, Timer, MessageSquare, Headset, Tag, ArrowRight, GraduationCap } from "lucide-react";
+import { Sparkles, RefreshCw, PanelRightClose, PanelRightOpen, ChevronDown, UserCheck, Bot, MoreHorizontal, Keyboard as KeyboardIcon, Menu, Hourglass, Timer, MessageSquare, Headset, Tag, ArrowRight, GraduationCap } from "@/components/icons";
 import { AvatarStack, IconTile, LivePill, ResizeHandle, RowChevron, SegmentedIndicator, StatusDot, useSlidingUnderline, VivoStrip, type StatusTone, type VivoStatItem } from "@/components/lite/vivo";
 import { brokersInConversationNow, medianResponseMs, splitDuration, waitingSince } from "./conversation-pulse";
 import { startAutoSaleFromConversationAction } from "@/features/auto-sale/actions";

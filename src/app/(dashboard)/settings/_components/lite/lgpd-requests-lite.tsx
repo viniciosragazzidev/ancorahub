@@ -9,7 +9,7 @@
  * continua valendo e "Tentar de novo". Prazo e situação sempre com texto, a cor do status só reforça.
  */
 import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 
 import { LiteActionButton, LiteMenu, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

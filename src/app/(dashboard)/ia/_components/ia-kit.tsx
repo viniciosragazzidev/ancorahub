@@ -2,7 +2,7 @@
  * Peças das telas do Atendimento IA no Lite (29/11/2026, artifact "Crescimento: IA acompanhar"). Sem estado e sem
  * "use client": servem à página de servidor (/ia) e às telas de cliente (alertas, execuções, perguntas, qualificação).
  */
-import { Activity, AlertTriangle, BellRing, BookOpen, CheckCircle2, Flame, Hourglass, MessageCircleQuestion, Sparkles, UserX, Users } from "lucide-react";
+import { Activity, AlertTriangle, BellRing, BookOpen, CheckCircle2, Flame, Hourglass, MessageCircleQuestion, Sparkles, UserX, Users } from "@/components/icons";
 import type { ReactNode } from "react";
 
 import { StatusDot, VivoStrip, type VivoStatItem, type VivoTone } from "@/components/lite/vivo";

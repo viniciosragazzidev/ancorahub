@@ -11,7 +11,7 @@
  */
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "@/components/icons";
 
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { LiteConfirmDialog, LiteMenu, LiteSelect } from "@/components/lite/controls";

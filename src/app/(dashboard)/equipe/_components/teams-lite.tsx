@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
 import page from "@/components/lite/page/lite-page.module.css";

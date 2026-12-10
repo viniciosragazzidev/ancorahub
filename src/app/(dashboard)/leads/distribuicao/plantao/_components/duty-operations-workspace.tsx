@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ShieldAlert } from "lucide-react";
+import { CalendarDays, ShieldAlert } from "@/components/icons";
 import { VivoStrip } from "@/components/lite/vivo";
 import { DutyPassPicker } from "./duty-pass-picker";
 import { plantaoDone, plantaoFailed } from "./plantao-feedback";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search } from "@/components/icons";
 
 import type { SupervisorPendingReason } from "@/features/supervisor-workspace/control-core";
 import type { SupervisorControlData } from "@/features/supervisor-workspace/control-queries";

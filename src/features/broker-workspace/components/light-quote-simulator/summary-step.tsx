@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { Input } from "@/components/arc/input/input";
 import { SearchField } from "@/components/arc/search-field/search-field";
 import { MOCK_LEADS } from "@/features/broker-workspace/quote-simulator/mock-data";
-import { Folder } from "lucide-react";
+import { Folder } from "@/components/icons";
 import { ContextualIllustration } from "@/components/illustrations/contextual-illustration";
 import { useCampoMascarado } from "@/shared/input/use-campo-mascarado";
 

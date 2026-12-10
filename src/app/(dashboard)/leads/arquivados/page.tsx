@@ -4,7 +4,7 @@ import { LeadNameHoverCard } from "@/features/leads/components/lead-hover-card";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
-import { Archive, ArrowLeft, Search } from "lucide-react";
+import { Archive, ArrowLeft, Search } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

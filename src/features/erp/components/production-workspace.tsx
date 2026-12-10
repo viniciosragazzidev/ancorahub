@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 
 import { LiteActionButton, LiteFilterChips, LiteSelect } from "@/components/lite/controls";
 import { LitePagination, useLitePages } from "@/components/lite/data/pagination";

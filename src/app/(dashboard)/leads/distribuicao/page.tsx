@@ -2,7 +2,7 @@ import { count, desc, eq, and, inArray, isNull, max, or } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
-import { Activity, History, Workflow, Inbox as InboxIcon, ShieldCheck, Phone, Route, ListOrdered, Timer, Sparkles, Cpu, AlertTriangle, Clock3, Snowflake } from "lucide-react";
+import { Activity, History, Workflow, Inbox as InboxIcon, ShieldCheck, Phone, Route, ListOrdered, Timer, Sparkles, Cpu, AlertTriangle, Clock3, Snowflake } from "@/components/icons";
 import { DistributionInbox } from "./_components/distribution-inbox";
 import { isOutsideManagerScope, MANAGER_DISTRIBUTION_VIEW } from "@/features/manager-scope/manager-routes";
 import { managerUnitLeadScope } from "@/features/manager-scope/unit-scope";

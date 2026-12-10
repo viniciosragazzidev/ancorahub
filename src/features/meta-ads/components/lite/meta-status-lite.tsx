@@ -3,7 +3,7 @@
  * Mesmo conteúdo da faixa da tela atual; sem conexão, o mesmo aviso.
  */
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 
 import page from "@/components/lite/page/lite-page.module.css";
 import type { MetaSyncInfo } from "./meta-lite-shared";

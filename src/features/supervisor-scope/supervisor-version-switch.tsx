@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "@/components/icons";
 
 import { toast } from "@/components/ui/sonner";
 import { setExperienceModeAction } from "@/features/broker-workspace/experience-mode";

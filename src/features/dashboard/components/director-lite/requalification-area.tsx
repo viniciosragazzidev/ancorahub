@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, RefreshCcw, Snowflake, TrendingUp } from "lucide-react";
+import { CalendarClock, RefreshCcw, Snowflake, TrendingUp } from "@/components/icons";
 
 import { IconTile, LivePill, ProgressRing, RowChevron } from "@/components/lite/vivo";
 import type { NextRequalification, RequalificationCounts, RequalificationSummary } from "@/features/dashboard/requalification/requalification-summary";

@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { AlertCircle, ChevronRight, RefreshCw, WifiOff } from "lucide-react";
+import { AlertCircle, ChevronRight, RefreshCw, WifiOff } from "@/components/icons";
 
 import { KIND_LABEL } from "../contracts";
 import { formatCents, formatWhenLower } from "../format";

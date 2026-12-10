@@ -14,7 +14,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronDown, Plus, Search } from "lucide-react";
+import { ChevronDown, Plus, Search } from "@/components/icons";
 import { DotsThreeVertical } from "@/components/huge-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

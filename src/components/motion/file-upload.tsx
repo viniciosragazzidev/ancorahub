@@ -17,7 +17,7 @@ import {
   RotateCcw,
   UploadCloud,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { createElement, useCallback, useId, useRef, useState } from "react";
 import { transitions } from "@/lib/motion";

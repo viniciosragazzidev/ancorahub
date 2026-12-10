@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Clock3 } from "lucide-react";
+import { CheckCircle2, Clock3 } from "@/components/icons";
 
 import { LightAuthShell, LightAuthTitle } from "@/components/light/light-auth-shell";
 import { SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES } from "@/features/lead-distribution/duty-presence-domain";

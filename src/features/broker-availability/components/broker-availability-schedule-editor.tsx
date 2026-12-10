@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { CalendarCheck, Clock, Plus, Trash2 } from "lucide-react";
+import { CalendarCheck, Clock, Plus, Trash2 } from "@/components/icons";
 import { toast } from "@/components/ui/sonner";
 
 import { Button } from "@/components/ui/button";

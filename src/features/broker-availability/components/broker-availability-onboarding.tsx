@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { CheckCircle, Monitor, WhatsappLogo } from "@/components/huge-icons";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { toast } from "@/components/ui/sonner";
 
 import { Button } from "@/components/ui/button";

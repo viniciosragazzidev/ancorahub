@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ClipboardList, MessageCircle, Phone } from "lucide-react";
+import { ClipboardList, MessageCircle, Phone } from "@/components/icons";
 
 import { Button } from "@/components/arc/button/button";
 import social from "@/features/broker-workspace/chat/lead-social.module.css";

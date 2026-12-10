@@ -4,7 +4,7 @@ import { plantaoDone, plantaoFailed } from "./plantao-feedback";
 import { useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
-import { GripVertical } from "lucide-react";
+import { GripVertical } from "@/components/icons";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, CalendarDays, Clock, Inbox, MoreHorizontal, Route, Sparkles, TriangleAlert, UserRoundCheck } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock, Inbox, MoreHorizontal, Route, Sparkles, TriangleAlert, UserRoundCheck } from "@/components/icons";
 
 import { DsCallout } from "@/components/ui/ds-callout";
 import { DsCheckbox } from "@/components/ui/ds-checkbox";

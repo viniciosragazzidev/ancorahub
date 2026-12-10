@@ -16,7 +16,7 @@ import { toast } from "@/components/ui/sonner";
 import { ComercialPage, FilterTabs, ListFoot, SearchField, StatStrip, cm } from "@/features/comercial-lite/comercial-kit";
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { cn } from "@/lib/utils";
-import { RefreshCw, TrendingUp, UserCheck, Users } from "lucide-react";
+import { RefreshCw, TrendingUp, UserCheck, Users } from "@/components/icons";
 import { StatusDot } from "@/components/lite/vivo";
 import { DEFAULT_PERIOD, PERIOD_OPTIONS, type PeriodValue } from "@/shared/period";
 

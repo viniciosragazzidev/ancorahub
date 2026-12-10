@@ -4,7 +4,7 @@ import { useActionState, useCallback, useEffect, useMemo, useState } from "react
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/components/ui/sonner";
-import { Search, Building2, Mail, Phone, User } from "lucide-react";
+import { Search, Building2, Mail, Phone, User } from "@/components/icons";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CheckCircle, MagnifyingGlass, Pause, Play, UsersThree, XCircle } from "@/components/huge-icons";
 

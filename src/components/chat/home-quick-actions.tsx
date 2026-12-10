@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { HandCoins, UserPlus, type LucideIcon } from "lucide-react";
+import { HandCoins, UserPlus, type LucideIcon } from "@/components/icons";
 
 import css from "./home-quick-actions.module.css";
 

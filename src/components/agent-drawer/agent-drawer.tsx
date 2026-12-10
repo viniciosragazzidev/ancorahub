@@ -20,7 +20,7 @@ import {
   History,
   Bot,
   User,
-} from "lucide-react";
+} from "@/components/icons";
 import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

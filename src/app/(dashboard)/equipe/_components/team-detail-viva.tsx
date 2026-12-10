@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Inbox, ListChecks, MessageCircle, UsersRound } from "lucide-react";
+import { ArrowLeft, Inbox, ListChecks, MessageCircle, UsersRound } from "@/components/icons";
 
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";
 import { liteDateFormatter } from "@/components/lite/format/date";

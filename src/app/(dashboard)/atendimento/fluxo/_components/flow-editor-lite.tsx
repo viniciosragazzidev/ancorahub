@@ -9,7 +9,7 @@
  */
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "@/components/icons";
 
 import { Switch } from "@/components/arc/switch/switch";
 import { LiteActionButton } from "@/components/lite/controls/action-button";

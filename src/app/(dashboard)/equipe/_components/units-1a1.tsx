@@ -11,7 +11,7 @@
  */
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Activity, Building2, Inbox, UserCheck } from "lucide-react";
+import { Activity, Building2, Inbox, UserCheck } from "@/components/icons";
 
 import { StatusDot } from "@/components/lite/vivo";
 import { useRouter } from "next/navigation";

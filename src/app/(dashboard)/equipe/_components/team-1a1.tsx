@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Clock, Inbox, Mail, UserCheck } from "lucide-react";
+import { Clock, Inbox, Mail, UserCheck } from "@/components/icons";
 
 import { whatsappHref } from "@/app/(dashboard)/clientes/clientes-lite";
 import { PlMenu, PlSheet, DotsIcon, initials } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";

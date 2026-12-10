@@ -6,7 +6,7 @@ import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatLiteDate } from "@/components/lite/format/date";
 import type { LeadWorkspaceItem } from "@/features/leads/components/lead-workspace-types";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle } from "@/components/icons";
 import { DutyLeadDetailsTrigger } from "./duty-lead-details-trigger";
 
 export type DutyLeadRecord = {

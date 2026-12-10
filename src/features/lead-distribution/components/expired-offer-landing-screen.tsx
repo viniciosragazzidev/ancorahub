@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clock3 } from "lucide-react";
+import { Clock3 } from "@/components/icons";
 import { Button } from "@/components/arc/button/button";
 
 const MY_LEADS_ROUTE = "/minha-fila";

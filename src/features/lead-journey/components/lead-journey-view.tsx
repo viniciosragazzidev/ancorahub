@@ -1,4 +1,4 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarClock } from "@/components/icons";
 
 import { DsStatusBadge } from "@/components/ui/ds-status-badge";
 import { SegmentBar } from "@/components/ui/segment-bar";

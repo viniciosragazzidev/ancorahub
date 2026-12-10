@@ -6,7 +6,7 @@
  * "Ajustar" só aparece no que o diretor já pode mudar, levando à seção certa. Nunca mostra valor salvo nem chave.
  */
 import Link from "next/link";
-import { Ban, Radio, Wrench } from "lucide-react";
+import { Ban, Radio, Wrench } from "@/components/icons";
 
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";
 import page from "@/components/lite/page/lite-page.module.css";

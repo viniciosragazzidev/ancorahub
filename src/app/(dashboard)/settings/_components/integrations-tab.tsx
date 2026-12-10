@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, HelpCircle, LinkSimple, Plus, ShieldCheck, Trash } from "@/components/huge-icons";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical } from "@/components/icons";
 import { toast } from "@/components/ui/sonner";
 
 import { Badge } from "@/components/ui/badge";

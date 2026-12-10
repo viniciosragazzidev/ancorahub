@@ -8,7 +8,7 @@
  * é a confirmação (sem toast repetindo os números) e a falha fica no painel, com a causa e "Tentar de novo".
  */
 import { useRef, useState, type DragEvent } from "react";
-import { Download, FileDown, Plus } from "lucide-react";
+import { Download, FileDown, Plus } from "@/components/icons";
 
 import { LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

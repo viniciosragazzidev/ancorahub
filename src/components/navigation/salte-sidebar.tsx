@@ -16,7 +16,7 @@ import {
   ChartColumn, ListOrdered, Lock, Megaphone, MessageCircle, MessageCircleQuestion, MessageSquare, Percent, Phone, PhoneCall, Plug, Plus, Radio,
   Receipt, ReceiptText, Repeat, Route, Settings, ShieldCheck, Sparkles, Target, ToggleRight, Trophy, Tv, Upload, UserCheck,
   UserRound, Users, Wallet, Wrench, Circle, LogOut, SlidersHorizontal, Bell,
-} from "lucide-react";
+} from "@/components/icons";
 import { NotificationAlertToggles } from "@/components/notifications/notification-alert-toggles";
 
 import { AreaIconAutorizacoes, AreaIconConferencia, AreaIconChat, AreaIconMarketing, AreaIconComercial, AreaIconConfig, AreaIconConversas, AreaIconEquipe, AreaIconIa, AreaIconInicio, AreaIconLeads } from "@/components/nav-area-icons";

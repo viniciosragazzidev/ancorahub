@@ -9,7 +9,7 @@ import {
   LayoutDashboard,
   Settings,
   Inbox,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { DsFilledDarkCta } from "@/components/ui/ds-filled-dark-cta";
 import { DsOutlinedActionButton } from "@/components/ui/ds-outlined-action-button";

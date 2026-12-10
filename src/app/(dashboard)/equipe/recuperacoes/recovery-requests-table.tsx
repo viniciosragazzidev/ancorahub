@@ -2,7 +2,7 @@
 
 import { useActionState, useCallback, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, X, Loader2, Eye, Ban, Calendar, Mail, User } from "lucide-react";
+import { Check, X, Loader2, Eye, Ban, Calendar, Mail, User } from "@/components/icons";
 import { RecoveryStatusBadge } from "@/components/status-badges";
 import { toast } from "@/components/ui/sonner";
 import { useActionDialogLifecycle } from "@/hooks/use-action-dialog-lifecycle";

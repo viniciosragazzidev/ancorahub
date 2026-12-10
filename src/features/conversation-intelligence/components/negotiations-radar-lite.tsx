@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowUpRight, Building2, Check, Copy, RefreshCw, Search, Sparkles, TriangleAlert, User } from "lucide-react";
+import { ArrowUpRight, Building2, Check, Copy, RefreshCw, Search, Sparkles, TriangleAlert, User } from "@/components/icons";
 
 import { toast } from "@/components/ui/sonner";
 import { LiteSelect } from "@/components/lite/controls";

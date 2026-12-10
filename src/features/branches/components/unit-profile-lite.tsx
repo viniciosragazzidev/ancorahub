@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pause, Play, Settings2 } from "lucide-react";
+import { ArrowLeft, Pause, Play, Settings2 } from "@/components/icons";
 
 import { StatCard } from "@/components/dashboard/metric-card";
 import { LiteUrlSelect } from "@/components/lite/controls";

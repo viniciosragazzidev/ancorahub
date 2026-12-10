@@ -12,7 +12,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   Accessibility, Bell, Building2, Circle, ChevronLeft, Clock, Hash, ListChecks, Lock, MapPin, MessageCircle, Mic, Phone,
   Plug, Puzzle, ShieldCheck, SlidersHorizontal, Tag, Timer, Trophy, UserRound, WalletCards, type LucideIcon,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { IconTile, RowChevron, type VivoTone } from "@/components/lite/vivo";
 

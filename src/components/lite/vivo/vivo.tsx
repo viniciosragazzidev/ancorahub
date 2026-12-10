@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
-import { Activity, AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, Blocks, Building2, CalendarDays, CheckCircle2, ClipboardCheck, Filter, History, Hourglass, ListOrdered, Phone, PhoneCall, Receipt, Route, Scale, ShieldCheck, ShoppingBag, Shuffle, Target, Timer, UserPlus, Users, Wallet, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, Blocks, Building2, CalendarDays, CheckCircle2, ClipboardCheck, Filter, History, Hourglass, ListOrdered, Phone, PhoneCall, Receipt, Route, Scale, ShieldCheck, ShoppingBag, Shuffle, Target, Timer, UserPlus, Users, Wallet, XCircle } from "@/components/icons";
 
 import { CHART_H, CHART_W, liveChart } from "./live-chart";
 import s from "./vivo.module.css";

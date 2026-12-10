@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, X } from "lucide-react";
+import { Play, X } from "@/components/icons";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 

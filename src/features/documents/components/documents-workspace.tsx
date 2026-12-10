@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Calendar, FileText, Flag, Tag, User, UserRound } from "lucide-react";
+import { Calendar, FileText, Flag, Tag, User, UserRound } from "@/components/icons";
 import { isOutdatedDeploymentError } from "@/shared/http/outdated-deployment";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/sonner";

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Link2, UserPlus } from "lucide-react";
+import { Link2, UserPlus } from "@/components/icons";
 
 import { createTeamUserAction, updateLiteBrokerContactAction, type TeamActionState } from "@/app/(dashboard)/equipe/actions";
 import { PlSheet } from "@/app/(dashboard)/leads/distribuicao/plantao/_components/plantoes-1a1-kit";

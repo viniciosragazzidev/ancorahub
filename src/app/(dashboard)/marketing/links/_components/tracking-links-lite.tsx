@@ -9,7 +9,7 @@
  * o que continua valendo e "Tentar de novo". Copiar é nível 0 (o botão diz "Copiado").
  */
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 
 import { LiteActionButton, LiteConfirmDialog, LiteMenu, LiteSelect } from "@/components/lite/controls";
 import { LiteResponsiveData, type LiteColumn } from "@/components/lite/data/data";

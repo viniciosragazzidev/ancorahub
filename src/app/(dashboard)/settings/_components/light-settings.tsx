@@ -19,7 +19,7 @@ import {
   Trophy,
   User,
   type LucideIcon,
-} from "lucide-react";
+} from "@/components/icons";
 
 import styles from "./light-settings.module.css";
 

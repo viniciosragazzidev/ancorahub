@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/icons";
 import type { DomainDashboard } from "@/features/dashboard/service";
 import styles from "./director-distribution-dashboard.module.css";
 
