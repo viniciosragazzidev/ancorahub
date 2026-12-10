@@ -8,3 +8,13 @@
 .retry { margin-top: 12px; height: 44px; padding: 0 18px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); color: var(--foreground); font: 500 14px var(--font-inter), Inter, sans-serif; cursor: pointer; }
 .retry:hover { background: var(--surface-muted); }
 .retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Conversa no painel (10/12/2026): balões de 16px, neutros; cliente à esquerda, equipe à direita. */
+.thread { margin-top: 16px; }
+.threadTitle { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+.threadNote { margin: 0; color: var(--text-muted); }
+.bubbles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.bubbleIn, .bubbleOut { display: grid; gap: 2px; max-width: 88%; padding: 8px 12px; border-radius: 16px; }
+.bubbleIn { justify-self: start; background: var(--surface-muted); }
+.bubbleOut { justify-self: end; background: var(--surface); border: 1px solid var(--border); }
+.bubbleMeta { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }

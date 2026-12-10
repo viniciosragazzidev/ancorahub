@@ -117,3 +117,39 @@ export async function getBrokerPostSale(context: TenantContext, brokerId: string
   const coverage = await loadPostSaleCoverage(context, { from: since ?? new Date(0), to: now }, { brokerId, now }).catch(() => null);
   return { generatedAt: now.toISOString(), period, messages, truncated: rows.length > BROKER_POST_SALE_LIMIT, coverage };
 }
+
+export type BrokerPostSaleConversationMessage = { id: string; direction: "in" | "out"; body: string; sentAt: string; who: "client" | "survey" | "team" };
+
+/**
+ * Conversa de uma mensagem de pós-contato (10/12/2026): o que o cliente respondeu e o que veio depois, a partir do
+ * envio. Mesmas regras da aba: diretor, gestor da unidade e supervisor da equipe do corretor.
+ */
+export async function getBrokerPostSaleConversation(context: TenantContext, surveyId: string): Promise<BrokerPostSaleConversationMessage[] | null> {
+  if (!canReadBrokerPostSale(context)) return null;
+  const db = getDatabase();
+  const conditions: SQL[] = [eq(schema.postSaleSurveys.id, surveyId), eq(schema.postSaleSurveys.tenantId, context.tenantId), isNull(schema.leads.deletedAt)];
+  if (context.role === "manager") conditions.push(inContextUnit(schema.leads.branchId, context));
+  const [survey] = await db.select({ leadId: schema.postSaleSurveys.leadId, brokerId: schema.postSaleSurveys.brokerId, sentAt: schema.postSaleSurveys.sentAt, createdAt: schema.postSaleSurveys.createdAt })
+    .from(schema.postSaleSurveys)
+    .innerJoin(schema.leads, and(eq(schema.leads.id, schema.postSaleSurveys.leadId), eq(schema.leads.tenantId, schema.postSaleSurveys.tenantId)))
+    .where(and(...conditions))
+    .limit(1);
+  if (!survey) return null;
+  if (context.role === "supervisor" && !(survey.brokerId && await supervisorOwnsBroker(context, survey.brokerId))) return null;
+  const since = new Date((survey.sentAt ?? survey.createdAt).getTime() - 60_000);
+  const rows = await db.select({ id: schema.whatsappMessages.id, direction: schema.whatsappMessages.direction, body: schema.whatsappMessages.body, mediaKind: schema.whatsappMessages.mediaKind, sentAt: schema.whatsappMessages.sentAt, senderRole: schema.whatsappMessages.senderRole })
+    .from(schema.whatsappMessages)
+    .where(and(eq(schema.whatsappMessages.tenantId, context.tenantId), eq(schema.whatsappMessages.leadId, survey.leadId), gte(schema.whatsappMessages.sentAt, since)))
+    .orderBy(schema.whatsappMessages.sentAt)
+    .limit(60);
+  return rows.map((row) => {
+    const incoming = row.direction === "incoming" || row.direction === "inbound";
+    return {
+      id: row.id,
+      direction: incoming ? "in" as const : "out" as const,
+      body: row.body && row.body.trim() !== "[text]" ? row.body : row.mediaKind ? `[${row.mediaKind}]` : "",
+      sentAt: row.sentAt.toISOString(),
+      who: incoming ? "client" as const : row.senderRole === "assistant" || row.senderRole === "system" ? "survey" as const : "team" as const,
+    };
+  }).filter((row) => row.body);
+}

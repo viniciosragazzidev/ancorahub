@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -9,7 +9,8 @@ import { PostSaleCoverageBand } from "@/features/post-sale-audit/coverage-band";
 
 import { BrokerSectionTabs, type PortfolioBroker } from "./broker-portfolio-view";
 import { POST_SALE_CHANNEL_LABELS, summarizeBrokerPostSale, type BrokerPostSaleMessage } from "./post-sale-model";
-import type { BrokerPostSaleData } from "./post-sale-queries";
+import { getBrokerPostSaleConversationAction } from "./actions";
+import type { BrokerPostSaleConversationMessage, BrokerPostSaleData } from "./post-sale-queries";
 import type { PortfolioPeriod } from "./queries";
 import s from "./broker-portfolio.module.css";
 import p from "./broker-post-sale.module.css";
@@ -214,7 +215,7 @@ export function BrokerPostSaleView({ broker, data, carteiraHref, profileHref, po
               </div>
             </div>
 
-            {selected ? <PostSaleDrawer ref={drawerRef} message={selected} companyPostSaleHref={companyPostSaleHref} /> : null}
+            {selected ? <PostSaleDrawer key={selected.id} ref={drawerRef} message={selected} companyPostSaleHref={companyPostSaleHref} /> : null}
           </div>
         </>
       )}
@@ -241,11 +242,57 @@ function PostSaleDrawer({ ref, message, companyPostSaleHref }: { ref: React.Ref<
         <dt>Nota</dt><dd>{message.rating ?? "sem nota"}</dd>
         <dt>Situação do lead</dt><dd>{message.leadStatus === "converted" && message.convertedAt ? `venda em ${dayMonth.format(new Date(message.convertedAt))}` : LEAD_STATUS_LABELS[message.leadStatus] ?? message.leadStatus}</dd>
       </dl>
-      <div className={s.ai}><p>Mensagem enviada</p><span className={p.fullText}>{messageText(message)}</span></div>
+      {message.repliedAt ? <PostSaleConversation message={message} /> : <div className={s.ai}><p>Mensagem enviada</p><span className={p.fullText}>{messageText(message)}</span></div>}
       <div className={s.drawerLinks}>
         <Link href={`/leads/${message.leadId}`}>Ver lead</Link>
         {companyPostSaleHref ? <Link href={companyPostSaleHref}>Abrir pós-venda</Link> : null}
       </div>
     </aside>
+  );
+}
+
+const WHO_LABEL: Record<BrokerPostSaleConversationMessage["who"], string> = { client: "Cliente", survey: "Pós-venda", team: "Equipe" };
+
+/** Resposta do cliente e a conversa a partir do envio (10/12/2026). */
+function PostSaleConversation({ message }: { message: BrokerPostSaleMessage }) {
+  const [state, setState] = useState<BrokerPostSaleConversationMessage[] | "loading" | { error: string }>("loading");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void getBrokerPostSaleConversationAction(message.id)
+      .then((result) => { if (active) setState(result.success ? result.messages : { error: result.error }); })
+      .catch(() => { if (active) setState({ error: "Não consegui carregar a conversa agora." }); });
+    return () => { active = false; };
+  }, [message.id, attempt]);
+
+  if (state === "loading") {
+    return <div className={p.thread} aria-busy="true"><p className={p.threadNote} role="status">Carregando a conversa…</p></div>;
+  }
+  if (!Array.isArray(state)) {
+    return (
+      <div className={p.thread} role="alert">
+        <p className={p.threadNote}>{state.error} Os dados acima continuam valendo.</p>
+        <button type="button" className={p.retry} onClick={() => { setState("loading"); setAttempt((value) => value + 1); }}>Tentar de novo</button>
+      </div>
+    );
+  }
+  const firstReply = state.find((item) => item.direction === "in");
+  return (
+    <>
+      {firstReply ? <div className={s.ai}><p>Resposta do cliente</p><span className={p.fullText}>{firstReply.body}</span></div> : null}
+      <section className={p.thread} aria-label={`Conversa com ${message.leadName}`}>
+        <h3 className={p.threadTitle}>Conversa</h3>
+        {state.length ? (
+          <ol className={p.bubbles} role="log">
+            {state.map((item) => (
+              <li key={item.id} className={item.direction === "in" ? p.bubbleIn : p.bubbleOut}>
+                <span className={p.bubbleMeta}>{WHO_LABEL[item.who]} · <time dateTime={item.sentAt}>{stamp(item.sentAt)}</time></span>
+                <span className={p.fullText}>{item.body}</span>
+              </li>
+            ))}
+          </ol>
+        ) : <p className={p.threadNote}>A conversa ainda não aparece no WhatsApp da equipe.</p>}
+      </section>
+    </>
   );
 }

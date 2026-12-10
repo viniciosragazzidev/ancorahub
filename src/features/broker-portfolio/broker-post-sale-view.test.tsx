@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 afterEach(cleanup);
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
-vi.mock("./actions", () => ({ getPortfolioTimelineAction: vi.fn(), markPortfolioCheckedAction: vi.fn() }));
+const getConversation = vi.fn(async (_id: string) => ({ success: true, messages: [] as unknown[] }) as unknown);
+vi.mock("./actions", () => ({ getPortfolioTimelineAction: vi.fn(), markPortfolioCheckedAction: vi.fn(), getBrokerPostSaleConversationAction: (id: string) => getConversation(id) }));
 
 import { BrokerPostSaleView } from "./broker-post-sale-view";
 import type { BrokerPostSaleMessage } from "./post-sale-model";
@@ -53,5 +54,19 @@ describe("BrokerPostSaleView", () => {
     rerender(<BrokerPostSaleView broker={broker} data={null} {...hrefs} />);
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("mensagem respondida mostra a resposta do cliente e a conversa", async () => {
+    getConversation.mockResolvedValueOnce({ success: false, error: "Falhou." }).mockResolvedValueOnce({ success: true, messages: [
+      { id: "m1", direction: "out", body: "Oi Ana, o corretor já falou com você?", sentAt: "2026-12-01T12:00:00.000Z", who: "survey" },
+      { id: "m2", direction: "in", body: "Falou sim, obrigada", sentAt: "2026-12-01T13:00:00.000Z", who: "client" },
+    ] });
+    render(<BrokerPostSaleView broker={broker} data={{ generatedAt: "2026-12-10T12:00:00.000Z", period: "30", messages: [message({ repliedAt: "2026-12-01T13:00:00.000Z" })], truncated: false }} {...hrefs} />);
+    await waitFor(() => expect(screen.getByText(/Falhou\./)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getByText("Resposta do cliente")).toBeTruthy());
+    expect(getConversation).toHaveBeenCalledWith("s1");
+    expect(screen.getByRole("log").textContent).toContain("Falou sim, obrigada");
+    expect(screen.getByRole("log").textContent).toContain("Pós-venda");
   });
 });
