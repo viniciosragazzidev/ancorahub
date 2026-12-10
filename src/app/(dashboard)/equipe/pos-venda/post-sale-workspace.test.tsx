@@ -92,7 +92,7 @@ describe("abas do pós-venda", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Automações/ }));
     expect(screen.getByRole("tab", { name: /Automações/ })).toHaveAttribute("aria-selected", "true");
     expect(window.location.search).toBe("?period=30&aba=automacoes");
-    expect(screen.getByRole("heading", { name: "R1 · Checagem de atendimento" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "R1 · Confirmação de contato" })).toBeVisible();
 
     fireEvent.click(screen.getByRole("tab", { name: /Visão geral/ }));
     expect(window.location.search).toBe("?period=30");
@@ -100,7 +100,7 @@ describe("abas do pós-venda", () => {
 
   it("clicar numa regra leva para os leads filtrados", () => {
     render(<PostSaleWorkspace initialData={data()} />);
-    fireEvent.click(screen.getByRole("button", { name: /R1 Checagem de atendimento: 2 responderam de 4 enviadas/ }));
+    fireEvent.click(screen.getByRole("button", { name: /R1 Confirmação de contato: 2 responderam de 4 enviadas/ }));
     expect(screen.getByRole("tab", { name: /Leads/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText(/5 de 5 pesquisas/)).toBeVisible();
   });

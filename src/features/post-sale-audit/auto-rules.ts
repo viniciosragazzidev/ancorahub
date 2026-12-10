@@ -20,7 +20,7 @@ export const AUTO_RULE_DEFINITIONS: Record<AutoRuleKey, {
   asks: string;
   condition: string;
 }> = {
-  R1: { label: "Checagem de atendimento", milestone: "accepted", milestoneLabel: "lead distribuído e aceito pelo corretor", defaultDelay: 1, asks: "O corretor falou com você? Foi rápido?", condition: "lead ainda aberto (não vendido, não perdido)" },
+  R1: { label: "Confirmação de contato", milestone: "accepted", milestoneLabel: "lead distribuído e aceito pelo corretor", defaultDelay: 1, asks: "Conforme a etapa: o corretor já falou com você? A cotação chegou? Como está a decisão?", condition: "todo lead aceito e aberto, em qualquer etapa antes do fechamento (10/12/2026)" },
   R2: { label: "Acompanhamento", milestone: "accepted", milestoneLabel: "lead distribuído e aceito pelo corretor", defaultDelay: 5, asks: "Recebeu cotação? Como está a decisão? Nota de 1 a 5", condition: "lead ainda aberto e sem R1 respondida nos últimos 4 dias" },
   R3: { label: "Pós-venda da venda", milestone: "converted", milestoneLabel: "venda registrada", defaultDelay: 3, asks: "Como foi a contratação? Ficou alguma dúvida? Nota", condition: "só leads vendidos" },
   R4: { label: "Motivo da perda", milestone: "lost", milestoneLabel: "lead marcado como perdido", defaultDelay: 2, asks: "O que pesou na decisão?", condition: "não pergunta se o motivo for número errado ou pediu para não contatar" },
@@ -397,7 +397,13 @@ export type AutoRuleSkipReason =
   | "advanced_stage"
   | "conversation_ongoing"
   | "follow_up_scheduled"
-  | "broker_promised_return";
+  | "broker_promised_return"
+  | "closing_stage"
+  | "open_conversation"
+  | "min_interval"
+  | "monthly_cap"
+  | "broker_talking"
+  | "other_cadence";
 
 export const AUTO_RULE_SKIP_LABELS: Record<AutoRuleSkipReason, string> = {
   disabled: "regra desligada",
@@ -416,7 +422,25 @@ export const AUTO_RULE_SKIP_LABELS: Record<AutoRuleSkipReason, string> = {
   conversation_ongoing: `corretor e cliente conversaram nos últimos ${AUTO_RULE_CONVERSATION_DAYS} dias`,
   follow_up_scheduled: "retorno agendado pelo corretor",
   broker_promised_return: "corretor combinou falar com o cliente depois",
+  closing_stage: "lead em fechamento (documentação ou análise): recebe a confirmação de fechamento",
+  open_conversation: "outra conversa de pós-venda em andamento (sai quando ela fechar)",
+  min_interval: "menos de 3 dias úteis da última mensagem de pós-venda (sai depois)",
+  monthly_cap: "já recebeu 3 mensagens de pós-venda em 30 dias",
+  broker_talking: "cliente e corretor conversaram nas últimas 4 h (sai mais tarde)",
+  other_cadence: "outra mensagem automática da empresa nas últimas 24 h (sai amanhã)",
 };
+
+/**
+ * C1 (R1 desde 10/12/2026): sai 24 h por dia de atraso depois do aceite e não vence por prazo dentro de
+ * `R1_LOOKBACK_DAYS`; lead atrasado (motor parado, fila cheia, espera da proteção de frequência) sai no próximo ciclo.
+ */
+export const R1_LOOKBACK_DAYS = 7;
+
+export function r1Timing(input: { milestoneAt: Date; delayDays: number; now: Date }): AutoRuleTiming {
+  const age = input.now.getTime() - input.milestoneAt.getTime();
+  if (age < Math.max(1, input.delayDays) * 86_400_000) return "early";
+  return age > R1_LOOKBACK_DAYS * 86_400_000 ? "stale" : "due";
+}
 
 /**
  * Decide se um lead entra na régua hoje, antes das proteções comuns (opt-out, número inválido,
@@ -441,7 +465,9 @@ export function decideAutoRuleCandidate(input: {
   if (lead.ownerRole === "director") return skip("director_owner");
   if (milestone === "accepted") {
     if (!(AUTO_RULE_OPEN_STATUSES as readonly string[]).includes(lead.status)) return skip("not_open");
-    if (!(AUTO_RULE_NOT_ADVANCED_STATUSES as readonly string[]).includes(lead.status)) return skip("advanced_stage");
+    // C1 vai para todo lead aceito (10/12/2026): a pergunta muda conforme a etapa. Em fechamento, só a C2.
+    if (settings.key === "R1" && (lead.status === "documentation_pending" || lead.status === "under_analysis")) return skip("closing_stage");
+    if (settings.key !== "R1" && !(AUTO_RULE_NOT_ADVANCED_STATUSES as readonly string[]).includes(lead.status)) return skip("advanced_stage");
     if (lead.distributionStatus !== undefined && lead.distributionStatus !== "assigned") return skip("not_accepted");
     if (!lead.brokerId || (lead.assignmentSource && (AUTO_RULE_UNACCEPTED_SOURCES as readonly string[]).includes(lead.assignmentSource))) return skip("not_accepted");
   }
@@ -450,7 +476,9 @@ export function decideAutoRuleCandidate(input: {
     if (lead.status !== "lost") return skip("not_lost");
     if (isAutoRuleLossReasonExcluded(lead.lossTexts ?? [])) return skip("loss_reason");
   }
-  const timing = autoRuleTiming({ milestoneAt: input.milestoneAt, delayBusinessDays: settings.delayBusinessDays, sendDay: input.sendDay });
+  const timing = settings.key === "R1"
+    ? r1Timing({ milestoneAt: input.milestoneAt, delayDays: settings.delayBusinessDays, now: input.now })
+    : autoRuleTiming({ milestoneAt: input.milestoneAt, delayBusinessDays: settings.delayBusinessDays, sendDay: input.sendDay });
   if (timing !== "due") return skip(timing);
   if (!matchesAutoRuleFilters(lead, settings.filters)) return skip("filters");
   if (!matchesAutoRulePilot(lead, settings.pilot)) return skip("not_in_pilot");

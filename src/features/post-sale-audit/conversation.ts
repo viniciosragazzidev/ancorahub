@@ -15,6 +15,7 @@ import { ensurePostSaleSurveyAlerts } from "./alert-service";
 import { decidePostSaleNudge, detectPostSaleKeywords, isActivePostSaleSurvey, postSaleAnswerSchema, type PostSaleAnswers } from "./conversation-rules";
 import { postSaleMediaReply, requestPostSaleTextOnceAtStep, retryPostSaleOperation, runPostSaleOptOutTransaction, type PostSaleMessageKind } from "./conversation-operations";
 import { autoRuleQuestionFocus, detectAutoRuleKeywords } from "./auto-rule-scripts";
+import { readSurveyTouch, touchButtonAnswer } from "./touches";
 import { isAutoRuleKey } from "./auto-rules";
 import { compareLossReasons } from "./loss-reason-check";
 import { MOTIVO_PERDA_LABELS, type MotivoPerda } from "@/features/leads/lead-status-constants";
@@ -307,14 +308,18 @@ async function processPostSaleAnswer(input: PostSaleInbound, survey: typeof sche
   }
   const [broker] = currentSurvey.brokerId ? await db.select({ name: schema.user.name }).from(schema.user).innerJoin(schema.tenantMemberships, and(eq(schema.tenantMemberships.userId, schema.user.id), eq(schema.tenantMemberships.tenantId, currentSurvey.tenantId), eq(schema.tenantMemberships.status, "active"))).where(eq(schema.user.id, currentSurvey.brokerId)).limit(1) : [];
   const prior = (currentSurvey.answers ?? {}) as PostSaleAnswersWithIntents;
-  const autoRule = isAutoRuleKey(currentSurvey.ruleKey) ? currentSurvey.ruleKey : null;
+  // C1 (10/12/2026): a variante da cotação e da negociação segue o roteiro da R2 a partir da pergunta que a mensagem fez.
+  const surveyTouch = readSurveyTouch(prior);
+  const autoRule = isAutoRuleKey(currentSurvey.ruleKey) ? surveyTouch?.script ?? currentSurvey.ruleKey : null;
   const question = autoRule ? autoRuleQuestionFocus(autoRule, currentSurvey.step, prior) : currentSurvey.step === 0 ? "permissão para fazer duas perguntas" : currentSurvey.step === 1 ? "se o corretor conseguiu falar" : currentSurvey.step === 2 ? "como foi o atendimento" : currentSurvey.step === 3 ? prior.contacted === false || prior.noContactOffer === "asked" ? "se ainda quer ajuda com o plano: quer que um corretor te chame" : "se recebeu cotação" : currentSurvey.step === 4 ? "se fechou o plano" : "motivo da decisão";
   // O lead pode ir para outro corretor? Só então a IA promete que outro corretor vai chamar (24/11).
   const handoffEligibility = await loadPostSaleHandoffEligibility(currentSurvey);
   const names = { lead: firstName(lead.name, "Cliente"), broker: firstName(broker?.name, "corretor"), seed: currentSurvey.id, canHandoff: handoffEligibility.allowed };
   // Uma leitura por mensagem: resposta da pergunta da vez e intenções da mensagem toda (09/11).
   const reading = await interpretPostSaleTurn({ tenantId: input.tenantId, step: currentSurvey.step, question, broker: names.broker, text: input.text, fallback: autoRule ? detectAutoRuleKeywords(input.text, question) : undefined });
-  const answer: PostSaleAnswers = { ...reading.answer };
+  // Toque num botão do modelo (só na pergunta da abertura): resposta exata, vale por cima da leitura.
+  const button = surveyTouch && !prior.lastQuestion?.startsWith("Quer que ") && currentSurvey.lastReplyAt === null ? touchButtonAnswer(surveyTouch.touch, input.text) : null;
+  const answer: PostSaleAnswers = { ...reading.answer, ...(button ?? {}) };
   answer.comment ??= input.text.slice(0, 500);
   // Política das intenções (opt-out, número errado, urgência, retomar, fechou por fora, desistiu, reclamação,
   // pergunta fora do roteiro) e depois o roteiro, manual ou da régua, pulando o que o cliente já respondeu.

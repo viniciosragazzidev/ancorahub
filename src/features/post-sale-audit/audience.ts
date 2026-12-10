@@ -9,6 +9,7 @@ import { getSystemSettings } from "@/features/system-settings/queries";
 import { META_CLOUD_PROVIDER } from "@/features/communication-channels/types";
 import { evaluatePostSaleEligibility, isPostSaleOptedOut, pickPostSaleSourceMessage, POST_SALE_EXCLUSION_LABELS, POST_SALE_SURVEY_COOLDOWN_DAYS, type PostSaleExclusionReason, type PostSaleAudience, pickPostSaleCompanyWaha, isPostSaleWahaNumberAllowed, choosePostSaleSource, type PostSaleDefaultSourceState } from "./rules";
 import { isApprovedPostSaleMetaTemplate } from "./template-contract";
+import { matchesPostSalePackTemplate, postSalePackTemplate } from "./template-pack";
 import { getTeamCompanyNumberId } from "@/features/team-notices/service";
 import { inContextUnit, isContextUnit } from "@/shared/auth/unit-scope";
 
@@ -19,6 +20,8 @@ const META_PROVIDERS = [META_CLOUD_PROVIDER, "meta_cloud_api", "meta"];
 const CHANNEL_META_PROVIDERS = [META_CLOUD_PROVIDER, "meta_cloud_api"];
 const WAHA_STATUSES = ["active", "ready"];
 const META_TEMPLATE_NAME = "pos_venda_apresentacao";
+/** Modelo novo de confirmação de contato: com ele aprovado, o número pode abrir a C1 (as outras variantes caem nele). */
+const PACK_CONTACT = postSalePackTemplate("C1_contato");
 
 export type PostSaleRecipient = {
   leadId: string;
@@ -162,14 +165,21 @@ async function selectCandidates(context: TenantContext, audience: PostSaleAudien
  * `failedOpeningGraceDays` (02/12/2026, caso Ruan Bruno): na régua automática, a abertura que a Meta aceitou e depois
  * marcou como falha também segura o lead por esses dias. Sem isso, outra regra mandava a mesma abertura horas depois.
  */
-export async function resolvePostSaleAudience(context: TenantContext, audience: PostSaleAudience, now = new Date(), options: { cooldownDays?: number; failedOpeningGraceDays?: number } = {}): Promise<PostSaleAudiencePreview> {
+export async function resolvePostSaleAudience(context: TenantContext, audience: PostSaleAudience, now = new Date(), options: {
+  cooldownDays?: number;
+  failedOpeningGraceDays?: number;
+  /** Conversa humana recente que segura o envio (padrão 24 h; a régua usa 4 h desde 10/12/2026). */
+  humanActiveHours?: number;
+  /** Régua (10/12/2026): o modelo novo de confirmação de contato aprovado também libera o número. */
+  acceptPackTemplates?: boolean;
+} = {}): Promise<PostSaleAudiencePreview> {
   const db = getDatabase();
   const leads = await selectCandidates(context, audience);
   const emptyExcluded = Object.fromEntries(Object.keys(POST_SALE_EXCLUSION_LABELS).map((key) => [key, 0])) as Record<PostSaleExclusionReason, number>;
   if (!leads.length) return { totalSelected: 0, totalEligible: 0, canStart: false, excluded: emptyExcluded, examples: [], recipients: [], skippedRecipients: [] };
   const leadIds = leads.map((lead) => lead.leadId);
   const cooldownDate = new Date(now.getTime() - (options.cooldownDays ?? POST_SALE_SURVEY_COOLDOWN_DAYS) * 86_400_000);
-  const humanCutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const humanCutoff = new Date(now.getTime() - (options.humanActiveHours ?? 24) * 3_600_000);
   const failedOpeningSince = options.failedOpeningGraceDays ? new Date(now.getTime() - options.failedOpeningGraceDays * 86_400_000) : null;
 
   const [messages, conversations, recentSurveys, optOuts, humanMessages, metaChannels, allWahaNumbers, teamNumberId] = await Promise.all([
@@ -241,6 +251,7 @@ export async function resolvePostSaleAudience(context: TenantContext, audience: 
   const wabaIds = [...new Set(metaChannels.map((channel) => channel.wabaId).filter((id): id is string => Boolean(id)))];
   const templates = wabaIds.length ? await db.select({
     wabaId: schema.metaWhatsAppTemplates.wabaId,
+    name: schema.metaWhatsAppTemplates.name,
     language: schema.metaWhatsAppTemplates.language,
     category: schema.metaWhatsAppTemplates.category,
     bodyText: schema.metaWhatsAppTemplates.bodyText,
@@ -250,11 +261,11 @@ export async function resolvePostSaleAudience(context: TenantContext, audience: 
     .from(schema.metaWhatsAppTemplates).where(and(
       eq(schema.metaWhatsAppTemplates.tenantId, context.tenantId),
       inArray(schema.metaWhatsAppTemplates.wabaId, wabaIds),
-      eq(schema.metaWhatsAppTemplates.name, META_TEMPLATE_NAME),
+      options.acceptPackTemplates ? inArray(schema.metaWhatsAppTemplates.name, [META_TEMPLATE_NAME, PACK_CONTACT.name]) : eq(schema.metaWhatsAppTemplates.name, META_TEMPLATE_NAME),
       eq(schema.metaWhatsAppTemplates.status, "APPROVED"),
       isNull(schema.metaWhatsAppTemplates.deletedAt),
     )) : [];
-  const approvedWabas = new Set(templates.filter(isApprovedPostSaleMetaTemplate).map((template) => template.wabaId));
+  const approvedWabas = new Set(templates.filter((template) => template.name === PACK_CONTACT.name ? matchesPostSalePackTemplate(PACK_CONTACT, template) : isApprovedPostSaleMetaTemplate(template)).map((template) => template.wabaId));
   const byChannelId = new Map(metaChannels.map((channel) => [channel.id, channel]));
   // The team's company number is reserved (26/11/2026): never a source or fallback of the survey.
   const wahaNumbers = allWahaNumbers.filter((number) => number.id !== teamNumberId);
