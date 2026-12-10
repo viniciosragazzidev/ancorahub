@@ -34,6 +34,8 @@ import { emptyPostSaleCampaignCounts, type PostSaleCampaignCounts, type PostSale
 import { loadPostSaleCampaignCounts, retryFailedPostSaleSurveys } from "./campaign-retry-service";
 import { createTemplatesOnEveryWaba, listTenantMetaWabaNumbers } from "@/features/communication-channels/template-sync-service";
 import { isTemplateAlreadyExistsError, POST_SALE_PACK_NAMES, POST_SALE_TEMPLATE_PACK, postSalePackStatus, postSalePackToSubmit, toPostSaleTemplatePayload, type PostSalePackStatus } from "./template-pack";
+import { FOLLOW_THROUGH_LIMITS, followThroughInputSchema, followThroughSettingKey, parseFollowThroughSettings, type FollowThroughSettings } from "./follow-through";
+import { AUTO_RULE_OPEN_STATUSES } from "./auto-rules";
 
 const campaignInput = z.object({
   name: z.string().trim().min(2, "Informe o nome da campanha.").max(120),
@@ -1012,6 +1014,84 @@ export async function submitPostSaleTemplatePackAction(): Promise<ActionResult<P
       metadata: { created: results.reduce((sum, result) => sum + result.created.length, 0), alreadyThere: results.reduce((sum, result) => sum + result.alreadyThere.length, 0), failed: failures.length, wabas: results.length },
     });
     return { ok: true, data: { canSubmit: true, numbers: await loadPostSaleTemplatePack(context.tenantId), failures } };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+/* ─── Ninguém sem retorno (10/12/2026): lembrete, tarefa ao corretor e vigia ─── */
+
+export type PostSaleFollowThroughView = {
+  canEdit: boolean;
+  settings: FollowThroughSettings;
+  contactRuleEnabled: boolean;
+  closingRuleEnabled: boolean;
+  /** Leads aceitos há mais de 36 h (até 7 dias), abertos, fora do fechamento e sem confirmação de contato. */
+  missingContact: number;
+  examples: Array<{ leadId: string; name: string; brokerName: string | null; assignedAt: string }>;
+  /** Tarefas de confirmação vencidas há mais de 1 dia, ainda abertas. */
+  overdueTasks: number;
+};
+
+async function loadFollowThrough(tenantId: string, canEdit: boolean, now = new Date()): Promise<PostSaleFollowThroughView> {
+  const db = getDatabase();
+  const settings = parseFollowThroughSettings(await getSystemSetting(followThroughSettingKey(tenantId)).catch(() => null));
+  const rules = await loadAutoRules(tenantId).catch(() => ({ ready: false, rules: [] as AutoRuleSettings[] }));
+  const from = new Date(now.getTime() - 7 * 86_400_000);
+  const to = new Date(now.getTime() - FOLLOW_THROUGH_LIMITS.watcherAfterHours * 3_600_000);
+  const missing = db.select({ leadId: schema.leads.id, name: schema.leads.nome, brokerName: schema.user.name, assignedAt: schema.leads.assignedAt })
+    .from(schema.leads)
+    .leftJoin(schema.user, eq(schema.user.id, schema.leads.corretorId))
+    .where(and(
+      eq(schema.leads.tenantId, tenantId),
+      isNull(schema.leads.deletedAt),
+      isNull(schema.leads.archivedAt),
+      inArray(schema.leads.status, AUTO_RULE_OPEN_STATUSES.filter((status) => status !== "documentation_pending" && status !== "under_analysis")),
+      eq(schema.leads.distributionStatus, "assigned"),
+      gte(schema.leads.assignedAt, from),
+      sql`${schema.leads.assignedAt} <= ${to}`,
+      sql`${schema.leads.corretorId} is not null`,
+      sql`not exists (select 1 from ${schema.postSaleSurveys} s where s.tenant_id = ${schema.leads.tenantId} and s.lead_id = ${schema.leads.id} and s.rule_key in ('R1', 'C2') and s.created_at >= ${schema.leads.assignedAt})`,
+    ))
+    .orderBy(schema.leads.assignedAt);
+  const [rows, [overdue]] = await Promise.all([
+    missing.limit(200),
+    db.select({ count: sql<number>`count(*)::int` }).from(schema.leadTasks).where(and(
+      eq(schema.leadTasks.tenantId, tenantId),
+      sql`${schema.leadTasks.id} like 'post-sale-task:%'`,
+      isNull(schema.leadTasks.completedAt),
+      sql`${schema.leadTasks.dueAt} < ${new Date(now.getTime() - 86_400_000)}`,
+    )),
+  ]);
+  return {
+    canEdit,
+    settings,
+    contactRuleEnabled: rules.rules.some((rule) => rule.key === "R1" && rule.enabled),
+    closingRuleEnabled: rules.rules.some((rule) => rule.key === "C2" && rule.enabled),
+    missingContact: rows.length,
+    examples: rows.slice(0, 8).map((row) => ({ leadId: row.leadId, name: row.name ?? "Lead sem nome", brokerName: row.brokerName ?? null, assignedAt: (row.assignedAt ?? now).toISOString() })),
+    overdueTasks: overdue?.count ?? 0,
+  };
+}
+
+export async function getPostSaleFollowThroughAction(): Promise<ActionResult<PostSaleFollowThroughView>> {
+  try {
+    const context = await authorizedContext();
+    return { ok: true, data: await loadFollowThrough(context.tenantId, context.role === "director") };
+  } catch (error) {
+    return { ok: false, error: safeFailure(error) };
+  }
+}
+
+export async function savePostSaleFollowThroughAction(raw: unknown): Promise<ActionResult<PostSaleFollowThroughView>> {
+  try {
+    const context = await authorizedContext();
+    if (context.role !== "director") throw new PostSaleActionError("Só a direção pode alterar o lembrete e a tarefa do pós-venda.");
+    const next = followThroughInputSchema.parse(raw);
+    const previous = parseFollowThroughSettings(await getSystemSetting(followThroughSettingKey(context.tenantId)).catch(() => null));
+    await setSystemSetting(followThroughSettingKey(context.tenantId), JSON.stringify(next));
+    await recordPostSaleAuditEvent({ tenantId: context.tenantId, userId: context.userId, entity: "post_sale_rule", entityId: "follow_through", action: "post_sale.follow_through.updated", metadata: { previous, next } });
+    return { ok: true, data: await loadFollowThrough(context.tenantId, true) };
   } catch (error) {
     return { ok: false, error: safeFailure(error) };
   }

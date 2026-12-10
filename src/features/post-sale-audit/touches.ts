@@ -52,6 +52,8 @@ function plain(text: string) {
 export function touchButtonAnswer(touch: PostSaleTouch, text: string): PostSaleAnswers | null {
   const value = plain(text);
   const is = (label: string) => value === plain(label);
+  // Botão "Agora não" do lembrete: encerra com educação, sem insistir e sem opt-out.
+  if (is("Agora não")) return { contactStatus: "declined" };
   switch (touch) {
     case "C1_contato":
       if (is("Sim, já falaram")) return { contacted: true, contactStatus: "talked_ok" };

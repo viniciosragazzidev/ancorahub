@@ -43,7 +43,8 @@ import { firstName, POST_SALE_EXCLUSION_LABELS, renderPostSaleOpeningMessage, ty
 import { POST_SALE_META_TEMPLATE, POST_SALE_WAHA_OPENING_DEFAULT } from "./template-contract";
 import { frequencyBlock, FREQUENCY_LIMITS, type FrequencyOpening } from "./frequency-guard";
 import { c1TouchForStatus, CLOSING_STATUSES, renderTouchText, touchOpeningState, type OpeningTouch } from "./touches";
-import { postSalePackStatus, postSalePackTemplate, POST_SALE_TEMPLATE_PACK, type PostSaleTouch } from "./template-pack";
+import { postSalePackTemplate, type PostSaleTouch } from "./template-pack";
+import { loadApprovedPackTouches } from "./pack-approvals";
 
 const CANDIDATE_LIMIT = 1000;
 const AUDIENCE_CHUNK = 400;
@@ -380,33 +381,6 @@ async function ensureAutoCampaign(tenantId: string, key: AutoRuleKey, sendDay: s
 
 type AutoSurveyState = { rule?: string; opening?: string; variables?: string[]; templateName?: string };
 
-/** Modelos do pacote aprovados (e iguais ao texto do pacote) em cada número Meta da empresa. */
-async function loadApprovedPackTouches(tenantId: string) {
-  const db = getDatabase();
-  const [channels, templates] = await Promise.all([
-    db.select({ id: schema.communicationChannels.id, wabaId: schema.communicationChannels.wabaId }).from(schema.communicationChannels).where(eq(schema.communicationChannels.tenantId, tenantId)),
-    db.select({
-      wabaId: schema.metaWhatsAppTemplates.wabaId,
-      name: schema.metaWhatsAppTemplates.name,
-      status: schema.metaWhatsAppTemplates.status,
-      language: schema.metaWhatsAppTemplates.language,
-      category: schema.metaWhatsAppTemplates.category,
-      bodyText: schema.metaWhatsAppTemplates.bodyText,
-      variables: schema.metaWhatsAppTemplates.variablesJson,
-      buttons: schema.metaWhatsAppTemplates.buttonsJson,
-    }).from(schema.metaWhatsAppTemplates).where(and(eq(schema.metaWhatsAppTemplates.tenantId, tenantId), inArray(schema.metaWhatsAppTemplates.name, POST_SALE_TEMPLATE_PACK.map((template) => template.name)))),
-  ]);
-  const byWaba = new Map<string, Set<PostSaleTouch>>();
-  for (const template of POST_SALE_TEMPLATE_PACK) {
-    for (const row of templates.filter((item) => item.name === template.name)) {
-      if (postSalePackStatus(template, row) !== "approved") continue;
-      const set = byWaba.get(row.wabaId) ?? new Set<PostSaleTouch>();
-      set.add(template.touch);
-      byWaba.set(row.wabaId, set);
-    }
-  }
-  return new Map(channels.map((channel) => [channel.id, channel.wabaId ? byWaba.get(channel.wabaId) ?? new Set<PostSaleTouch>() : new Set<PostSaleTouch>()]));
-}
 
 /**
  * Abertura da C1 (R1 desde 10/12/2026): a mensagem da etapa do lead, já com a pergunta. No Meta só sai o modelo

@@ -20,6 +20,8 @@ const actions = vi.hoisted(() => ({
   previewPostSaleTodayAction: vi.fn(),
   forcePostSaleAutoRuleAction: vi.fn(),
   getPostSaleTemplatePackAction: vi.fn(async () => ({ ok: true, data: { canSubmit: true, numbers: [] } })),
+  getPostSaleFollowThroughAction: vi.fn(async () => ({ ok: true, data: { canEdit: true, settings: { reminder: true, brokerTask: true }, contactRuleEnabled: false, closingRuleEnabled: false, missingContact: 0, examples: [], overdueTasks: 0 } })),
+  savePostSaleFollowThroughAction: vi.fn(),
   submitPostSaleTemplatePackAction: vi.fn(),
 }));
 vi.mock("@/features/post-sale-audit/actions", () => actions);

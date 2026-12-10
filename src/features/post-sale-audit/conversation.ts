@@ -8,14 +8,18 @@ import { resolveSystemUserId } from "@/shared/tenant/system-user";
 import { getDatabase, schema } from "@/shared/db";
 import { enqueueMetaTemplateMessage, enqueueMetaTextMessage, enqueuePostSaleSurveyWahaMessage } from "@/features/communication-channels/outbound-service";
 import { FEATURE_FLAGS } from "@/shared/feature-flags/catalog";
-import { getFeatureFlag } from "@/features/system-settings/queries";
+import { getFeatureFlag, getSystemSetting } from "@/features/system-settings/queries";
+import { decideFollowThroughNudge, followThroughSettingKey, followThroughTask, followThroughTaskId, isFollowThroughRule, parseFollowThroughSettings, type FollowThroughSettings } from "./follow-through";
+import { loadApprovedPackTouches } from "./pack-approvals";
+import { isPostSaleBusinessHours } from "./business-calendar";
+import { postSalePackTemplate, type PostSaleTouch } from "./template-pack";
 import { POST_SALE_META_TEMPLATE } from "./template-contract";
 import { isClosingConversation, postSaleAlertReasons } from "./alert-rules";
 import { ensurePostSaleSurveyAlerts } from "./alert-service";
 import { decidePostSaleNudge, detectPostSaleKeywords, isActivePostSaleSurvey, postSaleAnswerSchema, type PostSaleAnswers } from "./conversation-rules";
 import { postSaleMediaReply, requestPostSaleTextOnceAtStep, retryPostSaleOperation, runPostSaleOptOutTransaction, type PostSaleMessageKind } from "./conversation-operations";
 import { autoRuleQuestionFocus, detectAutoRuleKeywords } from "./auto-rule-scripts";
-import { readSurveyTouch, touchButtonAnswer } from "./touches";
+import { readSurveyTouch, renderTouchText, touchButtonAnswer } from "./touches";
 import { isAutoRuleKey } from "./auto-rules";
 import { compareLossReasons } from "./loss-reason-check";
 import { MOTIVO_PERDA_LABELS, type MotivoPerda } from "@/features/leads/lead-status-constants";
@@ -553,6 +557,16 @@ export async function sendPostSaleNudge(survey: typeof schema.postSaleSurveys.$i
   const [lead] = await db.select({ name: schema.leads.nome }).from(schema.leads).where(and(eq(schema.leads.id, survey.leadId), eq(schema.leads.tenantId, survey.tenantId))).limit(1);
   const firstNameOf = (value: string | null | undefined, fallback: string) => (value ?? fallback).trim().split(/\s+/)[0] || fallback;
   const leadName = firstNameOf(lead?.name, "Cliente");
+  if (kind === "opening" && isFollowThroughRule(survey.ruleKey)) {
+    // Confirmação de contato e de fechamento (10/12/2026): um lembrete só, com o modelo de lembrete (nunca o mesmo texto).
+    const [tenant] = await db.select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, survey.tenantId)).limit(1);
+    const company = tenant?.name?.trim() || "nossa equipe";
+    if (survey.channelType === "meta") {
+      const requestedBy = await resolveSystemUserId(survey.tenantId);
+      return enqueueMetaTemplateMessage({ tenantId: survey.tenantId, channelId: survey.channelRef ?? undefined, recipientType: "lead", recipientId: survey.leadId, destinationPhone: survey.phone, purpose: "postSaleSurvey", variables: [leadName, company], requestedBy, idempotencyKey: key, requireApprovedMetaTemplate: true, templateName: postSalePackTemplate("lembrete").name, strictSourceChannel: true });
+    }
+    return enqueueSurveyReply(survey, renderTouchText("lembrete", { lead: leadName, company, broker: "" }), key);
+  }
   if (kind === "opening") {
     if (survey.channelType === "meta") {
       const [tenant] = await db.select({ name: schema.tenants.name }).from(schema.tenants).where(eq(schema.tenants.id, survey.tenantId)).limit(1);
@@ -575,6 +589,29 @@ export async function sendPostSaleNudge(survey: typeof schema.postSaleSurveys.$i
   return enqueueSurveyReply(survey, body, key);
 }
 
+/**
+ * Cliente não respondeu à confirmação de contato ou de fechamento: tarefa para o corretor do lead confirmar no CRM.
+ * Uma por conversa (id fixo). Lead já vendido, perdido ou sem corretor não gera tarefa.
+ */
+async function createFollowThroughTask(survey: typeof schema.postSaleSurveys.$inferSelect, now: Date) {
+  const db = getDatabase();
+  const [lead] = await db.select({ name: schema.leads.nome, brokerId: schema.leads.corretorId, status: schema.leads.status })
+    .from(schema.leads).where(and(eq(schema.leads.id, survey.leadId), eq(schema.leads.tenantId, survey.tenantId), isNull(schema.leads.deletedAt))).limit(1);
+  if (!lead?.brokerId || lead.status === "converted" || lead.status === "lost") return;
+  const task = followThroughTask({ ruleKey: survey.ruleKey ?? "", closing: isClosingConversation(survey.answers), leadName: firstName(lead.name, "o cliente") });
+  await db.insert(schema.leadTasks).values({
+    id: followThroughTaskId(survey.id),
+    tenantId: survey.tenantId,
+    leadId: survey.leadId,
+    assignedTo: lead.brokerId,
+    createdBy: await resolveSystemUserId(survey.tenantId),
+    title: task.title,
+    description: task.description,
+    priority: "normal",
+    dueAt: new Date(now.getTime() + 24 * 3_600_000),
+  }).onConflictDoNothing();
+}
+
 export async function runPostSaleReminderJob(now = new Date()) {
   if (await getFeatureFlag(FEATURE_FLAGS.POST_SALE_AUDIT).catch(() => "false") !== "true") return { enqueued: 0, completed: 0 };
   const db = getDatabase();
@@ -587,16 +624,43 @@ export async function runPostSaleReminderJob(now = new Date()) {
   let completed = 0;
   // At most 20 reminders per run, so a backlog goes out gradually (Vigia, 09/11).
   const REMINDERS_PER_RUN = 20;
+  const settingsByTenant = new Map<string, Promise<FollowThroughSettings>>();
+  const packByTenant = new Map<string, Promise<Map<string, Set<PostSaleTouch>>>>();
+  const settingsFor = (tenantId: string) => {
+    if (!settingsByTenant.has(tenantId)) settingsByTenant.set(tenantId, getSystemSetting(followThroughSettingKey(tenantId)).then(parseFollowThroughSettings).catch(() => parseFollowThroughSettings(null)));
+    return settingsByTenant.get(tenantId)!;
+  };
+  const packFor = (tenantId: string) => {
+    if (!packByTenant.has(tenantId)) packByTenant.set(tenantId, loadApprovedPackTouches(tenantId).catch(() => new Map<string, Set<PostSaleTouch>>()));
+    return packByTenant.get(tenantId)!;
+  };
+  const businessHours = isPostSaleBusinessHours(now);
   for (const survey of active) {
     if (enqueued >= REMINDERS_PER_RUN) break;
-    const decision = decidePostSaleNudge({ sentAt: survey.sentAt, lastReplyAt: survey.lastReplyAt, reminderSentAt: survey.reminderSentAt, channelType: survey.channelType, isR0: survey.ruleKey === R0_RULE_KEY, now });
+    // Confirmação de contato e de fechamento: lembrete em 48 h e tarefa ao corretor se ninguém responder (10/12/2026).
+    const followThrough = isFollowThroughRule(survey.ruleKey);
+    const settings = followThrough ? await settingsFor(survey.tenantId) : null;
+    const decision = followThrough
+      ? decideFollowThroughNudge({
+        sentAt: survey.sentAt,
+        lastReplyAt: survey.lastReplyAt,
+        reminderSentAt: survey.reminderSentAt,
+        channelType: survey.channelType,
+        closing: isClosingConversation(survey.answers),
+        reminderEnabled: settings!.reminder,
+        reminderTemplateApproved: survey.channelType === "meta" && survey.channelRef ? (await packFor(survey.tenantId)).get(survey.channelRef)?.has("lembrete") ?? false : false,
+        businessHours,
+        now,
+      })
+      : decidePostSaleNudge({ sentAt: survey.sentAt, lastReplyAt: survey.lastReplyAt, reminderSentAt: survey.reminderSentAt, channelType: survey.channelType, isR0: survey.ruleKey === R0_RULE_KEY, now });
     if (decision.action === "none") continue;
     if (decision.action === "close_no_reply") {
       const reference = survey.reminderSentAt ?? survey.lastReplyAt ?? survey.sentAt!;
-      await db.update(schema.postSaleSurveys).set({ status: "no_reply", completedAt: now }).where(and(
+      const closed = await db.update(schema.postSaleSurveys).set({ status: "no_reply", completedAt: now }).where(and(
         eq(schema.postSaleSurveys.id, survey.id), eq(schema.postSaleSurveys.tenantId, survey.tenantId), inArray(schema.postSaleSurveys.status, [...ACTIVE_STATUSES]),
         or(isNull(schema.postSaleSurveys.lastReplyAt), lte(schema.postSaleSurveys.lastReplyAt, reference)),
-      ));
+      )).returning({ id: schema.postSaleSurveys.id });
+      if (closed.length && settings?.brokerTask) await createFollowThroughTask(survey, now).catch((error) => console.warn("[post-sale-audit] broker_task_failed", { surveyId: survey.id, error: error instanceof Error ? error.message.slice(0, 120) : "unknown" }));
       completed += 1;
       continue;
     }
