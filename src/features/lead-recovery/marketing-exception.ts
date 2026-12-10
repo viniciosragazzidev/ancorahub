@@ -14,6 +14,11 @@ export const RECOVERY_MARKETING_TEMPLATES: ReadonlySet<string> = new Set([
   "anc_s5_ligacao",
   "anc_s6_despedida",
   "anc_n_reajuste",
+  // Reativação de frios (DEC-197, 10/12/2026): textos aprovados pelo usuário; só com a reativação ligada e a conferência jurídica.
+  "anc_r_frio_v1",
+  "anc_r_parado_v1",
+  "anc_r_perdido_v1",
+  "anc_r_posvenda_v1",
 ]);
 
 /** A exceção vale para esta empresa agora? */

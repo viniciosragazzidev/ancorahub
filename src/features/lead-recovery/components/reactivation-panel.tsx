@@ -11,6 +11,7 @@ import form from "@/components/lite/page/lite-form.module.css";
 import page from "@/components/lite/page/lite-page.module.css";
 import sections from "@/components/lite/page/lite-sections.module.css";
 import { AppSelect } from "@/components/ui/select";
+import { submitRecommendedTemplatesAction } from "@/features/qualification-turbo/actions";
 import { ActionNote, useActionStatus } from "@/features/qualification-turbo/components/action-status-lite";
 
 import { saveReactivationSettingsAction } from "../actions";
@@ -22,6 +23,19 @@ import {
   type ReactivationPreview,
   type ReactivationSettings,
 } from "../reactivation-core";
+import type { ReactivationResults } from "../reactivation";
+
+export type ReactivationTemplateStatus = { name: string; status: string; rejectedReason: string | null };
+
+const TEMPLATE_STATUS: Record<string, { label: string; tone?: "success" | "warning" | "danger" }> = {
+  APPROVED: { label: "Aprovado", tone: "success" },
+  PENDING: { label: "Em análise na Meta", tone: "warning" },
+  IN_APPEAL: { label: "Em recurso na Meta", tone: "warning" },
+  REJECTED: { label: "Recusado", tone: "danger" },
+  PAUSED: { label: "Pausado pela Meta", tone: "danger" },
+  DISABLED: { label: "Desativado pela Meta", tone: "danger" },
+  MISSING: { label: "Ainda não enviado" },
+};
 
 const n = (value: number) => value.toLocaleString("pt-BR");
 const INTERVAL = [30, 45, 60, 90].map((value) => ({ value: String(value), label: `A cada ${value} dias` }));
@@ -44,11 +58,18 @@ function Row({ id, title, description, checked, onChange, disabled }: { id: stri
   );
 }
 
-export function ReactivationPanel({ initial, initialPreview, canEdit }: {
+export function ReactivationPanel({ initial, initialPreview, canEdit, templates, legalReviewed, metaConnected, results }: {
   initial: ReactivationSettings;
   initialPreview: (ReactivationPreview & { truncated?: boolean }) | null;
   canEdit: boolean;
+  /** Situação dos 4 modelos na Meta (WABA ativa). */
+  templates: ReactivationTemplateStatus[];
+  /** Conferência jurídica da recuperação registrada (DEC-197 exige). */
+  legalReviewed: boolean;
+  metaConnected: boolean;
+  results: ReactivationResults | null;
 }) {
+  const [templateRows, setTemplateRows] = useState(templates);
   const [settings, setSettings] = useState(initial);
   const [preview, setPreview] = useState(initialPreview);
   const [isPending, startTransition] = useTransition();
@@ -68,16 +89,47 @@ export function ReactivationPanel({ initial, initialPreview, canEdit }: {
     });
   };
   const disabled = !canEdit || isPending;
+  const statusOf = (name: string) => templateRows.find((row) => row.name === name)?.status ?? "MISSING";
+  const toSubmit = templateRows.filter((row) => row.status === "MISSING" || row.status === "REJECTED").map((row) => row.name);
+  const approved = templateRows.filter((row) => row.status === "APPROVED").length;
+  const blockers = [
+    !settings.enabled && "A reativação está desligada.",
+    !legalReviewed && "Falta registrar a conferência jurídica em Cadência de 7 dias.",
+    !metaConnected && "Falta conectar o WhatsApp oficial (Meta).",
+    metaConnected && approved === 0 && "Nenhum modelo aprovado na Meta ainda.",
+  ].filter(Boolean) as string[];
+  const submit = () => startTransition(async () => {
+    await run("templates", async () => {
+      const result = await submitRecommendedTemplatesAction(toSubmit);
+      if (!result.success) return { ok: false as const, error: result.error };
+      setTemplateRows((rows) => rows.map((row) => (result.submitted.includes(row.name) ? { ...row, status: "PENDING", rejectedReason: null } : row)));
+      if (result.failed.length) return { ok: false as const, error: `A Meta recusou ${result.failed.length === 1 ? "1 modelo" : `${result.failed.length} modelos`}: ${result.failed[0].error}` };
+      return { ok: true as const };
+    }, { done: "Modelos enviados à Meta", fallback: "Não deu para enviar os modelos agora.", keeps: "Os modelos que já estavam na Meta continuam valendo." });
+  });
   const setGroup = (group: ReactivationGroup, value: boolean) => save({ ...settings, groups: { ...settings.groups, [group]: value } });
 
   return (
     <div className={sections.group}>
       {isPending ? <p className={sections.note} role="status">Salvando…</p> : status.reactivation ? <div className={sections.formBody}><ActionNote status={status.reactivation} /></div> : null}
-      <div className={sections.notice} data-tone="warning" role="status">
+      <div className={sections.notice} data-tone={blockers.length ? "warning" : "success"} role="status">
         <p className={sections.note}>
-          Ainda não envia: os 4 modelos abaixo esperam aprovação e precisam entrar na exceção de Marketing da recuperação. Até lá, a tela mostra quem receberia.
+          {blockers.length
+            ? `Não envia agora. ${blockers.join(" ")}`
+            : `Ligada. Envia de segunda a sábado, a partir das 10h, no horário da recuperação, até ${n(settings.dailyLimit)} por dia.${approved < templateRows.length ? " Só os grupos com modelo aprovado recebem." : ""}`}
         </p>
       </div>
+
+      {results ? (
+        <section aria-labelledby="reactivation-results-title" className={sections.formBody}>
+          <h3 id="reactivation-results-title" className={page.sectionTitle}>Últimos 30 dias</h3>
+          <p className={sections.note}>
+            <span className="tabular-nums">{n(results.sent)}</span> enviadas · <span className="tabular-nums">{n(results.replies.wants_help)}</span> querem ver opções · <span className="tabular-nums">{n(results.replies.not_now)}</span> agora não · <span className="tabular-nums">{n(results.replies.resolved)}</span> já resolveram · <span className="tabular-nums">{n(results.replies.opt_out)}</span> pediram para sair
+            {results.failed ? <> · <span className="tabular-nums">{n(results.failed)}</span> não saíram</> : null}
+            {results.control ? <> · <span className="tabular-nums">{n(results.control)}</span> no grupo de controle</> : null}
+          </p>
+        </section>
+      ) : null}
 
       <section aria-labelledby="reactivation-preview-title" className={sections.formBody}>
         <h3 id="reactivation-preview-title" className={page.sectionTitle}>Quem receberia hoje</h3>
@@ -130,19 +182,32 @@ export function ReactivationPanel({ initial, initialPreview, canEdit }: {
       </div>
       <Row id="reactivation-same-broker" title="“Quero ver opções” volta ao mesmo corretor" description="Se ele estiver ativo e o cliente não tiver reclamado dele. Senão, entra na distribuição." checked={settings.sameBroker} disabled={disabled} onChange={(value) => save({ ...settings, sameBroker: value })} />
 
-      <p className={page.sectionTitle} style={{ padding: "16px 16px 0" }}>Modelos (aguardando aprovação)</p>
+      <p className={page.sectionTitle} style={{ padding: "16px 16px 0" }}>Modelos na Meta</p>
+      {status.templates ? <div className={sections.formBody}><ActionNote status={status.templates} /></div> : null}
       <ul className={sections.formBody} style={{ listStyle: "none", margin: 0 }}>
         {REACTIVATION_GROUPS.map((group) => {
           const template = REACTIVATION_TEMPLATES[group];
           return (
             <li key={group} className={form.field}>
-              <span className={form.label}>{REACTIVATION_GROUP_LABELS[group].label}</span>
+              <span className={form.label}>
+                {REACTIVATION_GROUP_LABELS[group].label}{" "}
+                <span className={page.badge} data-tone={TEMPLATE_STATUS[statusOf(template.name)]?.tone}>{TEMPLATE_STATUS[statusOf(template.name)]?.label ?? statusOf(template.name).toLowerCase()}</span>
+              </span>
               <span className={sections.rowDescription} style={{ whiteSpace: "pre-wrap" }}>{template.body}</span>
               <span className={form.hint}>Botões: {template.buttons.join(" · ")}. Variáveis: {template.variables.join(", ")}.</span>
+              {templateRows.find((row) => row.name === template.name)?.rejectedReason ? <span className={form.hint}>Motivo da recusa: {templateRows.find((row) => row.name === template.name)?.rejectedReason}</span> : null}
             </li>
           );
         })}
       </ul>
+      {canEdit && metaConnected && toSubmit.length ? (
+        <div className={sections.formBody}>
+          <button type="button" className={page.button} onClick={submit} disabled={isPending} aria-busy={isPending || undefined}>
+            {toSubmit.length === 1 ? "Enviar o modelo à Meta" : `Enviar os ${toSubmit.length} modelos à Meta`}
+          </button>
+          <span className={form.hint}>Categoria Marketing. A Meta costuma responder em até 24 h.</span>
+        </div>
+      ) : null}
       {!canEdit ? <p className={sections.note} style={{ padding: 16 }}>Só o diretor altera a reativação.</p> : null}
     </div>
   );

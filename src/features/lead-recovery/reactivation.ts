@@ -11,6 +11,7 @@ import {
   type ReactivationCandidate,
   type ReactivationGroup,
   type ReactivationPreview,
+  type ReactivationReason,
   type ReactivationSettings,
 } from "./reactivation-core";
 
@@ -34,10 +35,19 @@ function rowsOf<T>(result: unknown): T[] {
  * retorno, perdido com motivo que tem solução, parado com corretor, frio da qualificação. Lead de mais de 1 ano fica
  * de fora. Só leitura: nada é enviado daqui.
  */
-export async function loadReactivationCandidates(tenantId: string, now = new Date()): Promise<{ candidates: ReactivationCandidate[]; truncated: boolean }> {
+export type ReactivationLeadDetails = { name: string; phone: string | null; brokerId: string | null; brokerName: string | null; brokerActive: boolean; reason: ReactivationReason | null; status: string };
+
+export async function loadReactivationCandidates(tenantId: string, now = new Date()): Promise<{ candidates: ReactivationCandidate[]; details: Map<string, ReactivationLeadDetails>; truncated: boolean }> {
   const result = await getDatabase().execute(sql`
     with base as (
-      select l.id, l.status::text as status, l.corretor_id, l.created_at, l.assigned_at, l.stage_entered_at,
+      select l.id, l.nome, l.telefone, l.status::text as status, l.corretor_id,
+        (select u.name from "user" u where u.id = l.corretor_id) as broker_name,
+        exists (select 1 from tenant_memberships tm where tm.tenant_id = l.tenant_id and tm.user_id = l.corretor_id and tm.status = 'active') as broker_active,
+        (select count(*) from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.segment = 'reactivation' and t.status = 'sent')::int as r_touches,
+        (select max(t.created_at) from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.segment = 'reactivation' and t.status = 'sent') as r_last,
+        (select max(t.replied_at) from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.segment = 'reactivation' and t.reason = 'not_now') as r_not_now,
+        exists (select 1 from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.segment = 'reactivation' and t.reason = 'resolved') as r_resolved,
+        exists (select 1 from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.segment = 'reactivation' and t.reason = 'opt_out') as r_opt_out, l.created_at, l.assigned_at, l.stage_entered_at,
         l.motivo_perda, l.loss_category, l.qualification_details->'recovery'->>'state' as recovery_state,
         (l.qualification_details->'turbo'->>'firstContactAt') is not null and (l.qualification_details->'turbo'->>'stoppedAt') is null as turbo_active,
         (select max(m.sent_at) from whatsapp_messages m where m.tenant_id = l.tenant_id and m.lead_id = l.id) as last_message_at,
@@ -49,7 +59,7 @@ export async function loadReactivationCandidates(tenantId: string, now = new Dat
           or exists (select 1 from post_sale_opt_outs o where o.tenant_id = l.tenant_id and o.lead_id = l.id)
           or l.qualification_details->'recovery'->>'state' = 'do_not_contact' as opted_out,
         exists (select 1 from ai_conversations c where c.tenant_id = l.tenant_id and c.lead_id = l.id and c.wrong_number_at is not null) as wrong_number,
-        exists (select 1 from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.status = 'sent' and t.created_at > ${now.toISOString()}::timestamptz - interval '30 days')
+        exists (select 1 from lead_recovery_touches t where t.tenant_id = l.tenant_id and t.lead_id = l.id and t.segment <> 'reactivation' and t.status = 'sent' and t.created_at > ${now.toISOString()}::timestamptz - interval '30 days')
           or exists (select 1 from post_sale_surveys s where s.tenant_id = l.tenant_id and s.lead_id = l.id and s.sent_at > ${now.toISOString()}::timestamptz - interval '30 days') as recent_cadence
       from leads l
       where l.tenant_id = ${tenantId} and l.deleted_at is null and l.archived_at is null
@@ -69,33 +79,65 @@ export async function loadReactivationCandidates(tenantId: string, now = new Dat
   const day = 86_400_000;
   const at = (value: unknown) => (value == null ? null : new Date(value as string | Date));
   const candidates: ReactivationCandidate[] = [];
+  const details = new Map<string, ReactivationLeadDetails>();
   for (const row of rows.slice(0, CANDIDATE_LIMIT)) {
     const status = String(row.status);
     const confirmSent = at(row.confirm_sent_at);
     const lastInbound = at(row.last_inbound_at);
     let group: ReactivationGroup | null = null;
     if (row.confirm_status === "no_reply" && confirmSent && now.getTime() - confirmSent.getTime() > 30 * day && (!lastInbound || lastInbound < confirmSent)) group = "postSaleNoReply";
-    else if (status === "lost") group = recoverableLossReason(row.loss_category as string | null, row.motivo_perda as string | null) ? "lostRecoverable" : null;
-    else if (row.corretor_id) group = "stalledWithBroker";
-    else group = "coldQualification";
+    const reason = status === "lost" ? recoverableLossReason(row.loss_category as string | null, row.motivo_perda as string | null) : null;
+    if (!group && status === "lost") group = reason ? "lostRecoverable" : null;
+    else if (!group && row.corretor_id) group = "stalledWithBroker";
+    else if (!group) group = "coldQualification";
     if (!group) continue;
     candidates.push({
       leadId: String(row.id),
       group,
-      touches: 0,
-      lastTouchAt: null,
-      notNowAt: null,
-      optedOut: Boolean(row.opted_out),
+      touches: Number(row.r_touches) || 0,
+      lastTouchAt: at(row.r_last),
+      notNowAt: at(row.r_not_now),
+      optedOut: Boolean(row.opted_out) || Boolean(row.r_opt_out),
+      resolved: Boolean(row.r_resolved),
       wrongNumber: Boolean(row.wrong_number) || status === "lost" && /\b(numero|telefone) (errado|invalido)\b/i.test(String(row.motivo_perda ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "")),
       openConversation: Boolean(row.open_conversation),
       inNurture: row.recovery_state === "nurture" || row.recovery_state === "bad_moment",
       recentCadence: Boolean(row.recent_cadence),
     });
+    details.set(String(row.id), {
+      name: String(row.nome ?? "").trim() || "Cliente",
+      phone: (row.telefone as string | null) ?? null,
+      brokerId: (row.corretor_id as string | null) ?? null,
+      brokerName: (row.broker_name as string | null) ?? null,
+      brokerActive: Boolean(row.broker_active),
+      reason,
+      status,
+    });
   }
-  return { candidates, truncated: rows.length > CANDIDATE_LIMIT };
+  return { candidates, details, truncated: rows.length > CANDIDATE_LIMIT };
 }
 
 export async function loadReactivationPreview(tenantId: string, settings: ReactivationSettings, now = new Date()): Promise<ReactivationPreview & { truncated: boolean }> {
   const { candidates, truncated } = await loadReactivationCandidates(tenantId, now);
   return { ...summarizeReactivation(candidates, settings, now), truncated };
+}
+
+export type ReactivationResults = { sent: number; failed: number; control: number; replies: Record<"opt_out" | "not_now" | "resolved" | "wants_help", number> };
+
+/** Últimos 30 dias da reativação: enviados, falhas, controle e como os clientes responderam. */
+export async function loadReactivationResults(tenantId: string, now = new Date()): Promise<ReactivationResults> {
+  const rows = rowsOf<{ status: string; reason: string | null; control_group: boolean; count: number }>(await getDatabase().execute(sql`
+    select status, reason, control_group, count(*)::int as count from lead_recovery_touches
+    where tenant_id = ${tenantId} and segment = 'reactivation' and created_at > ${now.toISOString()}::timestamptz - interval '30 days'
+    group by status, reason, control_group
+  `));
+  const out: ReactivationResults = { sent: 0, failed: 0, control: 0, replies: { opt_out: 0, not_now: 0, resolved: 0, wants_help: 0 } };
+  for (const row of rows) {
+    const count = Number(row.count) || 0;
+    if (row.control_group) out.control += count;
+    else if (row.status === "sent") out.sent += count;
+    else if (row.status === "failed") out.failed += count;
+    if (row.status === "sent" && row.reason && row.reason in out.replies) out.replies[row.reason as keyof ReactivationResults["replies"]] += count;
+  }
+  return out;
 }

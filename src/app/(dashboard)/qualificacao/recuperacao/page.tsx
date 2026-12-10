@@ -6,7 +6,8 @@ import { getColdLeadRequalificationReview } from "@/features/ai-qualification/co
 import { CallQueuePanel } from "@/features/lead-recovery/components/call-queue-panel";
 import { ReactivationPanel } from "@/features/lead-recovery/components/reactivation-panel";
 import { RecoverySettingsLite } from "@/features/lead-recovery/components/recovery-settings-lite";
-import { getReactivationSettings, loadReactivationPreview } from "@/features/lead-recovery/reactivation";
+import { getReactivationSettings, loadReactivationPreview, loadReactivationResults } from "@/features/lead-recovery/reactivation";
+import { REACTIVATION_TEMPLATE_NAMES } from "@/features/lead-recovery/reactivation-core";
 import { getRecoverySettings } from "@/features/lead-recovery/settings";
 import { businessDaysBack, businessTurnStart } from "@/features/dashboard/essential/business-window";
 import { parseOverviewPeriod } from "@/features/dashboard/overview-filter";
@@ -63,9 +64,18 @@ export default async function QualificacaoRecuperacaoPage({ searchParams }: { se
         console.warn("[lead-recovery] reactivation_preview_failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
         return null;
       });
+      const [turboData, recoverySettings, results] = await Promise.all([
+        getTurboAdminData().catch(() => null),
+        getRecoverySettings(context.tenantId).catch(() => null),
+        loadReactivationResults(context.tenantId).catch(() => null),
+      ]);
+      const templates = REACTIVATION_TEMPLATE_NAMES.map((name) => {
+        const row = turboData?.templates.find((template) => template.name === name);
+        return { name, status: row?.status ?? "MISSING", rejectedReason: row?.rejectedReason ?? null };
+      });
       return (
         <Card id="recovery-reactivation-title" title="Reativação de frios" description="Quem saiu de todas as cadências recebe no máximo 1 mensagem por mês e 3 no total, com um motivo concreto e uma pergunta só.">
-          <ReactivationPanel initial={settings} initialPreview={preview} canEdit={isDirector} />
+          <ReactivationPanel initial={settings} initialPreview={preview} canEdit={isDirector} templates={templates} legalReviewed={Boolean(recoverySettings?.legalReviewedAt)} metaConnected={Boolean(turboData?.metaConnected)} results={results} />
         </Card>
       );
     })() : <ColdLeadRequalificationPanel {...await getColdLeadRequalificationReview(context)} />;

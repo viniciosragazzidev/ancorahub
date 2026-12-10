@@ -85,3 +85,35 @@ describe("prévia e modelos", () => {
     }
   });
 });
+
+import { classifyReactivationReply, reactivationSecondValue, renderReactivationText, REACTIVATION_TEMPLATE_NAMES } from "./reactivation-core";
+import { RECOVERY_MARKETING_TEMPLATES } from "./marketing-exception";
+import { RECOMMENDED_TEMPLATES, templateVariableOrder } from "@/features/qualification-turbo/templates-pack";
+
+describe("envio e respostas", () => {
+  it("lê botões e texto livre", () => {
+    expect(classifyReactivationReply("SAIR")).toBe("opt_out");
+    expect(classifyReactivationReply("não quero mais receber")).toBe("opt_out");
+    expect(classifyReactivationReply("Agora não")).toBe("not_now");
+    expect(classifyReactivationReply("Já resolvi")).toBe("resolved");
+    expect(classifyReactivationReply("já contratei com outra")).toBe("resolved");
+    expect(classifyReactivationReply("Quero ver opções")).toBe("wants_help");
+    expect(classifyReactivationReply("qual o valor pra 2 pessoas?")).toBe("wants_help");
+  });
+  it("monta o texto com o corretor ou o motivo", () => {
+    expect(reactivationSecondValue("stalledWithBroker", { brokerName: "Rafael Souza", reason: null })).toBe("Rafael");
+    expect(reactivationSecondValue("lostRecoverable", { brokerName: null, reason: "copart" })).toBe("a coparticipação");
+    expect(renderReactivationText("lostRecoverable", { nome: "Ana", motivo: "o valor" })).toContain("Da última vez, o valor pesou na sua decisão.");
+    expect(renderReactivationText("coldQualification", { nome: "Ana" })).not.toContain("{{");
+  });
+  it("os 4 modelos estão no pacote da Meta e na exceção da DEC-190", () => {
+    for (const name of REACTIVATION_TEMPLATE_NAMES) {
+      expect(RECOVERY_MARKETING_TEMPLATES.has(name)).toBe(true);
+      const template = RECOMMENDED_TEMPLATES.find((item) => item.name === name)!;
+      expect(template.category).toBe("MARKETING");
+      expect(templateVariableOrder(template.body)[0]).toBe("nome");
+      for (const variable of templateVariableOrder(template.body)) expect(template.examples[variable]).toBeTruthy();
+      for (const button of template.buttons) expect(button.length).toBeLessThanOrEqual(25);
+    }
+  });
+});

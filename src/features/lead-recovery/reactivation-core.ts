@@ -125,9 +125,11 @@ export type ReactivationCandidate = {
   inNurture: boolean;
   /** Recebeu outra mensagem automática (recuperação, pós-venda) nos últimos 30 dias. */
   recentCadence: boolean;
+  /** Respondeu "Já resolvi" a uma reativação: não recebe mais. */
+  resolved?: boolean;
 };
 
-export type ReactivationExclusion = "group_off" | "opted_out" | "wrong_number" | "control" | "max_touches" | "interval" | "not_now" | "open_conversation" | "in_nurture" | "recent_cadence";
+export type ReactivationExclusion = "group_off" | "opted_out" | "wrong_number" | "control" | "max_touches" | "interval" | "not_now" | "open_conversation" | "in_nurture" | "recent_cadence" | "resolved";
 
 export const REACTIVATION_EXCLUSION_LABELS: Record<ReactivationExclusion, string> = {
   group_off: "grupo desligado",
@@ -140,6 +142,7 @@ export const REACTIVATION_EXCLUSION_LABELS: Record<ReactivationExclusion, string
   open_conversation: "conversa em andamento",
   in_nurture: "já está na nutrição mensal",
   recent_cadence: "recebeu outra mensagem automática há menos de 30 dias",
+  resolved: "disse que já resolveu",
 };
 
 export function decideReactivation(candidate: ReactivationCandidate, settings: ReactivationSettings, now: Date): { ok: true } | { ok: false; reason: ReactivationExclusion } {
@@ -147,6 +150,7 @@ export function decideReactivation(candidate: ReactivationCandidate, settings: R
   if (!settings.groups[candidate.group]) return no("group_off");
   if (candidate.optedOut) return no("opted_out");
   if (candidate.wrongNumber) return no("wrong_number");
+  if (candidate.resolved) return no("resolved");
   if (isReactivationControl(candidate.leadId, settings.controlPct)) return no("control");
   if (candidate.touches >= settings.maxTouches) return no("max_touches");
   const day = 86_400_000;
@@ -192,30 +196,30 @@ export function summarizeReactivation(candidates: readonly ReactivationCandidate
 
 /**
  * Os 4 modelos da reativação (Marketing, Meta oficial). Diretos, um motivo concreto e uma pergunta só, com a saída
- * em toda mensagem. Ficam pendentes de aprovação do usuário e da inclusão na exceção da DEC-190 antes de qualquer envio.
+ * em toda mensagem. Textos aprovados pelo usuário em 10/12/2026; entram na exceção da DEC-190 (DEC-197).
  */
 export const REACTIVATION_TEMPLATES: Record<ReactivationGroup, { name: string; body: string; buttons: string[]; variables: string[] }> = {
   coldQualification: {
     name: "anc_r_frio_v1",
-    body: "Oi, {{1}}! Aqui é da Âncora Saúde. Você pediu uma cotação de plano de saúde e a conversa parou. Ainda quer ver opções?\n\nSe não quiser mais receber, responda SAIR.",
+    body: "Oi, {{nome}}! Aqui é da Âncora Saúde. Você pediu uma cotação de plano de saúde e a conversa parou. Ainda quer ver opções?\n\nSe não quiser mais receber, responda SAIR.",
     buttons: ["Quero ver opções", "Agora não"],
     variables: ["primeiro nome"],
   },
   stalledWithBroker: {
     name: "anc_r_parado_v1",
-    body: "Oi, {{1}}! Aqui é da Âncora Saúde. Seu atendimento com {{2}} ficou parado. Ainda procura um plano de saúde?\n\nSe não quiser mais receber, responda SAIR.",
+    body: "Oi, {{nome}}! Aqui é da Âncora Saúde. Seu atendimento com {{corretor}} ficou parado. Ainda procura um plano de saúde?\n\nSe não quiser mais receber, responda SAIR.",
     buttons: ["Quero ver opções", "Agora não"],
     variables: ["primeiro nome", "nome do corretor"],
   },
   lostRecoverable: {
     name: "anc_r_perdido_v1",
-    body: "Oi, {{1}}! Aqui é da Âncora Saúde. Da última vez, {{2}} pesou na sua decisão. Temos opções que podem resolver isso. Quer ver?\n\nSe não quiser mais receber, responda SAIR.",
+    body: "Oi, {{nome}}! Aqui é da Âncora Saúde. Da última vez, {{motivo}} pesou na sua decisão. Temos opções que podem resolver isso. Quer ver?\n\nSe não quiser mais receber, responda SAIR.",
     buttons: ["Quero ver opções", "Agora não"],
     variables: ["primeiro nome", "motivo (o valor, a rede de atendimento, a coparticipação...)"],
   },
   postSaleNoReply: {
     name: "anc_r_posvenda_v1",
-    body: "Oi, {{1}}! Aqui é da Âncora Saúde. Você conseguiu o plano de saúde que procurava ou ainda quer ajuda?\n\nSe não quiser mais receber, responda SAIR.",
+    body: "Oi, {{nome}}! Aqui é da Âncora Saúde. Você conseguiu o plano de saúde que procurava ou ainda quer ajuda?\n\nSe não quiser mais receber, responda SAIR.",
     buttons: ["Já resolvi", "Quero ajuda", "Agora não"],
     variables: ["primeiro nome"],
   },
@@ -228,4 +232,39 @@ export const REACTIVATION_REASON_PHRASES: Record<ReactivationReason, string> = {
   copart: "a coparticipação",
   still_researching: "a comparação entre planos",
   no_contact: "a demora no nosso retorno",
+};
+
+export const REACTIVATION_TEMPLATE_NAMES: readonly string[] = REACTIVATION_GROUPS.map((group) => REACTIVATION_TEMPLATES[group].name);
+
+/** Texto que fica na conversa (o mesmo que a Meta entrega). */
+export function renderReactivationText(group: ReactivationGroup, values: { nome: string; corretor?: string | null; motivo?: string | null }) {
+  return REACTIVATION_TEMPLATES[group].body
+    .replace("{{nome}}", values.nome)
+    .replace("{{corretor}}", values.corretor || "seu corretor")
+    .replace("{{motivo}}", values.motivo || "o valor");
+}
+
+/** Segundo valor do modelo: o corretor (parados) ou o motivo (perdidos). Vai na posição 2 da mensagem. */
+export function reactivationSecondValue(group: ReactivationGroup, input: { brokerName: string | null; reason: ReactivationReason | null }) {
+  if (group === "stalledWithBroker") return input.brokerName?.trim().split(/\s+/)[0] || "seu corretor";
+  if (group === "lostRecoverable") return REACTIVATION_REASON_PHRASES[input.reason ?? "price"];
+  return "";
+}
+
+export type ReactivationReply = "opt_out" | "not_now" | "resolved" | "wants_help";
+
+/** Lê a resposta do cliente: botões primeiro, depois texto livre. Qualquer outra resposta é tratada como interesse. */
+export function classifyReactivationReply(raw: string | null | undefined): ReactivationReply {
+  const text = (raw ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (/^sair\b|\b(parar|pare|nao (quero|me) (mais )?(receber|mande|mandar|chamar)|descadastr)/.test(text)) return "opt_out";
+  if (/\bagora nao\b|\bdepois\b|mais (pra|para) frente|outro momento|sem tempo/.test(text)) return "not_now";
+  if (/\bja resolvi\b|\bja (contratei|fechei|tenho)\b|nao preciso|\bresolvido\b/.test(text)) return "resolved";
+  return "wants_help";
+}
+
+export const REACTIVATION_REPLY_LABELS: Record<ReactivationReply, string> = {
+  opt_out: "pediu para sair",
+  not_now: "agora não",
+  resolved: "já resolveu",
+  wants_help: "quer ver opções",
 };
