@@ -154,8 +154,15 @@ export const GENERIC_SITES = /(blogspot|wixsite|facebook|instagram|linktr\.ee|do
 const EMPTY_WORDS = new Set(["de", "da", "do", "das", "dos", "ltda", "eireli", "clinica", "escritorio", "centro", "instituto", "barra", "tijuca", "recreio", "rio", "janeiro",
   "advogados", "advocacia", "associados", "contabilidade", "contabil", "assessoria", "consultoria", "servicos", "saude",
   "medica", "medico", "medicos", "odontologia", "odontologica", "odonto", "fisioterapia", "fisio", "arquitetura",
-  "clinicas", "consultorio", "sociedade", "grupo", "unidade", "freguesia", "jacarepagua", "bandeirantes", "empresa"]);
+  "clinicas", "consultorio", "sociedade", "grupo", "unidade", "freguesia", "jacarepagua", "bandeirantes", "empresa",
+  "restaurante", "restaurantes", "bar", "lanchonete", "bistro", "pizzaria", "cafe", "comercio", "alimentos"]);
 const tokens = (value: unknown) => new Set(plain(value).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((t) => t.length > 2 && !EMPTY_WORDS.has(t)));
+
+/** CEP (8 dígitos) de um endereço do mapa, ou null. */
+export function cepOf(address: unknown) {
+  const match = String(address ?? "").match(/\b(\d{5})-?(\d{3})\b/);
+  return match ? match[1] + match[2] : null;
+}
 
 /** Quanto dois nomes de empresa se parecem, de 0 a 1, sem as palavras do ramo. */
 export function nameSimilarity(a: unknown, b: unknown) {

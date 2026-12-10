@@ -1,6 +1,6 @@
 import "server-only";
 
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import type { CompanyFacts, ProspectingFilters } from "./core";
 
@@ -81,3 +81,14 @@ export function monthlyCreditLimit() {
   const value = Number(process.env.PROSPECTING_MONTHLY_CREDITS);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 1000;
 }
+
+/** Base da Receita do Rio, ativas (migração 0262). Dado público, igual para todas as empresas. */
+export const receitaRioEstablishments = pgTable("receita_rio_establishments", {
+  cnpj: text("cnpj").primaryKey(),
+  tradeName: text("trade_name"),
+  cep: text("cep"),
+  phone1: text("phone1"),
+  phone2: text("phone2"),
+  openedAt: date("opened_at"),
+  cnae: text("cnae"),
+});

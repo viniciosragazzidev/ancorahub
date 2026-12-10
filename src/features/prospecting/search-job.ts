@@ -1,17 +1,17 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { phoneHash } from "@/features/waha-cadence/contract";
 import { getDatabase, schema } from "@/shared/db";
 import { withJobLease } from "@/shared/db/job-lease";
 import {
-  companyFromBrasilApi, GENERIC_SITES, mapsQueries, MAPS_QUERY_COST, nameSimilarity, readSite, scoreTarget, SITE_COST,
+  cepOf, companyFromBrasilApi, GENERIC_SITES, mapsQueries, MAPS_QUERY_COST, nameSimilarity, readSite, scoreTarget, SITE_COST,
   type CompanyFacts, type SiteFacts,
 } from "./core";
 import { loadCredits } from "./screen";
-import { isMissingTable, prospectingCampaigns, prospectingTargets, type CampaignRow, type TargetRow } from "./store";
+import { isMissingTable, prospectingCampaigns, prospectingTargets, receitaRioEstablishments, type CampaignRow, type TargetRow } from "./store";
 
 /**
  * Busca da Prospecção (Coolify, a cada minuto). Cada rodada anda um pouco em cada prospecção "Buscando":
@@ -203,6 +203,34 @@ async function scoreRemainingWithoutSite(campaign: CampaignRow) {
   for (const row of rows) await enrichTarget(row, campaign, false);
 }
 
+/** Casa a empresa do mapa com a base da Receita do Rio (migração 0262). Sem a tabela, não casa. */
+async function matchReceita(target: TargetRow, whatsapp: string | null): Promise<{ cnpj: string; source: string } | null> {
+  const db = getDatabase();
+  const name = target.name;
+  const pick = (rows: Array<{ cnpj: string; tradeName: string | null }>) =>
+    rows.map((row) => ({ row, score: nameSimilarity(name, row.tradeName) })).filter((item) => item.score >= 0.5).sort((a, b) => b.score - a.score)[0]?.row ?? null;
+  try {
+    const tails = [target.phone, whatsapp].map((p) => String(p ?? "").replace(/\D/g, "").slice(-10)).filter((t) => t.length === 10);
+    if (tails.length) {
+      const rows = await db.select({ cnpj: receitaRioEstablishments.cnpj, tradeName: receitaRioEstablishments.tradeName }).from(receitaRioEstablishments)
+        .where(or(inArray(receitaRioEstablishments.phone1, tails), inArray(receitaRioEstablishments.phone2, tails))).limit(50);
+      const found = pick(rows);
+      if (found) return { cnpj: found.cnpj, source: "receita_telefone" };
+    }
+    const cep = cepOf(target.address);
+    if (cep) {
+      const rows = await db.select({ cnpj: receitaRioEstablishments.cnpj, tradeName: receitaRioEstablishments.tradeName }).from(receitaRioEstablishments)
+        .where(eq(receitaRioEstablishments.cep, cep)).limit(800);
+      const found = pick(rows);
+      if (found) return { cnpj: found.cnpj, source: "receita_cep_nome" };
+    }
+  } catch (error) {
+    if (isMissingTable(error)) return null;
+    throw error;
+  }
+  return null;
+}
+
 /** Lê o site (se der), acha o CNPJ, busca a ficha e dá a nota. Devolve os créditos gastos. */
 async function enrichTarget(target: TargetRow, campaign: CampaignRow, readSiteToo: boolean): Promise<number> {
   const db = getDatabase();
@@ -239,8 +267,22 @@ async function enrichTarget(target: TargetRow, campaign: CampaignRow, readSiteTo
     }
   }
 
-  const scored = scoreTarget({ phone: target.phone, reviewCount: target.reviewCount, site, company });
   const whatsapp = site?.whatsapp[0] ?? null;
+  let cnpjSource: string | null = cnpj ? "site" : null;
+  // Sem CNPJ no site: procura na base da Receita do Rio pelo telefone e pelo CEP, sempre com o nome parecido.
+  if (!cnpj) {
+    const match = await matchReceita(target, whatsapp);
+    if (match) {
+      const raw = await brasilApi(match.cnpj);
+      if (raw) {
+        company = companyFromBrasilApi(raw);
+        cnpj = match.cnpj;
+        cnpjSource = match.source;
+      }
+    }
+  }
+
+  const scored = scoreTarget({ phone: target.phone, reviewCount: target.reviewCount, site, company });
 
   // Já é lead ou pediu para não receber mensagem: não volta a ser abordada.
   const phones = [target.phone, whatsapp].filter((p): p is string => Boolean(p));
@@ -261,7 +303,8 @@ async function enrichTarget(target: TargetRow, campaign: CampaignRow, readSiteTo
       if (blocked) closedReason = "opt_out";
     }
   }
-  if (!closedReason && scored.band === "descartar") closedReason = "out_of_profile";
+  // Só encerra por nota baixa quando a Receita confirmou a empresa: sem CNPJ, a nota não sabe o porte nem quem decide.
+  if (!closedReason && scored.band === "descartar" && company) closedReason = "out_of_profile";
   if (closedReason) stage = "closed";
 
   await db.update(prospectingTargets).set({
@@ -270,7 +313,7 @@ async function enrichTarget(target: TargetRow, campaign: CampaignRow, readSiteTo
     whatsapp,
     email: site?.emails[0] ?? null,
     cnpj,
-    cnpjSource: cnpj ? "site" : null,
+    cnpjSource,
     company,
     hiring: site?.hiring ?? false,
     planBenefit: site?.planBenefit ?? false,

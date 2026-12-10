@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canProspect, companyFromBrasilApi, eligibilityOf, estimateCampaign, estimateLives, isValidCnpj, parseProspectingPrompt, readSite, scoreTarget, tabOfStage } from "./core";
+import { canProspect, cepOf, companyFromBrasilApi, nameSimilarity, eligibilityOf, estimateCampaign, estimateLives, isValidCnpj, parseProspectingPrompt, readSite, scoreTarget, tabOfStage } from "./core";
 
 const now = new Date("2026-12-10T12:00:00Z");
 const company = (over: Partial<ReturnType<typeof companyFromBrasilApi>> = {}) => ({
@@ -58,6 +58,13 @@ describe("prospecção", () => {
     expect(good.score).toBeGreaterThanOrEqual(70);
     const noCnpj = scoreTarget({ phone: "+5521987654321", reviewCount: 500, site, company: null }, now);
     expect(noCnpj.band).not.toBe("abordar");
+  });
+
+  it("acha o CEP do endereço e casa nomes sem as palavras do ramo", () => {
+    expect(cepOf("R. do Ouvidor, 50 - Centro, Rio de Janeiro - RJ, 20040-030")).toBe("20040030");
+    expect(cepOf("Rua sem CEP")).toBeNull();
+    expect(nameSimilarity("Restaurante Vamo", "VAMO RESTAURANTE LTDA")).toBe(1);
+    expect(nameSimilarity("Restaurante Vamo", "Restaurante Sabor")).toBe(0);
   });
 
   it("etapa vira aba", () => {

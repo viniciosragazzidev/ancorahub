@@ -1373,6 +1373,13 @@
                         "when":  1797300000000,
                         "tag":  "0261_prospecting",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  198,
+                        "version":  "7",
+                        "when":  1797310000000,
+                        "tag":  "0262_receita_rio",
+                        "breakpoints":  true
                     }
                 ]
 }
