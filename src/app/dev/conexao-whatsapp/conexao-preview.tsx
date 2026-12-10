@@ -34,13 +34,16 @@ function setupFor(screen: Screen, device: GuideDevice): { facts: Facts; preview:
   }
 }
 
-export function ConexaoWhatsappPreview() {
-  const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
-  const [device, setDevice] = React.useState<GuideDevice>(params.get("aparelho") === "computador" ? "desktop" : "mobile");
-  const [screen, setScreen] = React.useState<Screen>((SCREENS as string[]).includes(params.get("tela") ?? "") ? (params.get("tela") as Screen) : "intro");
-  const passo = Number(params.get("passo") ?? "1");
-  const platform: GuidePlatform = params.get("celular") === "iphone" ? "iphone" : "android";
+export function ConexaoWhatsappPreview({ aparelho, tela, passo: passoParam, celular }: { aparelho: string | null; tela: string | null; passo: string | null; celular: string | null }) {
+  const [device, setDevice] = React.useState<GuideDevice>(aparelho === "computador" ? "desktop" : "mobile");
+  const [screen, setScreen] = React.useState<Screen>((SCREENS as string[]).includes(tela ?? "") ? (tela as Screen) : "intro");
+  const passo = Number(passoParam ?? "1");
+  const platform: GuidePlatform = celular === "iphone" ? "iphone" : "android";
   const [mount, setMount] = React.useState(0);
+  // Só no navegador: a contagem do código usa o relógio, que muda entre o servidor e o navegador.
+  const [mounted, setMounted] = React.useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- liga a tela depois de montar
+  React.useEffect(() => setMounted(true), []);
   const initial = setupFor(screen, device);
   const [facts, setFacts] = React.useState<Facts>(initial.facts);
   const timer = React.useRef<number | null>(null);
@@ -63,7 +66,7 @@ export function ConexaoWhatsappPreview() {
 
   const setup = setupFor(screen, device);
   const preview: ConnectFlowPreview = { ...setup.preview, passo: setup.preview.passo ? passo : undefined, platform };
-  const flow = (
+  const flow = !mounted ? null : (
     <ConnectFlow
       key={`${mount}-${device}`}
       device={device}
