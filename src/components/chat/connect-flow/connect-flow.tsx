@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { Check, Copy, X } from "@/components/icons";
+import { Check, ChevronLeft, CircleDashed, Copy, MessageCircle, Phone, Search, Settings, Users, X } from "@/components/icons";
 import { openWhatsAppApp } from "@/components/whatsapp/open-whatsapp-app";
 import { fireFeedback } from "@/lib/feedback/use-feedback";
 import { cn } from "@/utils/core/cn";
@@ -457,12 +457,34 @@ const ROWS = [
 ];
 
 function WaRows({ names = false }: { names?: boolean }) {
-  return ROWS.map((row) => (
+  return <div className={styles.waList}>{ROWS.map((row) => (
     <div key={row.name} className={styles.waRow}>
       <span className={styles.waRowAvatar} />
       {names ? <span className={styles.waRowName}>{row.name}</span> : <span className={styles.waRowText}><span className={styles.waRowName}>{row.name}</span><span className={styles.waRowMsg}>{row.msg}</span></span>}
     </div>
-  ));
+  ))}</div>;
+}
+
+/** Barra de abas do WhatsApp só com ícones (rótulos não cabem no celular desenhado); a aba ativa ganha a pílula. */
+function WaTabs({ platform }: { platform: GuidePlatform }) {
+  if (platform === "android") {
+    return (
+      <div className={styles.waTabs}>
+        <span className={styles.waTab} data-on="true"><MessageCircle size={16} /></span>
+        <span className={styles.waTab}><CircleDashed size={16} /></span>
+        <span className={styles.waTab}><Users size={16} /></span>
+        <span className={styles.waTab}><Phone size={16} /></span>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.waTabs}>
+      <span className={styles.waTab}><CircleDashed size={16} /></span>
+      <span className={styles.waTab}><Phone size={16} /></span>
+      <span className={styles.waTab}><MessageCircle size={16} /></span>
+      <span className={cn(styles.waTabHot, styles.hot, styles.tap)}><Settings size={14} />Configurações</span>
+    </div>
+  );
 }
 
 /** As telas do WhatsApp no celular, um passo por vez (Android ou iPhone), com o toque marcado em verde. */
@@ -476,18 +498,18 @@ function PhoneScreen({ scene, platform, device }: { scene: number; platform: Gui
             <span className={styles.waBrand}>WhatsApp</span>
             <span className={styles.waIcons}><span className={styles.waCamera} /><span className={cn(styles.waDots, styles.hot, styles.tap)}>⋮</span></span>
           </div>
-          <div className={styles.waSearch}>Pesquisar</div>
-          <div className={styles.waChips}><span className={styles.waChip} data-on="true">Tudo</span><span className={styles.waChip}>Não lidas</span><span className={styles.waChip}>Grupos</span></div>
+          <div className={styles.waSearch}><Search size={12} />Pesquisar</div>
+          <div className={styles.waChips}><span className={styles.waChip} data-on="true">Tudo</span><span className={styles.waChip}>Não lidas</span><span className={styles.waChip}>Favoritas</span><span className={styles.waChip}>Grupos</span></div>
           <WaRows />
-          <div className={styles.waTabs}><span className={styles.waTabOn}>Conversas</span><span>Atualizações</span><span>Ligações</span></div>
+          <WaTabs platform="android" />
         </div>
       ) : null}
       {scene === 1 && !android ? (
         <div key="1i" className={cn(styles.screen, styles.st)}>
           <span className={styles.iosTitle}>Conversas</span>
-          <div className={styles.waSearch}>Pesquisar</div>
+          <div className={styles.waSearch}><Search size={12} />Pesquisar</div>
           <WaRows />
-          <div className={cn(styles.waTabs, styles.waTabsGrid)}><span>Ligações</span><span className={styles.waTabOn}>Conversas</span><span>Status</span><span className={cn(styles.waTabHot, styles.hot, styles.tap)}>Config.</span></div>
+          <WaTabs platform="iphone" />
         </div>
       ) : null}
       {scene === 2 && android ? (
@@ -510,7 +532,7 @@ function PhoneScreen({ scene, platform, device }: { scene: number; platform: Gui
       ) : null}
       {scene === 3 ? (
         <div key="3" className={cn(styles.screen, styles.screenGap, styles.st)}>
-          <div className={styles.linkedHead}><span className={styles.linkedBack}>‹</span> Dispositivos conectados</div>
+          <div className={styles.linkedHead}><ChevronLeft size={16} className={styles.linkedBack} />Dispositivos conectados</div>
           <div className={styles.linkedArt}><span className={styles.linkedLaptop} /></div>
           <span className={styles.linkedText}>Use o WhatsApp no navegador, no computador ou em outros aparelhos.</span>
           <span className={cn(styles.linkedBtn, styles.tap)}>Conectar dispositivo</span>
@@ -520,7 +542,7 @@ function PhoneScreen({ scene, platform, device }: { scene: number; platform: Gui
       ) : null}
       {scene === 4 ? (
         <div key="4" className={cn(styles.screen, styles.screenGap, styles.scanner, styles.st)}>
-          <div className={styles.scannerHead}><span>‹</span> Ler o QR code</div>
+          <div className={styles.scannerHead}><ChevronLeft size={16} />Ler o QR code</div>
           <div className={styles.scannerFrame} />
           <span className={styles.scannerText}>Aponte a câmera para o QR code na tela do computador.</span>
           {device === "mobile" ? <span className={cn(styles.scannerLink, styles.tap)}>Conectar com número de telefone</span> : null}
