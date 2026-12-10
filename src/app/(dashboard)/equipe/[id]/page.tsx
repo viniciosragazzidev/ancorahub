@@ -47,6 +47,8 @@ import { getBrokerRunningDutiesForViewer } from "@/features/broker-workspace/tea
 import { contextUnitIds } from "@/shared/auth/unit-scope";
 import { BrokerPortfolioView, BrokerProfileTabsBar } from "@/features/broker-portfolio/broker-portfolio-view";
 import { getBrokerPortfolio } from "@/features/broker-portfolio/queries";
+import { canReadBrokerPostSale, getBrokerPostSale } from "@/features/broker-portfolio/post-sale-queries";
+import { BrokerPostSaleView } from "@/features/broker-portfolio/broker-post-sale-view";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +120,30 @@ export default async function TeamMemberProfilePage({
   const supervisorAudience = context.role === "supervisor" && audience === "supervisor";
   // Carteira do corretor (07/12/2026): a aba padrão do corretor no Lite; o perfil de antes fica em ?aba=perfil.
   const isBrokerProfile = profile.member.role === "broker";
+  // Pós-venda do corretor (10/12/2026): terceira aba, só para quem lê o pós-venda (diretor e gestor).
+  const showPostSale = isBrokerProfile && canReadBrokerPostSale(context);
+  const postSaleBase = `/equipe/${encodeURIComponent(profile.member.userId)}`;
+  if (showPostSale && aba === "pos-venda" && (managerLite || await isDirectorLitePageOnServer(context, "/equipe/[id]"))) {
+    const period = periodo === "90" ? "90" : periodo === "tudo" ? "all" : "30";
+    const [postSale, supervisorName] = await Promise.all([
+      getBrokerPostSale(context, profile.member.userId, period).catch((error) => {
+        console.error("[equipe/[id]] pós-venda do corretor falhou", error);
+        return null;
+      }),
+      getSupervisorName(context, profile.member.supervisorId ?? null).catch(() => null),
+    ]);
+    return (
+      <div className="arc-venancor">
+        <BrokerPostSaleView
+          broker={{ id: profile.member.userId, name: profile.member.name ?? profile.member.email, code: profile.member.brokerCode ?? null, branchName: profile.member.branchName ?? null, supervisorName }}
+          data={postSale}
+          carteiraHref={postSaleBase}
+          profileHref={`${postSaleBase}?aba=perfil`}
+          postSaleHref={`${postSaleBase}?aba=pos-venda`}
+        />
+      </div>
+    );
+  }
   if (isBrokerProfile && aba !== "perfil" && (managerLite || supervisorAudience || await isDirectorLitePageOnServer(context, "/equipe/[id]"))) {
     const period = periodo === "90" ? "90" : periodo === "tudo" ? "all" : "30";
     const [portfolio, supervisorName] = await Promise.all([
@@ -133,6 +159,7 @@ export default async function TeamMemberProfilePage({
             broker={{ id: profile.member.userId, name: profile.member.name ?? profile.member.email, code: profile.member.brokerCode ?? null, branchName: profile.member.branchName ?? null, supervisorName }}
             data={portfolio}
             profileHref={`${base}?aba=perfil`}
+            postSaleHref={showPostSale ? `${base}?aba=pos-venda` : undefined}
             conversationsHref={`/relacionamento?brokerId=${encodeURIComponent(profile.member.userId)}`}
             conversationMode={teamConversation ? "team" : "inbox"}
             canCheck={!context.viewAs}
@@ -141,7 +168,7 @@ export default async function TeamMemberProfilePage({
       );
     }
   }
-  const profileTabs = isBrokerProfile ? <BrokerProfileTabsBar brokerId={profile.member.userId} /> : null;
+  const profileTabs = isBrokerProfile ? <BrokerProfileTabsBar brokerId={profile.member.userId} showPostSale={showPostSale} /> : null;
   if (managerLite) {
     // Meta do mês do corretor: só com a gestão de equipes ligada. O gestor vê, não edita a meta do corretor.
     const monthGoalRow = (await isTeamManagementEnabled()) ? await getBrokerMonthGoal({ context, brokerId: profile.member.userId, now: new Date() }).catch(() => null) : null;
