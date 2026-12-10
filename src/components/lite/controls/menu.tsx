@@ -7,7 +7,7 @@
  * abre para baixo alinhada à direita do botão e sobe quando falta espaço. Clique fora, rolagem ou resize fecham.
  */
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "@/components/icons";
 
@@ -27,7 +27,7 @@ const toneAttr = (tone?: LiteMenuTone) => (tone === "success" || tone === "dange
 const GAP = 6;
 const EDGE = 8;
 
-export function LiteMenu({ label, items, triggerClassName }: { label: string; items: LiteMenuItem[]; /** Classe extra do botão (desenho 1:1 de um artifact). */ triggerClassName?: string }) {
+export function LiteMenu({ label, items, triggerClassName, trigger }: { label: string; items: LiteMenuItem[]; /** Classe extra do botão (desenho 1:1 de um artifact). */ triggerClassName?: string; /** Conteúdo do botão no lugar do ícone ("Configurações" com seta). */ trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   // Dentro de um painel (drawer/dialog modal) a lista vai para o próprio painel: fora dele ficaria atrás do fundo escuro.
@@ -134,7 +134,7 @@ export function LiteMenu({ label, items, triggerClassName }: { label: string; it
         ref={triggerRef}
         type="button"
         className={triggerClassName ? `${styles.menuTrigger} ${triggerClassName}` : styles.menuTrigger}
-        aria-label={label}
+        aria-label={trigger ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
@@ -144,7 +144,7 @@ export function LiteMenu({ label, items, triggerClassName }: { label: string; it
           setOpen((value) => !value);
         }}
       >
-        <MoreHorizontal aria-hidden="true" size={18} />
+        {trigger ?? <MoreHorizontal aria-hidden="true" size={18} />}
       </button>
       {open ? (dialogHost ? createPortal(list, dialogHost) : portalTarget ? createPortal(list, portalTarget) : list) : null}
     </div>

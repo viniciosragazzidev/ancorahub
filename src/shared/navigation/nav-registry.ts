@@ -274,6 +274,7 @@ export const NAV_AREAS: readonly NavArea[] = [
       { id: "campanhas", label: "Campanhas", description: "Campanhas da Meta e os leads que trouxeram", href: "/marketing/campanhas", permission: "acessar_campanhas_meta", paths: ["/marketing"] },
       { id: "desempenho", label: "Desempenho", description: "Investimento, leads e vendas por campanha e por fila", href: "/marketing/desempenho", permission: "acessar_campanhas_meta" },
       { id: "links", label: "Links rastreáveis", description: "Links curtos que contam cliques e marcam a origem do lead", href: "/marketing/links", permission: "acessar_campanhas_meta" },
+      { id: "prospeccao", label: "Prospecção", description: "Empresas do Rio que podem contratar plano PME", href: "/marketing/prospeccao", permission: "acessar_leads", roles: ["director", "manager"], excludeJobTitles: ["finance", "finance_manager"] },
     ],
   },
   {

@@ -39,6 +39,7 @@ export const JOB_SCHEDULE = {
   "advance-email": { path: "/api/internal/jobs/advance-email", cron: "*/5 * * * *", label: "Adiantamento por e-mail" },
   // Releitura das propostas antigas (08/12/2026): 5 por rodada; sem nada a ler, a rodada não faz nada.
   "request-reread": { path: "/api/internal/jobs/request-reread", cron: "*/10 * * * *", label: "Releitura das propostas" },
+  prospecting: { path: "/api/internal/jobs/prospecting", cron: "* * * * *", label: "Busca da Prospecção" },
 } as const;
 
 export type JobKey = keyof typeof JOB_SCHEDULE;
