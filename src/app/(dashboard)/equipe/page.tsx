@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { inSupervisorTeam, isSupervisorTeamScoped } from "@/features/team/supervisor-scope";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { getLastAccessByUser } from "@/features/team/last-access-query";
 
 import { DashboardHeader } from "@/components/dashboard-header";
@@ -113,6 +113,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         branchName: schema.branches.name,
         supervisorId: schema.tenantMemberships.supervisorId,
         internalCode: schema.brokerProfiles.internalCode,
+        // Pré-proposta (11/12/2026): corretor criado pelo e-mail de adiantamento, ainda sem acesso.
+        preProposal: sql<boolean>`(${schema.brokerProfiles.lifecycleStatus}::text = 'DRAFT' and coalesce(${schema.user.email}, '') like '%@pre-cadastro.ancora.invalid')`,
       })
       .from(schema.brokerProfiles)
       .leftJoin(schema.user, eq(schema.brokerProfiles.userId, schema.user.id))
@@ -137,6 +139,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       ))
       .where(and(
         eq(schema.brokerProfiles.tenantId, context.tenantId),
+        // Pré-proposta já juntada a um corretor: arquivada, sai da lista.
+        ne(schema.brokerProfiles.lifecycleStatus, "ARCHIVED"),
         // Gestor só vê a própria unidade; sem unidade, ninguém (fail closed, como o resto da página).
         context.role === "manager" ? (context.branchId ? inContextUnit(schema.brokerProfiles.branchId, context) : sql`false`) : undefined,
         team ? inSupervisorTeam(schema.brokerProfiles.userId, team.tenantId, team.userId) : undefined,

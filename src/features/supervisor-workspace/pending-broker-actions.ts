@@ -9,6 +9,7 @@ import { z } from "zod";
 import { publishTeamInvalidation } from "@/features/notifications/realtime-sync";
 import { isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 import { assertBrokerRegistrationAvailable, brokerRegistrationInput } from "@/features/team/broker-registration";
+import { absorbPreRegistration } from "@/features/team/pre-registration";
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { getDatabase, schema } from "@/shared/db";
 import { inContextUnit } from "@/shared/auth/unit-scope";
@@ -42,6 +43,7 @@ export async function updatePendingSupervisedBrokerAction(rawInput: unknown): Pr
         invitationId: schema.brokerInvitations.id,
         brokerProfileId: schema.brokerProfiles.id,
         internalCode: schema.brokerProfiles.internalCode,
+        userId: schema.brokerProfiles.userId,
       }).from(schema.brokerInvitations)
         .innerJoin(schema.brokerProfiles, and(
           eq(schema.brokerProfiles.id, schema.brokerInvitations.brokerProfileId),
@@ -62,6 +64,8 @@ export async function updatePendingSupervisedBrokerAction(rawInput: unknown): Pr
 
       const brokerCode = data.brokerCode ?? pending.internalCode;
       const registration = { email: data.email, phone: data.phone, cpf: data.cpf, brokerCode };
+      // Código de uma pré-proposta (11/12/2026): o convite fica com o código e com os pedidos que chegaram por e-mail.
+      if (data.brokerCode) await absorbPreRegistration(tx, { tenantId: context.tenantId, code: data.brokerCode, actorId: context.userId, target: { profileId: pending.brokerProfileId, userId: pending.userId, email: data.email, name: data.name } });
       await assertBrokerRegistrationAvailable(tx, { tenantId: context.tenantId, profileId: pending.brokerProfileId, registration });
 
       const now = new Date();

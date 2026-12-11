@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SELF_CONFIRM_LATE_MESSAGE } from "@/features/lead-distribution/duty-presence-domain";
+const ENDED_MESSAGE = "Este link expirou ou não está mais disponível.";
 
 import { ConfirmDutyPresenceButton } from "./confirm-duty-presence-button";
 
@@ -38,15 +38,15 @@ describe("confirmação de presença", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("mostra a orientação para falar com o supervisor quando a confirmação passou da tolerância", async () => {
+  it("mostra o erro do servidor quando o link não vale mais", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: false,
-      json: async () => ({ success: false, error: SELF_CONFIRM_LATE_MESSAGE }),
+      json: async () => ({ success: false, error: ENDED_MESSAGE }),
     }));
 
     render(<ConfirmDutyPresenceButton confirmationId="confirmation-id" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirmar presença" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(SELF_CONFIRM_LATE_MESSAGE);
+    expect(await screen.findByRole("alert")).toHaveTextContent(ENDED_MESSAGE);
   });
 });

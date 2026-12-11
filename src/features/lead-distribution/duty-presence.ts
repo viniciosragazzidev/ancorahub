@@ -11,7 +11,7 @@ import { saveOwnDutyPresenceAnswer, type SelfDutyPresenceAnswer } from "./duty-p
 import { loadDutyPhotoRule, loadDutyPhotoRules } from "./duty-photo-setting";
 import { isDutyAutoApprove } from "./duty-auto-approve-setting";
 
-export { SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES } from "./duty-presence-domain";
+export { SELF_CONFIRM_OPENS_MINUTES } from "./duty-presence-domain";
 
 // attendanceMode: the per-broker override (NULL/absent follows the schedule).
 type PresenceAssignment = { id: string; scheduleId: string; brokerId: string; dayOfWeek: number; startsAt: string; endsAt: string; validFrom: Date; validUntil: Date | null; attendanceMode?: string | null };
@@ -659,7 +659,7 @@ export type OwnDutyOccurrence = { assignmentId: string; scheduleId: string; mode
  * (1 hour before the start until 1 hour after it, or after he was put on a plantão
  * that had already started). Scope: tenant + the broker himself.
  */
-export async function resolveOwnDutyOccurrence(input: { tenantId: string; brokerId: string; assignmentId: string; now?: Date }): Promise<{ ok: true; occurrence: OwnDutyOccurrence } | { ok: false; reason: "not_found" | "outside_window" | "late" | "absent" }> {
+export async function resolveOwnDutyOccurrence(input: { tenantId: string; brokerId: string; assignmentId: string; now?: Date }): Promise<{ ok: true; occurrence: OwnDutyOccurrence } | { ok: false; reason: "not_found" | "outside_window" | "absent" }> {
   const now = input.now ?? new Date();
   const [row] = await getDatabase().select({
     id: schema.dutyRosterAssignments.id,
@@ -686,7 +686,6 @@ export async function resolveOwnDutyOccurrence(input: { tenantId: string; broker
   const window = getWindow({ id: row.scheduleId, dayOfWeek: row.dayOfWeek, startsAt: row.startsAt, endsAt: row.endsAt, timezone: row.timezone, validFrom: row.validFrom, validUntil: row.validUntil }, now);
   if (!window) return { ok: false, reason: "outside_window" };
   const windowState = getSelfDutyConfirmationWindowState({ startsAt: window.startsAt, endsAt: window.endsAt, now, joinedAt: row.joinedAt });
-  if (windowState === "late") return { ok: false, reason: "late" };
   if (windowState !== "available") return { ok: false, reason: "outside_window" };
   // An absence marked by the manager blocks before any photo is uploaded.
   const [absence] = await getDatabase().select({ id: schema.dutyPresenceConfirmations.id }).from(schema.dutyPresenceConfirmations).where(and(
@@ -708,7 +707,7 @@ export async function resolveOwnDutyOccurrence(input: { tenantId: string; broker
  * and a release already done is kept. The time window is revalidated here so a
  * request that crosses the tolerance while uploading a photo cannot confirm.
  */
-export async function confirmOwnDutyPresence(input: { tenantId: string; brokerId: string; occurrence: OwnDutyOccurrence; photoStorageKey: string | null; now?: Date }): Promise<{ ok: true; confirmationId: string; awaitingRelease: boolean } | { ok: false; reason: "photo_required" | "outside_window" | "late" | "absent" }> {
+export async function confirmOwnDutyPresence(input: { tenantId: string; brokerId: string; occurrence: OwnDutyOccurrence; photoStorageKey: string | null; now?: Date }): Promise<{ ok: true; confirmationId: string; awaitingRelease: boolean } | { ok: false; reason: "photo_required" | "outside_window" | "absent" }> {
   const now = input.now ?? new Date();
   const { occurrence } = input;
   const presencial = occurrence.mode === "presencial";
@@ -723,7 +722,6 @@ export async function confirmOwnDutyPresence(input: { tenantId: string; brokerId
   if (existing?.status === "absent") return { ok: false, reason: "absent" };
   if (existing?.status === "confirmed" && (!presencial || existing.confirmedBy)) return { ok: true, confirmationId: existing.id, awaitingRelease: false };
   const windowState = getSelfDutyConfirmationWindowState({ startsAt: occurrence.window.startsAt, endsAt: occurrence.window.endsAt, now, joinedAt: occurrence.joinedAt });
-  if (windowState === "late") return { ok: false, reason: "late" };
   if (windowState !== "available") return { ok: false, reason: "outside_window" };
   if (presencial && !input.photoStorageKey) return { ok: false, reason: "photo_required" };
   // "Auto aprovar" (04/12, ligado por padrão): a confirmação com foto já sai aprovada, liberada pelo próprio corretor.

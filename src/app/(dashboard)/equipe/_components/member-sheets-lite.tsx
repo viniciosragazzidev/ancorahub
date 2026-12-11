@@ -53,6 +53,8 @@ export type TeamMemberLite = {
   lastAccessAt?: string | null;
   /** Código do corretor na empresa (o numérico do perfil ou o número do nome); null sem código. */
   brokerCode?: string | null;
+  /** Pré-proposta (11/12/2026): criado pelo e-mail de adiantamento; quem cadastrar com o mesmo código fica com os pedidos. */
+  preProposal?: boolean;
   /** Outras unidades do gestor, além da do vínculo (só vem para diretor, em gestor). */
   extraBranchIds?: string[];
 };

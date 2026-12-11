@@ -398,10 +398,10 @@ export function Team1a1({ members, branches, customRoles, unassignedLeads, trans
                     <span className={t.av} aria-hidden="true">{initials(member.name ?? member.email)}</span>
                     <span className={t.whoText}>
                       <span className={cm.t1} title={member.name ?? undefined}>{member.name ?? "Sem nome"}</span>
-                      <span className={cm.sub}>{member.userId === currentUserId ? "Você · " : ""}{member.email || "E-mail definido no cadastro"}</span>
+                      <span className={cm.sub}>{member.userId === currentUserId ? "Você · " : ""}{member.preProposal ? `Pré-proposta${member.brokerCode ? ` · código ${member.brokerCode}` : ""}` : member.email || "E-mail definido no cadastro"}</span>
                     </span>
                   </span>
-                  <span role="cell" className={cm.cell}><RoleBadge jobTitle={member.jobTitle} role={member.role} />{member.customRoleName ? <span className={cm.sub}>{member.customRoleName}</span> : null}</span>
+                  <span role="cell" className={cm.cell}><RoleBadge jobTitle={member.jobTitle} role={member.role} />{member.preProposal ? <span className={cm.badge} style={{ marginLeft: 8 }} title="Criado pelo e-mail de proposta. Cadastre a pessoa com este código e os pedidos vão junto.">Pré-proposta</span> : null}{member.customRoleName ? <span className={cm.sub}>{member.customRoleName}</span> : null}</span>
                   <span role="cell" className={cn(cm.cell, !member.branchId && cm.muted)} title={member.branchName ?? undefined}>{member.branchId ? member.branchName ?? "Unidade vinculada" : "Geral da empresa"}</span>
                   <span role="cell"><MemberStatusDot status={member.status} /></span>
                   <span role="cell" className={cn(cm.cell, isLastAccessStale(member.lastAccessAt, now) && cm.muted)} title={formatLastAccessDetail(member.lastAccessAt)}>{formatLastAccess(member.lastAccessAt, now)}</span>

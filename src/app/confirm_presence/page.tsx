@@ -50,7 +50,6 @@ export default async function ConfirmPresencePage({ searchParams }: { searchPara
       : getSelfDutyConfirmationWindowState({ startsAt: record.shiftStartsAt, endsAt: record.shiftEndsAt, now, joinedAt: record.joinedAt })
     : null;
   const active = windowState === "available";
-  const late = windowState === "late";
   const confirmed = record?.status === "confirmed";
   // "Exigir foto na confirmação" (25/11): a escolha do plantão decide se o link pede a foto no app.
   const photoRequired = record ? await loadDutyPhotoRule(record.tenantId, record.scheduleId, record.assignmentId) : null;
@@ -60,5 +59,5 @@ export default async function ConfirmPresencePage({ searchParams }: { searchPara
   // The Horário Estendido is always online, with one tap (28/10).
   const presencial = photoStep && !extra;
   const extendedNote = extra ? `${EXTENDED_SHIFT_EXPLANATION}${presencialShift ? ` ${EXTENDED_SHIFT_ONLINE_NOTE}` : ""}` : undefined;
-  return <ConfirmPresenceView valid={Boolean(confirmationId && record)} record={record ? { id: record.id, assignmentId: record.assignmentId, brokerName: record.brokerName, scheduleName: extra ? `${record.scheduleName} ${EXTENDED_SHIFT_NAME}` : record.scheduleName, branchName: record.branchName, timezone: record.timezone, shiftStartsAt: record.shiftStartsAt } : null} confirmed={confirmed} late={late} active={active} presencial={presencial} onSite={presencialShift} extendedNote={extendedNote} notOpen={windowState === "not_open"} />;
+  return <ConfirmPresenceView valid={Boolean(confirmationId && record)} record={record ? { id: record.id, assignmentId: record.assignmentId, brokerName: record.brokerName, scheduleName: extra ? `${record.scheduleName} ${EXTENDED_SHIFT_NAME}` : record.scheduleName, branchName: record.branchName, timezone: record.timezone, shiftStartsAt: record.shiftStartsAt } : null} confirmed={confirmed} active={active} presencial={presencial} onSite={presencialShift} extendedNote={extendedNote} notOpen={windowState === "not_open"} />;
 }

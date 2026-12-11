@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, exists, gt, lte, or, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, schema } from "@/shared/db";
-import { effectiveAttendanceMode, getExtraShiftConfirmationWindowState, getSelfDutyConfirmationWindowState, isExtraShiftRecord, SELF_CONFIRM_LATE_MESSAGE, SELF_CONFIRM_OPENS_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
+import { effectiveAttendanceMode, getExtraShiftConfirmationWindowState, getSelfDutyConfirmationWindowState, isExtraShiftRecord, SELF_CONFIRM_OPENS_MINUTES } from "@/features/lead-distribution/duty-presence-domain";
 import { wakeLeadsAwaitingEligibleBroker } from "@/features/lead-distribution/jobs";
 import { loadDutyPhotoRule } from "@/features/lead-distribution/duty-photo-setting";
 import { PRESENCE_WHATSAPP_REQUIRED_CODE, PRESENCE_WHATSAPP_REQUIRED_MESSAGE } from "@/features/lead-distribution/duty-presence-whatsapp";
@@ -34,7 +34,6 @@ export async function POST(request: NextRequest) {
       ? getExtraShiftConfirmationWindowState({ startsAt: mode.shiftStartsAt, endsAt: mode.shiftEndsAt, now })
       : getSelfDutyConfirmationWindowState({ startsAt: mode.shiftStartsAt, endsAt: mode.shiftEndsAt, now, joinedAt: mode.joinedAt })
     : null;
-  if (mode?.status === "pending" && windowState === "late") return NextResponse.json({ success: false, error: SELF_CONFIRM_LATE_MESSAGE }, { status: 409 });
   if (mode?.status === "pending" && windowState === "not_open") return NextResponse.json({ success: false, error: `A confirmação abre ${SELF_CONFIRM_OPENS_MINUTES} minutos antes do plantão.` }, { status: 409 });
   // "Exigir foto na confirmação" (25/11): a regra do plantão (ou da unidade) vale aqui também, não só na tela.
   const photoRequired = mode && !isExtra ? await loadDutyPhotoRule(mode.tenantId, mode.scheduleId, mode.assignmentId) : null;
@@ -87,7 +86,6 @@ export async function POST(request: NextRequest) {
       const existingWindowState = isExtra
         ? getExtraShiftConfirmationWindowState({ startsAt: existing.shiftStartsAt, endsAt: existing.shiftEndsAt, now })
         : getSelfDutyConfirmationWindowState({ startsAt: existing.shiftStartsAt, endsAt: existing.shiftEndsAt, now, joinedAt: existing.joinedAt });
-      if (existingWindowState === "late") return { state: "late" as const };
       if (existingWindowState === "not_open") return { state: "not_open" as const };
     }
     if (existing && existing.shiftEndsAt <= now) {
@@ -97,7 +95,6 @@ export async function POST(request: NextRequest) {
     return { state: "unavailable" as const };
   });
 
-  if (result.state === "late") return NextResponse.json({ success: false, error: SELF_CONFIRM_LATE_MESSAGE }, { status: 409 });
   if (result.state === "not_open") return NextResponse.json({ success: false, error: `A confirmação abre ${SELF_CONFIRM_OPENS_MINUTES} minutos antes do plantão.` }, { status: 409 });
   if (result.state === "unavailable") return NextResponse.json({ success: false, error: "Este link expirou ou não está mais disponível." }, { status: 410 });
   // A confirmed broker can receive leads from now on: retry those waiting.

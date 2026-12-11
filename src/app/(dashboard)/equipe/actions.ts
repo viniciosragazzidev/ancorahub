@@ -33,6 +33,7 @@ import { getSystemSetting } from "@/features/system-settings/queries";
 import { canRevokeTeamInvitation } from "@/features/team/invitation-scope";
 import { canManageLiteBroker } from "@/features/team/lite-team-scope";
 import { assertBrokerRegistrationAvailable, brokerRegistrationInput } from "@/features/team/broker-registration";
+import { absorbPreRegistration } from "@/features/team/pre-registration";
 import { getLiteAudience, isSupervisorWorkspace } from "@/features/broker-workspace/lite-audience";
 
 import { invalidateTenantContextCache } from "@/shared/auth/tenant-context";
@@ -715,6 +716,8 @@ export async function updateLiteBrokerContactAction(input: unknown): Promise<Tea
       await tx.update(schema.user).set({ name: data.name, email: data.email, updatedAt: new Date() }).where(eq(schema.user.id, target.userId));
       const [profile] = await tx.select({ id: schema.brokerProfiles.id }).from(schema.brokerProfiles)
         .where(and(eq(schema.brokerProfiles.tenantId, context.tenantId), eq(schema.brokerProfiles.userId, target.userId))).limit(1);
+      // Código de uma pré-proposta (11/12/2026): o corretor fica com o código e com os pedidos que chegaram por e-mail.
+      if (profile && brokerCode) await absorbPreRegistration(tx, { tenantId: context.tenantId, code: brokerCode, actorId: context.userId, target: { profileId: profile.id, userId: target.userId } });
       if (profile && (cpf || brokerCode)) {
         await assertBrokerRegistrationAvailable(tx, { tenantId: context.tenantId, profileId: profile.id, registration: { cpf, brokerCode } });
       }

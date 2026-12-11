@@ -297,7 +297,7 @@ export function TeamLite({ members, branches, customRoles, stats, transferReques
           {canViewProfile && member.userId ? (
             <Link href={`/equipe/${member.userId}`} className={`${page.cellTitle} ${page.cellLink}`} title={member.name ?? undefined}>{member.name ?? "Sem nome"}</Link>
           ) : <span className={page.cellTitle}>{member.name ?? "Sem nome"}</span>}
-          <span className={page.cellSub}>{member.userId === currentUserId ? "Você · " : ""}{member.email || "E-mail definido no cadastro"}</span>
+          <span className={page.cellSub}>{member.userId === currentUserId ? "Você · " : ""}{member.preProposal ? `Pré-proposta${member.brokerCode ? ` · código ${member.brokerCode}` : ""}` : member.email || "E-mail definido no cadastro"}</span>
         </span>
       ),
     },

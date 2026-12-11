@@ -1,9 +1,10 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isPreRegistrationEmail } from "./pre-registration-core";
+import { absorbPreRegistration } from "./pre-registration";
 
 import { getRequiredTenantContext } from "@/shared/auth/tenant-context";
 import { requireCanCreateRole } from "@/shared/auth/team-permissions";
@@ -152,9 +153,11 @@ export async function createTeamUser(rawInput: unknown) {
     .innerJoin(schema.user, eq(schema.user.id, schema.brokerProfiles.userId))
     .where(and(eq(schema.brokerProfiles.tenantId, context.tenantId), eq(schema.brokerProfiles.internalCode, input.brokerCode), eq(schema.brokerProfiles.lifecycleStatus, "DRAFT")))
     .limit(1) : [];
-  const preRegistration = preRegistered?.userId && isPreRegistrationEmail(preRegistered.email) ? { profileId: preRegistered.id, userId: preRegistered.userId } : null;
-  if (preRegistration && !input.email) throw new Error("Informe o e-mail do corretor: os contratos que já chegaram no código dele vão junto.");
-  if (preRegistration && existingUser) throw new Error("Este e-mail já tem acesso no sistema. Use outro e-mail para este corretor.");
+  const preRegistered_ = preRegistered?.userId && isPreRegistrationEmail(preRegistered.email) ? { profileId: preRegistered.id, userId: preRegistered.userId } : null;
+  if (preRegistered_ && !input.email) throw new Error("Informe o e-mail do corretor: os contratos que já chegaram no código dele vão junto.");
+  // E-mail que já tem acesso (11/12/2026): esse acesso fica com o código e os pedidos da pré-proposta, sem recusar.
+  const preRegistration = preRegistered_ && !existingUser ? preRegistered_ : null;
+  const absorbIntoExisting = Boolean(preRegistered_ && existingUser);
 
   let reusableUserId: string | null = preRegistration?.userId ?? null;
   if (existingUser) {
@@ -204,12 +207,17 @@ export async function createTeamUser(rawInput: unknown) {
       }
     }
     let internalCode = input.brokerCode ?? null;
+    if (internalCode && absorbIntoExisting && reusableUserId) {
+      await absorbPreRegistration(tx, { tenantId: context.tenantId, code: internalCode, actorId: context.userId, target: { profileId: null, userId: reusableUserId } });
+    }
     if (internalCode && !preRegistration) {
       const [existingCode] = await tx
         .select({ id: schema.brokerProfiles.id })
         .from(schema.brokerProfiles)
         .where(and(
           eq(schema.brokerProfiles.tenantId, context.tenantId),
+          // Pré-proposta já juntada a um corretor fica arquivada e não segura mais o código.
+          ne(schema.brokerProfiles.lifecycleStatus, "ARCHIVED"),
           or(
             eq(schema.brokerProfiles.internalCode, internalCode),
             // O mesmo número escrito no nome de outro corretor também conta ("Anderson Nascimento 86").

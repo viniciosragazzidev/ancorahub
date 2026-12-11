@@ -29,7 +29,6 @@ export default async function PublicScreensFixturePage({ searchParams }: { searc
         valid
         record={record}
         confirmed={screen === "plantao-confirmado"}
-        late={false}
         active={screen !== "plantao-confirmado"}
         presencial={screen === "plantao-presencial"}
         notOpen={false}

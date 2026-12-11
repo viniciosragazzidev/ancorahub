@@ -5,7 +5,7 @@ import * as React from "react";
 import { AssistantAvatar } from "@/components/chat/assistant-avatar";
 import { PresenceGuide, type PresenceGuideConnection, type PresenceGuidePreview } from "@/components/chat/presence-guide/presence-guide";
 import type { ConfirmStage, GuideDevice, GuideStep } from "@/components/chat/presence-guide/presence-guide-steps";
-import { SELF_CONFIRM_LATE_MESSAGE } from "@/features/lead-distribution/duty-presence-domain";
+
 import { cn } from "@/utils/core/cn";
 
 import styles from "./roteiro.module.css";
@@ -92,7 +92,7 @@ function setupFor(screen: Screen, sim: Sim | null, device: GuideDevice): Setup {
     case "copia": step("codigo"); preview.local = "copyBlocked"; break;
     case "instavel": step("esperando"); facts.connectivity = "unreachable"; break;
     case "desconectou": step("boasvindas"); facts.started = false; facts.code = null; reconnect = true; break;
-    case "atrasado": connected(); stage = "error"; error = SELF_CONFIRM_LATE_MESSAGE; break;
+    case "atrasado": connected(); stage = "error"; error = "O prazo deste plantão terminou. Entre em contato com a gestão se precisar de ajuda."; break;
     case "confirmar-erro": connected(); stage = "error"; error = "Não consegui confirmar agora. Tente de novo."; break;
     default:
   }

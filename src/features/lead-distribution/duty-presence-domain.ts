@@ -35,9 +35,8 @@ export function isSecondDutyPresenceInviteDue(input: {
 /**
  * Sem limite de horário para confirmar (08/12/2026, pedido do Vinicios): o corretor confirma a qualquer momento
  * do plantão e já entra nele. Antes havia tolerância de 1 hora após o início; depois dela só o supervisor liberava.
- * A mensagem fica para respostas antigas em cache; nenhum caminho devolve "late" agora.
+ * A mensagem de tolerância saiu de vez em 11/12/2026.
  */
-export const SELF_CONFIRM_LATE_MESSAGE = "Seu plantão já passou do tempo de tolerância (1 hora após o início). Entre em contato com seu supervisor para ser liberado.";
 
 /** Decide, sem enviar nada, o que o botão "Convite para todos" faria agora. */
 export function summarizeDutyInviteTargets(targets: readonly { phone: string | null; confirmation: { status: string; photoStorageKey: string | null } | null }[]) {
@@ -54,7 +53,7 @@ export function summarizeDutyInviteTargets(targets: readonly { phone: string | n
   return { total: targets.length, toSend, confirmed, absent, noPhone };
 }
 
-export type SelfDutyConfirmationWindowState = "not_open" | "available" | "late" | "ended";
+export type SelfDutyConfirmationWindowState = "not_open" | "available" | "ended";
 
 /** Abre 1 hora antes do início e fica aberta até o fim do plantão (sem tolerância desde 08/12/2026). */
 export function getSelfDutyConfirmationWindowState(input: { startsAt: Date; endsAt: Date; now: Date; joinedAt?: Date | null }): SelfDutyConfirmationWindowState {
