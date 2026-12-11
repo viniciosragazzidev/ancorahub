@@ -27,7 +27,8 @@ export function LeadHeaderBar({ name, statusLabel, statusTone = "neutral", arriv
     <header className="arc-venancor flex min-w-0 items-center gap-3" aria-label="Lead">
       <Avatar name={name} size="sm" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Heading className="break-words text-lg font-semibold leading-tight tracking-tight text-(--foreground)">{name}</Heading>
+        {/* No topo da conversa o nome fica numa linha só: espremido entre os botões, ele quebrava palavra por palavra. */}
+        <Heading className={`${compact ? "truncate" : "break-words"} text-lg font-medium leading-tight tracking-tight text-(--foreground)`} title={compact ? name : undefined}>{name}</Heading>
         {!compact && subline ? <p className="break-words text-sm text-(--text-secondary)">{subline}</p> : null}
         {/* The arrival is a full sentence: plain text that wraps, never a pill cut in half. */}
         {!compact && arrival ? (

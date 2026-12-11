@@ -232,7 +232,7 @@ export function BrokerPortfolioView({ broker, data, profileHref, postSaleHref, c
                           <td className={s.client}><b>{lead.name}</b><small>{subLine(lead, now)}</small></td>
                           <td><span className={groupClass(lead.group)}>{groupLabel(lead)}</span></td>
                           <td className={s.stage}>{stageLabel(lead)}</td>
-                          <td className={s.aiCell}>{aiText(lead)}</td>
+                          <td className={s.aiCell}><span title={aiText(lead)}>{aiText(lead)}</span></td>
                           <td className={s.last}>{ago(lead.lastExchangeAt, now)}</td>
                         </tr>
                       ))}

@@ -93,7 +93,9 @@
 .groupConverted::before { background: var(--success); }
 .groupFaint::before { background: var(--border-strong); }
 .stage { white-space: nowrap; color: var(--text-secondary); }
+/* Leitura da IA em 2 linhas (11/12/2026): o texto inteiro deixava cada linha da tabela enorme; ele aparece completo no painel ao lado. */
 .aiCell { color: var(--text-secondary); max-width: 380px; }
+.aiCell > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .last { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pager { display: inline-flex; align-items: center; gap: 4px; }
@@ -173,7 +175,7 @@
   .mrow b { font-weight: 500; }
   .mrow .group, .mrow .mai { grid-column: 1 / -1; }
   .mrow .group { white-space: normal; }
-  .mai { color: var(--text-secondary); }
+  .mai { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--text-secondary); }
   .drawer { box-shadow: var(--shadow-raised); }
 }
 
