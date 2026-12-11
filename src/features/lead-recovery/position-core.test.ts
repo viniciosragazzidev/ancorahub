@@ -12,7 +12,7 @@ describe("onde está agora (recuperação na gaveta do lead)", () => {
     expect(segmentForJourney("R3")).toBe("warm");
     expect(segmentForJourney("Q4")).toBeNull();
     expect(stepsForSegment("stopped_midway").map((step) => step.step)).toEqual(["s2", "s3", "s4", "s5", "s6"]);
-    expect(stepsForSegment("never_replied").map((step) => step.step)).toEqual(["t1", "t2", "t3", "t4"]);
+    expect(stepsForSegment("never_replied").map((step) => step.step)).toEqual(["t1", "t2", "t4"]);
   });
 
   it("parou no meio: passo atual, próximo toque com data e as três ações", () => {
@@ -78,7 +78,7 @@ describe("onde está agora (recuperação na gaveta do lead)", () => {
 
   it("nunca respondeu: segue os lembretes do turbo", () => {
     const position = describeRecoveryPosition({ now: NOW, segment: "never_replied", startAt: hoursAgo(1), recovery: null, running: true, touches: [{ step: "t1", status: "sent", at: hoursAgo(0.5) }] });
-    expect(position.label).toBe("Passo 2 de 4");
+    expect(position.label).toBe("Passo 2 de 3");
     expect(position.next?.step).toBe("t2");
   });
 

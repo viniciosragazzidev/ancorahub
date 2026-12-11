@@ -3,8 +3,8 @@ import type { TurboTouch } from "./templates-pack";
 
 /**
  * Reminder cadence after the first contact (plan §5, pilar B).
- * T1 utility 20 min later; T2 marketing 3h later in business hours; T3 the
- * next morning; T4 the farewell three days later. It stops at the first sign
+ * T1 utility 20 min later; T2 marketing 3h later in business hours (T3, the
+ * next-morning call, was cut on 2026-12-11); T4 the farewell three days later. It stops at the first sign
  * from the lead and never sends marketing at night.
  */
 export type CadenceStep = {
@@ -19,7 +19,7 @@ export type CadenceStep = {
 export const CADENCE: readonly CadenceStep[] = [
   { touch: "t1", template: "anc_t1_lembrete", afterMinutes: 20 },
   { touch: "t2", template: "anc_t2_beneficio", afterMinutes: 180 },
-  { touch: "t3", template: "anc_t3_ligacao", afterMinutes: 18 * 60, notBeforeHour: 10 },
+  // T3 (anc_t3_ligacao) saiu em 11/12/2026: só 7% respondiam, cerca de R$ 5 por resposta em template de Marketing.
   { touch: "t4", template: "anc_t4_despedida", afterMinutes: 3 * 24 * 60, notBeforeHour: 10 },
 ];
 

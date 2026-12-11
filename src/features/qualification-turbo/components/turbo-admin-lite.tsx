@@ -83,7 +83,7 @@ function TurboSettingsLite({ data }: { data: TurboAdminData }) {
       {isPending ? <p className={cf.status} role="status">Salvando…</p> : status.settings ? <ActionNote status={status.settings} /> : null}
       <div>
         <ToggleRow id="turbo-enabled" title="Primeira mensagem inteligente" description="Escolhe a mensagem pelo tipo de anúncio e testa variantes. Desligado, volta ao template configurado em Atendimento." checked={settings.enabled} disabled={disabled} onChange={(value) => save({ ...settings, enabled: value })} />
-        <ToggleRow id="turbo-cadence" title="Lembretes automáticos" description="Para quem não respondeu: 20 min, 3h, no dia seguinte e despedida em 3 dias, só entre 8h e 20h." checked={settings.cadence} disabled={disabled || !settings.enabled} onChange={(value) => save({ ...settings, cadence: value })} />
+        <ToggleRow id="turbo-cadence" title="Lembretes automáticos" description="Para quem não respondeu: 20 min, 3h e despedida em 3 dias, só entre 8h e 20h." checked={settings.cadence} disabled={disabled || !settings.enabled} onChange={(value) => save({ ...settings, cadence: value })} />
         <ToggleRow id="turbo-learn" title="Aprender sozinho" description="Depois de 50 envios por variante, usa mais a mensagem que tem mais respostas e segue testando 10%." checked={settings.learn} disabled={disabled || !settings.enabled} onChange={(value) => save({ ...settings, learn: value })} />
         <ToggleRow id="turbo-silence-followup" title="Follow-up de quem parou de responder" description={SILENCE_FOLLOW_UP_DESCRIPTION} checked={settings.silenceFollowUp} disabled={disabled} onChange={(value) => save({ ...settings, silenceFollowUp: value })} />
       </div>

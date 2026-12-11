@@ -87,7 +87,7 @@ function SettingsSheet({ data }: { data: TurboAdminData }) {
           />
           <SettingRow
             title="Lembretes automáticos"
-            description="Para quem não respondeu: 20 min, 3h, no dia seguinte e despedida em 3 dias, só entre 8h e 20h."
+            description="Para quem não respondeu: 20 min, 3h e despedida em 3 dias, só entre 8h e 20h."
             checked={settings.cadence}
             disabled={disabled || !settings.enabled}
             onChange={(value) => save({ ...settings, cadence: value })}
