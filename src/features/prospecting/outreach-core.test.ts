@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { coldGapMs, defaultOutreach, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, nextSendText, outreachDestination, slotLong, slotShort, slotSpoken } from "./outreach-core";
+import { coldGapMs, defaultOutreach, FIRST_VARIANTS, reminderMessage, variantOf, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, nextSendText, outreachDestination, slotLong, slotShort, slotSpoken } from "./outreach-core";
 
 // Quinta, 10/12/2026, 10h em São Paulo (13h UTC).
 const thursday10 = new Date("2026-12-10T13:00:00Z");
@@ -47,12 +47,23 @@ describe("abordagem da Sasá", () => {
     expect(outreachDestination({ whatsapp: "(21) 98765-4321", phone: null })).toBe("5521987654321");
     expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBe("552133334444");
     expect(outreachDestination({ whatsapp: null, phone: "123" })).toBeNull();
-    const text = firstOutreachMessage("Restaurante Vamo");
-    expect(text).toContain("É da Restaurante Vamo?");
-    expect(text).toContain("Aqui é a Sasá, da Âncora Saúde");
-    expect(text).not.toMatch(/assistente|virtual|robô/i);
-    expect(text).toContain("é só me avisar");
-    expect(text).not.toContain("—");
+    const morning = new Date("2026-12-11T13:00:00Z");
+    const text = firstOutreachMessage("Restaurante Vamo", { variant: 0, now: morning });
+    expect(text.startsWith("Bom dia, tudo bem? 😊 É da Restaurante Vamo?")).toBe(true);
+    expect(text).toContain("Meu nome é Camila, sou representante da Corretora Âncora Saúde");
+    expect(text.split("\n\n").length).toBe(6);
+    for (let v = 0; v < FIRST_VARIANTS; v += 1) {
+      const variant = firstOutreachMessage("Restaurante Vamo", { variant: v, signer: "Juliana", now: new Date("2026-12-11T19:00:00Z") });
+      expect(variant).toContain("Juliana");
+      expect(variant).toContain("Corretora Âncora Saúde");
+      expect(variant.startsWith("Boa tarde")).toBe(true);
+      expect(variant).not.toMatch(/assistente|virtual|robô|Sasá|—/i);
+      expect(variant).toMatch(/não (quiser|queira) receber|preferir não receber/);
+    }
+    expect(new Set(Array.from({ length: FIRST_VARIANTS }, (_, v) => firstOutreachMessage("X", { variant: v })))).toHaveProperty("size", FIRST_VARIANTS);
+    expect(reminderMessage({ variant: 1, signer: "Juliana" })).toContain("Juliana da Corretora Âncora Saúde");
+    expect(variantOf("abc", 4)).toBe(variantOf("abc", 4));
+    
   });
 
   it("sorteia a espera entre mensagens frias dentro da faixa, variando de um envio para outro", () => {

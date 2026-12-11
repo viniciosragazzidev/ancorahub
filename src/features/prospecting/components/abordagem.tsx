@@ -14,7 +14,7 @@ import {
   confirmMeetingAction, loadConversationAction, otherTimeAction, releaseAction, retrySendAction, saveOutreachAction, sendHumanMessageAction,
   takeOverAction, type ConversationMessage,
 } from "../outreach-actions";
-import { DAILY_LIMIT_OPTIONS, DEFAULT_GAP, GAP_OPTIONS, SEND_WINDOWS, SLOT_PRESETS, WEEKDAYS, type GapId, type OutreachSettings, type SlotPresetId, type Weekday } from "../outreach-core";
+import { DAILY_LIMIT_OPTIONS, DEFAULT_GAP, DEFAULT_SIGNER, FIRST_VARIANTS, firstOutreachMessage, GAP_OPTIONS, SEND_WINDOWS, SLOT_PRESETS, WEEKDAYS, type GapId, type OutreachSettings, type SlotPresetId, type Weekday } from "../outreach-core";
 import type { OutreachView, TargetView, TeamMember } from "../screen";
 import { ChevronDown } from "./icons";
 import { relativeWhen } from "./list-workspace";
@@ -180,12 +180,13 @@ export function mobileSub(t: TargetView) {
 
 // ---------- gaveta Abordagem ----------
 
-export function AbordagemPanel({ campaignId, view, sample, onDone }: { campaignId: string; view: OutreachView; sample: string; onDone: () => void }) {
+export function AbordagemPanel({ campaignId, view, sampleCompany, onDone }: { campaignId: string; view: OutreachView; sampleCompany: string | null; onDone: () => void }) {
   const [settings, setSettings] = useState<OutreachSettings>(view.settings);
+  const [variant, setVariant] = useState(0);
   const on = view.configured && view.settings.enabled;
   const set = <K extends keyof OutreachSettings>(key: K, value: OutreachSettings[K]) => setSettings((s) => ({ ...s, [key]: value }));
   const setSlot = (day: Weekday, value: SlotPresetId | null) => setSettings((s) => ({ ...s, slots: { ...s.slots, [day]: value } }));
-  const save = (enabled: boolean) => saveOutreachAction({ campaignId, wahaNumberId: settings.wahaNumberId, window: settings.window, dailyLimit: settings.dailyLimit, gap: settings.gap ?? DEFAULT_GAP, slots: settings.slots, enabled });
+  const save = (enabled: boolean) => saveOutreachAction({ campaignId, wahaNumberId: settings.wahaNumberId, window: settings.window, dailyLimit: settings.dailyLimit, gap: settings.gap ?? DEFAULT_GAP, signer: settings.signer?.trim() || DEFAULT_SIGNER, slots: settings.slots, enabled });
   const lastSlot = useRef<Record<Weekday, SlotPresetId>>({ "1": "10-12,14-17", "2": "10-12,14-17", "3": "10-12,14-17", "4": "10-12,14-17", "5": "10-12,14-17" });
 
   return (
@@ -203,6 +204,10 @@ export function AbordagemPanel({ campaignId, view, sample, onDone }: { campaignI
         ) : (
           <p className={a.notice}>A empresa não tem número de WhatsApp conectado. Conecte em <Link href="/integrations/whatsapp" className={p.inlineLink}>Integrações, WhatsApp</Link>.</p>
         )}
+        <label className={a.field}>Nome que assina
+          <input className={a.input} value={settings.signer ?? DEFAULT_SIGNER} maxLength={40} onChange={(e) => set("signer", e.target.value)} autoComplete="off" />
+        </label>
+        <p className={p.small}>A empresa vê este nome, como representante da Corretora Âncora Saúde. Aqui no sistema ela continua sendo a Sasá.</p>
         <div className={a.two}>
           <label className={a.field}>Horário de envio
             <span className={a.selectWrap}>
@@ -256,7 +261,13 @@ export function AbordagemPanel({ campaignId, view, sample, onDone }: { campaignI
         </section>
         <section className={p.section}>
           <h3 className={p.h3}>Primeira mensagem</h3>
-          <p className={a.quote}>{sample}</p>
+          <p className={a.quote}>{sampleCompany ? firstOutreachMessage(sampleCompany, { signer: settings.signer, variant }) : "A primeira mensagem aparece aqui quando houver empresas."}</p>
+          {sampleCompany ? (
+            <div className={a.variantRow}>
+              <span className={`${p.small} ${a.num}`}>Variação {variant + 1} de {FIRST_VARIANTS}. Cada empresa recebe uma delas.</span>
+              <button type="button" className={a.linkBtn} onClick={() => setVariant((v) => (v + 1) % FIRST_VARIANTS)}>Ver outra</button>
+            </div>
+          ) : null}
           <p className={p.small}>Quem pedir para não receber não recebe mais nada. Sem resposta, a Sasá lembra uma vez em 3 dias.</p>
         </section>
       </div>

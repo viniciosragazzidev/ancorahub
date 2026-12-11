@@ -16,7 +16,7 @@ import { withJobLease } from "@/shared/db/job-lease";
 
 import { estimateLives, livesText } from "./core";
 import {
-  coldGapMs, DEFAULT_GAP, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, OPT_OUT_REPLY, outreachDestination, phoneTail, reminderMessage,
+  coldGapMs, DEFAULT_GAP, DEFAULT_SIGNER, FIRST_VARIANTS, REMINDER_VARIANTS, variantOf, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, OPT_OUT_REPLY, outreachDestination, phoneTail, reminderMessage,
   slotLong, slotShort, spClock, WANTS_PERSON_REPLY, type GapId, type MeetingFacts,
 } from "./outreach-core";
 import { isMissingTable, prospectingCampaigns, prospectingMessages, prospectingTargets, type CampaignRow, type TargetRow } from "./store";
@@ -137,12 +137,12 @@ const turnSchema = z.object({
 });
 type Turn = z.infer<typeof turnSchema>;
 
-const SYSTEM = `Você é a Sasá, consultora comercial da Âncora Saúde, corretora de planos de saúde no Rio de Janeiro.
+const systemPrompt = (signer: string) => `Você é ${signer}, representante comercial da Corretora Âncora Saúde, corretora de planos de saúde no Rio de Janeiro. Assine sempre como ${signer}.
 Você conversa pelo WhatsApp com uma empresa que a Âncora encontrou no Google Maps e aprovou para contato.
 Seu único objetivo é marcar uma conversa de 15 minutos, por ligação ou videochamada (a empresa escolhe), entre a empresa e um especialista da Âncora, para apresentar uma simulação de plano de saúde empresarial para a equipe.
 
 Como escrever:
-- Escreva como uma consultora experiente escreve no WhatsApp: educada, segura, profissional e próxima. Português do Brasil, frases curtas, no máximo 3 frases e uma pergunta por mensagem. Nunca use travessão, nunca use listas, no máximo um emoji na conversa toda.
+- Escreva como uma representante experiente e acolhedora escreve no WhatsApp: calorosa, gentil, segura e profissional. Mostre que se importa com a empresa e com a equipe dela, agradeça a atenção e trate a pessoa pelo nome quando souber. Português do Brasil, frases curtas, no máximo 3 frases curtas e uma pergunta por mensagem; se a resposta tiver duas ideias, separe em parágrafos com uma linha em branco. Nunca use travessão, nunca use listas. Use emojis com leveza, no máximo um por mensagem (😊, 👋, 💙, 🙏, 📅), e nenhum quando a pessoa estiver irritada ou pedir para sair.
 - Não se apresente como assistente, robô ou IA, e não fale de sistema ou automação. Se a pessoa perguntar diretamente se está falando com um robô ou uma IA, não minta: diga que é a assistente digital da Âncora, que cuida da agenda dos especialistas, e que quem faz a simulação é uma pessoa da equipe.
 - Use o que a empresa disse. Se ela citou o nome, o número de pessoas ou um problema, retome isso na resposta. Nunca repita a mesma frase de uma mensagem anterior.
 - Seja convincente com fatos, sem pressão: plano empresarial costuma sair bem mais barato que o individual; plano de saúde ajuda a atrair e segurar bons funcionários; a Âncora compara as principais operadoras e a simulação é sem compromisso.
@@ -163,7 +163,7 @@ Regras:
 - "livesHint": quantas pessoas a empresa disse ter, se disse (ex.: "14 funcionários, disse a empresa"), senão null.`;
 
 function historyText(messages: Array<{ direction: string; author: string; body: string; createdAt: Date }>) {
-  return messages.map((m) => `[${slotShort(m.createdAt).replace(/,.*/, "")} ${spClock(m.createdAt).hour}h${String(spClock(m.createdAt).minute).padStart(2, "0")}] ${m.direction === "in" ? "EMPRESA" : m.author === "sasa" ? "SASÁ" : "ÂNCORA (pessoa)"}: ${m.body}`).join("\n");
+  return messages.map((m) => `[${slotShort(m.createdAt).replace(/,.*/, "")} ${spClock(m.createdAt).hour}h${String(spClock(m.createdAt).minute).padStart(2, "0")}] ${m.direction === "in" ? "EMPRESA" : m.author === "sasa" ? "VOCÊ" : "ÂNCORA (pessoa)"}: ${m.body}`).join("\n");
 }
 
 async function decide(campaign: CampaignRow, target: TargetRow, slots: Date[]): Promise<Turn | null> {
@@ -181,7 +181,7 @@ async function decide(campaign: CampaignRow, target: TargetRow, slots: Date[]): 
     purpose: "prospecting_outreach",
     tenantId: campaign.tenantId,
     userId: campaign.createdBy ?? "system",
-    messages: [{ role: "system", content: SYSTEM }, { role: "user", content: context }],
+    messages: [{ role: "system", content: systemPrompt(campaign.outreach?.signer?.trim() || DEFAULT_SIGNER) }, { role: "user", content: context }],
     schema: turnSchema,
     maxTokens: 900,
     temperature: 0.3,
@@ -327,7 +327,7 @@ async function coldStep(campaign: CampaignRow, result: OutreachTick, now: Date) 
     isNull(prospectingTargets.lastInboundAt), lte(prospectingTargets.firstSentAt, new Date(now.getTime() - REMIND_AFTER_MS)), isNull(prospectingTargets.takenOverBy),
   )).orderBy(asc(prospectingTargets.firstSentAt)).limit(1);
   if (remind) {
-    const failed = await sendToTarget(remind, campaign, { body: reminderMessage(), author: "sasa", kind: "reminder", cold: true });
+    const failed = await sendToTarget(remind, campaign, { body: reminderMessage({ signer: settings.signer, variant: variantOf(remind.id, REMINDER_VARIANTS), now }), author: "sasa", kind: "reminder", cold: true });
     if (!failed) {
       await db.update(prospectingTargets).set({ outreachStatus: "reminded", remindedAt: now, updatedAt: now }).where(eq(prospectingTargets.id, remind.id));
       result.reminded += 1;
@@ -352,7 +352,7 @@ async function coldStep(campaign: CampaignRow, result: OutreachTick, now: Date) 
     await db.update(prospectingTargets).set({ stage: "closed", closedReason: "opt_out", updatedAt: now }).where(eq(prospectingTargets.id, next.id));
     return;
   }
-  const failed = await sendToTarget({ ...next, contactPhone: destination }, campaign, { body: firstOutreachMessage(next.name), author: "sasa", kind: "first", cold: true });
+  const failed = await sendToTarget({ ...next, contactPhone: destination }, campaign, { body: firstOutreachMessage(next.name, { signer: settings.signer, variant: variantOf(next.id, FIRST_VARIANTS), now }), author: "sasa", kind: "first", cold: true });
   if (!failed) {
     await db.update(prospectingTargets).set({ stage: "in_conversation", outreachStatus: "sent", outreachError: null, firstSentAt: now, updatedAt: now }).where(eq(prospectingTargets.id, next.id));
     result.sent += 1;

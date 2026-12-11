@@ -8,7 +8,7 @@ import {
   livesText, mapsQueries, monthKey, plain, tabOfStage,
   type Band, type CampaignStatus, type ClosedReason, type Eligibility, type ProspectingTab, type TargetStage,
 } from "./core";
-import { defaultOutreach, firstOutreachMessage, nextSendText, SEND_WINDOWS, slotLong, slotShort, type OutreachSettings } from "./outreach-core";
+import { defaultOutreach, FIRST_VARIANTS, firstOutreachMessage, variantOf, nextSendText, SEND_WINDOWS, slotLong, slotShort, type OutreachSettings } from "./outreach-core";
 import { countSentToday, listCompanyNumbers } from "./outreach-service";
 import { isMissingTable, monthlyCreditLimit, prospectingCampaigns, prospectingTargets, type CampaignRow, type TargetRow } from "./store";
 
@@ -294,7 +294,7 @@ function outreachOf(row: TargetRow, names: Map<string, string>, outreachOn: bool
   };
 }
 
-export function targetView(row: TargetRow, names: Map<string, string>, now = new Date(), outreach: { on: boolean; nextSend: string } = { on: false, nextSend: "" }): TargetView {
+export function targetView(row: TargetRow, names: Map<string, string>, now = new Date(), outreach: { on: boolean; nextSend: string; signer?: string } = { on: false, nextSend: "" }): TargetView {
   const company = row.company ?? null;
   const lives = estimateLives(company);
   const eligibility = eligibilityOf(company, now);
@@ -336,7 +336,7 @@ export function targetView(row: TargetRow, names: Map<string, string>, now = new
     email: row.email,
     website: row.website,
     why: whySentence(row, now),
-    message: firstOutreachMessage(row.name),
+    message: firstOutreachMessage(row.name, { signer: outreach.signer, variant: variantOf(row.id, FIRST_VARIANTS), now }),
     decidedBy: row.decidedBy ? names.get(row.decidedBy) ?? null : null,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     remindAt: row.remindAt?.toISOString() ?? null,
@@ -371,7 +371,7 @@ export async function loadCampaign(context: Context, campaignId: string): Promis
     const now = new Date();
     const enriched = rows.filter((r) => r.enrichment === "done");
     const outreach = await loadOutreachView(context.tenantId, campaign, now);
-    const targets = enriched.map((row) => targetView(row, names, now, { on: outreach.settings.enabled && Boolean(outreach.number?.connected), nextSend: outreach.nextSend }));
+    const targets = enriched.map((row) => targetView(row, names, now, { on: outreach.settings.enabled && Boolean(outreach.number?.connected), nextSend: outreach.nextSend, signer: outreach.settings.signer }));
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
     const interested = targets.filter((t) => t.tab === "interested");
     const interestedRows = enriched.filter((r) => r.stage === "interested");

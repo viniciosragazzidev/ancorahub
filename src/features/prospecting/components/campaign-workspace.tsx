@@ -290,7 +290,7 @@ export function CampaignWorkspace({ data, myId = null, previewMessages }: { data
       </ProspectSheet>
 
       <ProspectSheet open={abordagemOpen} onOpenChange={setAbordagemOpen} label="Abordagem" title="Abordagem" subtitle="A Sasá escreve para as empresas aprovadas e tenta marcar uma reunião.">
-        {abordagemOpen ? <AbordagemPanel campaignId={campaign.id} view={data.outreach} sample={targets.find((t) => t.tab === "to_approve")?.message ?? targets[0]?.message ?? "A primeira mensagem aparece aqui quando houver empresas."} onDone={() => { setAbordagemOpen(false); router.refresh(); }} /> : null}
+        {abordagemOpen ? <AbordagemPanel campaignId={campaign.id} view={data.outreach} sampleCompany={targets.find((t) => t.tab === "to_approve")?.name ?? targets[0]?.name ?? null} onDone={() => { setAbordagemOpen(false); router.refresh(); }} /> : null}
       </ProspectSheet>
     </div>
   );

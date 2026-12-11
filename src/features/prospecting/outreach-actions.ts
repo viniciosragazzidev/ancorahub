@@ -37,6 +37,7 @@ const settingsSchema = z.object({
   window: z.enum(Object.keys(SEND_WINDOWS) as [keyof typeof SEND_WINDOWS, ...Array<keyof typeof SEND_WINDOWS>]),
   dailyLimit: z.number().int(),
   gap: z.enum(["3_6", "5_10", "10_20"]).default("5_10"),
+  signer: z.string().trim().min(2).max(40).regex(/^[\p{L} .'-]+$/u).default("Camila"),
   slots: z.object({ "1": slotValue, "2": slotValue, "3": slotValue, "4": slotValue, "5": slotValue }),
   enabled: z.boolean(),
 });
@@ -44,7 +45,7 @@ const settingsSchema = z.object({
 /** Gaveta Abordagem: liga, salva ou desliga. */
 export async function saveOutreachAction(input: unknown): Promise<OutreachResult> {
   const parsed = settingsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, reason: "Confira o número e os horários." };
+  if (!parsed.success) return { ok: false, reason: "Confira o número, o nome que assina e os horários." };
   const data = parsed.data;
   if (!(DAILY_LIMIT_OPTIONS as readonly number[]).includes(data.dailyLimit)) return { ok: false, reason: "Limite por dia inválido." };
   if (data.enabled && !WEEKDAYS.some((d) => data.slots[d.id])) return { ok: false, reason: "Deixe pelo menos um dia com horário para reunião." };
@@ -66,6 +67,7 @@ export async function saveOutreachAction(input: unknown): Promise<OutreachResult
       window: data.window,
       dailyLimit: data.dailyLimit,
       gap: data.gap,
+      signer: data.signer,
       slots: data.slots,
       enabledAt: data.enabled ? (wasOn ? campaign.outreach?.enabledAt ?? new Date().toISOString() : new Date().toISOString()) : campaign.outreach?.enabledAt ?? null,
       enabledBy: data.enabled ? (wasOn ? campaign.outreach?.enabledBy ?? context.userId : context.userId) : campaign.outreach?.enabledBy ?? null,

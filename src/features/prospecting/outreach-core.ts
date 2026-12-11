@@ -14,6 +14,8 @@ export type OutreachSettings = {
   dailyLimit: number;
   /** Intervalo entre mensagens frias (primeira e lembrete). Ausente nas abordagens ligadas antes de 11/12/2026: vale o padrão. */
   gap?: GapId;
+  /** Nome que assina as mensagens. Ausente: DEFAULT_SIGNER. */
+  signer?: string;
   /** Horários livres para reunião, por dia útil (1 = segunda). Null = sem reunião no dia. */
   slots: Record<Weekday, SlotPresetId | null>;
   enabledAt: string | null;
@@ -77,6 +79,7 @@ export function defaultOutreach(wahaNumberId: string): OutreachSettings {
     window: "weekdays_9_18",
     dailyLimit: 20,
     gap: DEFAULT_GAP,
+    signer: DEFAULT_SIGNER,
     slots: { "1": "10-12,14-17", "2": "10-12,14-17", "3": "10-12,14-17", "4": "10-12,14-17", "5": "10-12,14-17" },
     enabledAt: null,
     enabledBy: null,
@@ -176,17 +179,84 @@ export function slotSpoken(at: Date | string) {
   return `${WEEKDAY_NAME[d.getUTCDay()]} às ${d.getUTCHours()}h`;
 }
 
-/** Primeira mensagem: tom de consultora, sem artigo antes do nome (não sabemos se é "o" ou "a"). */
-export function firstOutreachMessage(companyName: string) {
-  return `Oi, tudo bem? É da ${companyName}? Aqui é a Sasá, da Âncora Saúde. Ajudo empresas aqui do Rio a oferecer plano de saúde para a equipe com preço de plano empresarial, que costuma sair bem abaixo do individual. Vocês já têm plano para o time? Se fizer sentido, preparo uma simulação sem compromisso e te explico em 15 minutos, por ligação ou vídeo. Se preferir não receber mensagens, é só me avisar.`;
+/** Nome que assina as mensagens frias (a empresa lê este nome; na tela ela continua sendo a Sasá). */
+export const DEFAULT_SIGNER = "Camila";
+export const FIRST_VARIANTS = 4;
+export const REMINDER_VARIANTS = 2;
+
+/** Variação fixa por empresa: sai do id, então a prévia e o envio mostram o mesmo texto. */
+export function variantOf(id: string, count: number) {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % count;
 }
 
-export function reminderMessage() {
-  return "Oi, tudo bem? Passando para retomar: consigo montar uma simulação de plano empresarial para a equipe de vocês, comparando as principais operadoras e sem compromisso. São 15 minutos, por ligação ou vídeo. Posso preparar?";
+export function greetingFor(now = new Date()) {
+  const hour = spClock(now).hour;
+  return hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 }
 
-export const OPT_OUT_REPLY = "Combinado, não te mando mais mensagens. Obrigada e bom trabalho!";
-export const WANTS_PERSON_REPLY = "Claro! Vou pedir para um colega aqui da Âncora falar com você em seguida.";
+type MessageOptions = { signer?: string | null; variant?: number; now?: Date };
+
+/** Primeira mensagem: representante da Corretora Âncora Saúde, parágrafos curtos, sem artigo antes do nome da empresa. */
+export function firstOutreachMessage(companyName: string, options: MessageOptions = {}) {
+  const name = options.signer?.trim() || DEFAULT_SIGNER;
+  const hello = greetingFor(options.now);
+  const variants = [
+    [
+      `${hello}, tudo bem? 😊 É da ${companyName}?`,
+      `Meu nome é ${name}, sou representante da Corretora Âncora Saúde, aqui no Rio.`,
+      "Ajudo pequenas e médias empresas a cuidar da saúde da equipe com plano empresarial, que na maioria dos casos sai bem mais em conta que o individual 💙",
+      "Vocês já oferecem plano de saúde para os funcionários?",
+      "Se fizer sentido, preparo uma simulação sem compromisso, comparando as principais operadoras, e te apresento em 15 minutos, por ligação ou vídeo.",
+      "Se preferir não receber mensagens, é só me avisar, tá bom?",
+    ],
+    [
+      `${hello}! 👋 Falo com alguém da ${companyName}?`,
+      `Aqui é ${name}, representante da Corretora Âncora Saúde. Espero que o dia esteja sendo bom por aí!`,
+      "Estou ajudando empresas do Rio a oferecer plano de saúde para a equipe com condições de plano empresarial, que costumam ser bem melhores que as do individual.",
+      "Hoje vocês já têm algum plano para os colaboradores?",
+      "Se quiser, preparo uma cotação sem compromisso e te mostro numa conversa rápida de 15 minutos, por ligação ou vídeo 😊",
+      "Se não quiser receber mensagens, me avise que eu não envio mais.",
+    ],
+    [
+      `${hello}, tudo bem? É da ${companyName}? 😊`,
+      `Sou ${name}, da Corretora Âncora Saúde. A gente ajuda empresas aqui do Rio a cuidar de quem faz o negócio acontecer, com planos de saúde empresariais das principais operadoras.`,
+      "Mesmo com equipe pequena, muitas empresas já conseguem plano empresarial com valor bem abaixo do individual 💙",
+      "Faz sentido conversarmos 15 minutos, por ligação ou vídeo, para eu te mostrar uma simulação sem compromisso?",
+      "Se preferir não receber mensagens, é só responder por aqui.",
+    ],
+    [
+      `${hello}! 👋 É da ${companyName}?`,
+      `Me chamo ${name} e sou representante da Corretora Âncora Saúde.`,
+      "Uma pergunta rápida: vocês já oferecem plano de saúde para a equipe? Pergunto porque hoje o plano empresarial costuma sair bem mais barato que o individual, e muita empresa ainda não sabe disso.",
+      "Se tiver interesse, faço com calma uma simulação sem compromisso com as principais operadoras e te explico tudo em 15 minutos, por ligação ou vídeo 😊",
+      "Caso não queira receber mensagens, é só me avisar.",
+    ],
+  ];
+  return variants[(options.variant ?? 0) % variants.length].join("\n\n");
+}
+
+export function reminderMessage(options: MessageOptions = {}) {
+  const name = options.signer?.trim() || DEFAULT_SIGNER;
+  const hello = greetingFor(options.now);
+  const variants = [
+    [
+      `${hello}, tudo bem? 😊 Aqui é ${name}, da Corretora Âncora Saúde.`,
+      "Passando com carinho para retomar minha mensagem sobre o plano de saúde empresarial para a equipe de vocês.",
+      "Posso preparar a simulação sem compromisso? São só 15 minutos, por ligação ou vídeo.",
+    ],
+    [
+      `${hello}! 👋 ${name} da Corretora Âncora Saúde de novo.`,
+      "Só para não deixar passar: consigo comparar as principais operadoras e montar uma simulação de plano empresarial para vocês, sem compromisso 💙",
+      "Qual o melhor dia para uma conversa rápida de 15 minutos?",
+    ],
+  ];
+  return variants[(options.variant ?? 0) % variants.length].join("\n\n");
+}
+
+export const OPT_OUT_REPLY = "Combinado, não te mando mais mensagens. Obrigada pela atenção e bom trabalho! 😊";
+export const WANTS_PERSON_REPLY = "Claro! Vou pedir para um colega aqui da Âncora falar com você em seguida, tá bom? 😊";
 
 /** "SAIR", "parar", "não quero receber"... sai na hora, sem IA. */
 export function isOptOut(body: string) {
