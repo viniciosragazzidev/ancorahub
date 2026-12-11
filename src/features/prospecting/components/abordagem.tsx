@@ -14,7 +14,7 @@ import {
   confirmMeetingAction, loadConversationAction, otherTimeAction, releaseAction, retrySendAction, saveOutreachAction, sendHumanMessageAction,
   takeOverAction, type ConversationMessage,
 } from "../outreach-actions";
-import { DAILY_LIMIT_OPTIONS, SEND_WINDOWS, SLOT_PRESETS, WEEKDAYS, type OutreachSettings, type SlotPresetId, type Weekday } from "../outreach-core";
+import { DAILY_LIMIT_OPTIONS, DEFAULT_GAP, GAP_OPTIONS, SEND_WINDOWS, SLOT_PRESETS, WEEKDAYS, type GapId, type OutreachSettings, type SlotPresetId, type Weekday } from "../outreach-core";
 import type { OutreachView, TargetView, TeamMember } from "../screen";
 import { ChevronDown } from "./icons";
 import { relativeWhen } from "./list-workspace";
@@ -185,7 +185,7 @@ export function AbordagemPanel({ campaignId, view, sample, onDone }: { campaignI
   const on = view.configured && view.settings.enabled;
   const set = <K extends keyof OutreachSettings>(key: K, value: OutreachSettings[K]) => setSettings((s) => ({ ...s, [key]: value }));
   const setSlot = (day: Weekday, value: SlotPresetId | null) => setSettings((s) => ({ ...s, slots: { ...s.slots, [day]: value } }));
-  const save = (enabled: boolean) => saveOutreachAction({ campaignId, wahaNumberId: settings.wahaNumberId, window: settings.window, dailyLimit: settings.dailyLimit, slots: settings.slots, enabled });
+  const save = (enabled: boolean) => saveOutreachAction({ campaignId, wahaNumberId: settings.wahaNumberId, window: settings.window, dailyLimit: settings.dailyLimit, gap: settings.gap ?? DEFAULT_GAP, slots: settings.slots, enabled });
   const lastSlot = useRef<Record<Weekday, SlotPresetId>>({ "1": "10-12,14-17", "2": "10-12,14-17", "3": "10-12,14-17", "4": "10-12,14-17", "5": "10-12,14-17" });
 
   return (
@@ -221,6 +221,15 @@ export function AbordagemPanel({ campaignId, view, sample, onDone }: { campaignI
             </span>
           </label>
         </div>
+        <label className={a.field}>Intervalo entre mensagens
+          <span className={a.selectWrap}>
+            <select className={`${a.select} ${a.num}`} value={settings.gap ?? DEFAULT_GAP} onChange={(e) => set("gap", e.target.value as GapId)}>
+              {Object.entries(GAP_OPTIONS).map(([id, g]) => <option key={id} value={id}>{g.label}</option>)}
+            </select>
+            <ChevronDown />
+          </span>
+        </label>
+        <p className={p.small}>A Sasá sorteia a espera dentro da faixa, para o envio não ter ritmo de robô e o WhatsApp não bloquear o número.</p>
         <section className={p.section}>
           <h3 className={p.h3}>Horários livres para reunião</h3>
           <p className={p.small}>A Sasá só oferece estes horários e nunca dois na mesma hora.</p>

@@ -36,6 +36,7 @@ const settingsSchema = z.object({
   wahaNumberId: z.string().min(1).max(200),
   window: z.enum(Object.keys(SEND_WINDOWS) as [keyof typeof SEND_WINDOWS, ...Array<keyof typeof SEND_WINDOWS>]),
   dailyLimit: z.number().int(),
+  gap: z.enum(["3_6", "5_10", "10_20"]).default("5_10"),
   slots: z.object({ "1": slotValue, "2": slotValue, "3": slotValue, "4": slotValue, "5": slotValue }),
   enabled: z.boolean(),
 });
@@ -64,6 +65,7 @@ export async function saveOutreachAction(input: unknown): Promise<OutreachResult
       wahaNumberId: data.wahaNumberId,
       window: data.window,
       dailyLimit: data.dailyLimit,
+      gap: data.gap,
       slots: data.slots,
       enabledAt: data.enabled ? (wasOn ? campaign.outreach?.enabledAt ?? new Date().toISOString() : new Date().toISOString()) : campaign.outreach?.enabledAt ?? null,
       enabledBy: data.enabled ? (wasOn ? campaign.outreach?.enabledBy ?? context.userId : context.userId) : campaign.outreach?.enabledBy ?? null,

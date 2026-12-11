@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultOutreach, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, nextSendText, outreachDestination, slotLong, slotShort, slotSpoken } from "./outreach-core";
+import { coldGapMs, defaultOutreach, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, nextSendText, outreachDestination, slotLong, slotShort, slotSpoken } from "./outreach-core";
 
 // Quinta, 10/12/2026, 10h em São Paulo (13h UTC).
 const thursday10 = new Date("2026-12-10T13:00:00Z");
@@ -53,5 +53,16 @@ describe("abordagem da Sasá", () => {
     expect(text).not.toMatch(/assistente|virtual|robô/i);
     expect(text).toContain("é só me avisar");
     expect(text).not.toContain("—");
+  });
+
+  it("sorteia a espera entre mensagens frias dentro da faixa, variando de um envio para outro", () => {
+    expect(coldGapMs("5_10", null)).toBe(5 * 60_000);
+    const gaps = Array.from({ length: 50 }, (_, i) => coldGapMs("5_10", new Date(Date.UTC(2026, 11, 11, 13, i * 7, i * 13))));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5 * 60_000);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(10 * 60_000);
+    expect(new Set(gaps).size).toBeGreaterThan(30);
+    const at = new Date("2026-12-11T14:03:11Z");
+    expect(coldGapMs("10_20", at)).toBe(coldGapMs("10_20", at));
+    expect(coldGapMs(undefined, at)).toBe(coldGapMs("5_10", at));
   });
 });

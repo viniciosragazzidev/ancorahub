@@ -12,6 +12,8 @@ export type OutreachSettings = {
   wahaNumberId: string;
   window: SendWindowId;
   dailyLimit: number;
+  /** Intervalo entre mensagens frias (primeira e lembrete). Ausente nas abordagens ligadas antes de 11/12/2026: vale o padrão. */
+  gap?: GapId;
   /** Horários livres para reunião, por dia útil (1 = segunda). Null = sem reunião no dia. */
   slots: Record<Weekday, SlotPresetId | null>;
   enabledAt: string | null;
@@ -36,6 +38,23 @@ export const SEND_WINDOWS: Record<SendWindowId, { days: number[]; start: number;
 
 export const DAILY_LIMIT_OPTIONS = [10, 20, 30, 40] as const;
 
+/** Intervalo entre mensagens frias, sorteado dentro da faixa para não ter ritmo de robô (evita bloqueio do número). */
+export type GapId = "3_6" | "5_10" | "10_20";
+export const GAP_OPTIONS: Record<GapId, { label: string; min: number; max: number }> = {
+  "3_6": { label: "3 a 6 min", min: 3, max: 6 },
+  "5_10": { label: "5 a 10 min", min: 5, max: 10 },
+  "10_20": { label: "10 a 20 min", min: 10, max: 20 },
+};
+export const DEFAULT_GAP: GapId = "5_10";
+
+/** Quanto esperar depois do último envio do número. Sorteio fixo por envio (sai do horário dele), então o mesmo envio dá sempre a mesma espera. */
+export function coldGapMs(gap: GapId | undefined, lastSentAt: Date | null) {
+  const range = GAP_OPTIONS[gap ?? DEFAULT_GAP] ?? GAP_OPTIONS[DEFAULT_GAP];
+  if (!lastSentAt) return range.min * 60_000;
+  const seed = Math.abs(Math.sin(lastSentAt.getTime() / 1000) * 10_000) % 1;
+  return Math.round((range.min + seed * (range.max - range.min)) * 60_000);
+}
+
 export const SLOT_PRESETS: Record<SlotPresetId, { label: string; ranges: Array<[number, number]> }> = {
   "10-12,14-17": { label: "10h às 12h e 14h às 17h", ranges: [[10, 12], [14, 17]] },
   "10-12": { label: "10h às 12h", ranges: [[10, 12]] },
@@ -57,6 +76,7 @@ export function defaultOutreach(wahaNumberId: string): OutreachSettings {
     wahaNumberId,
     window: "weekdays_9_18",
     dailyLimit: 20,
+    gap: DEFAULT_GAP,
     slots: { "1": "10-12,14-17", "2": "10-12,14-17", "3": "10-12,14-17", "4": "10-12,14-17", "5": "10-12,14-17" },
     enabledAt: null,
     enabledBy: null,

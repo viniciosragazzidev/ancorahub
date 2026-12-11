@@ -16,13 +16,12 @@ import { withJobLease } from "@/shared/db/job-lease";
 
 import { estimateLives, livesText } from "./core";
 import {
-  firstOutreachMessage, freeSlots, inSendWindow, isOptOut, OPT_OUT_REPLY, outreachDestination, phoneTail, reminderMessage,
-  slotLong, slotShort, spClock, WANTS_PERSON_REPLY, type MeetingFacts,
+  coldGapMs, DEFAULT_GAP, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, OPT_OUT_REPLY, outreachDestination, phoneTail, reminderMessage,
+  slotLong, slotShort, spClock, WANTS_PERSON_REPLY, type GapId, type MeetingFacts,
 } from "./outreach-core";
 import { isMissingTable, prospectingCampaigns, prospectingMessages, prospectingTargets, type CampaignRow, type TargetRow } from "./store";
 
 /** Intervalo mínimo entre duas mensagens frias do mesmo número (fora as respostas a quem escreveu). */
-const COLD_GAP_MS = 120_000;
 const REMIND_AFTER_MS = 3 * 86_400_000;
 const CLOSE_AFTER_REMINDER_MS = 4 * 86_400_000;
 const REPLIES_PER_TICK = 4;
@@ -51,21 +50,21 @@ export async function listCompanyNumbers(tenantId: string): Promise<CompanyNumbe
 
 async function loadNumber(tenantId: string, id: string) {
   const [row] = await getDatabase().select({
-    id: schema.wahaNumbers.id, relaySessionId: schema.wahaNumbers.relaySessionId, status: schema.wahaNumbers.status, pausedUntil: schema.wahaNumbers.pausedUntil,
+    id: schema.wahaNumbers.id, relaySessionId: schema.wahaNumbers.relaySessionId, status: schema.wahaNumbers.status, pausedUntil: schema.wahaNumbers.pausedUntil, lastSentAt: schema.wahaNumbers.lastSentAt,
   }).from(schema.wahaNumbers).where(and(eq(schema.wahaNumbers.id, id), eq(schema.wahaNumbers.tenantId, tenantId))).limit(1);
   return row ?? null;
 }
 
 type SendResult = { ok: true; messageId: string | null } | { ok: false; error: string; unavailable?: boolean };
 
-/** Manda pelo WhatsApp da empresa. `cold` espera a vez do número (2 min entre mensagens frias). */
-export async function sendCompanyMessage(input: { tenantId: string; wahaNumberId: string; destination: string; body: string; idempotencyKey: string; cold?: boolean }): Promise<SendResult> {
+/** Manda pelo WhatsApp da empresa. `coldGap` espera a vez do número (intervalo sorteado entre mensagens frias). */
+export async function sendCompanyMessage(input: { tenantId: string; wahaNumberId: string; destination: string; body: string; idempotencyKey: string; coldGap?: GapId }): Promise<SendResult> {
   const number = await loadNumber(input.tenantId, input.wahaNumberId);
   const now = new Date();
   if (!number || !companyNumberUsable({ id: number.id, connected: TENANT_CHANNEL_CONNECTED_STATUSES.includes(number.status), pausedUntil: number.pausedUntil }, now).usable) {
     return { ok: false, error: "O número da empresa está desconectado ou pausado.", unavailable: true };
   }
-  if (input.cold && !(await reserveCompanyNumberSlot(number.id, COLD_GAP_MS, now))) return { ok: false, error: "slot", unavailable: true };
+  if (input.coldGap && !(await reserveCompanyNumberSlot(number.id, coldGapMs(input.coldGap, number.lastSentAt), now))) return { ok: false, error: "slot", unavailable: true };
   try {
     const sent = await sendWahaRelayMessage({ idempotencyKey: input.idempotencyKey, sessionId: number.relaySessionId, destination: input.destination, body: input.body, humanize: true });
     await recordCompanyNumberSuccess(number.id).catch(() => undefined);
@@ -91,7 +90,7 @@ export async function sendToTarget(target: TargetRow, campaign: CampaignRow, inp
   const destination = target.contactPhone ?? outreachDestination(target);
   if (!settings || !destination) return { error: "Sem telefone para mandar.", unavailable: false };
   const id = randomUUID();
-  const result = await sendCompanyMessage({ tenantId: target.tenantId, wahaNumberId: settings.wahaNumberId, destination, body: input.body, idempotencyKey: `prosp:${target.id}:${id}`, cold: input.cold });
+  const result = await sendCompanyMessage({ tenantId: target.tenantId, wahaNumberId: settings.wahaNumberId, destination, body: input.body, idempotencyKey: `prosp:${target.id}:${id}`, coldGap: input.cold ? settings.gap ?? DEFAULT_GAP : undefined });
   if (!result.ok) return { error: result.error, unavailable: Boolean(result.unavailable) };
   const now = new Date();
   await recordMessage(target, { direction: "out", author: input.author, kind: input.kind, body: input.body, providerMessageId: result.messageId, at: now });
