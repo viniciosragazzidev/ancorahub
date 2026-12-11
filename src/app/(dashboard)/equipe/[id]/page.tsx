@@ -50,6 +50,8 @@ import { BrokerPortfolioView, BrokerProfileTabsBar } from "@/features/broker-por
 import { getBrokerPortfolio } from "@/features/broker-portfolio/queries";
 import { canReadBrokerPostSale, getBrokerPostSale } from "@/features/broker-portfolio/post-sale-queries";
 import { BrokerPostSaleView } from "@/features/broker-portfolio/broker-post-sale-view";
+import { BrokerAdvancesView } from "@/features/broker-portfolio/broker-advances-view";
+import { listBrokerAdvances } from "@/features/erp/requests/broker-advances";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +144,28 @@ export default async function TeamMemberProfilePage({
           profileHref={`${postSaleBase}?aba=perfil`}
           postSaleHref={`${postSaleBase}?aba=pos-venda`}
           companyPostSaleHref={context.role === "supervisor" ? null : "/equipe/pos-venda"}
+        />
+      </div>
+    );
+  }
+  // Adiantamentos do corretor (11/12/2026): os pedidos e as propostas ligados ao perfil de quem vendeu.
+  if (isBrokerProfile && aba === "adiantamentos" && (managerLite || supervisorAudience || await isDirectorLitePageOnServer(context, "/equipe/[id]"))) {
+    const viewer = { userId: context.userId, role: context.role, jobTitle: context.jobTitle, branchId: context.branchId, branchIds: context.branchIds };
+    const [advances, supervisorName] = await Promise.all([
+      listBrokerAdvances(context.tenantId, viewer, profile.member.userId).catch((error) => {
+        console.error("[equipe/[id]] adiantamentos do corretor falharam", error);
+        return null;
+      }),
+      getSupervisorName(context, profile.member.supervisorId ?? null).catch(() => null),
+    ]);
+    return (
+      <div className="arc-venancor">
+        <BrokerAdvancesView
+          broker={{ id: profile.member.userId, name: profile.member.name ?? profile.member.email, code: profile.member.brokerCode ?? null, branchName: profile.member.branchName ?? null, supervisorName }}
+          items={advances}
+          carteiraHref={postSaleBase}
+          profileHref={`${postSaleBase}?aba=perfil`}
+          postSaleHref={showPostSale ? `${postSaleBase}?aba=pos-venda` : undefined}
         />
       </div>
     );

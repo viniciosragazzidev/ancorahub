@@ -183,3 +183,12 @@
 .tabsBar { max-width: 1280px; margin: 0 auto; padding: 12px 32px 0; box-sizing: border-box; font-size: 14px; }
 .tabsBar .tabs { margin-top: 0; }
 @media (max-width: 640px) { .tabsBar { padding: 8px 16px 0; } }
+
+/* Aba Adiantamentos do corretor (11/12/2026): linhas sem clique na linha; o cliente e a proposta são links. */
+.groupReturned { color: var(--danger); font-weight: 500; }
+.groupReturned::before { background: var(--danger); }
+.staticRows tbody tr { cursor: default; }
+.rowLink { color: var(--foreground); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; min-height: 44px; }
+.rowLink:hover { color: var(--chat-action); }
+.rowLink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-control); }
+.mrow .rowLink { min-height: 0; }

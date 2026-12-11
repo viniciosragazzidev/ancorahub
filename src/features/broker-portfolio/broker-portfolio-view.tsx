@@ -366,11 +366,14 @@ function PortfolioDrawer({ ref, lead, now, conversationHref, canCheck, onChecked
 }
 
 /** Abas Carteira | Pós-venda | Perfil do corretor (artifact "Carteira do corretor"; Pós-venda para diretor, gestor e supervisor). */
-export function BrokerSectionTabs({ active, carteiraHref, profileHref, postSaleHref }: { active: "carteira" | "pos-venda" | "perfil"; carteiraHref: string; profileHref: string; postSaleHref?: string }) {
+export function BrokerSectionTabs({ active, carteiraHref, profileHref, postSaleHref }: { active: "carteira" | "pos-venda" | "adiantamentos" | "perfil"; carteiraHref: string; profileHref: string; postSaleHref?: string }) {
+  // Adiantamentos (11/12/2026): os pedidos e as propostas ligados ao perfil do corretor.
+  const advancesHref = `${carteiraHref.split("?")[0]}?aba=adiantamentos`;
   return (
     <nav className={s.tabs} aria-label="Seções do corretor">
       <Link className={s.tab} href={carteiraHref} aria-current={active === "carteira" ? "page" : undefined}>Carteira</Link>
       {postSaleHref ? <Link className={s.tab} href={postSaleHref} aria-current={active === "pos-venda" ? "page" : undefined}>Pós-venda</Link> : null}
+      <Link className={s.tab} href={advancesHref} aria-current={active === "adiantamentos" ? "page" : undefined}>Adiantamentos</Link>
       <Link className={s.tab} href={profileHref} aria-current={active === "perfil" ? "page" : undefined}>Perfil</Link>
     </nav>
   );
