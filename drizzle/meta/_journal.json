@@ -1380,6 +1380,13 @@
                         "when":  1797310000000,
                         "tag":  "0262_receita_rio",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  199,
+                        "version":  "7",
+                        "when":  1797320000000,
+                        "tag":  "0263_prospecting_outreach",
+                        "breakpoints":  true
                     }
                 ]
 }

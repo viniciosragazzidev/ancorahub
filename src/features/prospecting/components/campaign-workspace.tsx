@@ -13,8 +13,10 @@ import { toast } from "@/components/ui/sonner";
 
 import { approveTargetsAction, campaignControlAction, checkCnpjAction, discardTargetsAction, remindLaterAction } from "../actions";
 import type { ProspectingTab } from "../core";
+import type { ConversationMessage } from "../outreach-actions";
 import type { CampaignData, TargetView } from "../screen";
 import { BackIcon, CheckIcon, ChevronDown } from "./icons";
+import { AbordagemPanel, ConversationPanel, ConversationTable, conversationFoot, InterestedTable, mobileSub, OutreachBanners, outreachHeadNote } from "./abordagem";
 import { CreditsBanner, relativeWhen } from "./list-workspace";
 import { ProspectSheet } from "./sheet";
 import s from "./prospeccao.module.css";
@@ -57,13 +59,15 @@ function Checkbox({ checked, label, onToggle }: { checked: boolean; label: strin
   );
 }
 
-export function CampaignWorkspace({ data }: { data: Data }) {
+export function CampaignWorkspace({ data, myId = null, previewMessages }: { data: Data; myId?: string | null; previewMessages?: Record<string, ConversationMessage[]> }) {
   const router = useRouter();
   const { campaign, numbers } = data;
   const [tab, setTab] = useState<ProspectingTab>("to_approve");
   const [targets, setTargets] = useState(data.targets);
   const [selected, setSelected] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [factsId, setFactsId] = useState<string | null>(null);
+  const [abordagemOpen, setAbordagemOpen] = useState(false);
   // Dados novos do servidor (router.refresh) substituem a cópia local.
   const [source, setSource] = useState(data.targets);
   if (source !== data.targets) {
@@ -71,11 +75,13 @@ export function CampaignWorkspace({ data }: { data: Data }) {
     setTargets(data.targets);
   }
 
+  // Buscando: a cada 10 s. Abordagem ligada: a cada 20 s, para as respostas e reuniões aparecerem sozinhas.
+  const outreachOn = data.outreach.configured && data.outreach.settings.enabled;
   useEffect(() => {
-    if (campaign.status !== "searching") return;
-    const timer = window.setInterval(() => router.refresh(), 10_000);
+    if (campaign.status !== "searching" && !outreachOn) return;
+    const timer = window.setInterval(() => router.refresh(), campaign.status === "searching" ? 10_000 : 20_000);
     return () => window.clearInterval(timer);
-  }, [campaign.status, router]);
+  }, [campaign.status, outreachOn, router]);
 
   // Celular: toque longo marca a empresa; com alguma marcada, o toque marca e desmarca (aprovação em lote).
   const pressTimer = useRef<number | null>(null);
@@ -106,6 +112,7 @@ export function CampaignWorkspace({ data }: { data: Data }) {
   const open = openId ? targets.find((t) => t.id === openId) ?? null : null;
   const chosen = targets.filter((t) => selected.includes(t.id) && t.tab === "to_approve");
   const selecting = tab === "to_approve" && chosen.length > 0;
+  const meetings = targets.filter((t) => t.tab === "interested" && t.outreach.meeting).length;
 
   function moved(ids: string[], next: Partial<TargetView>) {
     setTargets((list) => list.map((t) => (ids.includes(t.id) ? { ...t, ...next } : t)));
@@ -149,6 +156,7 @@ export function CampaignWorkspace({ data }: { data: Data }) {
   }
 
   const menuItems: LiteMenuItem[] = [
+    { id: "abordagem", label: "Abordagem", onSelect: () => setAbordagemOpen(true) },
     ...(campaign.status === "searching" ? [{ id: "pause", label: "Pausar a busca", onSelect: () => void control("pause") }] : []),
     ...(campaign.status === "paused" ? [{ id: "resume", label: "Continuar a busca", onSelect: () => void control("resume") }] : []),
     ...(campaign.status === "failed" ? [{ id: "retry", label: "Tentar de novo", onSelect: () => void control("retry") }] : []),
@@ -158,7 +166,14 @@ export function CampaignWorkspace({ data }: { data: Data }) {
   const subtitle = [campaign.subtitle, campaign.createdBy ? `criada por ${campaign.createdBy} em ${dayMonth(campaign.createdAt)}` : `criada em ${dayMonth(campaign.createdAt)}`].join(" · ");
   const foot = tab === "to_approve"
     ? `${counts.to_approve} ${counts.to_approve === 1 ? "empresa" : "empresas"} para aprovar. Maior nota primeiro.`
-    : `${rows.length} ${rows.length === 1 ? "empresa" : "empresas"}.`;
+    : tab === "conversation" ? conversationFoot(rows.length, data.outreach)
+      : `${rows.length} ${rows.length === 1 ? "empresa" : "empresas"}.`;
+  const contacted = (t: TargetView) => t.stage === "approved" || t.stage === "in_conversation" || t.stage === "interested" || (t.stage === "closed" && Boolean(t.outreach.status));
+  const showConversation = open ? contacted(open) && factsId !== open.id : false;
+  const sheetSubtitle = !open ? null
+    : open.stage === "interested" && open.outreach.meeting && !open.outreach.meetingOwnerId ? `Reunião marcada pela Sasá ${relativeWhen(open.outreach.meeting.bookedAt)}`
+      : showConversation && open.outreach.situation ? [open.sub, `nota ${open.score}`, `${open.outreach.situation.label}${open.outreach.lastAt ? ` ${relativeWhen(open.outreach.lastAt)}` : ""}`].filter(Boolean).join(" · ")
+        : [open.sub, `nota ${open.score}`].filter(Boolean).join(" · ");
 
   return (
     <div className={`${s.page} ${s.campaignPage}`}>
@@ -173,12 +188,13 @@ export function CampaignWorkspace({ data }: { data: Data }) {
 
       <CreditsBanner credits={data.credits} />
       <CampaignStrip data={data} onControl={control} />
+      <OutreachBanners view={data.outreach} targets={targets} onOpen={(id) => { setFactsId(null); setOpenId(id); }} />
 
       <div className={s.stats}>
         <div className={s.stat}><span className={s.statLabel}>Empresas encontradas</span><span className={`${s.statValue} ${s.num}`}>{nf.format(numbers.found)}</span><span className={`${s.statSub} ${s.num}`}>{nf.format(numbers.withCnpj)} com CNPJ confirmado</span></div>
         <div className={s.stat}><span className={s.statLabel}>Para aprovar</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.to_approve)}</span><span className={`${s.statSub} ${s.num}`}>{nf.format(numbers.toApproveHigh)} com nota acima de 70</span></div>
         <div className={s.stat}><span className={s.statLabel}>Em conversa</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.conversation)}</span><span className={`${s.statSub} ${s.num}`}>{numbers.repliedToday ? `${numbers.repliedToday} ${numbers.repliedToday === 1 ? "respondeu" : "responderam"} hoje` : "Ninguém respondeu hoje"}</span></div>
-        <div className={s.stat}><span className={s.statLabel}>Interessadas</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.interested)}</span><span className={`${s.statSub} ${s.num}`}>{numbers.interestedLives ? `viraram lead, cerca de ${numbers.interestedLives} vidas` : "viram lead na fila do corretor"}</span></div>
+        <div className={s.stat}><span className={s.statLabel}>Interessadas</span><span className={`${s.statValue} ${s.num}`}>{nf.format(counts.interested)}</span><span className={`${s.statSub} ${s.num}`}>{meetings ? `${meetings} ${meetings === 1 ? "reunião marcada" : "reuniões marcadas"}` : numbers.interestedLives ? `viraram lead, cerca de ${numbers.interestedLives} vidas` : "viram lead na fila do corretor"}</span></div>
       </div>
 
       <div className={s.card}>
@@ -198,12 +214,14 @@ export function CampaignWorkspace({ data }: { data: Data }) {
                 {`Aprovar ${chosen.length}`}
               </LiteActionButton>
             </span>
-          ) : null}
+          ) : <span className={s.dOnly}>{outreachHeadNote(data.outreach)}</span>}
         </div>
 
         {rows.length ? (
           <>
-            <div className={s.tableWrap}>
+            {tab === "conversation" ? <div className={s.tableWrap}><ConversationTable rows={rows} openId={openId} onOpen={setOpenId} /></div> : null}
+            {tab === "interested" ? <div className={s.tableWrap}><InterestedTable rows={rows} openId={openId} onOpen={setOpenId} /></div> : null}
+            {tab === "to_approve" || tab === "closed" ? <div className={s.tableWrap}>
               <table className={`${s.table} ${s.tableTight}`}>
                 <thead>
                   <tr>
@@ -235,11 +253,11 @@ export function CampaignWorkspace({ data }: { data: Data }) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </div> : null}
             <div className={s.mList}>
               {rows.map((t) => (
                 <button key={t.id} type="button" className={s.mRow} aria-pressed={tab === "to_approve" ? selected.includes(t.id) : undefined} data-selected={selected.includes(t.id) ? "true" : undefined} {...pressHandlers(t.id)}>
-                  <span className={s.mRowText}><span className={s.strong} style={{ fontSize: 14 }}>{t.name}</span><span className={`${s.sub} ${s.num}`}>{`${t.lives === "Sem dado" ? "Sem dado de" : t.lives} vidas · ${t.eligibility === "eligible" ? "Pode contratar" : t.eligibility === "mei" ? "MEI" : t.eligibilityLabel} · ${t.contactLabel === "WhatsApp do site" ? "WhatsApp" : t.contactLabel}`}</span></span>
+                  <span className={s.mRowText}><span className={s.strong} style={{ fontSize: 14 }}>{t.name}</span><span className={`${s.sub} ${s.num}`}>{tab === "conversation" || tab === "interested" ? mobileSub(t) : `${t.lives === "Sem dado" ? "Sem dado de" : t.lives} vidas · ${t.eligibility === "eligible" ? "Pode contratar" : t.eligibility === "mei" ? "MEI" : t.eligibilityLabel} · ${t.contactLabel === "WhatsApp do site" ? "WhatsApp" : t.contactLabel}`}</span></span>
                   <span className={`${s.mRight} ${s.num}`}>{t.score}</span>
                 </button>
               ))}
@@ -262,12 +280,17 @@ export function CampaignWorkspace({ data }: { data: Data }) {
 
       <ProspectSheet
         open={Boolean(open)}
-        onOpenChange={(next) => { if (!next) setOpenId(null); }}
+        onOpenChange={(next) => { if (!next) { setOpenId(null); setFactsId(null); } }}
         label="Empresa"
         title={open?.name ?? ""}
-        subtitle={open ? [open.sub, `nota ${open.score}`].filter(Boolean).join(" · ") : null}
+        subtitle={sheetSubtitle}
       >
-        {open ? <EmpresaPanel key={open.id} target={open} onApprove={() => approve([open.id])} onDiscard={() => void discard([open.id])} onChanged={() => router.refresh()} /> : null}
+        {open && showConversation ? <ConversationPanel key={open.id} target={open} team={data.team} myId={myId} onFacts={() => setFactsId(open.id)} onChanged={() => router.refresh()} preview={previewMessages?.[open.id]} /> : null}
+        {open && !showConversation ? <EmpresaPanel key={open.id} target={open} onApprove={() => approve([open.id])} onDiscard={() => void discard([open.id])} onChanged={() => router.refresh()} onBack={contacted(open) ? () => setFactsId(null) : undefined} /> : null}
+      </ProspectSheet>
+
+      <ProspectSheet open={abordagemOpen} onOpenChange={setAbordagemOpen} label="Abordagem" title="Abordagem" subtitle="A Sasá escreve para as empresas aprovadas e tenta marcar uma reunião.">
+        {abordagemOpen ? <AbordagemPanel campaignId={campaign.id} view={data.outreach} sample={targets.find((t) => t.tab === "to_approve")?.message ?? targets[0]?.message ?? "A primeira mensagem aparece aqui quando houver empresas."} onDone={() => { setAbordagemOpen(false); router.refresh(); }} /> : null}
       </ProspectSheet>
     </div>
   );
@@ -368,8 +391,18 @@ function LeadLink({ leadId, label = "Abrir lead" }: { leadId: string; label?: st
   return <Link href={`/leads/${leadId}`} className={`${s.primary} ${s.w168} ${s.push}`}>{label}</Link>;
 }
 
-function EmpresaPanel({ target, onApprove, onDiscard, onChanged }: { target: TargetView; onApprove: () => Promise<unknown>; onDiscard: () => void; onChanged: () => void }) {
+function EmpresaPanel({ target, onApprove, onDiscard, onChanged, onBack }: { target: TargetView; onApprove: () => Promise<unknown>; onDiscard: () => void; onChanged: () => void; onBack?: () => void }) {
   const [cnpj, setCnpj] = useState("");
+
+  // Dados de uma empresa já abordada ("Ver dados da empresa" na conversa)
+  if (onBack) {
+    return (
+      <>
+        <div className={s.body}><Facts target={target} /></div>
+        <div className={s.footer}><button type="button" className={`${s.ghost} ${s.push}`} onClick={onBack}>Voltar para a conversa</button></div>
+      </>
+    );
+  }
 
   // Já decidida por alguém
   if (target.stage === "approved" || target.stage === "in_conversation") {

@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+
+import { defaultOutreach, firstOutreachMessage, freeSlots, inSendWindow, isOptOut, nextSendText, outreachDestination, slotLong, slotShort, slotSpoken } from "./outreach-core";
+
+// Quinta, 10/12/2026, 10h em São Paulo (13h UTC).
+const thursday10 = new Date("2026-12-10T13:00:00Z");
+
+describe("abordagem da Sasá", () => {
+  it("só manda dentro da janela, no horário de São Paulo", () => {
+    expect(inSendWindow("weekdays_9_18", thursday10)).toBe(true);
+    expect(inSendWindow("weekdays_9_18", new Date("2026-12-10T21:30:00Z"))).toBe(false); // 18h30
+    expect(inSendWindow("weekdays_9_18", new Date("2026-12-12T13:00:00Z"))).toBe(false); // sábado
+    expect(inSendWindow("mon_sat_9_18", new Date("2026-12-12T13:00:00Z"))).toBe(true);
+  });
+
+  it("diz quando a próxima mensagem sai", () => {
+    expect(nextSendText("weekdays_9_18", thursday10)).toBe("Sai hoje até 18h");
+    expect(nextSendText("weekdays_9_18", new Date("2026-12-10T22:00:00Z"))).toBe("Sai amanhã a partir das 9h");
+    expect(nextSendText("weekdays_9_18", new Date("2026-12-11T22:00:00Z"))).toBe("Sai segunda a partir das 9h");
+    expect(nextSendText("weekdays_9_18", new Date("2026-12-10T10:00:00Z"))).toBe("Sai hoje a partir das 9h"); // 7h
+  });
+
+  it("oferece só horários livres, 3 h depois de agora, sem repetir o marcado", () => {
+    const slots = defaultOutreach("n1").slots;
+    const free = freeSlots(slots, [new Date("2026-12-10T17:00:00Z")], thursday10, 4);
+    // 10h: a partir das 13h; 14h está marcado; sobram 15h e 16h de quinta, depois sexta 10h e 11h.
+    expect(free.map((d) => slotShort(d))).toEqual(["Qui 10 dez, 15h", "Qui 10 dez, 16h", "Sex 11 dez, 10h", "Sex 11 dez, 11h"]);
+    const noFriday = freeSlots({ ...slots, "5": null }, [], new Date("2026-12-10T21:00:00Z"), 1);
+    expect(slotShort(noFriday[0])).toBe("Seg 14 dez, 10h");
+  });
+
+  it("escreve o horário como a Sasá fala", () => {
+    expect(slotLong("2026-12-10T17:00:00Z")).toBe("quinta, 10 dez, 14h");
+    expect(slotSpoken("2026-12-10T17:00:00Z")).toBe("quinta às 14h");
+  });
+
+  it("reconhece quem pede para sair, sem pegar conversa normal", () => {
+    expect(isOptOut("SAIR")).toBe(true);
+    expect(isOptOut("parar.")).toBe(true);
+    expect(isOptOut("Não quero receber essas mensagens")).toBe(true);
+    expect(isOptOut("pode tirar meu número")).toBe(false);
+    expect(isOptOut("tira meu numero daí")).toBe(true);
+    expect(isOptOut("Vou sair agora, falo depois")).toBe(false);
+  });
+
+  it("acha o WhatsApp e se apresenta como assistente virtual, com o SAIR", () => {
+    expect(outreachDestination({ whatsapp: "(21) 98765-4321", phone: null })).toBe("5521987654321");
+    expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBe("552133334444");
+    expect(outreachDestination({ whatsapp: null, phone: "123" })).toBeNull();
+    const text = firstOutreachMessage("Clínica Epicus", "Barra da Tijuca");
+    expect(text).toContain("assistente virtual da Âncora Saúde");
+    expect(text).toContain("aqui na Barra da Tijuca");
+    expect(text).toContain("SAIR");
+    expect(text).not.toContain("—");
+  });
+});

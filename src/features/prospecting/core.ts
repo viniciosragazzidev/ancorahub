@@ -7,7 +7,7 @@ export type CompanySize = "up_to_9" | "5_to_49" | "all";
 export type ProspectingFilters = { ramos: string[]; bairros: string[]; size: CompanySize; onlyEligible: boolean };
 export type CampaignStatus = "searching" | "ready" | "paused" | "failed" | "closed";
 export type TargetStage = "to_approve" | "approved" | "in_conversation" | "interested" | "closed";
-export type ClosedReason = "discarded" | "opt_out" | "ineligible" | "already_lead" | "remind_later" | "out_of_profile";
+export type ClosedReason = "discarded" | "opt_out" | "ineligible" | "already_lead" | "remind_later" | "out_of_profile" | "no_reply" | "not_interested";
 export type Band = "abordar" | "revisar" | "descartar";
 export type ProspectingTab = "to_approve" | "conversation" | "interested" | "closed";
 
@@ -313,6 +313,3 @@ export function formatBrPhone(value: string | null) {
   return value ?? "";
 }
 
-export function firstMessage(companyName: string) {
-  return `Olá! Sou a assistente virtual da Âncora Saúde, corretora de planos aqui no Rio. Posso mandar uma simulação de plano empresarial para a equipe da ${companyName}? Se não quiser receber, é só responder SAIR.`;
-}

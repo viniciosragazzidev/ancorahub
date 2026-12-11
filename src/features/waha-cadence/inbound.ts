@@ -377,6 +377,21 @@ export async function ingestWahaWebhook(event: WahaWebhookEvent, rawPayload: str
   const contactPhoneRaw = isOutgoing && event.message.to ? event.message.to : event.message.from;
   const normalizedPhone = normalizePhone(contactPhoneRaw);
 
+  // Prospecção (11/12/2026): a resposta de uma empresa que a Sasá abordou pelo número da empresa vai para a
+  // conversa da Prospecção, não vira lead nem é ignorada.
+  if (source.kind === "number" && !isOutgoing && !contentless) {
+    const { routeProspectingInbound } = await import("@/features/prospecting/outreach-service");
+    const prospecting = await routeProspectingInbound({ tenantId, wahaNumberId: source.number.id, phone: normalizedPhone, body: event.message.body ?? "", messageType: event.message.type, providerMessageId: event.message.id })
+      .catch((error) => {
+        console.warn("[waha-inbound] prospecting route failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+        return false;
+      });
+    if (prospecting) {
+      await markProcessed(db, registered.id);
+      return { processed: 1 };
+    }
+  }
+
   // The company number (WhatsApp da diretoria) is an internal channel with the
   // brokers: messages with anyone else are ignored and never become leads
   // (decided 25/09). Broker messages are kept, linked to no lead.

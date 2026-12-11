@@ -1,0 +1,92 @@
+/*
+ * Abordagem da Sasá 1:1 com os quadros 8 a 12 do artifact "Marketing · Prospecção" (11/12/2026): gaveta Abordagem,
+ * aba Em conversa e a conversa, reunião marcada e quem atende, estados e celular. Valores copiados do artifact;
+ * as cores são os tokens do Lite com o mesmo valor. Balões iguais aos do chat (src/components/chat/chat.module.css).
+ */
+.num { font-variant-numeric: tabular-nums; }
+
+/* Situação na tabela */
+.situation { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 9999px; background: currentColor; flex: none; }
+.ring { width: 8px; height: 8px; border-radius: 9999px; border: 1.5px solid currentColor; flex: none; }
+.tone_ok { color: var(--success); }
+.tone_sec { color: var(--text-secondary); }
+.tone_muted { color: var(--text-muted); }
+.tone_bad { color: var(--danger); }
+.tone_warn { color: var(--warning); }
+.last { display: block; max-width: 420px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nameMax { max-width: 440px; }
+
+/* Faixas da abordagem (quadros 10 e 11) */
+.meetBanner { padding: 12px 16px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+.meetBanner .dot { color: var(--success); }
+.meetText { margin: 0; font-size: 14px; line-height: 20px; flex: 1; }
+.meetText strong { font-weight: 500; }
+.linkBtn { all: unset; font-size: 14px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.linkBtn:hover { color: var(--foreground); }
+.linkBtn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.boxRow { display: flex; align-items: center; gap: 12px; }
+.boxTitle { margin: 0; font-size: 14px; font-weight: 500; flex: 1; }
+.boxText { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+
+/* Gaveta Abordagem (quadro 8) */
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.selectWrap { position: relative; display: block; }
+.selectWrap svg { position: absolute; right: 16px; top: 14px; pointer-events: none; }
+.select { appearance: none; width: 100%; height: 44px; padding: 0 40px 0 16px; border-radius: 9999px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; color: var(--foreground); cursor: pointer; }
+.select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.slotRow { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.switchBtn { position: relative; flex: none; width: 36px; height: 22px; padding: 0; border: 0; border-radius: 9999px; background: var(--border-strong); cursor: pointer; transition: background-color 160ms ease; }
+.switchBtn::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 9999px; background: #ffffff; transition: transform 160ms ease; }
+.switchBtn[aria-checked="true"] { background: var(--control-on); }
+.switchBtn[aria-checked="true"]::after { transform: translateX(14px); }
+.switchBtn:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.slotDay { width: 72px; font-size: 14px; flex: none; }
+.slotOff { font-size: 14px; color: var(--text-muted); }
+/* A faixa do dia escreve como texto; é um select sem moldura para trocar. */
+.slotSelectWrap { position: relative; display: inline-flex; align-items: center; min-height: 44px; }
+.slotSelect { appearance: none; border: 0; background: transparent; padding: 0 22px 0 0; font: inherit; font-size: 14px; color: var(--foreground); cursor: pointer; min-height: 44px; }
+.slotSelect:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+.slotSelectWrap svg { position: absolute; right: 0; pointer-events: none; color: var(--text-muted); }
+.quote { margin: 0; padding: 10px 14px; border-radius: 16px; background: var(--surface-muted); font-size: 14px; line-height: 20px; }
+
+/* Conversa (quadro 9) */
+.thread { display: flex; flex-direction: column; gap: 8px; }
+.day { margin: 4px 0; align-self: center; font-size: 12px; color: var(--text-muted); }
+.bubble { max-width: 82%; display: grid; gap: 2px; padding: 8px 12px 9px; border-radius: 16px; }
+.fromEmpresa { align-self: flex-start; background: var(--surface-muted); border-bottom-left-radius: 6px; }
+.fromSasa { align-self: flex-end; background: var(--chat-action-soft); border-bottom-right-radius: 6px; }
+.fromPessoa { align-self: flex-end; background: oklch(64% 0.17 150 / 0.12); border-bottom-right-radius: 6px; }
+.bubbleLabel { font-size: 12px; color: var(--text-muted); }
+.bubbleText { margin: 0; font-size: 14px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
+.bubbleTime { font-size: 12px; color: var(--text-muted); justify-self: end; }
+.notice { margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--surface-muted); font-size: 14px; line-height: 20px; }
+.composer { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; color: var(--foreground); }
+.composer::placeholder { color: var(--text-muted); }
+.composer:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.w96 { width: 96px; }
+
+/* Quem atende (quadro 10) */
+.radios { display: flex; flex-direction: column; gap: 8px; }
+.who { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.who[aria-checked="true"] { border-color: var(--control-on); }
+.who:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.radio { width: 18px; height: 18px; border-radius: 9999px; border: 1.5px solid rgb(16 16 40 / .24); display: flex; align-items: center; justify-content: center; flex: none; }
+.who[aria-checked="true"] .radio { border-color: var(--control-on); }
+.radioDot { width: 8px; height: 8px; border-radius: 9999px; background: var(--control-on); }
+.whoText { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.whoName { font-size: 14px; }
+.whoSub { font-size: 12px; color: var(--text-muted); }
+.whoMore { all: unset; align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; color: var(--text-secondary); cursor: pointer; }
+.whoMore:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+
+@media (max-width: 767px) {
+  .two { grid-template-columns: 1fr; }
+  .select, .composer, .slotSelect { font-size: 16px; }
+  .meetBanner, .boxRow { flex-wrap: wrap; align-items: flex-start; }
+  .meetBanner > .dot, .boxRow > .dot { margin-top: 6px; }
+  .meetText, .boxTitle { flex: 1 1 calc(100% - 20px); }
+  .meetBanner > .linkBtn, .boxRow > .linkBtn, .boxRow > a { margin-left: 20px; min-height: 44px; display: inline-flex; align-items: center; }
+}

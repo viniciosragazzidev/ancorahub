@@ -1,13 +1,15 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 import {
-  campaignName, ELIGIBILITY_LABEL, eligibilityOf, estimateLives, firstMessage, formatBrPhone, formatCnpjDigits,
+  campaignName, ELIGIBILITY_LABEL, eligibilityOf, estimateLives, formatBrPhone, formatCnpjDigits,
   livesText, mapsQueries, monthKey, plain, tabOfStage,
   type Band, type CampaignStatus, type ClosedReason, type Eligibility, type ProspectingTab, type TargetStage,
 } from "./core";
+import { defaultOutreach, firstOutreachMessage, nextSendText, SEND_WINDOWS, slotLong, slotShort, type OutreachSettings } from "./outreach-core";
+import { countSentToday, listCompanyNumbers } from "./outreach-service";
 import { isMissingTable, monthlyCreditLimit, prospectingCampaigns, prospectingTargets, type CampaignRow, type TargetRow } from "./store";
 
 type Context = { tenantId: string };
@@ -65,7 +67,40 @@ export type TargetView = {
   remindAt: string | null;
   leadId: string | null;
   readAt: string;
+  outreach: TargetOutreach;
 };
+
+export type Situation = { label: string; tone: "ok" | "sec" | "muted" | "bad" | "warn"; ring: boolean };
+
+export type TargetOutreach = {
+  status: string | null;
+  error: string | null;
+  situation: Situation | null;
+  lastText: string;
+  lastAt: string | null;
+  lastInboundAt: string | null;
+  alert: "wants_person" | "reschedule" | "ai_down" | null;
+  takenOverBy: string | null;
+  takenOverById: string | null;
+  takenOverAt: string | null;
+  meeting: null | { at: string; short: string; long: string; mode: "call" | "video"; contactName: string | null; contactRole: string | null; summary: string; livesHint: string | null; bookedAt: string };
+  meetingOwner: string | null;
+  meetingOwnerId: string | null;
+  meetingConfirmedBy: string | null;
+  meetingConfirmedAt: string | null;
+};
+
+export type OutreachView = {
+  settings: OutreachSettings;
+  configured: boolean;
+  numbers: Array<{ id: string; label: string; phone: string; connected: boolean; paused: boolean }>;
+  number: { label: string; phone: string; connected: boolean; paused: boolean } | null;
+  sentToday: number;
+  windowLabel: string;
+  nextSend: string;
+};
+
+export type TeamMember = { id: string; name: string; role: string; busy: string[] };
 
 export type CampaignView = {
   id: string;
@@ -94,6 +129,8 @@ export type CampaignData =
     credits: CreditsView;
     numbers: { found: number; withCnpj: number; toApprove: number; toApproveHigh: number; conversation: number; repliedToday: number; interested: number; interestedLives: number };
     targets: TargetView[];
+    outreach: OutreachView;
+    team: TeamMember[];
   };
 
 export function campaignSubtitle(row: Pick<CampaignRow, "filters">) {
@@ -219,7 +256,45 @@ function whySentence(row: TargetRow, now: Date) {
   return text || (row.reasons[0] ? `${row.reasons[0].replace(/^./, (c) => c.toUpperCase())}.` : "A Sasá ainda não achou motivo forte.");
 }
 
-export function targetView(row: TargetRow, names: Map<string, string>, now = new Date()): TargetView {
+function situationOf(row: TargetRow, names: Map<string, string>, outreachOn: boolean, nextSend: string): { situation: Situation | null; lastText: string } {
+  const quoted = row.lastMessagePreview
+    ? row.lastInboundAt && row.lastMessageAt && row.lastInboundAt.getTime() === row.lastMessageAt.getTime() ? `"${row.lastMessagePreview}"` : `Sasá: ${row.lastMessagePreview}`
+    : "";
+  if (row.stage === "approved") {
+    if (row.outreachStatus === "failed") return { situation: { label: "Não enviou", tone: "bad", ring: false }, lastText: row.outreachError ?? "O WhatsApp não aceitou" };
+    return { situation: { label: "Na fila", tone: "muted", ring: true }, lastText: outreachOn ? nextSend : "Esperando ligar a abordagem" };
+  }
+  if (row.stage !== "in_conversation" && row.stage !== "interested") return { situation: null, lastText: quoted };
+  if (row.takenOverBy) return { situation: { label: `Com ${(names.get(row.takenOverBy) ?? "alguém").split(" ")[0]}`, tone: "sec", ring: false }, lastText: quoted };
+  if (row.alert === "wants_person") return { situation: { label: "Quer uma pessoa", tone: "warn", ring: false }, lastText: quoted };
+  if (row.outreachStatus === "replied") return { situation: { label: "Respondeu", tone: "ok", ring: false }, lastText: quoted };
+  if (row.outreachStatus === "reminded") return { situation: { label: "Lembrete enviado", tone: "sec", ring: true }, lastText: "Sem resposta em 3 dias" };
+  return { situation: { label: "Enviada", tone: "sec", ring: true }, lastText: "Sem resposta ainda" };
+}
+
+function outreachOf(row: TargetRow, names: Map<string, string>, outreachOn: boolean, nextSend: string): TargetOutreach {
+  const { situation, lastText } = situationOf(row, names, outreachOn, nextSend);
+  const meeting = row.meeting;
+  return {
+    status: row.outreachStatus,
+    error: row.outreachError,
+    situation,
+    lastText,
+    lastAt: row.lastMessageAt?.toISOString() ?? null,
+    lastInboundAt: row.lastInboundAt?.toISOString() ?? null,
+    alert: (row.alert as TargetOutreach["alert"]) ?? null,
+    takenOverBy: row.takenOverBy ? names.get(row.takenOverBy) ?? null : null,
+    takenOverById: row.takenOverBy,
+    takenOverAt: row.takenOverAt?.toISOString() ?? null,
+    meeting: meeting ? { ...meeting, short: slotShort(meeting.at), long: slotLong(meeting.at) } : null,
+    meetingOwner: row.meetingOwnerId ? names.get(row.meetingOwnerId) ?? null : null,
+    meetingOwnerId: row.meetingOwnerId,
+    meetingConfirmedBy: row.meetingConfirmedBy ? names.get(row.meetingConfirmedBy) ?? null : null,
+    meetingConfirmedAt: row.meetingConfirmedAt?.toISOString() ?? null,
+  };
+}
+
+export function targetView(row: TargetRow, names: Map<string, string>, now = new Date(), outreach: { on: boolean; nextSend: string } = { on: false, nextSend: "" }): TargetView {
   const company = row.company ?? null;
   const lives = estimateLives(company);
   const eligibility = eligibilityOf(company, now);
@@ -261,12 +336,13 @@ export function targetView(row: TargetRow, names: Map<string, string>, now = new
     email: row.email,
     website: row.website,
     why: whySentence(row, now),
-    message: firstMessage(row.name),
+    message: firstOutreachMessage(row.name, row.bairro),
     decidedBy: row.decidedBy ? names.get(row.decidedBy) ?? null : null,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     remindAt: row.remindAt?.toISOString() ?? null,
     leadId: row.leadId,
     readAt: row.updatedAt.toISOString(),
+    outreach: outreachOf(row, names, outreach.on, outreach.nextSend),
   };
 }
 
@@ -287,14 +363,15 @@ export async function loadCampaign(context: Context, campaignId: string): Promis
     const rows = await db.select().from(prospectingTargets)
       .where(and(eq(prospectingTargets.campaignId, campaign.id), eq(prospectingTargets.tenantId, context.tenantId)))
       .orderBy(desc(prospectingTargets.score)).limit(1000);
-    const userIds = [...new Set([campaign.createdBy, ...rows.map((r) => r.decidedBy)].filter((id): id is string => Boolean(id)))];
+    const userIds = [...new Set([campaign.createdBy, ...rows.flatMap((r) => [r.decidedBy, r.takenOverBy, r.meetingOwnerId, r.meetingConfirmedBy])].filter((id): id is string => Boolean(id)))];
     const people = userIds.length
       ? await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, userIds))
       : [];
     const names = new Map(people.map((p) => [p.id, p.name]));
     const now = new Date();
     const enriched = rows.filter((r) => r.enrichment === "done");
-    const targets = enriched.map((row) => targetView(row, names, now));
+    const outreach = await loadOutreachView(context.tenantId, campaign, now);
+    const targets = enriched.map((row) => targetView(row, names, now, { on: outreach.settings.enabled && Boolean(outreach.number?.connected), nextSend: outreach.nextSend }));
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
     const interested = targets.filter((t) => t.tab === "interested");
     const interestedRows = enriched.filter((r) => r.stage === "interested");
@@ -332,9 +409,49 @@ export async function loadCampaign(context: Context, campaignId: string): Promis
         }, 0),
       },
       targets,
+      outreach,
+      team: await loadTeam(context.tenantId, now),
     };
   } catch (error) {
     if (isMissingTable(error)) return { available: false };
     throw error;
   }
+}
+
+async function loadOutreachView(tenantId: string, campaign: CampaignRow, now: Date): Promise<OutreachView> {
+  const list = await listCompanyNumbers(tenantId).catch(() => []);
+  const numbers = list.map((n) => ({ id: n.id, label: n.label, phone: n.phone, connected: n.connected, paused: Boolean(n.pausedUntil && n.pausedUntil > now) }));
+  const settings = campaign.outreach ?? defaultOutreach(numbers.find((n) => n.connected)?.id ?? numbers[0]?.id ?? "");
+  const number = numbers.find((n) => n.id === settings.wahaNumberId) ?? null;
+  return {
+    settings,
+    configured: Boolean(campaign.outreach),
+    numbers,
+    number,
+    sentToday: campaign.outreach ? await countSentToday(campaign.id).catch(() => 0) : 0,
+    windowLabel: SEND_WINDOWS[settings.window].label,
+    nextSend: nextSendText(settings.window, now),
+  };
+}
+
+const ROLE_LABEL: Record<string, string> = { director: "Diretor", manager: "Gestor", broker: "Corretor" };
+
+/** Quem pode atender a reunião, com os horários já ocupados nos próximos 14 dias. */
+async function loadTeam(tenantId: string, now: Date): Promise<TeamMember[]> {
+  const db = getDatabase();
+  const members = await db.select({ id: schema.user.id, name: schema.user.name, role: schema.tenantMemberships.role })
+    .from(schema.tenantMemberships).innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
+    .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.status, "active"), inArray(schema.tenantMemberships.role, ["director", "manager", "broker"])));
+  const tasks = await db.select({ userId: schema.leadTasks.assignedTo, dueAt: schema.leadTasks.dueAt }).from(schema.leadTasks)
+    .where(and(eq(schema.leadTasks.tenantId, tenantId), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt), gte(schema.leadTasks.dueAt, now), sql`${schema.leadTasks.dueAt} < ${new Date(now.getTime() + 14 * 86_400_000)}`));
+  const busy = new Map<string, string[]>();
+  for (const task of tasks) {
+    if (!task.userId || !task.dueAt) continue;
+    busy.set(task.userId, [...(busy.get(task.userId) ?? []), task.dueAt.toISOString()]);
+  }
+  const order = { director: 2, manager: 1, broker: 0 } as Record<string, number>;
+  return members
+    .map((m) => ({ id: m.id, name: m.name, role: ROLE_LABEL[m.role] ?? "Equipe", busy: busy.get(m.id) ?? [], rank: order[m.role] ?? 0 }))
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "pt-BR"))
+    .map((m) => ({ id: m.id, name: m.name, role: m.role, busy: m.busy }));
 }

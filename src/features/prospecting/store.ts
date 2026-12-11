@@ -3,6 +3,7 @@ import "server-only";
 import { boolean, date, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import type { CompanyFacts, ProspectingFilters } from "./core";
+import type { MeetingFacts, OutreachSettings } from "./outreach-core";
 
 /** Prospecção (migração 0261, 10/12/2026). */
 export const prospectingCampaigns = pgTable("prospecting_campaigns", {
@@ -19,6 +20,8 @@ export const prospectingCampaigns = pgTable("prospecting_campaigns", {
   error: text("error"),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
   createdBy: text("created_by"),
+  /** Abordagem da Sasá (migração 0263). Null = nunca ligada. */
+  outreach: jsonb("outreach").$type<OutreachSettings | null>(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -60,6 +63,26 @@ export const prospectingTargets = pgTable("prospecting_targets", {
   leadId: text("lead_id"),
   decidedBy: text("decided_by"),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
+  // Abordagem (migração 0263)
+  contactPhone: text("contact_phone"),
+  /** queued | sent | reminded | replied | failed */
+  outreachStatus: text("outreach_status"),
+  outreachError: text("outreach_error"),
+  firstSentAt: timestamp("first_sent_at", { withTimezone: true }),
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+  lastMessagePreview: text("last_message_preview"),
+  lastInboundAt: timestamp("last_inbound_at", { withTimezone: true }),
+  replyDueAt: timestamp("reply_due_at", { withTimezone: true }),
+  /** wants_person | reschedule | ai_down */
+  alert: text("alert"),
+  alertAt: timestamp("alert_at", { withTimezone: true }),
+  takenOverBy: text("taken_over_by"),
+  takenOverAt: timestamp("taken_over_at", { withTimezone: true }),
+  meeting: jsonb("meeting").$type<MeetingFacts | null>(),
+  meetingOwnerId: text("meeting_owner_id"),
+  meetingConfirmedBy: text("meeting_confirmed_by"),
+  meetingConfirmedAt: timestamp("meeting_confirmed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -68,6 +91,22 @@ export const prospectingTargets = pgTable("prospecting_targets", {
   index("prospecting_targets_enrichment_idx").on(table.campaignId, table.enrichment),
 ]);
 
+export const prospectingMessages = pgTable("prospecting_messages", {
+  id: text("id").primaryKey(),
+  tenantId: text("tenant_id").notNull(),
+  targetId: text("target_id").notNull(),
+  /** in | out */
+  direction: text("direction").notNull(),
+  /** sasa | empresa | user:<id> */
+  author: text("author").notNull(),
+  /** first | reminder | reply | human | system */
+  kind: text("kind").notNull().default("reply"),
+  body: text("body").notNull(),
+  providerMessageId: text("provider_message_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("prospecting_messages_target_idx").on(table.targetId, table.createdAt)]);
+
+export type MessageRow = typeof prospectingMessages.$inferSelect;
 export type CampaignRow = typeof prospectingCampaigns.$inferSelect;
 export type TargetRow = typeof prospectingTargets.$inferSelect;
 

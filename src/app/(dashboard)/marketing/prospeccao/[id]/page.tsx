@@ -25,5 +25,5 @@ export default async function ProspeccaoCampanhaPage({ params }: { params: Promi
     );
   }
   if (!data.found) notFound();
-  return <CampaignWorkspace data={data} />;
+  return <CampaignWorkspace data={data} myId={context.userId} />;
 }

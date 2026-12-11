@@ -45,7 +45,7 @@ export const notificationPreferenceGroups = [
     capabilities: [
       "relationship_message", "manager_note", "duty_assignment", "duty_absence", "duty_skip_pause", "duty_presence_photo",
       "supervisor_digest", "team_weekly_summary", "journey_near_completion", "supervisor_transfer", "broker_unit_change",
-      "supervisor_team_invite", "ai_budget", "internal_chat_message", "ai_agents", "whatsapp_channel_silent",
+      "supervisor_team_invite", "ai_budget", "internal_chat_message", "ai_agents", "whatsapp_channel_silent", "prospecting_outreach",
     ],
   },
   {
