@@ -11,14 +11,19 @@ export interface IncomingLeadQueueState {
   seenIds: Set<string>;
 }
 
+/**
+ * Só lead novo vira aviso na tela (11/12/2026): parado, sem contato, esperando resposta e lembretes ficam no sino,
+ * sem pop-up. O corretor recebia dezenas desses por dia e o aviso atrapalhava o trabalho.
+ */
+const INCOMING_LEAD_TYPES: ReadonlySet<string> = new Set(["agent.lead_assigned", "lead_arrived", "lead_reassigned"]);
+
 export function isAssignedLeadNotification(
   row: { tenant_id?: string; recipient_user_id?: string; type?: string; lead_id?: string | null },
   tenantId: string,
   userId: string,
 ): row is { tenant_id: string; recipient_user_id: string; type: string; lead_id: string } {
   if (row.tenant_id !== tenantId || row.recipient_user_id !== userId || !row.lead_id) return false;
-  const type = row.type ?? "";
-  return type === "agent.lead_assigned" || type === "lead_arrived" || type === "lead_reassigned" || type.startsWith("lead");
+  return INCOMING_LEAD_TYPES.has(row.type ?? "");
 }
 
 export function createIncomingLeadQueueState(): IncomingLeadQueueState {

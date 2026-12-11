@@ -43,4 +43,13 @@ describe("incoming lead queue", () => {
     expect(isAssignedLeadNotification({ ...row, tenant_id: "tenant-2" }, "tenant-1", "user-1")).toBe(false);
     expect(isAssignedLeadNotification({ ...row, type: "sale_registered" }, "tenant-1", "user-1")).toBe(false);
   });
+
+  it("lead parado, sem contato e lembretes não viram aviso na tela", () => {
+    const row = { tenant_id: "tenant-1", recipient_user_id: "user-1", type: "lead_arrived", lead_id: "lead-1" };
+    expect(isAssignedLeadNotification(row, "tenant-1", "user-1")).toBe(true);
+    expect(isAssignedLeadNotification({ ...row, type: "lead_reassigned" }, "tenant-1", "user-1")).toBe(true);
+    for (const type of ["lead_stalled", "lead_unworked", "lead_waiting_reply", "lead_stale_stage", "lead_warning_10m", "lead_feedback_reminder", "lead_ai_insight", "lead_service_started"]) {
+      expect(isAssignedLeadNotification({ ...row, type }, "tenant-1", "user-1")).toBe(false);
+    }
+  });
 });
