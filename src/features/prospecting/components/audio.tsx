@@ -168,7 +168,7 @@ export function AudioPanel({ target, signer, numberLabel, onBack, onSent }: { ta
                 : `${problem.reason.replace(/\.$/, "")}. O texto que você escreveu continua aqui.`}</p>
               <div className={s.boxActions}>
                 <button type="button" className={p.ghost} onClick={() => void generate()}>Tentar de novo</button>
-                <LiteActionButton buttonClassName={p.ghost} busyLabel="Mandando" doneLabel="Mandado" errorFallback="Não consegui mandar agora." keeps="O texto continua aqui."
+                <LiteActionButton buttonClassName={p.ghost} tone="secondary" busyLabel="Mandando" doneLabel="Mandado" errorFallback="Não consegui mandar agora." keeps="O texto continua aqui."
                   onAction={async () => { const r = await sendScriptAsTextAction({ id: target.id, text: trimmed }); if (r.ok) window.setTimeout(onSent, 600); return r; }}>
                   Mandar como texto
                 </LiteActionButton>

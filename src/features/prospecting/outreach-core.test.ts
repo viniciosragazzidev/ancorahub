@@ -114,3 +114,12 @@ describe("áudio para a empresa", () => {
     expect(prospectingVoices(voices.filter((v) => v.id !== "2")).map((v) => v.id)).toEqual(["3"]);
   });
 });
+
+describe("nome falado da empresa", () => {
+  it("tira a forma jurídica e acerta o artigo", async () => {
+    const { ofCompany } = await import("./outreach-core");
+    expect(ofCompany("Grupo Epicus Outlier Clínica Integrada Ltda.")).toBe("do Grupo Epicus Outlier Clínica Integrada");
+    expect(ofCompany("Clínica Bem Estar LTDA")).toBe("da Clínica Bem Estar");
+    expect(ofCompany("Restaurante Vamo")).toBe("do Restaurante Vamo");
+  });
+});

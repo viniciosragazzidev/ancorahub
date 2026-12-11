@@ -1,6 +1,6 @@
 /* Áudio para a empresa (quadros 13 e 14 do artifact "Marketing · Prospecção", aprovados em 11/12/2026). */
 .num { font-variant-numeric: tabular-nums; }
-.textarea { width: 100%; min-height: 148px; resize: vertical; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; line-height: 20px; color: var(--foreground); }
+.textarea { width: 100%; min-height: 148px; field-sizing: content; resize: none; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; line-height: 20px; color: var(--foreground); }
 .textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .counter { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-muted); }
 .player { display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 9999px; background: var(--surface-muted); }

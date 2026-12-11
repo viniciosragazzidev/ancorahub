@@ -79,12 +79,17 @@ export async function audioSetupAction(input: unknown): Promise<AudioSetup> {
   }
 }
 
+/** Só o texto tem mensagem própria; o resto (empresa inválida) vira uma frase em português. */
+const textIssue = (issues: Array<{ path: PropertyKey[]; message: string }>) => {
+  const issue = issues.find((i) => i["path"][0] === "text");
+  return issue ? issue.message : "Empresa inválida.";
+};
 const textSchema = z.string().trim().min(10, "Escreva o que a voz vai falar.").max(AUDIO_MAX_CHARS, `Até ${AUDIO_MAX_CHARS} caracteres.`);
 
 /** Gera o áudio (OGG/Opus) para ouvir antes de enviar. Conta na cota diária de voz de quem gerou. */
 export async function generateAudioAction(input: unknown): Promise<{ ok: true; audio: string; voiceName: string } | Fail> {
   const parsed = z.object({ id: z.string().uuid(), text: textSchema }).safeParse(input);
-  if (!parsed.success) return { ok: false, reason: parsed.error.issues[0]?.message ?? "Texto inválido." };
+  if (!parsed.success) return { ok: false, reason: textIssue(parsed.error.issues) };
   try {
     const { context, denied } = await guard();
     if (!context) return { ok: false, reason: denied };
@@ -130,7 +135,7 @@ export async function sendAudioAction(input: unknown): Promise<{ ok: true; messa
 /** Não deu para gerar o áudio: o mesmo texto vai como mensagem escrita, assinada pela mesma pessoa. */
 export async function sendScriptAsTextAction(input: unknown): Promise<{ ok: true; message: string } | Fail> {
   const parsed = z.object({ id: z.string().uuid(), text: textSchema }).safeParse(input);
-  if (!parsed.success) return { ok: false, reason: parsed.error.issues[0]?.message ?? "Texto inválido." };
+  if (!parsed.success) return { ok: false, reason: textIssue(parsed.error.issues) };
   try {
     const { context, denied } = await guard();
     if (!context) return { ok: false, reason: denied };

@@ -288,10 +288,20 @@ export function outreachDestination(target: { whatsapp: string | null; phone: st
 /** Texto máximo de um áudio: cerca de 35 s na voz da Sasá. */
 export const AUDIO_MAX_CHARS = 600;
 
+const FEMININE_START = /^(cl[ií]nicas?|academia|escola|farm[aá]cia|drogaria|loja|padaria|pizzaria|lanchonete|hamburgueria|confeitaria|sorveteria|cervejaria|cantina|barbearia|[oó]tica|oficina|construtora|incorporadora|imobili[aá]ria|ag[eê]ncia|empresa|distribuidora|transportadora|consultoria|casa|associa[cç][aã]o|cooperativa|papelaria|livraria|lavanderia|gr[aá]fica|f[aá]brica|creche|faculdade)(\s|$)/i;
+const LEGAL_SUFFIX = /[\s,.-]+(ltda|me|epp|eireli|s\/a|s\.a)\.?$/i;
+
+/** Nome falado da empresa, sem a forma jurídica (Ltda., ME, EIRELI, S/A) e com o artigo: "da Clínica X", "do Restaurante Y". */
+export function ofCompany(companyName: string) {
+  let name = companyName.trim();
+  while (LEGAL_SUFFIX.test(name)) name = name.replace(LEGAL_SUFFIX, "").trim();
+  return `${FEMININE_START.test(name) ? "da" : "do"} ${name}`;
+}
+
 /** Roteiro sugerido do áudio, já com o nome da empresa. Quem manda edita o que quiser. */
 export function audioScript(companyName: string, signer?: string | null) {
   const who = signer?.trim() || DEFAULT_SIGNER;
-  return `Oi, tudo bem? Aqui é a ${who}, da Corretora Âncora Saúde. Mandei uma mensagem para vocês do ${companyName.trim()} sobre plano de saúde para a equipe. Hoje o plano empresarial costuma sair bem mais em conta que o individual, e eu consigo comparar as principais operadoras para vocês, sem compromisso. Se fizer sentido, me responde por aqui que eu te explico tudo em 15 minutos. Um abraço!`;
+  return `Oi, tudo bem? Aqui é a ${who}, da Corretora Âncora Saúde. Mandei uma mensagem para vocês ${ofCompany(companyName)} sobre plano de saúde para a equipe. Hoje o plano empresarial costuma sair bem mais em conta que o individual, e eu consigo comparar as principais operadoras para vocês, sem compromisso. Se fizer sentido, me responde por aqui que eu te explico tudo em 15 minutos. Um abraço!`;
 }
 
 /** Segundos estimados de fala (a voz fala cerca de 16 caracteres por segundo). */
