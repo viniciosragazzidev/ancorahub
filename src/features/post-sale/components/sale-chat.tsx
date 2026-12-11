@@ -138,11 +138,13 @@ function SaleConversation({ lead, catalog, services, today: fixedToday, backHref
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [firstName, lead.initials, lead.name, lead.stageLabel]);
 
-  const commit = useCallback((next: SaleAnswers) => {
+  /** Guarda as respostas e devolve o que ficou valendo: a próxima pergunta sai sempre dele. */
+  const commit = useCallback((next: SaleAnswers): SaleAnswers => {
     // Plano individual com o titular confirmado: a idade dele já é a vida, sem perguntar de novo.
     const settled = withHolderAge(next, today);
     answersRef.current = settled;
     setAnswers(settled);
+    return settled;
   }, [today]);
 
   const next = useCallback((current: SaleAnswers) => nextSaleBlocks(current, catalog, { ...context, turn: ++round.current }), [catalog, context]);
@@ -209,11 +211,11 @@ function SaleConversation({ lead, catalog, services, today: fixedToday, backHref
       ];
     }
     const merged = mergeContractReading({ ...answersRef.current, contract: result.file }, result.reading, catalog, today);
-    commit(merged.answers);
+    const settled = commit(merged.answers);
     setContractPhase((current) => current ? { ...current, phase: "read" } : current);
     // Ler o contrato é nível 1 (FEEDBACK.md): confirmação discreta, sem som de festa.
     fire("confirm");
-    const done = saleAwaiting(merged.answers, catalog) === "done";
+    const done = saleAwaiting(settled, catalog) === "done";
     const foundCount = merged.rows.filter((row) => row.value).length;
     const text = !foundCount
       ? "Li o contrato, mas não achei os dados da venda nele. Vou te perguntar rapidinho."
@@ -221,7 +223,7 @@ function SaleConversation({ lead, catalog, services, today: fixedToday, backHref
     return [
       { type: "custom", id: `found-${turn}`, kind: "found", data: { rows: merged.rows, file: file.name } },
       { type: "assistant", id: `a-read-${turn}`, text },
-      ...next(merged.answers),
+      ...next(settled),
     ];
   }, [catalog, commit, fire, lead.id, next, services, today]);
 
@@ -237,8 +239,7 @@ function SaleConversation({ lead, catalog, services, today: fixedToday, backHref
       case "fix": return fixBlocks(++round.current);
       case "reset": {
         const reset = resetSaleAnswers(current, raw);
-        commit(reset);
-        return next(reset);
+        return next(commit(reset));
       }
       case "startOther":
         otherDate.current = true;
@@ -247,8 +248,7 @@ function SaleConversation({ lead, catalog, services, today: fixedToday, backHref
     }
     const applied = applySaleChoice(current, value, catalog, holderNameFromLead(lead.name));
     if (!applied) return [];
-    commit(applied);
-    return next(applied);
+    return next(commit(applied));
   }, [catalog, commit, lead.name, next, onRestart, readContract, register, registered]);
 
   const onFreeText = useCallback(async (text: string): Promise<ChatBlock[]> => {
@@ -260,13 +260,11 @@ function SaleConversation({ lead, catalog, services, today: fixedToday, backHref
       if ("error" in outcome) return [{ type: "assistant", id: `a-date-error-${turn}`, text: outcome.error }];
       otherDate.current = false;
       setAwaitingDate(false);
-      commit(outcome.answers);
-      return next(outcome.answers);
+      return next(commit(outcome.answers));
     }
     const outcome = applySaleText(current, text, catalog, today);
     if ("error" in outcome) return [{ type: "assistant", id: `a-text-error-${turn}`, text: outcome.error }];
-    commit(outcome.answers);
-    return next(outcome.answers);
+    return next(commit(outcome.answers));
   }, [catalog, commit, next, registered, today]);
 
   const localWorkingLabel = useCallback((value: string) => {

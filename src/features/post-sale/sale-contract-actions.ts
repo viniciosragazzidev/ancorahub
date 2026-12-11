@@ -13,6 +13,11 @@ import type { SaleContractReading } from "./conversation-sale-core";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
+/**
+ * O Gemini conta o raciocínio dentro do limite de saída: numa proposta de várias páginas ele gastava os 2.000
+ * antes de escrever a resposta, que vinha cortada e não era lida. Com folga, a resposta sai inteira.
+ */
+const CONTRACT_MAX_TOKENS = 12_000;
 
 export type ReadSaleContractResult = { ok: true; reading: SaleContractReading } | { ok: false; error: string };
 
@@ -38,9 +43,10 @@ export async function readSaleContractAction(formData: FormData): Promise<ReadSa
     const bytes = new Uint8Array(await file.arrayBuffer());
     const instruction = contractInstruction(new Date().toISOString().slice(0, 10));
     const { text } = isPdf
-      ? await aiExtractPdfText({ pdf: bytes, instruction, maxTokens: 2000 })
-      : await aiExtractImageText({ image: bytes, mimeType: file.type, instruction, maxTokens: 2000 });
+      ? await aiExtractPdfText({ pdf: bytes, instruction, maxTokens: CONTRACT_MAX_TOKENS })
+      : await aiExtractImageText({ image: bytes, mimeType: file.type, instruction, maxTokens: CONTRACT_MAX_TOKENS });
     const reading = parseContractReading(text);
+    if (!reading) console.warn("[registrar-venda] contrato lido sem dados", { pdf: isPdf, bytes: file.size, chars: text.length });
     if (!reading) return { ok: false, error: "Não consegui ler esse contrato. Tente uma foto mais nítida ou responda as perguntas." };
     return { ok: true, reading };
   } catch (error) {
