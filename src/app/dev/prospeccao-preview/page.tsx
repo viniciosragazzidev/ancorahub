@@ -58,6 +58,7 @@ const previewMessages: Record<string, ConversationMessage[]> = {
     M("m3", "sasa", "Dá sim! Com 14 pessoas vocês já entram em plano PME com preço melhor que o individual. Uma conversa de 15 minutos resolve. Prefere ligação ou vídeo?", 0.28),
     M("m4", "empresa", "Vídeo. Fala com a Renata, ela que cuida do RH.", 0.15),
     M("m5", "sasa", "Combinado. Tenho quinta às 14h ou sexta às 10h. Qual fica melhor para a Renata?", 0.12),
+    { ...M("m6", "pessoa", "Oi, tudo bem? Aqui é a Camila, da Corretora Âncora Saúde. Mandei uma mensagem para vocês da Clínica Epicus sobre plano de saúde para a equipe. Se fizer sentido, me responde por aqui que eu te explico tudo em 15 minutos. Um abraço!", 0.1), audio: true },
   ],
   t8: [M("o1", "empresa", "Não tenho interesse, pode tirar meu número.", 5), M("o2", "sasa", "Tudo bem, não mando mais mensagens. Obrigada!", 5)],
 };

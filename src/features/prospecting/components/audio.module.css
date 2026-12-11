@@ -1,0 +1,44 @@
+/* Áudio para a empresa (quadros 13 e 14 do artifact "Marketing · Prospecção", aprovados em 11/12/2026). */
+.num { font-variant-numeric: tabular-nums; }
+.textarea { width: 100%; min-height: 148px; field-sizing: content; resize: none; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-size: 14px; line-height: 20px; color: var(--foreground); }
+.textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.counter { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-muted); }
+.player { display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 9999px; background: var(--surface-muted); }
+.play { width: 44px; height: 44px; flex: none; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); color: var(--foreground); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.play:hover { background: var(--surface-muted); }
+.play:disabled { cursor: default; }
+.play:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.wave { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; height: 32px; overflow: hidden; }
+.bar { width: 3px; flex: none; border-radius: 9999px; background: var(--border-strong); }
+.barOn { background: var(--foreground); }
+.time { flex: none; font-size: 12px; color: var(--text-muted); }
+.hint { font-size: 14px; color: var(--text-secondary); }
+.spinner { width: 16px; height: 16px; border-radius: 9999px; border: 2px solid var(--border-strong); border-top-color: var(--foreground); animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.voiceRow { display: flex; align-items: center; gap: 12px; }
+.voiceRow .counter { flex: 1; }
+.link { all: unset; font-size: 14px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.link:hover { color: var(--foreground); }
+.link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.changed { margin: 0; font-size: 14px; line-height: 20px; color: var(--warning); }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.boxRow { display: flex; align-items: center; gap: 12px; }
+.dot { width: 8px; height: 8px; flex: none; border-radius: 9999px; background: var(--danger); }
+.boxTitle { margin: 0; flex: 1; font-size: 14px; font-weight: 500; color: var(--danger); }
+.boxText { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.boxActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mic { width: 44px; height: 44px; flex: none; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); color: var(--foreground); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.mic:hover { background: var(--surface-muted); }
+.mic:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Balão do áudio na conversa (mesma cor do balão de pessoa) */
+.audioRow { display: flex; align-items: center; gap: 10px; min-width: 260px; }
+.audioRow .wave { height: 28px; }
+.said { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
+.saidLink { all: unset; justify-self: start; font-size: 12px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.saidLink:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+/* Voz dos áudios, na gaveta Abordagem */
+.voiceField { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.voicePick { display: flex; align-items: center; gap: 8px; }
+.voicePick > span { flex: 1; min-width: 0; }
+@media (max-width: 767px) { .textarea { font-size: 16px; } .audioRow { min-width: 0; } }

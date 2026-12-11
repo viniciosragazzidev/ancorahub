@@ -490,3 +490,34 @@ export async function getWahaSessionLiveStatus(sessionName: string, timeoutMs = 
   if (!response.ok || !data?.ok) throw new Error(`WhatsApp status ${response.status}`);
   return { status: typeof data.status === "string" ? data.status : null };
 }
+
+/**
+ * Mensagem de voz (OGG/Opus em base64) pela rota de mídia do serviço WhatsApp (/internal/waha/messages/media,
+ * que chama o sendVoice do WAHA). Áudio da Prospecção, 11/12/2026. Só existe no transporte Fastify.
+ */
+export async function sendWahaRelayVoice(input: { idempotencyKey: string; sessionId: string; destination: string; data: string }) {
+  const config = relayConfig();
+  if (config.transport !== "fastify") throw Object.assign(new Error("Este servidor não manda áudio pelo WhatsApp."), { code: "relay_media_unsupported" });
+  const response = await fetch(`${config.url}/internal/waha/messages/media`, {
+    method: "POST",
+    headers: getFastifyHeaders(config.secret, true),
+    body: JSON.stringify({
+      sessionName: input.sessionId,
+      chatId: input.destination.replace(/\D/g, ""),
+      mediaType: "audio",
+      mimeType: "audio/ogg; codecs=opus",
+      filename: "audio.ogg",
+      data: input.data,
+      idempotencyKey: input.idempotencyKey,
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(45_000),
+  });
+  const data = (await response.json().catch(() => null)) as { messageId?: string; error?: string; message?: string } | null;
+  if (!response.ok || !data?.messageId) {
+    const detail = [data?.error, data?.message].filter(Boolean).join(": ") || response.statusText || "Erro desconhecido";
+    console.error("[sendWahaRelayVoice] failed:", { status: response.status, detail, sessionId: input.sessionId });
+    throw Object.assign(new Error(`O serviço WAHA não confirmou o áudio (${detail}).`), { status: response.status, code: "relay_send_failed" });
+  }
+  return { messageId: data.messageId };
+}

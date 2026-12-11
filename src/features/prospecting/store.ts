@@ -99,10 +99,12 @@ export const prospectingMessages = pgTable("prospecting_messages", {
   direction: text("direction").notNull(),
   /** sasa | empresa | user:<id> */
   author: text("author").notNull(),
-  /** first | reminder | reply | human | system */
+  /** first | reminder | reply | human | audio | system */
   kind: text("kind").notNull().default("reply"),
   body: text("body").notNull(),
   providerMessageId: text("provider_message_id"),
+  /** Áudio enviado (kind "audio"): OGG/Opus em base64. O texto falado fica em body. */
+  audio: text("audio"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("prospecting_messages_target_idx").on(table.targetId, table.createdAt)]);
 

@@ -16,6 +16,9 @@ export type OutreachSettings = {
   gap?: GapId;
   /** Nome que assina as mensagens. Ausente: DEFAULT_SIGNER. */
   signer?: string;
+  /** Voz do ElevenLabs dos áudios para a empresa (11/12/2026). Ausente: a primeira voz feminina em português da conta. */
+  voiceId?: string | null;
+  voiceName?: string | null;
   /** Horários livres para reunião, por dia útil (1 = segunda). Null = sem reunião no dia. */
   slots: Record<Weekday, SlotPresetId | null>;
   enabledAt: string | null;
@@ -278,4 +281,52 @@ export function outreachDestination(target: { whatsapp: string | null; phone: st
   const digits = String(raw ?? "").replace(/\D/g, "").replace(/^55/, "");
   if (digits.length !== 10 && digits.length !== 11) return null;
   return `55${digits}`;
+}
+
+// ---------- áudio para a empresa (quadros 13 e 14, 11/12/2026) ----------
+
+/** Texto máximo de um áudio: cerca de 35 s na voz da Sasá. */
+export const AUDIO_MAX_CHARS = 600;
+
+const FEMININE_START = /^(cl[ií]nicas?|academia|escola|farm[aá]cia|drogaria|loja|padaria|pizzaria|lanchonete|hamburgueria|confeitaria|sorveteria|cervejaria|cantina|barbearia|[oó]tica|oficina|construtora|incorporadora|imobili[aá]ria|ag[eê]ncia|empresa|distribuidora|transportadora|consultoria|casa|associa[cç][aã]o|cooperativa|papelaria|livraria|lavanderia|gr[aá]fica|f[aá]brica|creche|faculdade)(\s|$)/i;
+const LEGAL_SUFFIX = /[\s,.-]+(ltda|me|epp|eireli|s\/a|s\.a)\.?$/i;
+
+/** Nome falado da empresa, sem a forma jurídica (Ltda., ME, EIRELI, S/A) e com o artigo: "da Clínica X", "do Restaurante Y". */
+export function ofCompany(companyName: string) {
+  let name = companyName.trim();
+  while (LEGAL_SUFFIX.test(name)) name = name.replace(LEGAL_SUFFIX, "").trim();
+  return `${FEMININE_START.test(name) ? "da" : "do"} ${name}`;
+}
+
+/** Roteiro sugerido do áudio, já com o nome da empresa. Quem manda edita o que quiser. */
+export function audioScript(companyName: string, signer?: string | null) {
+  const who = signer?.trim() || DEFAULT_SIGNER;
+  return `Oi, tudo bem? Aqui é a ${who}, da Corretora Âncora Saúde. Mandei uma mensagem para vocês ${ofCompany(companyName)} sobre plano de saúde para a equipe. Hoje o plano empresarial costuma sair bem mais em conta que o individual, e eu consigo comparar as principais operadoras para vocês, sem compromisso. Se fizer sentido, me responde por aqui que eu te explico tudo em 15 minutos. Um abraço!`;
+}
+
+/** Segundos estimados de fala (a voz fala cerca de 16 caracteres por segundo). */
+export function audioSeconds(chars: number) {
+  return Math.max(1, Math.round(chars / 16));
+}
+
+export function clockOf(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** O WhatsApp só toca como mensagem de voz um OGG com Opus: confere a assinatura do arquivo. */
+export function isOggOpus(bytes: Uint8Array) {
+  if (bytes.length < 64) return false;
+  const ascii = (from: number, text: string) => [...text].every((ch, i) => bytes[from + i] === ch.charCodeAt(0));
+  if (!ascii(0, "OggS")) return false;
+  for (let i = 0; i < Math.min(bytes.length - 8, 200); i += 1) if (ascii(i, "OpusHead")) return true;
+  return false;
+}
+
+/** Vozes que servem para a Prospecção: femininas, em português primeiro. */
+export function prospectingVoices<T extends { gender?: string | null; language: string | null; name: string }>(voices: readonly T[]): T[] {
+  const female = voices.filter((v) => (v.gender ?? "").toLowerCase() === "female");
+  const pt = female.filter((v) => /^pt|portugu|brazil/i.test(v.language ?? ""));
+  // Com voz em português na conta, só elas; sem nenhuma, as femininas (o modelo multilíngue fala português com qualquer uma).
+  return [...(pt.length ? pt : female)].sort((x, y) => x.name.localeCompare(y.name, "pt-BR"));
 }
