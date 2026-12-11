@@ -9,7 +9,7 @@ import { publishNotification } from "@/features/notifications/send-push-helper";
 import { companyNumberUsable } from "@/features/team-notices/decision";
 import { recordCompanyNumberFailure, recordCompanyNumberSuccess, reserveCompanyNumberSlot } from "@/features/team-notices/service";
 import { phoneHash } from "@/features/waha-cadence/contract";
-import { sendWahaRelayMessage } from "@/features/waha-cadence/relay-client";
+import { sendWahaRelayMessage, sendWahaRelayVoice } from "@/features/waha-cadence/relay-client";
 import { TENANT_CHANNEL_CONNECTED_STATUSES } from "@/features/waha-cadence/tenant-channel-routing";
 import { getDatabase, schema } from "@/shared/db";
 import { withJobLease } from "@/shared/db/job-lease";
@@ -75,11 +75,11 @@ export async function sendCompanyMessage(input: { tenantId: string; wahaNumberId
   }
 }
 
-async function recordMessage(target: Pick<TargetRow, "id" | "tenantId">, input: { direction: "in" | "out"; author: string; kind: string; body: string; providerMessageId?: string | null; at?: Date }) {
+async function recordMessage(target: Pick<TargetRow, "id" | "tenantId">, input: { direction: "in" | "out"; author: string; kind: string; body: string; providerMessageId?: string | null; at?: Date; audio?: string | null }) {
   const at = input.at ?? new Date();
   const inserted = await getDatabase().insert(prospectingMessages).values({
     id: randomUUID(), tenantId: target.tenantId, targetId: target.id, direction: input.direction, author: input.author, kind: input.kind,
-    body: input.body, providerMessageId: input.providerMessageId ?? null, createdAt: at,
+    body: input.body, providerMessageId: input.providerMessageId ?? null, audio: input.audio ?? null, createdAt: at,
   }).onConflictDoNothing().returning({ id: prospectingMessages.id });
   return inserted.length > 0;
 }
@@ -95,6 +95,33 @@ export async function sendToTarget(target: TargetRow, campaign: CampaignRow, inp
   const now = new Date();
   await recordMessage(target, { direction: "out", author: input.author, kind: input.kind, body: input.body, providerMessageId: result.messageId, at: now });
   await getDatabase().update(prospectingTargets).set({ contactPhone: destination, lastMessageAt: now, lastMessagePreview: input.body.slice(0, 160), updatedAt: now }).where(eq(prospectingTargets.id, target.id));
+  return null;
+}
+
+/**
+ * Áudio para a empresa (quadro 13): sai como mensagem de voz pelo número da empresa, sem esperar a vez das
+ * mensagens frias, e fica gravado com o texto falado. Devolve o erro, ou null quando saiu.
+ */
+export async function sendAudioToTarget(target: TargetRow, campaign: CampaignRow, input: { audio: string; transcript: string; author: string }) {
+  const settings = campaign.outreach;
+  const destination = target.contactPhone ?? outreachDestination(target);
+  if (!settings || !destination) return { error: "Sem telefone para mandar.", unavailable: false };
+  const number = await loadNumber(target.tenantId, settings.wahaNumberId);
+  if (!number || !companyNumberUsable({ id: number.id, connected: TENANT_CHANNEL_CONNECTED_STATUSES.includes(number.status), pausedUntil: number.pausedUntil }, new Date()).usable) {
+    return { error: "O número da empresa está desconectado ou pausado.", unavailable: true };
+  }
+  const id = randomUUID();
+  let messageId: string | null = null;
+  try {
+    messageId = (await sendWahaRelayVoice({ idempotencyKey: `prosp:${target.id}:${id}`, sessionId: number.relaySessionId, destination, data: input.audio })).messageId;
+    await recordCompanyNumberSuccess(number.id).catch(() => undefined);
+  } catch (error) {
+    await recordCompanyNumberFailure(number.id).catch(() => undefined);
+    return { error: error instanceof Error ? error.message.slice(0, 160) : "Falha no envio", unavailable: false };
+  }
+  const now = new Date();
+  await recordMessage(target, { direction: "out", author: input.author, kind: "audio", body: input.transcript, providerMessageId: messageId, at: now, audio: input.audio });
+  await getDatabase().update(prospectingTargets).set({ contactPhone: destination, lastMessageAt: now, lastMessagePreview: `Áudio: ${input.transcript}`.slice(0, 160), updatedAt: now }).where(eq(prospectingTargets.id, target.id));
   return null;
 }
 
@@ -162,12 +189,14 @@ Regras:
 - "summary": 1 ou 2 frases com o que a empresa contou (se já tem plano, quantas pessoas, quem decide), para a equipe ler.
 - "livesHint": quantas pessoas a empresa disse ter, se disse (ex.: "14 funcionários, disse a empresa"), senão null.`;
 
-function historyText(messages: Array<{ direction: string; author: string; body: string; createdAt: Date }>) {
-  return messages.map((m) => `[${slotShort(m.createdAt).replace(/,.*/, "")} ${spClock(m.createdAt).hour}h${String(spClock(m.createdAt).minute).padStart(2, "0")}] ${m.direction === "in" ? "EMPRESA" : m.author === "sasa" ? "VOCÊ" : "ÂNCORA (pessoa)"}: ${m.body}`).join("\n");
+function historyText(messages: Array<{ direction: string; author: string; kind?: string; body: string; createdAt: Date }>) {
+  // Áudio mandado por alguém da Âncora sai na voz e no nome de quem assina: para a IA, foi ela quem falou.
+  const who = (m: { direction: string; author: string; kind?: string }) => m.direction === "in" ? "EMPRESA" : m.kind === "audio" ? "VOCÊ (áudio de voz)" : m.author === "sasa" ? "VOCÊ" : "ÂNCORA (pessoa)";
+  return messages.map((m) => `[${slotShort(m.createdAt).replace(/,.*/, "")} ${spClock(m.createdAt).hour}h${String(spClock(m.createdAt).minute).padStart(2, "0")}] ${who(m)}: ${m.body}`).join("\n");
 }
 
 async function decide(campaign: CampaignRow, target: TargetRow, slots: Date[]): Promise<Turn | null> {
-  const messages = await getDatabase().select().from(prospectingMessages).where(eq(prospectingMessages.targetId, target.id)).orderBy(desc(prospectingMessages.createdAt)).limit(30);
+  const messages = await getDatabase().select({ id: prospectingMessages.id, direction: prospectingMessages.direction, author: prospectingMessages.author, kind: prospectingMessages.kind, body: prospectingMessages.body, createdAt: prospectingMessages.createdAt }).from(prospectingMessages).where(eq(prospectingMessages.targetId, target.id)).orderBy(desc(prospectingMessages.createdAt)).limit(30);
   const lives = estimateLives(target.company ?? null);
   const context = [
     `EMPRESA: ${target.name}${target.ramo ? ` (${target.ramo})` : ""}${target.bairro ? `, ${target.bairro}` : ""}. ${lives ? `Estimativa: ${livesText(lives)} pessoas.` : ""}`,

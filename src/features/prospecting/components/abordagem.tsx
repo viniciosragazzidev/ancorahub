@@ -16,6 +16,7 @@ import {
 } from "../outreach-actions";
 import { DAILY_LIMIT_OPTIONS, DEFAULT_GAP, DEFAULT_SIGNER, FIRST_VARIANTS, firstOutreachMessage, GAP_OPTIONS, SEND_WINDOWS, SLOT_PRESETS, WEEKDAYS, type GapId, type OutreachSettings, type SlotPresetId, type Weekday } from "../outreach-core";
 import type { OutreachView, TargetView, TeamMember } from "../screen";
+import { AudioBubbleBody, AudioPanel, MicButton, VoiceField } from "./audio";
 import { ChevronDown } from "./icons";
 import { relativeWhen } from "./list-workspace";
 import p from "./prospeccao.module.css";
@@ -186,7 +187,7 @@ export function AbordagemPanel({ campaignId, view, sampleCompany, onDone }: { ca
   const on = view.configured && view.settings.enabled;
   const set = <K extends keyof OutreachSettings>(key: K, value: OutreachSettings[K]) => setSettings((s) => ({ ...s, [key]: value }));
   const setSlot = (day: Weekday, value: SlotPresetId | null) => setSettings((s) => ({ ...s, slots: { ...s.slots, [day]: value } }));
-  const save = (enabled: boolean) => saveOutreachAction({ campaignId, wahaNumberId: settings.wahaNumberId, window: settings.window, dailyLimit: settings.dailyLimit, gap: settings.gap ?? DEFAULT_GAP, signer: settings.signer?.trim() || DEFAULT_SIGNER, slots: settings.slots, enabled });
+  const save = (enabled: boolean) => saveOutreachAction({ campaignId, wahaNumberId: settings.wahaNumberId, window: settings.window, dailyLimit: settings.dailyLimit, gap: settings.gap ?? DEFAULT_GAP, signer: settings.signer?.trim() || DEFAULT_SIGNER, voiceId: settings.voiceId ?? null, voiceName: settings.voiceName ?? null, slots: settings.slots, enabled });
   const lastSlot = useRef<Record<Weekday, SlotPresetId>>({ "1": "10-12,14-17", "2": "10-12,14-17", "3": "10-12,14-17", "4": "10-12,14-17", "5": "10-12,14-17" });
 
   return (
@@ -235,6 +236,7 @@ export function AbordagemPanel({ campaignId, view, sampleCompany, onDone }: { ca
           </span>
         </label>
         <p className={p.small}>A Sasá sorteia a espera dentro da faixa, para o envio não ter ritmo de robô e o WhatsApp não bloquear o número.</p>
+        <VoiceField voiceId={settings.voiceId ?? null} signer={settings.signer ?? null} onChange={(v) => setSettings((s) => ({ ...s, voiceId: v?.id ?? null, voiceName: v?.name ?? null }))} />
         <section className={p.section}>
           <h3 className={p.h3}>Horários livres para reunião</h3>
           <p className={p.small}>A Sasá só oferece estes horários e nunca dois na mesma hora.</p>
@@ -340,8 +342,8 @@ function Thread({ messages, failed }: { messages: ConversationMessage[] | null; 
           <div key={m.id} style={{ display: "contents" }}>
             {sep}
             <div className={`${a.bubble} ${m.from === "empresa" ? a.fromEmpresa : m.from === "sasa" ? a.fromSasa : a.fromPessoa}`}>
-              {m.author ? <span className={a.bubbleLabel}>{m.author}</span> : null}
-              <p className={a.bubbleText}>{m.body}</p>
+              {m.author ? <span className={a.bubbleLabel}>{m.audio ? `${m.author} · áudio` : m.author}</span> : null}
+              {m.audio ? <AudioBubbleBody messageId={m.id} body={m.body} /> : <p className={a.bubbleText}>{m.body}</p>}
               <span className={`${a.bubbleTime} ${a.num}`}>{hm(m.at)}</span>
             </div>
           </div>
@@ -359,12 +361,20 @@ const run = async (action: () => Promise<Result>, after: () => void) => {
 };
 
 /** Gaveta da empresa abordada: conversa, assumir, reunião e quem atende. */
-export function ConversationPanel({ target, team, myId, onFacts, onChanged, preview }: { target: TargetView; team: TeamMember[]; myId: string | null; onFacts: () => void; onChanged: () => void; preview?: ConversationMessage[] }) {
+export function ConversationPanel({ target, team, myId, onFacts, onChanged, preview, signer = null, numberLabel = null, onAudio }: { target: TargetView; team: TeamMember[]; myId: string | null; onFacts: () => void; onChanged: () => void; preview?: ConversationMessage[]; signer?: string | null; numberLabel?: string | null; onAudio?: (open: boolean) => void }) {
   const o = target.outreach;
   const live = target.stage === "in_conversation" || target.stage === "interested";
   const { messages, failed, reload } = useConversation(target.id, live, preview);
   const [text, setText] = useState("");
+  const [audioOpen, setAudioOpen] = useState(false);
   const mine = Boolean(o.takenOverById && o.takenOverById === myId);
+  const audio = (open: boolean) => { setAudioOpen(open); onAudio?.(open); };
+  const onAudioRef = useRef(onAudio);
+  useEffect(() => { onAudioRef.current = onAudio; });
+  useEffect(() => () => onAudioRef.current?.(false), []);
+
+  // Mandar áudio (quadro 13)
+  if (audioOpen) return <AudioPanel target={target} signer={signer} numberLabel={numberLabel} onBack={() => audio(false)} onSent={() => { audio(false); void reload(); onChanged(); }} />;
 
   // Reunião marcada, falta escolher quem atende
   if (target.stage === "interested" && o.meeting && !o.meetingOwnerId) return <MeetingChoice target={target} team={team} onChanged={onChanged} />;
@@ -423,6 +433,7 @@ export function ConversationPanel({ target, team, myId, onFacts, onChanged, prev
             }}>
               <input className={a.composer} placeholder="Escreva para a empresa" value={text} onChange={(e) => setText(e.target.value)} aria-label="Mensagem para a empresa" />
               <button type="submit" className={`${p.primary} ${a.w96}`} disabled={!text.trim()}>Enviar</button>
+              <MicButton onClick={() => audio(true)} />
             </form>
           ) : null}
           <LiteActionButton buttonClassName={mine ? p.ghost : `${p.ghost} ${p.push}`} busyLabel="Devolvendo" doneLabel="Devolvida" errorFallback="Não consegui devolver agora." keeps="A conversa continua com quem assumiu."
@@ -447,6 +458,7 @@ export function ConversationPanel({ target, team, myId, onFacts, onChanged, prev
       </div>
       <div className={p.footer}>
         <button type="button" className={p.ghost} onClick={onFacts}>Ver dados da empresa</button>
+        <MicButton onClick={() => audio(true)} />
         <LiteActionButton buttonClassName={`${p.w184} ${p.push}`} busyLabel="Assumindo" doneLabel="Assumida" errorFallback="Não consegui assumir agora." keeps="A Sasá continua na conversa."
           onAction={() => run(() => takeOverAction({ id: target.id }), onChanged)}>
           Assumir conversa

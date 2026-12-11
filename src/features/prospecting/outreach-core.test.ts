@@ -77,3 +77,40 @@ describe("abordagem da Sasá", () => {
     expect(coldGapMs(undefined, at)).toBe(coldGapMs("5_10", at));
   });
 });
+
+describe("áudio para a empresa", () => {
+  it("roteiro leva o nome da empresa e quem assina, sem travessão e dentro do limite", async () => {
+    const { audioScript, AUDIO_MAX_CHARS } = await import("./outreach-core");
+    const text = audioScript("Restaurante Vamo", "Camila");
+    expect(text).toContain("Restaurante Vamo");
+    expect(text).toContain("Camila, da Corretora Âncora Saúde");
+    expect(text).not.toContain("—");
+    expect(text.length).toBeLessThanOrEqual(AUDIO_MAX_CHARS);
+  });
+  it("estima segundos e formata o relógio", async () => {
+    const { audioSeconds, clockOf } = await import("./outreach-core");
+    expect(audioSeconds(400)).toBe(25);
+    expect(clockOf(25)).toBe("0:25");
+    expect(clockOf(71.4)).toBe("1:11");
+  });
+  it("só aceita OGG com Opus", async () => {
+    const { isOggOpus } = await import("./outreach-core");
+    const ogg = new Uint8Array(128);
+    ogg.set([..."OggS"].map((c) => c.charCodeAt(0)), 0);
+    ogg.set([..."OpusHead"].map((c) => c.charCodeAt(0)), 28);
+    expect(isOggOpus(ogg)).toBe(true);
+    const mp3 = new Uint8Array(128);
+    mp3.set([0x49, 0x44, 0x33], 0);
+    expect(isOggOpus(mp3)).toBe(false);
+  });
+  it("vozes: femininas em português; sem nenhuma em português, as femininas", async () => {
+    const { prospectingVoices } = await import("./outreach-core");
+    const voices = [
+      { id: "1", name: "Rafael", gender: "male", language: "pt-BR" },
+      { id: "2", name: "Lia", gender: "female", language: "pt-BR" },
+      { id: "3", name: "Rachel", gender: "female", language: "en" },
+    ];
+    expect(prospectingVoices(voices).map((v) => v.id)).toEqual(["2"]);
+    expect(prospectingVoices(voices.filter((v) => v.id !== "2")).map((v) => v.id)).toEqual(["3"]);
+  });
+});

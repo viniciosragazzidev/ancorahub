@@ -38,6 +38,8 @@ const settingsSchema = z.object({
   dailyLimit: z.number().int(),
   gap: z.enum(["3_6", "5_10", "10_20"]).default("5_10"),
   signer: z.string().trim().min(2).max(40).regex(/^[\p{L} .'-]+$/u).default("Camila"),
+  voiceId: z.string().trim().max(80).regex(/^[A-Za-z0-9_-]*$/).nullable().optional(),
+  voiceName: z.string().trim().max(80).nullable().optional(),
   slots: z.object({ "1": slotValue, "2": slotValue, "3": slotValue, "4": slotValue, "5": slotValue }),
   enabled: z.boolean(),
 });
@@ -68,6 +70,8 @@ export async function saveOutreachAction(input: unknown): Promise<OutreachResult
       dailyLimit: data.dailyLimit,
       gap: data.gap,
       signer: data.signer,
+      voiceId: data.voiceId === undefined ? campaign.outreach?.voiceId ?? null : data.voiceId || null,
+      voiceName: data.voiceId === undefined ? campaign.outreach?.voiceName ?? null : data.voiceId ? data.voiceName ?? null : null,
       slots: data.slots,
       enabledAt: data.enabled ? (wasOn ? campaign.outreach?.enabledAt ?? new Date().toISOString() : new Date().toISOString()) : campaign.outreach?.enabledAt ?? null,
       enabledBy: data.enabled ? (wasOn ? campaign.outreach?.enabledBy ?? context.userId : context.userId) : campaign.outreach?.enabledBy ?? null,
@@ -287,7 +291,7 @@ export async function confirmMeetingAction(input: unknown): Promise<OutreachResu
   }
 }
 
-export type ConversationMessage = { id: string; from: "empresa" | "sasa" | "pessoa"; author: string; body: string; at: string };
+export type ConversationMessage = { id: string; from: "empresa" | "sasa" | "pessoa"; author: string; body: string; at: string; /** Áudio mandado (o texto falado fica em body); toca sob demanda. */ audio?: boolean };
 
 /** A conversa da Sasá com a empresa, para a gaveta (recarrega a cada poucos segundos com ela aberta). */
 export async function loadConversationAction(input: unknown): Promise<{ ok: true; messages: ConversationMessage[] } | { ok: false; reason: string }> {
@@ -300,7 +304,7 @@ export async function loadConversationAction(input: unknown): Promise<{ ok: true
     const [target] = await db.select({ id: prospectingTargets.id }).from(prospectingTargets)
       .where(and(eq(prospectingTargets.id, parsed.data.id), eq(prospectingTargets.tenantId, context.tenantId))).limit(1);
     if (!target) return { ok: false, reason: "Empresa não encontrada." };
-    const rows = await db.select().from(prospectingMessages).where(eq(prospectingMessages.targetId, target.id)).orderBy(asc(prospectingMessages.createdAt)).limit(300);
+    const rows = await db.select({ id: prospectingMessages.id, direction: prospectingMessages.direction, author: prospectingMessages.author, kind: prospectingMessages.kind, body: prospectingMessages.body, createdAt: prospectingMessages.createdAt }).from(prospectingMessages).where(eq(prospectingMessages.targetId, target.id)).orderBy(asc(prospectingMessages.createdAt)).limit(300);
     const userIds = [...new Set(rows.filter((r) => r.author.startsWith("user:")).map((r) => r.author.slice(5)))];
     const people = userIds.length ? await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, userIds)) : [];
     const names = new Map(people.map((p) => [p.id, p.name]));
@@ -312,6 +316,7 @@ export async function loadConversationAction(input: unknown): Promise<{ ok: true
         author: r.direction === "in" ? "" : r.author === "sasa" ? "Sasá" : names.get(r.author.slice(5)) ?? "Âncora",
         body: r.body,
         at: r.createdAt.toISOString(),
+        ...(r.kind === "audio" ? { audio: true } : {}),
       })),
     };
   } catch (error) {

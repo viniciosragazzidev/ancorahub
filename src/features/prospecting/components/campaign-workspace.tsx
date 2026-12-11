@@ -66,6 +66,7 @@ export function CampaignWorkspace({ data, myId = null, previewMessages }: { data
   const [targets, setTargets] = useState(data.targets);
   const [selected, setSelected] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [audioFor, setAudioFor] = useState<string | null>(null);
   const [factsId, setFactsId] = useState<string | null>(null);
   const [abordagemOpen, setAbordagemOpen] = useState(false);
   // Dados novos do servidor (router.refresh) substituem a cópia local.
@@ -171,6 +172,7 @@ export function CampaignWorkspace({ data, myId = null, previewMessages }: { data
   const contacted = (t: TargetView) => t.stage === "approved" || t.stage === "in_conversation" || t.stage === "interested" || (t.stage === "closed" && Boolean(t.outreach.status));
   const showConversation = open ? contacted(open) && factsId !== open.id : false;
   const sheetSubtitle = !open ? null
+    : audioFor === open.id && showConversation ? [open.sub, "Mandar áudio"].filter(Boolean).join(" · ")
     : open.stage === "interested" && open.outreach.meeting && !open.outreach.meetingOwnerId ? `Reunião marcada pela Sasá ${relativeWhen(open.outreach.meeting.bookedAt)}`
       : showConversation && open.outreach.situation ? [open.sub, `nota ${open.score}`, `${open.outreach.situation.label}${open.outreach.lastAt ? ` ${relativeWhen(open.outreach.lastAt)}` : ""}`].filter(Boolean).join(" · ")
         : [open.sub, `nota ${open.score}`].filter(Boolean).join(" · ");
@@ -285,7 +287,8 @@ export function CampaignWorkspace({ data, myId = null, previewMessages }: { data
         title={open?.name ?? ""}
         subtitle={sheetSubtitle}
       >
-        {open && showConversation ? <ConversationPanel key={open.id} target={open} team={data.team} myId={myId} onFacts={() => setFactsId(open.id)} onChanged={() => router.refresh()} preview={previewMessages?.[open.id]} /> : null}
+        {open && showConversation ? <ConversationPanel key={open.id} target={open} team={data.team} myId={myId} onFacts={() => setFactsId(open.id)} onChanged={() => router.refresh()} preview={previewMessages?.[open.id]}
+          signer={data.outreach.settings.signer ?? null} numberLabel={data.outreach.number?.label ?? null} onAudio={(on) => setAudioFor(on ? open.id : null)} /> : null}
         {open && !showConversation ? <EmpresaPanel key={open.id} target={open} onApprove={() => approve([open.id])} onDiscard={() => void discard([open.id])} onChanged={() => router.refresh()} onBack={contacted(open) ? () => setFactsId(null) : undefined} /> : null}
       </ProspectSheet>
 
