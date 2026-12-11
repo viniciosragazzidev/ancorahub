@@ -7,6 +7,7 @@ import { z } from "zod";
 import { runGateway } from "@/features/ai-gateway/gateway";
 import { publishNotification } from "@/features/notifications/send-push-helper";
 import { companyNumberUsable } from "@/features/team-notices/decision";
+import { DELIVERY_LIMITS } from "@/features/team-notices/guard";
 import { recordCompanyNumberFailure, recordCompanyNumberSuccess, reserveCompanyNumberSlot } from "@/features/team-notices/service";
 import { phoneHash } from "@/features/waha-cadence/contract";
 import { sendWahaRelayMessage, sendWahaRelayVoice } from "@/features/waha-cadence/relay-client";
@@ -64,7 +65,16 @@ export async function sendCompanyMessage(input: { tenantId: string; wahaNumberId
   if (!number || !companyNumberUsable({ id: number.id, connected: TENANT_CHANNEL_CONNECTED_STATUSES.includes(number.status), pausedUntil: number.pausedUntil }, now).usable) {
     return { ok: false, error: "O número da empresa está desconectado ou pausado.", unavailable: true };
   }
-  if (input.coldGap && !(await reserveCompanyNumberSlot(number.id, coldGapMs(input.coldGap, number.lastSentAt), now))) return { ok: false, error: "slot", unavailable: true };
+  if (input.coldGap) {
+    // 11/12/2026: o número da empresa também manda os avisos da equipe, e cada aviso movia lastSentAt; a espera
+    // de 5 a 10 min nunca vencia. A espera fria conta da última mensagem fria da Prospecção; o número só pede a
+    // folga curta dos avisos, para duas mensagens não saírem juntas.
+    const [last] = await getDatabase().select({ at: sql<Date | null>`max(${prospectingMessages.createdAt})` }).from(prospectingMessages)
+      .where(and(eq(prospectingMessages.tenantId, input.tenantId), eq(prospectingMessages.direction, "out"), inArray(prospectingMessages.kind, ["first", "reminder"])));
+    const lastCold = last?.at ? new Date(last.at) : null;
+    if (lastCold && now.getTime() - lastCold.getTime() < coldGapMs(input.coldGap, lastCold)) return { ok: false, error: "slot", unavailable: true };
+    if (!(await reserveCompanyNumberSlot(number.id, DELIVERY_LIMITS.companyNumber.gapMs, now))) return { ok: false, error: "slot", unavailable: true };
+  }
   try {
     const sent = await sendWahaRelayMessage({ idempotencyKey: input.idempotencyKey, sessionId: number.relaySessionId, destination: input.destination, body: input.body, humanize: true });
     await recordCompanyNumberSuccess(number.id).catch(() => undefined);
