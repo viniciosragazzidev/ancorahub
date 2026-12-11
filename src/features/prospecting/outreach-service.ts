@@ -157,6 +157,7 @@ Regras:
 - Se pedirem para não receber mensagens, use "opt_out" e responda só que não vai mais mandar mensagens.
 - Se disserem que não têm interesse, agradeça em uma frase e use "not_interested".
 - Se pedirem para falar com uma pessoa, fizerem pergunta que você não sabe responder, ou ficarem irritados, use "wants_person" e diga que um colega da Âncora fala com eles em seguida.
+- Resposta automática da empresa (menu, opções numeradas, "escolha a unidade", horário de funcionamento, cardápio, link de pedido, "em breve retornaremos"): não responda ao menu. Na primeira vez, peça em uma frase curta para passar a mensagem a quem cuida da equipe ou dos benefícios (dono, gerente ou RH). Se você já pediu isso e chegou outra resposta automática, deixe "reply" vazio e use "continue".
 - Mensagens marcadas [áudio], [imagem] ou [figurinha]: você não ouve nem vê. Peça com gentileza para escrever, salvo se der para seguir sem.
 - "summary": 1 ou 2 frases com o que a empresa contou (se já tem plano, quantas pessoas, quem decide), para a equipe ler.
 - "livesHint": quantas pessoas a empresa disse ter, se disse (ex.: "14 funcionários, disse a empresa"), senão null.`;
@@ -215,6 +216,18 @@ async function replyTo(target: TargetRow, campaign: CampaignRow) {
   const db = getDatabase();
   const now = new Date();
   const settings = campaign.outreach!;
+
+  // Trava contra conversa robô com robô: 3 respostas da Sasá em 30 min sem marcar nada, ela para e avisa a equipe.
+  const recent = await db.select({ id: prospectingMessages.id }).from(prospectingMessages).where(and(
+    eq(prospectingMessages.targetId, target.id), eq(prospectingMessages.author, "sasa"), eq(prospectingMessages.kind, "reply"),
+    gte(prospectingMessages.createdAt, new Date(now.getTime() - 30 * 60_000)),
+  )).limit(3);
+  if (recent.length >= 3 && !target.meeting) {
+    await db.update(prospectingTargets).set({ replyDueAt: null, alert: "wants_person", alertAt: now, updatedAt: now }).where(eq(prospectingTargets.id, target.id));
+    await notifyTeam(campaign, { key: `loop:${target.id}:${spClock(now).dateKey}`, title: `A Sasá parou de responder ${target.name}`, message: "Foram 3 respostas seguidas em 30 min, pode ser um robô de atendimento. Abra a conversa e veja se vale assumir." });
+    return;
+  }
+
   const slots = freeSlots(settings.slots, await bookedSlots(target.tenantId, target.id), now, 8);
   const turn = await decide(campaign, target, slots);
   if (!turn) {
