@@ -45,7 +45,7 @@ describe("abordagem da Sasá", () => {
 
   it("acha o WhatsApp e se apresenta como consultora, com saída fácil", () => {
     expect(outreachDestination({ whatsapp: "(21) 98765-4321", phone: null })).toBe("5521987654321");
-    expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBe("552133334444");
+    expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBeNull();
     expect(outreachDestination({ whatsapp: null, phone: "123" })).toBeNull();
     const morning = new Date("2026-12-11T13:00:00Z");
     const text = firstOutreachMessage("Restaurante Vamo", { variant: 0, now: morning });
@@ -131,5 +131,22 @@ describe("primeira mensagem com artigo certo", () => {
       expect(firstOutreachMessage("Bistrô Ouvidor", { variant: v })).toContain("do Bistrô Ouvidor?");
       expect(firstOutreachMessage("Pizzaria Bella Ltda", { variant: v })).toContain("da Pizzaria Bella?");
     }
+  });
+});
+
+describe("só empresa com celular", () => {
+  it("reconhece celular e escolhe o número da Sasá", async () => {
+    const { isMobile, pickMobile, readSite } = await import("./core");
+    expect(isMobile("(21) 2286-5435")).toBe(false);
+    expect(isMobile("+55 21 99385-7417")).toBe(true);
+    expect(pickMobile({ whatsapp: null, phone: "(21) 2286-5435" })).toBeNull();
+    expect(pickMobile({ whatsapp: null, phone: "(21) 2286-5435", siteMobiles: ["5521987654321"] })).toBe("5521987654321");
+    expect(pickMobile({ whatsapp: "552136138103", phone: "(21) 3613-8103" })).toBe("552136138103");
+    expect(readSite("Contato: (21) 98765-4321 | Tel (21) 2286-5435").mobiles).toEqual(["5521987654321"]);
+  });
+  it("fixo não vira destino", async () => {
+    const { outreachDestination } = await import("./outreach-core");
+    expect(outreachDestination({ whatsapp: null, phone: "(21) 2286-5435" })).toBeNull();
+    expect(outreachDestination({ whatsapp: null, phone: "(21) 99385-7417" })).toBe("5521993857417");
   });
 });

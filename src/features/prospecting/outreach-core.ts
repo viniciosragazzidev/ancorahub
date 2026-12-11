@@ -275,9 +275,10 @@ export function phoneTail(phone: string | null | undefined) {
   return digits.length >= 10 ? digits.slice(-11) : null;
 }
 
-/** Destino do WhatsApp: o do site, senão o celular do mapa, senão o fixo (pode ter WhatsApp Business). */
+/** Destino do WhatsApp: o do site, senão o celular do mapa. Fixo não (11/12/2026: só empresa com celular). */
 export function outreachDestination(target: { whatsapp: string | null; phone: string | null }) {
-  const raw = target.whatsapp ?? target.phone;
+  const phoneDigits = String(target.phone ?? "").replace(/\D/g, "").replace(/^55/, "");
+  const raw = target.whatsapp ?? (phoneDigits.length === 11 && phoneDigits[2] === "9" ? target.phone : null);
   const digits = String(raw ?? "").replace(/\D/g, "").replace(/^55/, "");
   if (digits.length !== 10 && digits.length !== 11) return null;
   return `55${digits}`;

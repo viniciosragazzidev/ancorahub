@@ -8,7 +8,7 @@ import { getDatabase, schema } from "@/shared/db";
 import { withJobLease } from "@/shared/db/job-lease";
 import {
   cepOf, companyFromBrasilApi, GENERIC_SITES, mapsQueries, MAPS_QUERY_COST, nameSimilarity, readSite, scoreTarget, SITE_COST,
-  type CompanyFacts, type SiteFacts,
+  type CompanyFacts, type SiteFacts, pickMobile,
 } from "./core";
 import { loadCredits } from "./screen";
 import { isMissingTable, prospectingCampaigns, prospectingTargets, receitaRioEstablishments, type CampaignRow, type TargetRow } from "./store";
@@ -303,6 +303,9 @@ async function enrichTarget(target: TargetRow, campaign: CampaignRow, readSiteTo
       if (blocked) closedReason = "opt_out";
     }
   }
+  // Sem celular (só fixo) a Sasá não tem como escrever: não entra para aprovar.
+  const mobile = pickMobile({ whatsapp, phone: target.phone, siteMobiles: site?.mobiles });
+  if (!closedReason && !mobile) closedReason = "no_mobile";
   // Só encerra por nota baixa quando a Receita confirmou a empresa: sem CNPJ, a nota não sabe o porte nem quem decide.
   if (!closedReason && scored.band === "descartar" && company) closedReason = "out_of_profile";
   if (closedReason) stage = "closed";
@@ -311,6 +314,8 @@ async function enrichTarget(target: TargetRow, campaign: CampaignRow, readSiteTo
     enrichment: "done",
     siteRead: Boolean(site),
     whatsapp,
+    // Celular achado só no site: vira o número de contato da Sasá.
+    contactPhone: mobile && mobile !== whatsapp && mobile !== target.phone ? mobile : target.contactPhone,
     email: site?.emails[0] ?? null,
     cnpj,
     cnpjSource,

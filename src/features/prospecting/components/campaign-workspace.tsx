@@ -306,7 +306,7 @@ function TabEmpty({ tab, searching, onGo }: { tab: ProspectingTab; searching: bo
       : { title: "Tudo aprovado por aqui", text: "As empresas aprovadas estão em Em conversa. Novas aparecem quando a busca achar mais.", go: "conversation", goLabel: "Ver Em conversa" },
     conversation: { title: "Nenhuma conversa ainda", text: "As empresas que você aprovar aparecem aqui." },
     interested: { title: "Nenhuma interessada ainda", text: "Quando uma empresa pedir simulação, ela vira lead na fila do corretor." },
-    closed: { title: "Nenhuma encerrada", text: "Descartadas, fora do perfil e quem pediu para sair ficam aqui." },
+    closed: { title: "Nenhuma encerrada", text: "Descartadas, fora do perfil, só com fixo e quem pediu para sair ficam aqui." },
   };
   const item = content[tab];
   return (
@@ -437,6 +437,8 @@ function EmpresaPanel({ target, onApprove, onDiscard, onChanged, onBack }: { tar
           ? `Guardada até ${target.remindAt ? monthName(target.remindAt) : "completar 6 meses de CNPJ"}. Volta sozinha para Para aprovar.`
           : reason === "out_of_profile"
             ? `Nota ${target.score}: ficou fora do perfil de plano PME.`
+            : reason === "no_mobile"
+              ? "Só tem telefone fixo. A Sasá escreve só para celular, então não entra para aprovar."
             : reason === "ineligible"
               ? "O CNPJ não está ativo na Receita."
               : `${target.decidedBy ?? "Alguém"} descartou${target.decidedAt ? ` em ${dayMonth(target.decidedAt)}` : ""}.`;

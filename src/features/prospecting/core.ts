@@ -7,7 +7,23 @@ export type CompanySize = "up_to_9" | "5_to_49" | "all";
 export type ProspectingFilters = { ramos: string[]; bairros: string[]; size: CompanySize; onlyEligible: boolean };
 export type CampaignStatus = "searching" | "ready" | "paused" | "failed" | "closed";
 export type TargetStage = "to_approve" | "approved" | "in_conversation" | "interested" | "closed";
-export type ClosedReason = "discarded" | "opt_out" | "ineligible" | "already_lead" | "remind_later" | "out_of_profile" | "no_reply" | "not_interested";
+export type ClosedReason = "discarded" | "opt_out" | "ineligible" | "already_lead" | "remind_later" | "out_of_profile" | "no_reply" | "not_interested" | "no_mobile";
+
+/** Celular do Rio/Brasil: DDD + 9 + 8 dígitos (com ou sem 55). Fixo não serve para a Sasá escrever. */
+export function isMobile(phone: string | null | undefined) {
+  const d = String(phone ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  return d.length === 11 && d[2] === "9" && /^[1-9]{2}/.test(d);
+}
+
+/**
+ * Celular para a Sasá escrever (11/12/2026, "está trazendo empresas só com fixos"): o WhatsApp do site, senão o
+ * celular do Google Maps, senão um celular escrito no site. Null: só fixo, a empresa não entra para aprovar.
+ */
+export function pickMobile(input: { whatsapp: string | null; phone: string | null; siteMobiles?: readonly string[] }) {
+  if (input.whatsapp) return input.whatsapp;
+  if (isMobile(input.phone)) return input.phone;
+  return input.siteMobiles?.find(isMobile) ?? null;
+}
 export type Band = "abordar" | "revisar" | "descartar";
 export type ProspectingTab = "to_approve" | "conversation" | "interested" | "closed";
 
@@ -134,7 +150,7 @@ export function formatCnpjDigits(value: string) {
   return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : value;
 }
 
-export type SiteFacts = { cnpjs: string[]; whatsapp: string[]; emails: string[]; planBenefit: boolean; hiring: boolean };
+export type SiteFacts = { cnpjs: string[]; whatsapp: string[]; emails: string[]; planBenefit: boolean; hiring: boolean; /** Celulares escritos no site (rodapé, contato). */ mobiles?: string[] };
 
 export function readSite(markdown: string): SiteFacts {
   const text = String(markdown ?? "");
@@ -146,7 +162,8 @@ export function readSite(markdown: string): SiteFacts {
   // "Aceitamos convênios" numa clínica fala dos pacientes, não da equipe: não conta.
   const planBenefit = /(benef[ií]cios?[^.\n]{0,80}(plano de sa[uú]de|assist[eê]ncia m[eé]dica))|((plano de sa[uú]de|assist[eê]ncia m[eé]dica)[^.\n]{0,40}(para (a )?equipe|colaboradores|funcion[aá]rios))/i.test(text);
   const hiring = /trabalhe conosco|vagas? abertas?|estamos contratando|envie seu curr[ií]culo|venha fazer parte/i.test(text);
-  return { cnpjs, whatsapp, emails, planBenefit, hiring };
+  const mobiles = [...new Set([...text.matchAll(/(?:\+?55[\s.-]*)?\(?\b([1-9]{2})\)?[\s.-]*(9[\s.]?\d{4})[\s.-]?(\d{4})\b/g)].map((m) => `55${m[1]}${digits(m[2])}${m[3]}`))].filter(isMobile).slice(0, 5);
+  return { cnpjs, whatsapp, emails, planBenefit, hiring, mobiles };
 }
 
 export const GENERIC_SITES = /(blogspot|wixsite|facebook|instagram|linktr\.ee|doctoralia|google|wa\.me|whatsapp|bit\.ly|negocio\.site|ueniweb|webnode)/i;
