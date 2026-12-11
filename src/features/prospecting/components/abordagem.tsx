@@ -248,7 +248,7 @@ export function AbordagemPanel({ campaignId, view, sample, onDone }: { campaignI
         <section className={p.section}>
           <h3 className={p.h3}>Primeira mensagem</h3>
           <p className={a.quote}>{sample}</p>
-          <p className={p.small}>Quem responder &quot;sair&quot; não recebe mais nada. Sem resposta, a Sasá lembra uma vez em 3 dias.</p>
+          <p className={p.small}>Quem pedir para não receber não recebe mais nada. Sem resposta, a Sasá lembra uma vez em 3 dias.</p>
         </section>
       </div>
       <div className={p.footer}>

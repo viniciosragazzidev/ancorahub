@@ -156,17 +156,17 @@ export function slotSpoken(at: Date | string) {
   return `${WEEKDAY_NAME[d.getUTCDay()]} às ${d.getUTCHours()}h`;
 }
 
-export function firstOutreachMessage(companyName: string, bairro: string | null) {
-  const where = bairro ? ` aqui ${/^(barra|tijuca|gávea|lagoa|penha|urca|glória|freguesia)/i.test(bairro) ? "na" : "em"} ${bairro}` : "";
-  return `Oi, tudo bem? Aqui é a Sasá, assistente virtual da Âncora Saúde. Vi a ${companyName}${where}. Vocês já oferecem plano de saúde para a equipe? Consigo uma simulação PME sem compromisso, numa conversa rápida por ligação ou vídeo. Se não quiser receber, é só responder SAIR.`;
+/** Primeira mensagem: tom de consultora, sem artigo antes do nome (não sabemos se é "o" ou "a"). */
+export function firstOutreachMessage(companyName: string) {
+  return `Oi, tudo bem? É da ${companyName}? Aqui é a Sasá, da Âncora Saúde. Ajudo empresas aqui do Rio a oferecer plano de saúde para a equipe com preço de plano empresarial, que costuma sair bem abaixo do individual. Vocês já têm plano para o time? Se fizer sentido, preparo uma simulação sem compromisso e te explico em 15 minutos, por ligação ou vídeo. Se preferir não receber mensagens, é só me avisar.`;
 }
 
-export function reminderMessage(companyName: string) {
-  return `Oi de novo! Só para não perder: a simulação de plano PME para a ${companyName} sai sem compromisso, em 15 minutos de conversa. Faz sentido para vocês?`;
+export function reminderMessage() {
+  return "Oi, tudo bem? Passando para retomar: consigo montar uma simulação de plano empresarial para a equipe de vocês, comparando as principais operadoras e sem compromisso. São 15 minutos, por ligação ou vídeo. Posso preparar?";
 }
 
-export const OPT_OUT_REPLY = "Tudo bem, não mando mais mensagens. Obrigada!";
-export const WANTS_PERSON_REPLY = "Claro! Vou pedir para alguém da Âncora te responder em seguida.";
+export const OPT_OUT_REPLY = "Combinado, não te mando mais mensagens. Obrigada e bom trabalho!";
+export const WANTS_PERSON_REPLY = "Claro! Vou pedir para um colega aqui da Âncora falar com você em seguida.";
 
 /** "SAIR", "parar", "não quero receber"... sai na hora, sem IA. */
 export function isOptOut(body: string) {

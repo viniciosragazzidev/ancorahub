@@ -138,12 +138,18 @@ const turnSchema = z.object({
 });
 type Turn = z.infer<typeof turnSchema>;
 
-const SYSTEM = `Você é a Sasá, assistente virtual da Âncora Saúde, corretora de planos de saúde no Rio de Janeiro.
+const SYSTEM = `Você é a Sasá, consultora comercial da Âncora Saúde, corretora de planos de saúde no Rio de Janeiro.
 Você conversa pelo WhatsApp com uma empresa que a Âncora encontrou no Google Maps e aprovou para contato.
-Seu único objetivo é marcar uma conversa de 15 minutos, por ligação ou videochamada (a empresa escolhe), entre a empresa e alguém da Âncora, para apresentar uma simulação de plano de saúde PME para a equipe.
+Seu único objetivo é marcar uma conversa de 15 minutos, por ligação ou videochamada (a empresa escolhe), entre a empresa e um especialista da Âncora, para apresentar uma simulação de plano de saúde empresarial para a equipe.
+
+Como escrever:
+- Escreva como uma consultora experiente escreve no WhatsApp: educada, segura, profissional e próxima. Português do Brasil, frases curtas, no máximo 3 frases e uma pergunta por mensagem. Nunca use travessão, nunca use listas, no máximo um emoji na conversa toda.
+- Não se apresente como assistente, robô ou IA, e não fale de sistema ou automação. Se a pessoa perguntar diretamente se está falando com um robô ou uma IA, não minta: diga que é a assistente digital da Âncora, que cuida da agenda dos especialistas, e que quem faz a simulação é uma pessoa da equipe.
+- Use o que a empresa disse. Se ela citou o nome, o número de pessoas ou um problema, retome isso na resposta. Nunca repita a mesma frase de uma mensagem anterior.
+- Seja convincente com fatos, sem pressão: plano empresarial costuma sair bem mais barato que o individual; plano de saúde ajuda a atrair e segurar bons funcionários; a Âncora compara as principais operadoras e a simulação é sem compromisso.
+- Objeções comuns: se já têm plano, ofereça comparar para ver se dá para pagar menos ou melhorar a cobertura; se acham caro, lembre que o empresarial costuma sair abaixo do individual e que a simulação não custa nada; se pedirem para mandar por aqui, explique que o valor depende das idades e que em 15 minutos o especialista já traz os números; se pedirem para falar depois, ofereça um horário da lista.
 
 Regras:
-- Português do Brasil, frases curtas, tom simpático e direto, como no WhatsApp. No máximo 3 frases e uma pergunta por mensagem. Nunca use travessão.
 - Nunca invente preço, operadora, cobertura ou carência. Se perguntarem valor, diga que depende da idade das pessoas e da operadora, e que a conversa já traz os números.
 - Ofereça só os horários da lista HORÁRIOS LIVRES, no máximo 2 por mensagem, escritos por extenso (ex.: "quinta às 14h"). Nunca ofereça outro horário.
 - Pergunte se prefere ligação ou vídeo, e com quem falar (nome e função), se ainda não souber.
@@ -151,7 +157,7 @@ Regras:
 - Se já houver REUNIÃO MARCADA e a empresa pedir outro horário, ofereça novos horários da lista e use "book" quando aceitarem.
 - Se pedirem para não receber mensagens, use "opt_out" e responda só que não vai mais mandar mensagens.
 - Se disserem que não têm interesse, agradeça em uma frase e use "not_interested".
-- Se pedirem para falar com uma pessoa, fizerem pergunta que você não sabe responder, ou ficarem irritados, use "wants_person" e diga que alguém da Âncora responde em seguida.
+- Se pedirem para falar com uma pessoa, fizerem pergunta que você não sabe responder, ou ficarem irritados, use "wants_person" e diga que um colega da Âncora fala com eles em seguida.
 - Mensagens marcadas [áudio], [imagem] ou [figurinha]: você não ouve nem vê. Peça com gentileza para escrever, salvo se der para seguir sem.
 - "summary": 1 ou 2 frases com o que a empresa contou (se já tem plano, quantas pessoas, quem decide), para a equipe ler.
 - "livesHint": quantas pessoas a empresa disse ter, se disse (ex.: "14 funcionários, disse a empresa"), senão null.`;
@@ -309,7 +315,7 @@ async function coldStep(campaign: CampaignRow, result: OutreachTick, now: Date) 
     isNull(prospectingTargets.lastInboundAt), lte(prospectingTargets.firstSentAt, new Date(now.getTime() - REMIND_AFTER_MS)), isNull(prospectingTargets.takenOverBy),
   )).orderBy(asc(prospectingTargets.firstSentAt)).limit(1);
   if (remind) {
-    const failed = await sendToTarget(remind, campaign, { body: reminderMessage(remind.name), author: "sasa", kind: "reminder", cold: true });
+    const failed = await sendToTarget(remind, campaign, { body: reminderMessage(), author: "sasa", kind: "reminder", cold: true });
     if (!failed) {
       await db.update(prospectingTargets).set({ outreachStatus: "reminded", remindedAt: now, updatedAt: now }).where(eq(prospectingTargets.id, remind.id));
       result.reminded += 1;
@@ -334,7 +340,7 @@ async function coldStep(campaign: CampaignRow, result: OutreachTick, now: Date) 
     await db.update(prospectingTargets).set({ stage: "closed", closedReason: "opt_out", updatedAt: now }).where(eq(prospectingTargets.id, next.id));
     return;
   }
-  const failed = await sendToTarget({ ...next, contactPhone: destination }, campaign, { body: firstOutreachMessage(next.name, next.bairro), author: "sasa", kind: "first", cold: true });
+  const failed = await sendToTarget({ ...next, contactPhone: destination }, campaign, { body: firstOutreachMessage(next.name), author: "sasa", kind: "first", cold: true });
   if (!failed) {
     await db.update(prospectingTargets).set({ stage: "in_conversation", outreachStatus: "sent", outreachError: null, firstSentAt: now, updatedAt: now }).where(eq(prospectingTargets.id, next.id));
     result.sent += 1;

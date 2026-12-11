@@ -53,7 +53,7 @@ const targets: TargetView[] = [
 const M = (id: string, from: ConversationMessage["from"], body: string, h: number): ConversationMessage => ({ id, from, author: from === "sasa" ? "Sasá" : from === "pessoa" ? "Larissa Prado" : "", body, at: H(h) });
 const previewMessages: Record<string, ConversationMessage[]> = {
   t6: [
-    M("m1", "sasa", "Oi, tudo bem? Aqui é a Sasá, assistente virtual da Âncora Saúde. Vi a Clínica Epicus aqui na Barra. Vocês já oferecem plano de saúde para a equipe? Consigo uma simulação PME sem compromisso.", 24),
+    M("m1", "sasa", "Oi, tudo bem? É da Clínica Epicus? Aqui é a Sasá, da Âncora Saúde. Ajudo empresas aqui do Rio a oferecer plano de saúde para a equipe com preço de plano empresarial. Vocês já têm plano para o time?", 24),
     M("m2", "empresa", "Oi! Ainda não temos. Somos 14 aqui, dá pra ver valores?", 0.3),
     M("m3", "sasa", "Dá sim! Com 14 pessoas vocês já entram em plano PME com preço melhor que o individual. Uma conversa de 15 minutos resolve. Prefere ligação ou vídeo?", 0.28),
     M("m4", "empresa", "Vídeo. Fala com a Renata, ela que cuida do RH.", 0.15),

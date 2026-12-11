@@ -43,14 +43,15 @@ describe("abordagem da Sasá", () => {
     expect(isOptOut("Vou sair agora, falo depois")).toBe(false);
   });
 
-  it("acha o WhatsApp e se apresenta como assistente virtual, com o SAIR", () => {
+  it("acha o WhatsApp e se apresenta como consultora, com saída fácil", () => {
     expect(outreachDestination({ whatsapp: "(21) 98765-4321", phone: null })).toBe("5521987654321");
     expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBe("552133334444");
     expect(outreachDestination({ whatsapp: null, phone: "123" })).toBeNull();
-    const text = firstOutreachMessage("Clínica Epicus", "Barra da Tijuca");
-    expect(text).toContain("assistente virtual da Âncora Saúde");
-    expect(text).toContain("aqui na Barra da Tijuca");
-    expect(text).toContain("SAIR");
+    const text = firstOutreachMessage("Restaurante Vamo");
+    expect(text).toContain("É da Restaurante Vamo?");
+    expect(text).toContain("Aqui é a Sasá, da Âncora Saúde");
+    expect(text).not.toMatch(/assistente|virtual|robô/i);
+    expect(text).toContain("é só me avisar");
     expect(text).not.toContain("—");
   });
 });

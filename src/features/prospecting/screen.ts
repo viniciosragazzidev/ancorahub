@@ -336,7 +336,7 @@ export function targetView(row: TargetRow, names: Map<string, string>, now = new
     email: row.email,
     website: row.website,
     why: whySentence(row, now),
-    message: firstOutreachMessage(row.name, row.bairro),
+    message: firstOutreachMessage(row.name),
     decidedBy: row.decidedBy ? names.get(row.decidedBy) ?? null : null,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     remindAt: row.remindAt?.toISOString() ?? null,
