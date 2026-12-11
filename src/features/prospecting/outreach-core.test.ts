@@ -49,7 +49,7 @@ describe("abordagem da Sasá", () => {
     expect(outreachDestination({ whatsapp: null, phone: "123" })).toBeNull();
     const morning = new Date("2026-12-11T13:00:00Z");
     const text = firstOutreachMessage("Restaurante Vamo", { variant: 0, now: morning });
-    expect(text.startsWith("Bom dia, tudo bem? 😊 É da Restaurante Vamo?")).toBe(true);
+    expect(text.startsWith("Bom dia, tudo bem? 😊 É do Restaurante Vamo?")).toBe(true);
     expect(text).toContain("Meu nome é Camila, sou representante da Corretora Âncora Saúde");
     expect(text.split("\n\n").length).toBe(6);
     for (let v = 0; v < FIRST_VARIANTS; v += 1) {
@@ -121,5 +121,15 @@ describe("nome falado da empresa", () => {
     expect(ofCompany("Grupo Epicus Outlier Clínica Integrada Ltda.")).toBe("do Grupo Epicus Outlier Clínica Integrada");
     expect(ofCompany("Clínica Bem Estar LTDA")).toBe("da Clínica Bem Estar");
     expect(ofCompany("Restaurante Vamo")).toBe("do Restaurante Vamo");
+  });
+});
+
+describe("primeira mensagem com artigo certo", () => {
+  it("do Bistrô, da Pizzaria", async () => {
+    const { firstOutreachMessage } = await import("./outreach-core");
+    for (let v = 0; v < 4; v += 1) {
+      expect(firstOutreachMessage("Bistrô Ouvidor", { variant: v })).toContain("do Bistrô Ouvidor?");
+      expect(firstOutreachMessage("Pizzaria Bella Ltda", { variant: v })).toContain("da Pizzaria Bella?");
+    }
   });
 });
