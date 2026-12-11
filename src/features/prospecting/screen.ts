@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 
 import { getDatabase, schema } from "@/shared/db";
 import {
@@ -443,7 +443,7 @@ async function loadTeam(tenantId: string, now: Date): Promise<TeamMember[]> {
     .from(schema.tenantMemberships).innerJoin(schema.user, eq(schema.user.id, schema.tenantMemberships.userId))
     .where(and(eq(schema.tenantMemberships.tenantId, tenantId), eq(schema.tenantMemberships.status, "active"), inArray(schema.tenantMemberships.role, ["director", "manager", "broker"])));
   const tasks = await db.select({ userId: schema.leadTasks.assignedTo, dueAt: schema.leadTasks.dueAt }).from(schema.leadTasks)
-    .where(and(eq(schema.leadTasks.tenantId, tenantId), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt), gte(schema.leadTasks.dueAt, now), sql`${schema.leadTasks.dueAt} < ${new Date(now.getTime() + 14 * 86_400_000)}`));
+    .where(and(eq(schema.leadTasks.tenantId, tenantId), isNull(schema.leadTasks.completedAt), isNotNull(schema.leadTasks.dueAt), gte(schema.leadTasks.dueAt, now), lt(schema.leadTasks.dueAt, new Date(now.getTime() + 14 * 86_400_000))));
   const busy = new Map<string, string[]>();
   for (const task of tasks) {
     if (!task.userId || !task.dueAt) continue;
