@@ -67,12 +67,13 @@ export async function runSlaSweep(tenantId?: string): Promise<SlaSweepResult> {
             and(
               inArray(schema.leads.status, activeStatuses),
               lt(schema.leads.stageEnteredAt, stagnantCutoff),
-              // Egress (02/11): ~3.5 thousand stalled leads and their notifications were re-read on every
-              // sweep only to find the alert already sent; a lead alerted in the last 24 h is skipped here.
+              // Um aviso por parada (11/12/2026): o lead já avisado desde que entrou na etapa atual não avisa
+              // de novo. Antes repetia a cada 24 h e passou de 50 mil avisos em 7 dias para os corretores.
+              // Quando o lead muda de etapa e para de novo, volta a avisar uma vez.
               notExists(db.select({ value: sql`1` }).from(schema.notifications).where(and(
                 eq(schema.notifications.leadId, schema.leads.id),
                 eq(schema.notifications.type, "lead_stalled"),
-                gte(schema.notifications.createdAt, new Date(now - 24 * 60 * 60 * 1000)),
+                gte(schema.notifications.createdAt, schema.leads.stageEnteredAt),
               ))),
             )
           )
