@@ -233,6 +233,7 @@ function yearsSince(openedAt: string | null, now: Date) {
 
 function contactOf(row: TargetRow) {
   if (row.whatsapp) return { label: "WhatsApp do site", value: formatBrPhone(row.whatsapp) };
+  if (row.contactPhone && row.contactPhone !== row.phone) return { label: "Celular", value: formatBrPhone(row.contactPhone) };
   const digits = (row.phone ?? "").replace(/\D/g, "").replace(/^55/, "");
   if (digits.length === 11 && digits[2] === "9") return { label: "Celular", value: formatBrPhone(row.phone) };
   if (digits) return { label: "Fixo", value: formatBrPhone(row.phone) };

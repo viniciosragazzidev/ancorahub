@@ -74,11 +74,18 @@ export async function streamElevenLabsSpeech(apiKey: string, voiceId: string, te
 }
 
 /** Fala o texto em OGG/Opus, o formato da mensagem de voz do WhatsApp (áudio da Prospecção, 11/12/2026). */
-export async function elevenLabsSpeechOgg(apiKey: string, voiceId: string, text: string): Promise<Uint8Array> {
+/**
+ * Ajuste da voz da Prospecção (11/12/2026, "saiu muito lenta, nada real, nada animado"): uma representante
+ * comercial animada, não o senhor calmo da Voz do Sasá. Menos estabilidade e mais estilo deixam a entonação viva;
+ * a velocidade fica um pouco acima do normal (o ElevenLabs aceita de 0,7 a 1,2).
+ */
+export const PROSPECT_VOICE_SETTINGS = { stability: 0.38, similarity_boost: 0.8, style: 0.4, use_speaker_boost: true, speed: 1.08 } as const;
+
+export async function elevenLabsSpeechOgg(apiKey: string, voiceId: string, text: string, settings: Record<string, number | boolean> = PROSPECT_VOICE_SETTINGS): Promise<Uint8Array> {
   const response = await call(apiKey, `/text-to-speech/${encodeURIComponent(voiceId)}?output_format=opus_48000_64`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "audio/ogg" },
-    body: JSON.stringify({ text, model_id: SASA_VOICE_MODEL, voice_settings: SASA_VOICE_SETTINGS }),
+    body: JSON.stringify({ text, model_id: SASA_VOICE_MODEL, voice_settings: settings }),
     timeoutMs: 45_000,
   });
   return new Uint8Array(await response.arrayBuffer());

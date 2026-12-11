@@ -207,7 +207,7 @@ export function firstOutreachMessage(companyName: string, options: MessageOption
   const hello = greetingFor(options.now);
   const variants = [
     [
-      `${hello}, tudo bem? 😊 É da ${companyName}?`,
+      `${hello}, tudo bem? 😊 É ${ofCompany(companyName)}?`,
       `Meu nome é ${name}, sou representante da Corretora Âncora Saúde, aqui no Rio.`,
       "Ajudo pequenas e médias empresas a cuidar da saúde da equipe com plano empresarial, que na maioria dos casos sai bem mais em conta que o individual 💙",
       "Vocês já oferecem plano de saúde para os funcionários?",
@@ -215,7 +215,7 @@ export function firstOutreachMessage(companyName: string, options: MessageOption
       "Se preferir não receber mensagens, é só me avisar, tá bom?",
     ],
     [
-      `${hello}! 👋 Falo com alguém da ${companyName}?`,
+      `${hello}! 👋 Falo com alguém ${ofCompany(companyName)}?`,
       `Aqui é ${name}, representante da Corretora Âncora Saúde. Espero que o dia esteja sendo bom por aí!`,
       "Estou ajudando empresas do Rio a oferecer plano de saúde para a equipe com condições de plano empresarial, que costumam ser bem melhores que as do individual.",
       "Hoje vocês já têm algum plano para os colaboradores?",
@@ -223,14 +223,14 @@ export function firstOutreachMessage(companyName: string, options: MessageOption
       "Se não quiser receber mensagens, me avise que eu não envio mais.",
     ],
     [
-      `${hello}, tudo bem? É da ${companyName}? 😊`,
+      `${hello}, tudo bem? É ${ofCompany(companyName)}? 😊`,
       `Sou ${name}, da Corretora Âncora Saúde. A gente ajuda empresas aqui do Rio a cuidar de quem faz o negócio acontecer, com planos de saúde empresariais das principais operadoras.`,
       "Mesmo com equipe pequena, muitas empresas já conseguem plano empresarial com valor bem abaixo do individual 💙",
       "Faz sentido conversarmos 15 minutos, por ligação ou vídeo, para eu te mostrar uma simulação sem compromisso?",
       "Se preferir não receber mensagens, é só responder por aqui.",
     ],
     [
-      `${hello}! 👋 É da ${companyName}?`,
+      `${hello}! 👋 É ${ofCompany(companyName)}?`,
       `Me chamo ${name} e sou representante da Corretora Âncora Saúde.`,
       "Uma pergunta rápida: vocês já oferecem plano de saúde para a equipe? Pergunto porque hoje o plano empresarial costuma sair bem mais barato que o individual, e muita empresa ainda não sabe disso.",
       "Se tiver interesse, faço com calma uma simulação sem compromisso com as principais operadoras e te explico tudo em 15 minutos, por ligação ou vídeo 😊",
@@ -275,9 +275,10 @@ export function phoneTail(phone: string | null | undefined) {
   return digits.length >= 10 ? digits.slice(-11) : null;
 }
 
-/** Destino do WhatsApp: o do site, senão o celular do mapa, senão o fixo (pode ter WhatsApp Business). */
+/** Destino do WhatsApp: o do site, senão o celular do mapa. Fixo não (11/12/2026: só empresa com celular). */
 export function outreachDestination(target: { whatsapp: string | null; phone: string | null }) {
-  const raw = target.whatsapp ?? target.phone;
+  const phoneDigits = String(target.phone ?? "").replace(/\D/g, "").replace(/^55/, "");
+  const raw = target.whatsapp ?? (phoneDigits.length === 11 && phoneDigits[2] === "9" ? target.phone : null);
   const digits = String(raw ?? "").replace(/\D/g, "").replace(/^55/, "");
   if (digits.length !== 10 && digits.length !== 11) return null;
   return `55${digits}`;
@@ -288,7 +289,7 @@ export function outreachDestination(target: { whatsapp: string | null; phone: st
 /** Texto máximo de um áudio: cerca de 35 s na voz da Sasá. */
 export const AUDIO_MAX_CHARS = 600;
 
-const FEMININE_START = /^(cl[ií]nicas?|academia|escola|farm[aá]cia|drogaria|loja|padaria|pizzaria|lanchonete|hamburgueria|confeitaria|sorveteria|cervejaria|cantina|barbearia|[oó]tica|oficina|construtora|incorporadora|imobili[aá]ria|ag[eê]ncia|empresa|distribuidora|transportadora|consultoria|casa|associa[cç][aã]o|cooperativa|papelaria|livraria|lavanderia|gr[aá]fica|f[aá]brica|creche|faculdade)(\s|$)/i;
+const FEMININE_START = /^(cl[ií]nicas?|academia|escola|farm[aá]cia|drogaria|loja|padaria|pizzaria|lanchonete|hamburgueria|confeitaria|sorveteria|cervejaria|cantina|pastelaria|churrascaria|petiscaria|galeteria|cafeteria|tabacaria|rotisseria|creperia|esfiharia|doceria|quitanda|mercearia|peixaria|salgaderia|trattoria|osteria|taberna|adega|cozinha|brasserie|boulangerie|choperia|barbearia|[oó]tica|oficina|construtora|incorporadora|imobili[aá]ria|ag[eê]ncia|empresa|distribuidora|transportadora|consultoria|casa|associa[cç][aã]o|cooperativa|papelaria|livraria|lavanderia|gr[aá]fica|f[aá]brica|creche|faculdade)(\s|$)/i;
 const LEGAL_SUFFIX = /[\s,.-]+(ltda|me|epp|eireli|s\/a|s\.a)\.?$/i;
 
 /** Nome falado da empresa, sem a forma jurídica (Ltda., ME, EIRELI, S/A) e com o artigo: "da Clínica X", "do Restaurante Y". */
@@ -301,7 +302,8 @@ export function ofCompany(companyName: string) {
 /** Roteiro sugerido do áudio, já com o nome da empresa. Quem manda edita o que quiser. */
 export function audioScript(companyName: string, signer?: string | null) {
   const who = signer?.trim() || DEFAULT_SIGNER;
-  return `Oi, tudo bem? Aqui é a ${who}, da Corretora Âncora Saúde. Mandei uma mensagem para vocês ${ofCompany(companyName)} sobre plano de saúde para a equipe. Hoje o plano empresarial costuma sair bem mais em conta que o individual, e eu consigo comparar as principais operadoras para vocês, sem compromisso. Se fizer sentido, me responde por aqui que eu te explico tudo em 15 minutos. Um abraço!`;
+  // Escrito para ser falado: frases curtas, "pra" e pausas, para a voz soar como uma pessoa ao telefone.
+  return `Oi, tudo bem? Aqui é a ${who}, da Corretora Âncora Saúde! Te mandei uma mensagem agora há pouco, sobre plano de saúde pra equipe ${ofCompany(companyName)}. Hoje o plano empresarial costuma sair bem mais em conta que o individual, sabia? E eu comparo as principais operadoras pra vocês, sem compromisso nenhum. Se fizer sentido, me responde aqui, que eu te explico tudo rapidinho, em uns quinze minutos. Um abraço, até mais!`;
 }
 
 /** Segundos estimados de fala (a voz fala cerca de 16 caracteres por segundo). */

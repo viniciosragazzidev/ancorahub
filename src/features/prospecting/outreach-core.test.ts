@@ -45,11 +45,11 @@ describe("abordagem da Sasá", () => {
 
   it("acha o WhatsApp e se apresenta como consultora, com saída fácil", () => {
     expect(outreachDestination({ whatsapp: "(21) 98765-4321", phone: null })).toBe("5521987654321");
-    expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBe("552133334444");
+    expect(outreachDestination({ whatsapp: null, phone: "+55 21 3333-4444" })).toBeNull();
     expect(outreachDestination({ whatsapp: null, phone: "123" })).toBeNull();
     const morning = new Date("2026-12-11T13:00:00Z");
     const text = firstOutreachMessage("Restaurante Vamo", { variant: 0, now: morning });
-    expect(text.startsWith("Bom dia, tudo bem? 😊 É da Restaurante Vamo?")).toBe(true);
+    expect(text.startsWith("Bom dia, tudo bem? 😊 É do Restaurante Vamo?")).toBe(true);
     expect(text).toContain("Meu nome é Camila, sou representante da Corretora Âncora Saúde");
     expect(text.split("\n\n").length).toBe(6);
     for (let v = 0; v < FIRST_VARIANTS; v += 1) {
@@ -121,5 +121,32 @@ describe("nome falado da empresa", () => {
     expect(ofCompany("Grupo Epicus Outlier Clínica Integrada Ltda.")).toBe("do Grupo Epicus Outlier Clínica Integrada");
     expect(ofCompany("Clínica Bem Estar LTDA")).toBe("da Clínica Bem Estar");
     expect(ofCompany("Restaurante Vamo")).toBe("do Restaurante Vamo");
+  });
+});
+
+describe("primeira mensagem com artigo certo", () => {
+  it("do Bistrô, da Pizzaria", async () => {
+    const { firstOutreachMessage } = await import("./outreach-core");
+    for (let v = 0; v < 4; v += 1) {
+      expect(firstOutreachMessage("Bistrô Ouvidor", { variant: v })).toContain("do Bistrô Ouvidor?");
+      expect(firstOutreachMessage("Pizzaria Bella Ltda", { variant: v })).toContain("da Pizzaria Bella?");
+    }
+  });
+});
+
+describe("só empresa com celular", () => {
+  it("reconhece celular e escolhe o número da Sasá", async () => {
+    const { isMobile, pickMobile, readSite } = await import("./core");
+    expect(isMobile("(21) 2286-5435")).toBe(false);
+    expect(isMobile("+55 21 99385-7417")).toBe(true);
+    expect(pickMobile({ whatsapp: null, phone: "(21) 2286-5435" })).toBeNull();
+    expect(pickMobile({ whatsapp: null, phone: "(21) 2286-5435", siteMobiles: ["5521987654321"] })).toBe("5521987654321");
+    expect(pickMobile({ whatsapp: "552136138103", phone: "(21) 3613-8103" })).toBe("552136138103");
+    expect(readSite("Contato: (21) 98765-4321 | Tel (21) 2286-5435").mobiles).toEqual(["5521987654321"]);
+  });
+  it("fixo não vira destino", async () => {
+    const { outreachDestination } = await import("./outreach-core");
+    expect(outreachDestination({ whatsapp: null, phone: "(21) 2286-5435" })).toBeNull();
+    expect(outreachDestination({ whatsapp: null, phone: "(21) 99385-7417" })).toBe("5521993857417");
   });
 });
